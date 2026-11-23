@@ -12,6 +12,7 @@ import { UnityCatalog } from "./catalog/unity.js";
 import { CATALOG_AUDIENCE, startCatalogServer } from "./org/catalog-server.js";
 import { startLocalIdp } from "./org/idp.js";
 import { ORG } from "./org/sample-org.js";
+import { host as databricksHost } from "./databricks.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -39,16 +40,24 @@ export async function startOrganisation() {
   } else if (mode === "oidc") {
     const need = (k: string) => { const v = process.env[k]; if (!v) throw new Error(`STUDIO_AUTH=oidc needs ${k}`); return v; };
     auth = new Auth({ mode, issuer: need("OIDC_ISSUER"), clientId: need("OIDC_CLIENT_ID"), clientSecret: process.env.OIDC_CLIENT_SECRET ?? null, groupsClaim: process.env.OIDC_GROUPS_CLAIM ?? "groups", builderGroups, publicUrl: publicUrl(), resource: process.env.OIDC_RESOURCE ?? null, label: process.env.OIDC_LABEL ?? new URL(need("OIDC_ISSUER")).host });
+  } else if (mode === "databricks") {
+    // The studio is a Databricks App: the workspace signs people in, and its Unity Catalog is the data catalog.
+    const h = databricksHost();
+    if (!h) throw new Error("STUDIO_AUTH=databricks needs DATABRICKS_HOST (Databricks Apps sets it)");
+    auth = new Auth({ mode, issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: process.env.STUDIO_ORG_LABEL ?? `Databricks workspace ${new URL(h).host}` });
+    catalogMode = process.env.STUDIO_CATALOG ?? "unity";
   } else {
     auth = new Auth({ mode: "none", issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: "No sign-in" });
     if (catalogMode === "local") catalogMode = "none";
   }
 
   if (catalogMode === "unity") {
-    const host = process.env.DATABRICKS_HOST;
+    const host = databricksHost();
     const warehouseId = process.env.DATABRICKS_WAREHOUSE_ID;
     if (!host || !warehouseId) throw new Error("STUDIO_CATALOG=unity needs DATABRICKS_HOST and DATABRICKS_WAREHOUSE_ID");
-    setCatalog(new UnityCatalog({ host: host.replace(/\/$/, ""), warehouseId, label: `Unity Catalog at ${new URL(host).host}`, local: false }));
+    // STUDIO_CATALOGS limits what the studio offers to these catalogs (comma-separated); otherwise every catalog the person can see, but system ones.
+    const only = (process.env.STUDIO_CATALOGS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    setCatalog(new UnityCatalog({ host, warehouseId, label: process.env.STUDIO_CATALOG_LABEL ?? `Unity Catalog at ${new URL(host).host}`, local: false, ...(only.length ? { only } : {}) }));
   } else if (catalogMode === "none") {
     setCatalog(null);
   }

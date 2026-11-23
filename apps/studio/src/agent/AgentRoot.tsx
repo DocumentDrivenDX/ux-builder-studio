@@ -21,7 +21,7 @@ function TabBridge() {
   return null;
 }
 
-export type AgentSession = { realtimeUrl: string; token: string; model: string; description: string; available?: boolean; problem?: string | null };
+export type AgentSession = { realtimeUrl: string | null; token: string; model: string; description: string; available?: boolean; problem?: string | null };
 
 export function AgentRoot({ children, onSession }: { children: ReactNode; onSession?: (s: AgentSession | null) => void }) {
   const [session, setSession] = useState<AgentSession | null | undefined>(undefined);

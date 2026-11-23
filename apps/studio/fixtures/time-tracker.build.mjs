@@ -4,13 +4,9 @@
    agent writes its own. It reproduces time-tracker-2 (the hand-built ux-builder
    prototype) as a definition: no app code. Differences are listed in
    DIFFERENCES below and in the user-test report. */
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { rule } from "@ux-builder/app-definition";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const SAMPLES = JSON.parse(readFileSync(join(here, "time-tracker.samples.json"), "utf8"));
+// Imported, not read from disk, so the samples travel with a bundled server (scripts/build-databricks.mjs).
+import SAMPLES from "./time-tracker.samples.json" with { type: "json" };
 
 const M = "app";
 const R = (record) => ({ module: M, element: record });

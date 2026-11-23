@@ -6,7 +6,7 @@
    app's Postgres schema is redeployed from UMF's SQL. */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { apply, createApp, makeVariant, OpError, OPERATION_SCHEMAS, putScreen, setLook, setNavigation, summarize } from "@ux-builder/app-definition";

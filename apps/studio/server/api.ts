@@ -6,6 +6,7 @@
    may do with an app is the app's sharing (access.ts); what they may see of
    the organisation's data is the data catalog's own answer, asked as them. */
 
+import { join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 import { indexDefinition, readSnapshot, runAction, summarize } from "@ux-builder/app-definition";
@@ -29,9 +30,10 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Re
 
 const NO_AUTH = new Auth({ mode: "none", issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups: ["studio-builders"], publicUrl: "", resource: null, label: "No sign-in" });
 
-export function createApi({ agent, auth = NO_AUTH }: { agent: AgentRoutes; auth?: Auth }) {
+export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: AgentRoutes; auth?: Auth; webDir?: string | null }) {
   const app = express();
   app.disable("x-powered-by");
+  if (webDir) serveWeb(app, webDir);
   app.use(express.json({ limit: "4mb" }));
 
   app.get("/api/health", wrap(async (_req, res) => {
@@ -241,6 +243,20 @@ export function createApi({ agent, auth = NO_AUTH }: { agent: AgentRoutes; auth?
     res.status(500).json({ ok: false, code: "INTERNAL", message: String((err as Error)?.message ?? err) });
   });
   return app;
+}
+
+/* The built web UI: its files, and index.html for every other page path (the
+   UI routes in the browser). Hashed assets are cached for good; index.html
+   never is, so a new version shows on the next load. */
+function serveWeb(app: express.Express, webDir: string) {
+  const dir = resolve(webDir);
+  app.use("/assets", express.static(join(dir, "assets"), { immutable: true, maxAge: "1y", index: false, fallthrough: false }));
+  app.use(express.static(dir, { index: false }));
+  app.use((req, res, next) => {
+    if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api/") || req.path.startsWith("/socket.io/")) return next();
+    // Relative to root: the folder may sit under a dot-folder, which sendFile refuses in a full path.
+    res.set("cache-control", "no-cache").sendFile("index.html", { root: dir });
+  });
 }
 
 /* A catalog that refuses or can't be reached, said plainly. */

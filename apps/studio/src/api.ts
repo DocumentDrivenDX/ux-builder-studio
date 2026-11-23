@@ -48,7 +48,7 @@ export const api = {
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
   deployment: (id: string) => call<{ schema: string; steps: Array<{ id: string; kind: string; sql: string }>; digest: string }>("GET", `/api/apps/${encodeURIComponent(id)}/deployment`),
-  agentSession: () => call<{ realtimeUrl: string; token: string; model: string; description: string }>("GET", "/api/agent/session"),
+  agentSession: () => call<{ realtimeUrl: string | null; token: string; model: string; description: string }>("GET", "/api/agent/session"),
   designSystems: () => call<{ designSystems: DesignSystemInfo[] }>("GET", "/api/brand/design-systems"),
   captureBrand: (url: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures", { url, designSystem }),
   brandCapture: (id: string, designSystem?: string) => call<BrandCapture>("GET", `/api/brand/captures/${encodeURIComponent(id)}${designSystem ? `?designSystem=${encodeURIComponent(designSystem)}` : ""}`),

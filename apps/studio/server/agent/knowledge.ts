@@ -3,12 +3,10 @@
    works, the app room it builds through, the operations and their argument
    schemas, the umf.ux shapes, the themes, and ux-builder's own UX rules. */
 
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { OPERATION_SCHEMAS } from "@ux-builder/app-definition";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-
-const require = createRequire(import.meta.url);
+// Imported, not read from disk, so the rules travel with a bundled server (scripts/build-databricks.mjs).
+import rulesDoc from "../../../../vendor/ux-builder/guidelines/rules.json" with { type: "json" };
 
 /* ux-builder's rules the agent applies while generating (not only afterwards):
    those a declaration can satisfy. */
@@ -16,8 +14,7 @@ const RULE_FAMILIES = ["nav.", "flow.", "action.", "feedback.", "screen.", "inpu
 
 function rulesDigest() {
   try {
-    const path = require.resolve("@ux-builder/ui/catalogue.json").replace(/packages\/ui\/catalogue\.json$/, "guidelines/rules.json");
-    const rules = JSON.parse(readFileSync(path, "utf8")).rules as Array<{ id: string; title: string; statement: string; severity: string; status?: string }>;
+    const rules = (rulesDoc as any).rules as Array<{ id: string; title: string; statement: string; severity: string; status?: string }>;
     // Rules in force only: a proposed rule is not reviewed yet, so the agent is not asked to apply it.
     return rules
       .filter((r) => RULE_FAMILIES.some((f) => r.id.startsWith(f)) && (!r.status || r.status === "live"))

@@ -1,7 +1,11 @@
 /* The studio's database: PostgreSQL 18, embedded (PGlite, on disk under
    apps/studio/.data/pg) by default, or any Postgres via DATABASE_URL (for
-   example the docker-compose postgres:18 service). Each app gets its own schema,
-   deployed from the SQL UMF compiles for it, and seeded from its samples. */
+   example the docker-compose postgres:18 service), or, with
+   STUDIO_DATABASE=lakebase, a Databricks Lakebase database: PGHOST, PGPORT,
+   PGDATABASE, PGUSER and PGSSLMODE (which Databricks Apps sets for the app's
+   database resource), with the studio's service principal's OAuth token as
+   the password (databricks.ts). Each app gets its own schema, deployed from
+   the SQL UMF compiles for it, and seeded from its samples. */
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
@@ -10,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { indexDefinition, sampleRows } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { compileDeployment, type Deployment } from "./umf.js";
+import { serviceToken } from "./databricks.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data");
@@ -38,9 +43,11 @@ async function pglite(): Promise<Executor> {
   return wrap(db);
 }
 
-async function postgres(url: string): Promise<Executor> {
+async function postgres(config: Record<string, unknown>, describe: string): Promise<Executor> {
   const { default: pg } = await import("pg");
-  const pool = new pg.Pool({ connectionString: url, max: 5 });
+  const pool = new pg.Pool({ max: 5, ...config });
+  // An idle connection the server closed (Lakebase suspends when idle) is only logged; the pool makes a new one.
+  pool.on("error", (e: Error) => console.error(`database: idle connection closed (${e.message})`));
   const wrap = (q: any): Executor => ({
     async query(sql, params = []) { return (await q.query(sql, params)).rows; },
     async exec(sql) { await q.query(sql); },
@@ -59,13 +66,33 @@ async function postgres(url: string): Promise<Executor> {
       }
     },
     async close() { await pool.end(); },
-    describe: `PostgreSQL at ${url.replace(/:[^:@/]*@/, ":***@")}`,
+    describe,
   });
   return wrap(pool);
 }
 
+/* Lakebase: its connection settings from the environment; the password is an
+   OAuth token, asked for on each new connection (pg calls the function), so an
+   expired token is never reused. */
+function lakebase(): Promise<Executor> {
+  const need = (k: string) => { const v = process.env[k]; if (!v) throw new Error(`STUDIO_DATABASE=lakebase needs ${k} (Databricks Apps sets it for the app's database resource)`); return v; };
+  const host = need("PGHOST");
+  const database = process.env.PGDATABASE ?? "databricks_postgres";
+  const user = need("PGUSER");
+  const sslmode = process.env.PGSSLMODE ?? "require";
+  return postgres(
+    { host, port: Number(process.env.PGPORT ?? 5432), database, user, password: () => serviceToken(), ssl: sslmode === "disable" ? false : { rejectUnauthorized: true }, application_name: process.env.PGAPPNAME ?? "ux-builder-studio", idleTimeoutMillis: 60_000 },
+    `Lakebase PostgreSQL ${database} at ${host}`,
+  );
+}
+
 let executor: Promise<Executor> | null = null;
-export const database = () => (executor ??= process.env.DATABASE_URL ? postgres(process.env.DATABASE_URL) : pglite());
+export const database = () =>
+  (executor ??= process.env.DATABASE_URL
+    ? postgres({ connectionString: process.env.DATABASE_URL }, `PostgreSQL at ${process.env.DATABASE_URL.replace(/:[^:@/]*@/, ":***@")}`)
+    : process.env.STUDIO_DATABASE === "lakebase"
+      ? lakebase()
+      : pglite());
 
 const ident = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
 export const schemaFor = (appId: string) => `app_${appId.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}`.slice(0, 40);

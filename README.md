@@ -73,7 +73,38 @@ To use the organisation's own systems instead:
 | `STUDIO_AUTH=oidc` with `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The organisation's identity provider. `OIDC_GROUPS_CLAIM` names the claim with a person's groups (default `groups`); `STUDIO_BUILDER_GROUPS` names the groups that may build (default `studio-builders`) |
 | `STUDIO_CATALOG=unity` with `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID` | A Databricks workspace's Unity Catalog, read with the token from the person's sign-in, so the workspace must be the sign-in's issuer, or accept its tokens. Not yet tried against a live workspace |
 | `STUDIO_AUTH=none` | No sign-in and no catalog: one local owner, building apps on their own data |
+| `STUDIO_AUTH=databricks` | Running as a Databricks App: people as the workspace signed them in, their groups from the workspace, and Unity Catalog read with their forwarded token (see below) |
 | `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there |
+
+## Run it as a Databricks App
+
+The studio also runs as a Databricks App. The workspace signs people in, its
+Unity Catalog is the data catalog (read as each person, through the app's user
+authorization), Lakebase is the database, and the App Expert uses a model
+serving endpoint in the workspace, so no model key leaves it.
+
+The app needs three resources and four user authorization scopes:
+
+| Resource | What | Permission |
+|---|---|---|
+| `sql-warehouse` | A SQL warehouse, for catalog queries | CAN_USE |
+| `postgres` | A Lakebase database: apps' tables, and the studio's own records (the app's disk does not last) | CAN_CONNECT_AND_CREATE; its Postgres role also needs CREATEROLE, for the roles each app's row-level security uses |
+| `model` | A model serving endpoint, such as `databricks-claude-opus-5-5` | CAN_QUERY |
+
+Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`.
+
+```sh
+DATABRICKS_CONFIG_PROFILE=<profile> STUDIO_DATABRICKS_APP=<app> STUDIO_BUILDER_GROUPS=<group> \
+  npm run deploy:databricks --workspace @ux-builder/studio
+```
+
+`deploy:databricks` checks the app's resources and scopes, builds the bundle
+(`build:databricks`: the built UI and a bundled server, every file under the
+Apps 10 MB limit), uploads it under your workspace folder and deploys. At
+deploy time the app installs Valkey (for OUI's realtime server) and UMF's
+Linux SDK, both checksum-verified. Website brand capture needs a browser, so
+in the app brand starts from a logo or image file instead.
+`apps/studio/deploy/databricks/app.yaml` lists the app's settings.
 
 ## What's here
 

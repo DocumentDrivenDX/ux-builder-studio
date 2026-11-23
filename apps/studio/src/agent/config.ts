@@ -12,7 +12,7 @@ async function json(res: Response) {
   return body;
 }
 
-export function agentConfig(session: { realtimeUrl: string; token: string }): AgentClientConfig {
+export function agentConfig(session: { realtimeUrl: string | null; token: string }): AgentClientConfig {
   return {
     createConversation: async () => (await fetch("/api/agent/conversations", { method: "POST" })).json(),
     sendMessage: async ({ conversationId, content, context, approval, resume }: any) => {
@@ -52,7 +52,8 @@ export function agentConfig(session: { realtimeUrl: string; token: string }): Ag
     activeConversationKey: "ux-builder-studio.activeConversation",
     grantApproval: (grant: any) => (ouiRuntime as any).grantApproval(grant),
     settledWork: { subscribe: (listener: any) => (ouiRuntime as any).onSettled(listener) },
-    realtime: { url: session.realtimeUrl, getToken: () => session.token },
+    // The studio's own address unless the server names another: it passes /socket.io/ to OUI's realtime server.
+    realtime: { url: session.realtimeUrl ?? window.location.origin, getToken: () => session.token },
     // Shown as the assistant's activity while it thinks before its first step.
     planningText: "Thinking…",
   } as unknown as AgentClientConfig;

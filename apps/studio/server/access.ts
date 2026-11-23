@@ -10,7 +10,7 @@
    Apps made before sign-in existed have no owner: every builder may change
    them, and everyone may use them. */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { User } from "./auth.js";

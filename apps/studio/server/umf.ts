@@ -4,14 +4,14 @@
    deployment SQL compiled by UMF from umf.tables declarations. */
 
 import { createHash } from "node:crypto";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
 import { checkProfile, verdict } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SDK_DIR = process.env.UMF_SDK_DIR ?? join(here, "..", ".umf");
+const SDK_DIR = resolve(process.env.UMF_SDK_DIR ?? join(here, "..", ".umf"));
 
 export type Diagnostic = { code: string; path: string; message: string; severity: "error" | "warning" };
 export type Verdict = ReturnType<typeof verdict>;
