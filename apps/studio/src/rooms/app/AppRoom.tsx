@@ -24,7 +24,13 @@ export function AppRoom() {
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
     async applyOperations(input) {
       const r = await s.apply(input.operations as never, input.summary, "assistant");
-      if (r.ok) return { ok: true, data: { version: r.version, databaseRedeployed: r.redeployed } };
+      if (r.ok) {
+        const c = r.checks;
+        const checks = !c ? "This app has no checks yet." : c.failed
+          ? `${c.failed} of ${c.ran} checks fail: ${c.failing.map((f) => `"${f.title}" (step ${f.step}): ${f.message}`).join("; ")}. Fix each: if the app is wrong, change the app; if the check is wrong (a step runs as someone who can't see the row, or expects the wrong code), change the check.`
+          : `All ${c.ran} checks pass.`;
+        return { ok: true, data: { version: r.version, databaseRedeployed: r.redeployed, checks } };
+      }
       const problems = (r.errors ?? []).slice(0, 25).map(describeProblem);
       return { ok: false, code: r.code, message: problems.length ? `${r.message}\n- ${problems.join("\n- ")}` : r.message };
     },

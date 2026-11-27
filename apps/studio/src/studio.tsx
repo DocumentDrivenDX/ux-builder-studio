@@ -46,7 +46,7 @@ export const BUILDER_TABS: Array<{ id: BuilderTab; label: string }> = [
   { id: "preview", label: "App preview" },
 ];
 
-export type ApplyResult = { ok: true; version: number; redeployed: boolean } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
+export type ApplyResult = { ok: true; version: number; redeployed: boolean; checks?: import("./api").ChecksAfterChange | null } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
 
 type Studio = {
   appId: string;
@@ -131,7 +131,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
         version.current = v.version;
         setView(v);
         setPreviewKey((k) => k + 1);
-        return { ok: true, version: v.version, redeployed: v.redeployed };
+        return { ok: true, version: v.version, redeployed: v.redeployed, checks: v.checks };
       } catch (e: any) {
         const b = e?.body ?? {};
         return { ok: false, code: b.code ?? "ERROR", message: b.message ?? String(e?.message ?? e), errors: b.details?.errors };

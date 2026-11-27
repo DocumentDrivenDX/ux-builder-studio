@@ -31,6 +31,7 @@ export type CatalogTable = {
   rowFilter: { function: string; columns: string[]; comment: string | null } | null; access: TableAccess;
 };
 export type ApiError = { ok: false; code: string; message: string; details?: any };
+export type ChecksAfterChange = { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; step: number; message: string }> };
 export type CheckStep = { index: number; as: string; note?: string; kind: "assert" | "action"; action?: string; ok: boolean; expected?: string; got?: string; message?: string };
 export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
 export type Need = { id: string; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
@@ -68,7 +69,7 @@ export const api = {
   live: (id: string, as?: string) => call<LiveAnswer>("GET", `/api/apps/${encodeURIComponent(id)}/live${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   audit: (id: string, where: "live" | "draft", q: { record?: string; key?: string; limit?: number } = {}) =>
     call<{ entries: AuditEntry[] }>("GET", `/api/apps/${encodeURIComponent(id)}/${where === "live" ? "live" : "runtime"}/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`),
-  apply: (id: string, operations: Array<{ op: string; args?: unknown }>, summary?: string, by = "person") => call<AppView & { redeployed: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/operations`, { operations, summary, by }),
+  apply: (id: string, operations: Array<{ op: string; args?: unknown }>, summary?: string, by = "person") => call<AppView & { redeployed: boolean; checks: ChecksAfterChange | null }>("POST", `/api/apps/${encodeURIComponent(id)}/operations`, { operations, summary, by }),
   variant: (id: string, input: { name: string; note?: string; by?: string }) => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/variants`, input),
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),

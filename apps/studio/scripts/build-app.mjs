@@ -232,6 +232,7 @@ async function expertBuild() {
       for (const c of r.checks) console.log(`  ${c.ok ? "ok  " : "FAIL"} ${c.title}${c.ok ? "" : `: ${c.steps.at(-1).message}`}`);
       const s = v.summary;
       must(r.ran > 0, "it wrote no checks");
+      must(r.failed === 0, `${r.failed} of ${r.ran} of its checks fail (${s.records.length} records, ${s.actions.length} actions, ${s.screens.length} screens)`);
       return `${s.records.length} records, ${s.actions.length} actions, ${s.screens.length} screens, ${s.roles.length} roles; ${v.history.length - 1} versions; checks ${r.passed}/${r.ran}`;
     });
   }

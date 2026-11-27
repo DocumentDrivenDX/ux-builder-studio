@@ -146,7 +146,13 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const { operations, summary, by } = req.body ?? {};
     const resolved = await resolveSources(req, operations);
     const rec = await applyOperations(id, resolved, { summary, by: by ?? "person" });
-    res.json({ ...view(rec, userOf(req)), redeployed: rec.redeployed });
+    // An app with checks: say at once whether they still pass, so whoever changed it (a person or the App Expert) sees what broke.
+    let checks = null;
+    if ((rec.definition.extensions?.["umf.app"]?.checks ?? []).length) {
+      const r = await runChecks(rec.definition, { handlers: sampleHandlers }).catch(() => null);
+      if (r) checks = { ran: r.ran, passed: r.passed, failed: r.failed, failing: (r.checks as any[]).filter((c) => !c.ok).map((c) => ({ id: c.id, title: c.title, step: (c.steps.at(-1)?.index ?? 0) + 1, message: c.steps.at(-1)?.message ?? "" })) };
+    }
+    res.json({ ...view(rec, userOf(req)), redeployed: rec.redeployed, checks });
   }));
 
   app.get("/api/apps/:id/versions/:version", wrap(async (req, res) => {
