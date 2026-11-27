@@ -38,7 +38,10 @@ export type Needs = { kind: "platform-assets"; requirement: string; requirements
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => ({ ok: false, code: "BAD_RESPONSE", message: `${res.status} ${res.statusText}` }));
+  // A sign-in that has expired in front of the studio (a Databricks App's own proxy) answers with no JSON at all: say so, never an empty error.
+  const data = await res.json().catch(() => (res.status === 401 || res.status === 403
+    ? { ok: false, code: "SIGNED_OUT", message: "Your sign-in has expired: reload the page to sign in again (nothing you saved is lost)" }
+    : { ok: false, code: "BAD_RESPONSE", message: `The studio answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}` }));
   if (res.status === 401 && data?.code === "SIGNED_OUT" && typeof window !== "undefined") window.dispatchEvent(new Event("studio:signed-out"));
   if (!res.ok) throw Object.assign(new Error(data.message ?? res.statusText), { status: res.status, body: data as ApiError });
   return data as T;

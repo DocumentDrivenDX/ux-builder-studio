@@ -8,6 +8,7 @@
      node scripts/build-app.mjs --from ../../examples/apps/timesheets.umf.json \
        --studio https://<app>.databricksapps.com [--id app.x] [--name "X"] [--replace]
 
+     --expert-only  skip building the artifact; only ask the App Expert
      --expert   also ask the studio's App Expert (its real model) to build the
                 app from the artifact's use case, in a browser signed in as
                 the same person, and report on what it built
@@ -42,10 +43,17 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 16);
 const out = resolve(arg("out", join(here, "..", "..", "..", "_scratch", "build-app", stamp)));
 mkdirSync(out, { recursive: true });
 
-const token = process.env.STUDIO_TOKEN ?? (/databricksapps\.com/.test(studio) ? JSON.parse(execFileSync("databricks", ["auth", "token", "-o", "json"], { encoding: "utf8" })).access_token : null);
-const headers = { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+/* A workspace token lasts about an hour, and an App Expert build can take longer: ask the CLI again
+   every few minutes (it refreshes its token before it expires). */
+const databricks = !process.env.STUDIO_TOKEN && /databricksapps\.com/.test(studio);
+let held = { token: process.env.STUDIO_TOKEN ?? null, at: Date.now() };
+const token = () => {
+  if (databricks && (!held.token || Date.now() - held.at > 4 * 60_000)) held = { token: JSON.parse(execFileSync("databricks", ["auth", "token", "-o", "json"], { encoding: "utf8" })).access_token, at: Date.now() };
+  return held.token;
+};
+const auth = () => (token() ? { authorization: `Bearer ${token()}` } : {});
 async function api(method, path, body) {
-  const res = await fetch(`${studio}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(`${studio}${path}`, { method, headers: { "content-type": "application/json", ...auth() }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { message: text.slice(0, 300) }; }
@@ -81,6 +89,7 @@ await step(`Sign in to ${studio}`, async () => {
   return `${me.name} <${me.email}>`;
 });
 
+if (!flag("expert-only")) {
 if (flag("replace")) {
   await step(`Remove the previous ${id}`, async () => {
     const { apps } = await api("GET", "/api/apps");
@@ -144,7 +153,9 @@ await step("What it needs from this host, and its release plan", async () => {
   return `host ${needs.host.id}; ${needs.requirements.length} needs, ${needs.ready ? "all ready" : `missing ${needs.missing.join(", ")}`}; ${plan.blocked.length ? `not publishable here: ${plan.blocked.join("; ")}` : `publishable (${plan.migration.changes.length} change(s) to live data)`}`;
 });
 
-if (flag("expert")) await expertBuild();
+}
+
+if (flag("expert") || flag("expert-only")) await expertBuild();
 
 writeFileSync(join(out, "report.json"), JSON.stringify({ studio, by: me?.email ?? null, app: id, source: from, results }, null, 2));
 console.log(`\n${results.length - failed}/${results.length} passed · report in ${out}`);
@@ -157,10 +168,12 @@ async function expertBuild() {
   const require = createRequire(join(here, "..", "package.json"));
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: token ? { authorization: `Bearer ${token}` } : {} });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: auth() });
+  // Keep the tab signed in for the whole build (the assistant acts through it).
+  const refresh = setInterval(() => context.setExtraHTTPHeaders(auth()).catch(() => {}), 60_000);
   const page = await context.newPage();
   const shot = (n) => page.screenshot({ path: join(out, `expert-${n}.png`) }).catch(() => {});
-  const expertName = `${baseName} (App Expert test ${stamp.slice(0, 10)})`;
+  const expertName = `${baseName} (App Expert test ${stamp.slice(0, 10)} ${stamp.slice(11, 16).replace("-", ":")})`;
   let appId = null;
   await step("The App Expert builds it from the use case", async () => {
     await page.goto(studio, { waitUntil: "networkidle", timeout: 120000 });
@@ -204,5 +217,6 @@ async function expertBuild() {
       return `${s.records.length} records, ${s.actions.length} actions, ${s.screens.length} screens, ${s.roles.length} roles; ${v.history.length - 1} versions; checks ${r.passed}/${r.ran}`;
     });
   }
+  clearInterval(refresh);
   await browser.close();
 }
