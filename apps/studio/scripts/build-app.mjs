@@ -187,13 +187,31 @@ async function expertBuild() {
     await shot("request");
     await composer.press("Enter");
     const t0 = Date.now();
-    let working = false, idleSince = 0, n = 0;
-    while (Date.now() - t0 < 45 * 60 * 1000) {
-      await new Promise((r) => setTimeout(r, 10000));
-      const head = await page.locator(".studio-chat__head").innerText().catch(() => "");
-      if (++n % 6 === 0) await shot(`building-${String(n / 6).padStart(2, "0")}`);
-      if (/Working|Needs you/.test(head)) { working = true; idleSince = 0; }
-      else if (working && /Ready|Problem/.test(head)) { idleSince ||= Date.now(); if (Date.now() - idleSince > 20000) break; }
+    let n = 0, turns = 1, working = false;
+    /* One turn of the assistant: until it has worked and then stayed idle for 20 s. */
+    const turn = async () => {
+      let started = false, idleSince = 0;
+      const t = Date.now();
+      while (Date.now() - t < 30 * 60 * 1000) {
+        await new Promise((r) => setTimeout(r, 10000));
+        const head = await page.locator(".studio-chat__head").innerText().catch(() => "");
+        if (++n % 6 === 0) await shot(`building-${String(n / 6).padStart(2, "0")}`);
+        if (/Working|Needs you/.test(head)) { started = working = true; idleSince = 0; }
+        else if (started && /Ready|Problem/.test(head)) { idleSince ||= Date.now(); if (Date.now() - idleSince > 20000) return; }
+      }
+    };
+    await turn();
+    /* Like a person would: when it stops with work left (a turn has a limit on its steps), ask it to carry on. */
+    const newApp = async () => (await api("GET", "/api/apps")).apps.find((a) => !before.has(a.id) && a.name === expertName) ?? null;
+    while (turns < 5) {
+      const made = await newApp();
+      const doc = made ? (await api("GET", `/api/apps/${encodeURIComponent(made.id)}`)).definition : null;
+      const done = doc && (doc.extensions["umf.app"].checks ?? []).length && (doc.extensions["umf.app"].samples?.identities ?? []).length && (doc.extensions["umf.ux"].shell?.navigation ?? []).length > 1;
+      if (done) break;
+      await composer.fill("Please carry on and finish everything that's still to do: navigation, sample data and people, trying it as each role, and the checks. Don't ask me anything.");
+      await composer.press("Enter");
+      turns++;
+      await turn();
     }
     await shot("built");
     const reply = (await page.locator(".studio-chat .piq-conversation").innerText().catch(() => "")).slice(-4000);
@@ -202,7 +220,7 @@ async function expertBuild() {
     appId = made.find((a) => a.name === expertName)?.id ?? made[0]?.id ?? null;
     must(working, "the assistant never started");
     must(appId, "the assistant did not create an app");
-    return `${appId} in ${Math.round((Date.now() - t0) / 60000)} min`;
+    return `${appId} in ${Math.round((Date.now() - t0) / 60000)} min, ${turns} turn${turns === 1 ? "" : "s"} (${turns - 1} "please carry on")`;
   });
   if (appId) {
     await step("What the App Expert built is valid UMF, and its checks pass", async () => {
