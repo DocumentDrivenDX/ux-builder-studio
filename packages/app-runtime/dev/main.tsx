@@ -1,7 +1,8 @@
 /* Development harness: the demo definition (plus a schedule, stats, a notice
    and a document, added with the definition operations) rendered by
    <AppView> on an in-memory host, with a person switcher, an appearance
-   switch and a screen jump for checking role access. */
+   switch and a screen jump for checking role access. ?app=timesheets renders
+   the studio's timesheets fixture instead (its week grid, per-project approval). */
 import "@ux-builder/tokens/themes.css";
 import "@ux-builder/tokens/fonts.css";
 import "@ux-builder/ui/ui.css";
@@ -14,6 +15,8 @@ import { AppearanceSwitch, Select, ThemeProvider } from "@ux-builder/ui";
 import { Cluster } from "@ux-builder/ui/patterns";
 import * as d from "@ux-builder/app-definition";
 import { demoDefinition } from "../../app-definition/test/fixtures/demo.mjs";
+// @ts-ignore plain JS fixture
+import { buildDefinition as buildTimesheets } from "../../../apps/studio/fixtures/timesheets.build.mjs";
 import { AppView, type AppDefinition, type AppEvent, type DataClient, type Identity, type Location } from "../src/index";
 import { memoryHost } from "../src/engine";
 
@@ -89,8 +92,16 @@ const themeOverride = query.get("theme") ?? undefined;
 const delay = Number(query.get("delay")) || 0;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/* The studio's starter (an empty app with a home screen), then the timesheets build. */
+function timesheetsDefinition(): AppDefinition {
+  let doc = d.createApp({ id: "app.timesheets", name: "Timesheets", module: "app", theme: "plain", roles: [{ id: "member", name: "Member" }] });
+  doc = d.putScreen(doc, { id: "home", title: "Timesheets", pattern: "home", regions: [{ id: "start", kind: "notice", tone: "info", title: "Empty" }] });
+  doc = d.setNavigation(doc, { navigation: [{ id: "home", label: "Home", screen: "home", icon: "home" }] });
+  return buildTimesheets(d.apply, doc) as AppDefinition;
+}
+
 function Harness() {
-  const definition = useMemo(harnessDefinition, []);
+  const definition = useMemo(query.get("app") === "timesheets" ? timesheetsDefinition : harnessDefinition, []);
   const host = useMemo(() => memoryHost(definition), [definition]);
   const people: Identity[] = definition.extensions["umf.app"].samples.identities;
   const [who, setWho] = useState(people[0].id);

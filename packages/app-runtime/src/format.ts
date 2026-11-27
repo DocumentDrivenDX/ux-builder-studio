@@ -124,3 +124,13 @@ export function formatValue(v: unknown, format: Format | undefined, now?: string
 
 /** Formats whose values are numbers, right-aligned in tables. */
 export const NUMERIC_FORMATS: ReadonlySet<Format> = new Set<Format>(["currency", "hours", "number", "percent"]);
+
+/** An amount as people type it into a grid: "1.5", "1,5", "1:30" and "1h30" are an hour and a half; "" is 0. null: not an amount. */
+export function parseAmount(raw: string): number | null {
+  const s = raw.trim().toLowerCase();
+  if (!s) return 0;
+  const clock = /^(\d{1,2})\s*(?::|h)\s*(\d{1,2})?\s*m?$/.exec(s);
+  if (clock) return Number(clock[1]) + Number(clock[2] ?? 0) / 60;
+  const n = Number(s.replace(",", ".").replace(/\s*h$/, ""));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}

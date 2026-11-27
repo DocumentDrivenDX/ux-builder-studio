@@ -3,13 +3,16 @@
    builds it: a request, then batches of operations through the app room, each
    validated by UMF and saved as a version.
 
-   Weekly timesheets against client work (hours in quarter hours, no timers),
-   review and approval, month locks, bill and cost rates, budgets, reports and
-   the billing view; change requests on entries (a project lead or finance asks,
-   the person who logged the time and their approver see it at once). Five
-   roles, which one person may hold together. Not yet here (see LATER): the
-   project-by-day grid, copying last week's rows, the HubSpot and Xero
-   connections, reminders, and the Everhour import. */
+   Weekly timesheets against client work: a grid of projects and tasks by day
+   (hours in quarter hours, no timers), each week starting with last week's
+   lines. A submitted week is decided project by project: each project's lead
+   (or finance) approves or returns the person's time on that project, and a
+   return reopens only that project's lines. Month locks, bill and cost rates,
+   budgets, reports and the billing view; change requests on entries (a
+   project lead or finance asks, the person who logged the time and their
+   approver see it at once). Five roles, which one person may hold together.
+   Not yet here (see LATER): settings, the HubSpot and Xero connections,
+   reminders, and the Everhour import. */
 import { rule } from "@ux-builder/app-definition";
 
 const M = "app";
@@ -32,12 +35,21 @@ const sum = (list, field) => ({ sum: [list, field] });
 const round2 = (x) => ({ round: [x, 2] });
 const first = (list, field) => ({ first: [{ map: [list, v(`row.${field}`)] }] });
 const mine = eq(v("row.person_id"), v("user.key"));
+const any = (list) => ({ ">": [{ count: [list] }, 0] });
 const quarterHours = (x) => eq({ round: [{ "*": [x, 4] }] }, { "*": [x, 4] });
 const editable = (status) => ({ in: [status, ["draft", "returned"]] });
 
 const WEEK_STATUS = {
   draft: { tone: "neutral", label: "Not submitted" },
   submitted: { tone: "evaluation", label: "Submitted" },
+  partly: { tone: "purchasing", label: "Partly approved" },
+  returned: { tone: "limited", label: "Returned" },
+  approved: { tone: "live", label: "Approved" },
+};
+/* One entry's state: its week not submitted yet (draft), waiting for its project's decision, returned or approved. */
+const APPROVAL = {
+  draft: { tone: "neutral", label: "Not submitted" },
+  submitted: { tone: "evaluation", label: "Waiting" },
   returned: { tone: "limited", label: "Returned" },
   approved: { tone: "live", label: "Approved" },
 };
@@ -90,12 +102,17 @@ const records = [
   { op: "addRelationship", args: { from: "time_entry", to: "person", field: "person_id" } },
   { op: "addRelationship", args: { from: "time_entry", to: "project", field: "project_id" } },
   { op: "addRelationship", args: { from: "time_entry", to: "task", field: "task_id", required: false } },
-  { op: "addRecord", args: { id: "timesheet_week", title: "Timesheet week", description: "One person's week once submitted: its status, who decided and when, and why it was returned", fields: [
-    { name: "week_start", type: "date", title: "Week of" }, { name: "status", type: "choice", values: ["submitted", "approved", "returned"] },
-    { name: "submitted_on", type: "date", required: false, title: "Submitted" }, { name: "decided_on", type: "date", required: false, title: "Decided" },
-    { name: "decided_by", required: false, title: "Decided by" }, { name: "return_reason", type: "longtext", required: false, title: "Why it was returned" },
+  { op: "addRecord", args: { id: "timesheet_week", title: "Timesheet week", description: "One person's week once submitted. Its status comes from the decisions on its projects", fields: [
+    { name: "week_start", type: "date", title: "Week of" },
+    { name: "submitted_on", type: "date", required: false, title: "Submitted" }, { name: "submitted_at", type: "datetime", required: false, title: "Submitted at" },
   ] } },
   { op: "addRelationship", args: { from: "timesheet_week", to: "person", field: "person_id" } },
+  { op: "addRecord", args: { id: "project_decision", title: "Project decision", description: "A decision on one person's week, for one project: approved by the project's lead (or finance), or returned with a reason", fields: [
+    { name: "status", type: "choice", values: ["approved", "returned"] }, { name: "reason", type: "longtext", required: false, title: "Why it was returned" },
+    { name: "decided_on", type: "date", title: "Decided" }, { name: "decided_at", type: "datetime", title: "Decided at" }, { name: "decided_by", title: "Decided by" },
+  ] } },
+  { op: "addRelationship", args: { from: "project_decision", to: "timesheet_week", field: "week_id" } },
+  { op: "addRelationship", args: { from: "project_decision", to: "project", field: "project_id" } },
   { op: "addRecord", args: { id: "month_lock", title: "Month lock", description: "A closed month: its time changes only through a finance correction", fields: [{ name: "month", title: "Month (YYYY-MM)" }, { name: "locked_on", type: "date", title: "Locked" }, { name: "locked_by", title: "Locked by" }] } },
   { op: "addRecord", args: { id: "change_request", title: "Change request", description: "A request to change an entry, from a project lead or finance, seen at once by the person who logged it and their approver", fields: [
     { name: "reason", type: "longtext" }, { name: "proposed_hours", type: "hours", required: false, title: "Proposed hours" }, { name: "proposed_note", type: "longtext", required: false, title: "Proposed note" },
@@ -120,9 +137,10 @@ const derived = [
   { op: "addDerived", args: { record: "time_entry", name: "client_name", type: "text", title: "Client", expression: { coalesce: [first(rows("client", eq(v("row.id"), v("outer.client_id"))), "name"), "Internal"] } } },
   { op: "addDerived", args: { record: "time_entry", name: "task_name", type: "text", title: "Task", expression: { coalesce: [first({ related: "time_entry_task_id" }, "name"), ""] } } },
   { op: "addDerived", args: { record: "time_entry", name: "lead_id", type: "text", expression: first({ related: "time_entry_project_id" }, "lead_id") } },
-  { op: "addDerived", args: { record: "time_entry", name: "week_status", type: "text", title: "Week", expression: { coalesce: [first(rows("timesheet_week", and(eq(v("row.person_id"), v("outer.person_id")), eq(v("row.week_start"), v("outer.week")))), "status"), "draft"] } } },
+  { op: "addDerived", args: { record: "time_entry", name: "week_id", type: "text", expression: first(rows("timesheet_week", and(eq(v("row.person_id"), v("outer.person_id")), eq(v("row.week_start"), v("outer.week")))), "id") } },
+  { op: "addDerived", args: { record: "time_entry", name: "approval", type: "text", title: "Approval", expression: { if: [not(present(v("row.week_id"))), "draft", { coalesce: [first(rows("project_decision", and(eq(v("row.week_id"), v("outer.week_id")), eq(v("row.project_id"), v("outer.project_id")), v("row.effective"))), "status"), "submitted"] }] } } },
   { op: "addDerived", args: { record: "time_entry", name: "locked", type: "boolean", expression: { some: [rows("month_lock"), eq(v("row.month"), v("outer.month"))] } } },
-  { op: "addDerived", args: { record: "time_entry", name: "editable", type: "boolean", expression: and(editable(v("row.week_status")), not(v("row.locked"))) } },
+  { op: "addDerived", args: { record: "time_entry", name: "editable", type: "boolean", expression: and(editable(v("row.approval")), not(v("row.locked"))) } },
   { op: "addDerived", args: { record: "time_entry", name: "person_rate_from", type: "date", expression: latestRate(true) } },
   { op: "addDerived", args: { record: "time_entry", name: "project_rate_from", type: "date", expression: latestRate(false) } },
   { op: "addDerived", args: { record: "time_entry", name: "bill_rate", type: "money", title: "Rate", expression: { coalesce: [rateOn(true, "outer.person_rate_from"), rateOn(false, "outer.project_rate_from"), 0] } } },
@@ -140,6 +158,21 @@ const derived = [
   { op: "addDerived", args: { record: "timesheet_week", name: "i_lead", type: "boolean", expression: { some: [entriesOfWeek("outer.person_id", "outer.week_start"), eq(v("row.lead_id"), v("user.key"))] } } },
   { op: "addDerived", args: { record: "timesheet_week", name: "is_mine", type: "boolean", expression: mine } },
   { op: "addDerived", args: { record: "timesheet_week", name: "projects", type: "text", title: "Projects", expression: { join: [{ distinct: [{ map: [entriesOfWeek("outer.person_id", "outer.week_start"), v("row.project_name")] }] }] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "approvals", type: "text", expression: { join: [{ distinct: [{ map: [entriesOfWeek("outer.person_id", "outer.week_start"), v("row.approval")] }] }, ","] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "status", type: "text", title: "Status", expression: { if: [{ in: ["returned", v("row.approvals")] }, "returned", { if: [eq(v("row.approvals"), "approved"), "approved", { if: [{ in: ["approved", v("row.approvals")] }, "partly", "submitted"] }] }] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "waiting_on", type: "text", title: "Waiting on", expression: { join: [{ distinct: [{ map: [rows("time_entry", and(eq(v("row.week_id"), v("outer.id")), eq(v("row.approval"), "submitted"))), v("row.project_name")] }] }] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "waiting_on_me", type: "text", title: "Waiting on you", expression: { join: [{ distinct: [{ map: [rows("time_entry", and(eq(v("row.week_id"), v("outer.id")), eq(v("row.approval"), "submitted"), or(eq(v("row.lead_id"), v("user.key")), { in: [FINANCE, v("user.roles")] }))), v("row.project_name")] }] }] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "awaiting_me", type: "boolean", expression: and(not(v("row.is_mine")), present(v("row.waiting_on_me"))) } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "returned_reasons", type: "text", title: "Returned", expression: { join: [{ map: [rows("project_decision", and(eq(v("row.week_id"), v("outer.id")), eq(v("row.status"), "returned"), v("row.effective"))), { cat: [v("row.project_name"), ": ", v("row.reason")] }] }, "; "] } } },
+  { op: "addDerived", args: { record: "timesheet_week", name: "decisions", type: "text", title: "Decided", expression: { join: [{ map: [rows("project_decision", and(eq(v("row.week_id"), v("outer.id")), v("row.effective"))), { cat: [v("row.project_name"), " ", { if: [eq(v("row.status"), "approved"), "approved", "returned"] }, " by ", v("row.decided_by")] }] }, "; "] } } },
+  // Project decisions: a return counts until the week is submitted again; an approval is final.
+  { op: "addDerived", args: { record: "project_decision", name: "week_person_id", type: "text", expression: first({ related: "project_decision_week_id" }, "person_id") } },
+  { op: "addDerived", args: { record: "project_decision", name: "week_start", type: "date", title: "Week of", expression: first({ related: "project_decision_week_id" }, "week_start") } },
+  { op: "addDerived", args: { record: "project_decision", name: "week_submitted_at", type: "text", expression: first({ related: "project_decision_week_id" }, "submitted_at") } },
+  { op: "addDerived", args: { record: "project_decision", name: "effective", type: "boolean", expression: or(eq(v("row.status"), "approved"), not(present(v("row.week_submitted_at"))), { ">": [v("row.decided_at"), v("row.week_submitted_at")] }) } },
+  { op: "addDerived", args: { record: "project_decision", name: "project_name", type: "text", title: "Project", expression: first({ related: "project_decision_project_id" }, "name") } },
+  { op: "addDerived", args: { record: "project_decision", name: "is_mine", type: "boolean", expression: eq(v("row.week_person_id"), v("user.key")) } },
+  { op: "addDerived", args: { record: "project_decision", name: "i_lead", type: "boolean", expression: { some: [{ related: "project_decision_project_id" }, eq(v("row.lead_id"), v("user.key"))] } } },
   // People
   { op: "addDerived", args: { record: "person", name: "hours_this_week", type: "hours", title: "This week", expression: round2(sum({ related: ["time_entry_person_id", eq(v("row.week"), thisWeek)] }, "hours")) } },
   { op: "addDerived", args: { record: "person", name: "billable_this_week", type: "hours", expression: round2(sum({ related: ["time_entry_person_id", eq(v("row.week"), thisWeek)] }, "billable_hours")) } },
@@ -210,6 +243,9 @@ const access = [
   { op: "addAccess", args: { id: "week-member", record: "timesheet_week", roles: [MEMBER], when: mine } },
   { op: "addAccess", args: { id: "week-lead", record: "timesheet_week", roles: [LEAD], when: or(mine, v("row.i_lead")) } },
   { op: "addAccess", args: { id: "week-all", record: "timesheet_week", roles: [FINANCE, LEADERSHIP, ADMIN] } },
+  { op: "addAccess", args: { id: "decision-member", record: "project_decision", roles: [MEMBER], when: v("row.is_mine"), description: "People see the decisions on their own weeks" } },
+  { op: "addAccess", args: { id: "decision-lead", record: "project_decision", roles: [LEAD], when: or(v("row.is_mine"), v("row.i_lead")), description: "Leads see the decisions on their projects" } },
+  { op: "addAccess", args: { id: "decision-all", record: "project_decision", roles: [FINANCE, LEADERSHIP, ADMIN] } },
   { op: "addAccess", args: { id: "request-member", record: "change_request", roles: [MEMBER], when: or(v("row.concerns_me"), v("row.i_asked")), description: "The person who logged the entry sees requests about it" } },
   { op: "addAccess", args: { id: "request-lead", record: "change_request", roles: [LEAD], when: or(v("row.concerns_me"), v("row.i_asked"), v("row.i_lead")), description: "The approver (the project's lead) sees them too" } },
   { op: "addAccess", args: { id: "request-all", record: "change_request", roles: [FINANCE, LEADERSHIP], description: "Finance sees every request" } },
@@ -217,7 +253,13 @@ const access = [
 
 /* ---------- batch 4: what people can do ---------- */
 const weekRow = (person, week) => rows("timesheet_week", and(eq(v("row.person_id"), person), eq(v("row.week_start"), week)));
-const weekOpen = (person, week) => not({ some: [weekRow(person, week), { in: [v("row.status"), ["submitted", "approved"]] }] });
+/* Time can go on a (week, project) line while the week is not submitted, or when that project was returned on it. */
+const lineOpen = (week, projectId) => or(
+  eq({ count: [weekRow(v("user.key"), week)] }, 0),
+  any(rows("project_decision", and(eq(v("row.week_person_id"), v("user.key")), eq(v("row.week_start"), week), eq(v("row.project_id"), projectId), eq(v("row.status"), "returned"), v("row.effective")))),
+);
+const weekIs = (idVar, cond) => ({ some: [rows("timesheet_week"), and(eq(v("row.id"), v(idVar)), cond)] });
+const linePending = (weekVar, projectVar) => any(rows("time_entry", and(eq(v("row.week_id"), v(weekVar)), eq(v("row.project_id"), v(projectVar)), eq(v("row.approval"), "submitted"))));
 const monthOpen = (day) => not({ some: [rows("month_lock"), eq(v("row.month"), { month: [day] })] });
 const projectIs = (idVar, cond) => ({ some: [rows("project"), and(eq(v("row.id"), v(idVar)), cond)] });
 const assignedOrInternal = (idVar) => or({ some: [rows("assignment"), and(eq(v("row.person_id"), v("user.key")), eq(v("row.project_id"), v(idVar)))] }, projectIs(idVar, v("row.internal")));
@@ -236,12 +278,12 @@ const actions = [
     { id: "task-on-project", when: or(not(present(v("params.task_id"))), { some: [rows("task"), and(eq(v("row.id"), v("params.task_id")), eq(v("row.project_id"), v("params.project_id")))] }), message: "Choose a task of that project." },
     { id: "billable-allowed", when: or(not(v("params.billable")), projectIs("params.project_id", v("row.billable"))), message: "That project is not billable: log this time as non-billable." },
     { id: "day-limit", when: { "<=": [{ "+": [dayTotal("params.day"), v("params.hours")] }, 24] }, message: "That would be more than 24 hours on one day." },
-    { id: "week-open", when: weekOpen(v("user.key"), { "start-of-week": [v("params.day")] }), message: "That week is submitted or approved. Withdraw it (if it isn't approved yet) to change it." },
+    { id: "week-open", when: lineOpen({ "start-of-week": [v("params.day")] }, v("params.project_id")), message: "That week is submitted. Withdraw it (if nothing on it is decided yet), or wait: if its lead returns this project, you can change it." },
     { id: "month-open", when: monthOpen(v("params.day")), message: "That month is locked. Ask finance for a correction." },
   ] } },
   { op: "addAction", args: { id: "change-entry", name: "Change entry", record: "time_entry", kind: "update", inputs: ["hours", "billable", "note", "task_id"], optional: ["note", "task_id"], roles: [MEMBER], preconditions: [
     { id: "own-time", when: eq(v("params.target.person_id"), v("user.key")), message: "You can only change your own time." },
-    { id: "editable", when: v("params.target.editable"), message: "This week is submitted, approved or in a locked month. Withdraw it (if it isn't approved yet), or ask finance for a correction." },
+    { id: "editable", when: v("params.target.editable"), message: "This entry is submitted, approved or in a locked month. Withdraw the week (if nothing on it is decided yet), or ask finance for a correction." },
     ...hoursChecks("params.hours"),
     { id: "billable-allowed", when: or(not(v("params.billable")), projectIs("params.target.project_id", v("row.billable"))), message: "That project is not billable." },
     { id: "day-limit", when: { "<=": [{ "+": [dayTotal("params.target.day", "params.target.id"), v("params.hours")] }, 24] }, message: "That would be more than 24 hours on one day." },
@@ -251,31 +293,29 @@ const actions = [
     { id: "editable", when: v("params.target.editable"), message: "This week is submitted, approved or in a locked month." },
     { id: "no-requests", when: eq(v("params.target.open_requests"), 0), message: "There is an open change request on this entry: make the change or decline it first." },
   ] } },
-  { op: "addAction", args: { id: "submit-week", name: "Submit week", record: "timesheet_week", kind: "create", inputs: ["person_id", "week_start", "submitted_on"], set: { status: "submitted" }, roles: [MEMBER], preconditions: [
+  { op: "addAction", args: { id: "submit-week", name: "Submit week", record: "timesheet_week", kind: "create", inputs: ["person_id", "week_start", "submitted_on", "submitted_at"], roles: [MEMBER], preconditions: [
     { id: "own-week", when: eq(v("params.person_id"), v("user.key")), message: "You can only submit your own week." },
     { id: "monday", when: eq({ "start-of-week": [v("params.week_start")] }, v("params.week_start")), message: "Choose the Monday the week starts on." },
     { id: "not-future", when: { "<=": [v("params.week_start"), today] }, message: "That week hasn't started yet." },
     { id: "not-yet", when: eq({ count: [weekRow(v("user.key"), v("params.week_start"))] }, 0), message: "That week is already submitted. If it was returned, submit it again from My timesheets." },
     { id: "has-time", when: { ">": [{ count: [entriesOfWeek("user.key", "params.week_start")] }, 0] }, message: "There is no time on that week yet." },
   ] } },
-  { op: "addAction", args: { id: "resubmit-week", name: "Submit again", record: "timesheet_week", kind: "update", inputs: ["submitted_on"], set: { status: "submitted", return_reason: null, decided_on: null, decided_by: null }, roles: [MEMBER], preconditions: [
+  { op: "addAction", args: { id: "resubmit-week", name: "Submit again", record: "timesheet_week", kind: "update", inputs: ["submitted_on", "submitted_at"], roles: [MEMBER], preconditions: [
     { id: "own-week", when: eq(v("params.target.person_id"), v("user.key")), message: "You can only submit your own week." },
-    { id: "returned", when: eq(v("params.target.status"), "returned"), message: "Only a returned week can be submitted again." },
+    { id: "returned", when: eq(v("params.target.status"), "returned"), message: "Only a week with a returned project can be submitted again." },
   ] } },
   { op: "addAction", args: { id: "withdraw-week", name: "Withdraw week", record: "timesheet_week", kind: "delete", roles: [MEMBER], preconditions: [
     { id: "own-week", when: eq(v("params.target.person_id"), v("user.key")), message: "You can only withdraw your own week." },
-    { id: "submitted", when: eq(v("params.target.status"), "submitted"), message: "Only a submitted week can be withdrawn: an approved week is final." },
+    { id: "undecided", when: eq({ count: [rows("project_decision", eq(v("row.week_id"), v("params.target.id")))] }, 0), message: "A lead has already decided on part of this week, so it can't be withdrawn. Ask them to return the project you need to change." },
   ] } },
-  // Project leads (finance too)
-  { op: "addAction", args: { id: "approve-week", name: "Approve week", record: "timesheet_week", kind: "update", inputs: ["decided_on", "decided_by"], set: { status: "approved" }, roles: [LEAD, FINANCE], preconditions: [
-    { id: "submitted", when: eq(v("params.target.status"), "submitted"), message: "Only a submitted week can be approved." },
-    { id: "not-own", when: ne(v("params.target.person_id"), v("user.key")), message: "You can't approve your own week: another lead or finance does." },
-  ] } },
-  { op: "addAction", args: { id: "return-week", name: "Return week", record: "timesheet_week", kind: "update", inputs: ["return_reason", "decided_on", "decided_by"], set: { status: "returned" }, roles: [LEAD, FINANCE], preconditions: [
-    { id: "submitted", when: eq(v("params.target.status"), "submitted"), message: "Only a submitted week can be returned." },
-    { id: "not-own", when: ne(v("params.target.person_id"), v("user.key")), message: "You can't return your own week." },
-    { id: "has-reason", when: present(v("params.return_reason")), message: "Say what needs to change." },
-  ] } },
+  // Project leads (finance too): a decision on one project's time in one person's week.
+  ...[["approve-project", "Approve project time", "approved", []], ["return-project", "Return project time", "returned", ["reason"]]].map(([id, name, status, extra]) => (
+    { op: "addAction", args: { id, name, record: "project_decision", kind: "create", inputs: ["week_id", "project_id", ...extra, "decided_on", "decided_at", "decided_by"], set: { status }, roles: [LEAD, FINANCE], preconditions: [
+      { id: "pending", when: linePending("params.week_id", "params.project_id"), message: "Nothing on that project is waiting for a decision this week." },
+      { id: "not-own", when: weekIs("params.week_id", ne(v("row.person_id"), v("user.key"))), message: "You can't decide on your own time: another lead or finance does." },
+      { id: "may-decide", when: or({ in: [FINANCE, v("user.roles")] }, projectIs("params.project_id", eq(v("row.lead_id"), v("user.key")))), message: "Only the project's lead, or finance, decides on its time." },
+      ...(status === "returned" ? [{ id: "has-reason", when: present(v("params.reason")), message: "Say what needs to change." }] : []),
+    ] } })),
   { op: "addAction", args: { id: "request-change", name: "Request a change", description: "Asks for a change to an entry; the person who logged it, their project lead and finance see it at once", record: "change_request", kind: "create", inputs: ["entry_id", "requested_by_id", "reason", "proposed_hours", "proposed_note", "requested_on"], optional: ["proposed_hours", "proposed_note"], set: { status: "open" }, roles: [LEAD, FINANCE, LEADERSHIP], preconditions: [
     { id: "known", when: eq(v("params.requested_by_id"), v("user.key")), message: "You need to be in the app's people list to request changes." },
     { id: "has-reason", when: present(v("params.reason")), message: "Say why the entry should change." },
@@ -301,7 +341,7 @@ const actions = [
     { id: "format", when: eq({ month: [{ cat: [v("params.month"), "-01"] }] }, v("params.month")), message: "Enter the month as YYYY-MM, for example 2026-11." },
     { id: "past", when: { "<": [v("params.month"), thisMonth] }, message: "Only a month that has ended can be locked." },
     { id: "not-locked", when: not({ some: [rows("month_lock"), eq(v("row.month"), v("params.month"))] }), message: "That month is already locked." },
-    { id: "all-approved", when: { all: [rows("time_entry", eq(v("row.month"), v("params.month"))), eq(v("row.week_status"), "approved")] }, message: "Some time in that month is not approved yet: see Month close." },
+    { id: "all-approved", when: { all: [rows("time_entry", eq(v("row.month"), v("params.month"))), eq(v("row.approval"), "approved")] }, message: "Some time in that month is not approved yet: see Month close." },
   ] } },
   { op: "addAction", args: { id: "add-client", name: "Add client", record: "client", kind: "create", inputs: ["name", "code"], set: { active: true }, roles: [FINANCE], preconditions: [
     { id: "unique", when: not({ some: [rows("client"), eq({ lower: v("row.code") }, { lower: v("params.code") })] }), message: "There is already a client with that code." },
@@ -357,7 +397,7 @@ const entryColumns = (who) => [
   { field: F("time_entry", "hours"), label: "Hours", format: "hours", numeric: true, priority: true },
   { derived: "time_entry_billable_label", label: "Billable" },
   { field: F("time_entry", "note"), label: "Note", wide: true },
-  { derived: "time_entry_week_status", label: "Week", format: "status", status: WEEK_STATUS },
+  { derived: "time_entry_approval", label: "Approval", format: "status", status: APPROVAL },
 ];
 const changeEntryInputs = [
   { parameter: "hours", label: "Hours", control: "hours", default: rule(v("row.hours")) },
@@ -388,10 +428,21 @@ const logTime = { action: "log-time", label: "Log time", emphasis: "primary", bi
   { parameter: "billable", label: "Billable", control: "switch", default: rule(true) },
   { parameter: "note", label: "What you did", control: "textarea" },
 ], success: { toast: "Time logged." } };
-const submitWeek = (week, label) => ({ action: "submit-week", label, emphasis: "secondary", bind: [{ parameter: "person_id", from: "user" }, { parameter: "week_start", from: "value", value: rule(week) }, todayValue("submitted_on")], roles: [MEMBER],
-  when: rule(and({ some: [rows("time_entry"), and(eq(v("row.person_id"), v("user.key")), eq(v("row.week"), week))] }, eq({ count: [weekRow(v("user.key"), week)] }, 0))),
-  confirm: { title: rule({ cat: ["Submit the week of ", { "short-date": week }, "?"] }), message: "Your project leads review it. You can withdraw it until it is approved.", confirmLabel: "Submit" },
+const nowValue = (parameter) => ({ parameter, from: "value", value: rule({ now: [] }) });
+const submitWeek = (week, label) => ({ action: "submit-week", label, emphasis: "primary", bind: [{ parameter: "person_id", from: "user" }, { parameter: "week_start", from: "value", value: rule(week) }, todayValue("submitted_on"), nowValue("submitted_at")], roles: [MEMBER],
+  when: rule(and({ some: [rows("time_entry"), and(eq(v("row.person_id"), v("user.key")), eq(v("row.week"), week))] }, eq({ count: [weekRow(v("user.key"), week)] }, 0), { "<=": [week, today] })),
+  confirm: { title: rule({ cat: ["Submit the week of ", { "short-date": week }, "?"] }), message: "Each project's lead reviews the time on their project. You can withdraw the week until someone decides on it.", confirmLabel: "Submit" },
   success: { toast: "Week submitted for review." } });
+const myWeekId = (week) => rule(first(weekRow(v("user.key"), week), "id"));
+const myWeekStatus = (week) => ({ coalesce: [first(weekRow(v("user.key"), week), "status"), "draft"] });
+const resubmitWeek = (week) => ({ action: "resubmit-week", label: "Submit again", emphasis: "primary", roles: [MEMBER], bind: [{ parameter: "target", from: "value", value: myWeekId(week) }, todayValue("submitted_on"), nowValue("submitted_at")],
+  when: rule(eq(myWeekStatus(week), "returned")),
+  confirm: { title: rule({ cat: ["Submit the week of ", { "short-date": week }, " again?"] }), message: "The leads of the returned projects review your changes. Approved projects stay approved.", confirmLabel: "Submit again" },
+  success: { toast: "Week submitted again." } });
+const withdrawWeek = (week) => ({ action: "withdraw-week", label: "Withdraw week", roles: [MEMBER], bind: [{ parameter: "target", from: "value", value: myWeekId(week) }],
+  when: rule(and(eq(myWeekStatus(week), "submitted"), eq({ count: [rows("project_decision", eq(v("row.week_id"), { first: [{ map: [weekRow(v("user.key"), week), v("row.id")] }] }))] }, 0))),
+  confirm: { title: rule({ cat: ["Withdraw the week of ", { "short-date": week }, "?"] }), message: "It comes back to you to change, and leaves your leads' review list.", confirmLabel: "Withdraw" },
+  success: { toast: "Week withdrawn: you can change it now." } });
 const reqColumns = [
   { derived: "change_request_state", label: "Status", format: "status", status: REQUEST_STATE, priority: true },
   { derived: "change_request_entry_summary", label: "Entry", priority: true, secondary: rule(v("row.entry_person")) },
@@ -423,35 +474,57 @@ const weekColumns = [
   { derived: "timesheet_week_label", label: "Week", priority: true },
   { derived: "timesheet_week_hours", label: "Hours", format: "hours", numeric: true, priority: true },
   { derived: "timesheet_week_billable_hours", label: "Billable", format: "hours", numeric: true },
-  { derived: "timesheet_week_projects", label: "Projects", wide: true },
-  { field: F("timesheet_week", "status"), label: "Status", format: "status", status: WEEK_STATUS },
+  { derived: "timesheet_week_waiting_on_me", label: "Waiting on you", wide: true, priority: true },
+  { derived: "timesheet_week_status", label: "Status", format: "status", status: WEEK_STATUS },
 ];
-const approve = (from) => ({ action: "approve-week", label: "Approve", emphasis: from === "param" ? "primary" : "secondary", bind: [{ parameter: "target", from }, todayValue("decided_on"), userName("decided_by")], roles: [LEAD, FINANCE], when: rule(and(eq(v(from === "param" ? "record.status" : "row.status"), "submitted"), not(v(from === "param" ? "record.is_mine" : "row.is_mine")))), success: { toast: "Week approved." } });
-const returnWeek = (from) => ({ action: "return-week", label: "Return", bind: [{ parameter: "target", from }, todayValue("decided_on"), userName("decided_by")], roles: [LEAD, FINANCE], when: rule(and(eq(v(from === "param" ? "record.status" : "row.status"), "submitted"), not(v(from === "param" ? "record.is_mine" : "row.is_mine")))), inputs: [{ parameter: "return_reason", label: "What needs to change", control: "textarea", hint: "They see this with the week." }], success: { toast: "Week returned with your reason." } });
+/* On the week screen, one row per project with time on the week: the project's hours and its decision. */
+const weekLines = (cond) => rows("time_entry", and(eq(v("row.person_id"), v("record.person_id")), eq(v("row.week"), v("record.week_start")), eq(v("row.project_id"), v("outer.id")), cond ?? true));
+const projectApproval = { if: [any(weekLines(eq(v("row.approval"), "returned"))), "returned", { if: [any(weekLines(eq(v("row.approval"), "submitted"))), "submitted", "approved"] }] };
+const mayDecide = and(not(v("record.is_mine")), or(v("row.i_lead"), { in: [FINANCE, v("user.roles")] }), any(weekLines(eq(v("row.approval"), "submitted"))));
+const decide = (action, label, emphasis, extra) => ({ action, label, emphasis, roles: [LEAD, FINANCE], bind: [{ parameter: "week_id", from: "param" }, { parameter: "project_id", from: "row" }, todayValue("decided_on"), nowValue("decided_at"), userName("decided_by")],
+  when: rule(mayDecide), ...extra });
+const approveProject = decide("approve-project", "Approve", "primary", { success: { toast: rule({ cat: ["Approved: ", v("row.name"), "."] }) } });
+const returnProject = decide("return-project", "Return", "secondary", { inputs: [{ parameter: "reason", label: "What needs to change", control: "textarea", hint: "They see this on their week, and can change only this project's time." }], success: { toast: rule({ cat: ["Returned: ", v("row.name"), ", with your reason."] }) } });
 
 const screens = [
   { op: "removeScreen", args: { id: "home" } },
   { op: "putScreen", args: {
     id: "my-week", title: "My week", pattern: "dashboard", roles: [MEMBER],
-    description: rule({ cat: ["Week of ", { "short-date": thisWeek }, ". Log time as you go; submit the week when it's done."] }),
-    actions: [logTime, submitWeek(thisWeek, "Submit this week"), submitWeek(lastWeek, "Submit last week")],
+    description: "Type hours into each day, in quarter hours. Each week starts with last week's lines; submit the week when it's done.",
+    actions: [{ ...logTime, label: "Log time with a note", emphasis: "secondary" }],
     regions: [
       { id: "not-in-list", kind: "notice", tone: "warning", title: "You are not in this app's people list yet", message: "Ask the app's administrator to add you with your sign-in email.", when: rule(not(present(v("user.key")))) },
-      { id: "returned", kind: "notice", tone: "warning", title: "A week came back to you", message: rule({ join: [{ map: [rows("timesheet_week", and(mine, eq(v("row.status"), "returned"))), { cat: [v("row.label"), ": ", v("row.return_reason")] }] }, "; "] }), when: rule({ some: [rows("timesheet_week"), and(mine, eq(v("row.status"), "returned"))] }) },
+      { id: "returned", kind: "notice", tone: "warning", title: "Time came back to you: change that project's time, then submit the week again", message: rule({ join: [{ map: [rows("timesheet_week", and(mine, eq(v("row.status"), "returned"))), { cat: [v("row.label"), " · ", v("row.returned_reasons")] }] }, "; "] }), when: rule({ some: [rows("timesheet_week"), and(mine, eq(v("row.status"), "returned"))] }) },
       { id: "requests", kind: "notice", tone: "info", title: "Someone asked for a change to your time", message: "See Change requests: make the change, or decline it with a reason.", when: rule({ ">": [openRequestsFor(v("row.concerns_me")), 0] }) },
+      { id: "grid", kind: "week-grid", title: "Your week", record: R("time_entry"), filter: rule(mine),
+        date: F("time_entry", "day"), measure: { aggregate: "sum", field: F("time_entry", "hours"), format: "hours", label: "Hours" },
+        rowBy: [
+          { field: F("time_entry", "project_id"), label: "Project", options: myProjects },
+          { field: F("time_entry", "task_id"), label: "Task", options: { record: R("task"), label: F("task", "name"), filter: rule(and(v("row.active"), eq(v("row.project_id"), v("input.project_id")))) } },
+        ],
+        label: { derived: "time_entry_project_name" }, detail: { derived: "time_entry_task_name" }, carryWeeks: 1,
+        cell: {
+          create: { action: "log-time", roles: [MEMBER], when: rule(and(present(v("user.key")), lineOpen(v("week.start"), v("cell.project_id")))), bind: [
+            { parameter: "person_id", from: "user" }, { parameter: "day", from: "value", value: rule(v("cell.day")) },
+            { parameter: "project_id", from: "value", value: rule(v("cell.project_id")) }, { parameter: "task_id", from: "value", value: rule(v("cell.task_id")) },
+            { parameter: "hours", from: "value", value: rule(v("cell.amount")) },
+            { parameter: "billable", from: "value", value: rule({ coalesce: [first(rows("project", eq(v("row.id"), v("cell.project_id"))), "billable"), false] }) },
+          ] },
+          change: { action: "change-entry", roles: [MEMBER], when: rule(and(v("row.editable"), eq(v("row.person_id"), v("user.key")))), bind: [...bindRow, { parameter: "hours", from: "value", value: rule(v("cell.amount")) }],
+            inputs: changeEntryInputs.filter((c) => c.parameter !== "hours") },
+          remove: { ...memberEntryActions[1], confirm: { title: rule({ cat: ["Remove ", v("row.summary"), "?"] }), message: "You cleared the cell: the entry is removed. The audit trail keeps a record of it.", confirmLabel: "Remove" } },
+        },
+        columns: [{ derived: "time_entry_task_name", label: "Task" }, { derived: "time_entry_billable_label", label: "Billable" }, { field: F("time_entry", "note"), label: "Note" }, { derived: "time_entry_approval", label: "Approval", format: "status", status: APPROVAL }],
+        rowActions: memberEntryActions,
+        weekStatus: { value: rule(myWeekStatus(v("week.start"))), format: "status", status: WEEK_STATUS },
+        weekActions: [submitWeek(v("week.start"), "Submit week"), resubmitWeek(v("week.start")), withdrawWeek(v("week.start"))],
+        empty: { title: "No time on this week yet", message: "Add a line for a project you're on, then type hours into each day. Next week starts with this week's lines." } },
       { id: "totals", kind: "stats", tiles: [
         { label: "This week", format: "hours", value: rule({ coalesce: [{ first: [{ map: [rows("person", eq(v("row.id"), v("user.key"))), v("row.hours_this_week")] }] }, 0] }) },
         { label: "Target", format: "hours", value: rule({ coalesce: [v("user.row.target_hours"), 0] }) },
         { label: "Billable this week", format: "hours", value: rule({ coalesce: [{ first: [{ map: [rows("person", eq(v("row.id"), v("user.key"))), v("row.billable_this_week")] }] }, 0] }) },
         { label: "This month", format: "hours", value: rule({ coalesce: [{ first: [{ map: [rows("person", eq(v("row.id"), v("user.key"))), v("row.hours_this_month")] }] }, 0] }) },
       ] },
-      { id: "week", kind: "collection", title: "This week's time", record: R("time_entry"), filter: rule(and(mine, eq(v("row.week"), thisWeek))), sort: [{ by: { field: F("time_entry", "day") }, direction: "ascending" }],
-        groupBy: { field: F("time_entry", "day"), format: "date" }, columns: entryColumns("member"), rowActions: memberEntryActions,
-        totals: [{ field: F("time_entry", "hours"), label: "Hours", format: "hours" }],
-        empty: { title: "No time this week yet", message: "Log time as you go, in quarter hours." } },
-      { id: "last", kind: "collection", title: "Last week", record: R("time_entry"), filter: rule(and(mine, eq(v("row.week"), lastWeek))), sort: [{ by: { field: F("time_entry", "day") }, direction: "ascending" }],
-        columns: entryColumns("member"), rowActions: memberEntryActions, totals: [{ field: F("time_entry", "hours"), label: "Hours", format: "hours" }],
-        empty: { title: "No time last week", message: "Log it with Log time: choose last week's date." } },
     ],
   } },
   { op: "putScreen", args: {
@@ -467,13 +540,14 @@ const screens = [
     regions: [{ id: "weeks", kind: "collection", title: "Weeks you submitted", record: R("timesheet_week"), filter: rule(mine), sort: [{ by: { field: F("timesheet_week", "week_start") }, direction: "descending" }],
       columns: [
         { derived: "timesheet_week_label", label: "Week", priority: true, link: { screen: "week", param: rule(v("row.id")) } },
-        { field: F("timesheet_week", "status"), label: "Status", format: "status", status: WEEK_STATUS, priority: true, secondary: rule({ coalesce: [v("row.return_reason"), ""] }) },
+        { derived: "timesheet_week_status", label: "Status", format: "status", status: WEEK_STATUS, priority: true, secondary: rule({ coalesce: [v("row.returned_reasons"), ""] }) },
         { derived: "timesheet_week_hours", label: "Hours", format: "hours", numeric: true, priority: true },
-        { field: F("timesheet_week", "decided_by"), label: "Decided by", secondary: rule({ if: [present(v("row.decided_on")), { "short-date": v("row.decided_on") }, ""] }) },
+        { derived: "timesheet_week_waiting_on", label: "Waiting on" },
+        { derived: "timesheet_week_decisions", label: "Decided", wide: true },
       ],
       rowActions: [
-        { action: "resubmit-week", label: "Submit again", emphasis: "primary", bind: [...bindRow, todayValue("submitted_on")], when: rule(eq(v("row.status"), "returned")), success: { toast: "Week submitted again." } },
-        { action: "withdraw-week", label: "Withdraw", bind: bindRow, when: rule(eq(v("row.status"), "submitted")), confirm: { title: rule({ cat: ["Withdraw the ", { lower: v("row.label") }, "?"] }), message: "It goes back to you to change, and leaves your leads' review list.", confirmLabel: "Withdraw" }, success: { toast: "Week withdrawn: you can change it now." } },
+        { action: "resubmit-week", label: "Submit again", emphasis: "primary", bind: [...bindRow, todayValue("submitted_on"), nowValue("submitted_at")], when: rule(eq(v("row.status"), "returned")), success: { toast: "Week submitted again." } },
+        { action: "withdraw-week", label: "Withdraw", bind: bindRow, when: rule(and(eq(v("row.status"), "submitted"), eq({ count: [rows("project_decision", eq(v("row.week_id"), v("outer.id")))] }, 0))), confirm: { title: rule({ cat: ["Withdraw the ", { lower: v("row.label") }, "?"] }), message: "It goes back to you to change, and leaves your leads' review list.", confirmLabel: "Withdraw" }, success: { toast: "Week withdrawn: you can change it now." } },
       ],
       empty: { title: "Nothing submitted yet", message: "Submit a week from My week." } }],
   } },
@@ -481,10 +555,20 @@ const screens = [
     id: "week", title: rule({ cat: [v("record.person_name"), " · ", v("record.label")] }), description: rule({ cat: [v("record.hours"), " hours, ", v("record.billable_hours"), " billable"] }), pattern: "record", roles: EVERYONE,
     param: { id: "week", record: R("timesheet_week") }, back: { screen: "my-timesheets" },
     regions: [
-      { id: "returned", kind: "notice", tone: "warning", title: "Returned", message: rule(v("record.return_reason")), when: rule(eq(v("record.status"), "returned")) },
-      { id: "approved", kind: "notice", tone: "success", title: rule({ cat: ["Approved by ", v("record.decided_by"), " on ", { "short-date": v("record.decided_on") }] }), when: rule(eq(v("record.status"), "approved")) },
-      { id: "decide", kind: "actions", roles: [LEAD, FINANCE], items: [approve("param"), returnWeek("param")] },
+      { id: "returned", kind: "notice", tone: "warning", title: "Returned", message: rule(v("record.returned_reasons")), when: rule(eq(v("record.status"), "returned")) },
+      { id: "approved", kind: "notice", tone: "success", title: "Approved", message: rule(v("record.decisions")), when: rule(eq(v("record.status"), "approved")) },
+      { id: "projects", kind: "collection", title: "By project", description: "Each project's lead (or finance) approves or returns the time on their project. A return reopens only that project's time.",
+        record: R("project"), filter: rule(any(weekLines())), sort: [{ by: { field: F("project", "name") }, direction: "ascending" }],
+        columns: [
+          { field: F("project", "name"), label: "Project", priority: true, secondary: rule(v("row.client_name")) },
+          { derived: "project_lead_name", label: "Lead" },
+          { value: rule(round2(sum(weekLines(), "hours"))), label: "Hours", format: "hours", numeric: true, priority: true },
+          { value: rule(projectApproval), label: "Decision", format: "status", status: APPROVAL, priority: true },
+        ],
+        rowActions: [approveProject, returnProject],
+        empty: { title: "No time you can see on this week", message: "Project leads see the time on their own projects." } },
       { id: "entries", kind: "collection", title: "Time on this week", record: R("time_entry"), filter: rule(and(eq(v("row.person_id"), v("record.person_id")), eq(v("row.week"), v("record.week_start")))), sort: [{ by: { field: F("time_entry", "day") }, direction: "ascending" }],
+        groupBy: { derived: "time_entry_project_name", label: "Project" },
         columns: entryColumns("lead"), rowActions: [requestChange], totals: [{ field: F("time_entry", "hours"), label: "Hours", format: "hours" }],
         empty: { title: "No time you can see on this week", message: "Project leads see the time on their own projects." } },
     ],
@@ -501,10 +585,10 @@ const screens = [
   } },
   { op: "putScreen", args: {
     id: "approve", title: "To approve", pattern: "queue", roles: [LEAD, FINANCE],
-    description: "Submitted weeks with time on your projects (finance sees every week). Open a week to see its entries and ask for changes.",
+    description: "Weeks with time on your projects that is waiting for your decision (finance sees every project). Open a week to approve or return each project's time.",
     regions: [
-      { id: "queue", kind: "collection", title: "Waiting for a decision, oldest first", record: R("timesheet_week"), filter: rule(and(eq(v("row.status"), "submitted"), not(v("row.is_mine")))), sort: [{ by: { field: F("timesheet_week", "week_start") }, direction: "ascending" }],
-        columns: weekColumns, rowActions: [approve("row"), returnWeek("row")], empty: { title: "Nothing waiting", message: "Every submitted week has a decision." } },
+      { id: "queue", kind: "collection", title: "Waiting for you, oldest first", record: R("timesheet_week"), filter: rule(v("row.awaiting_me")), sort: [{ by: { field: F("timesheet_week", "week_start") }, direction: "ascending" }],
+        columns: weekColumns, empty: { title: "Nothing waiting", message: "Every project's time on submitted weeks has a decision." } },
       { id: "missing", kind: "collection", title: "Not submitted for last week", record: R("person"), filter: rule(and(v("row.active"), ne(v("row.id"), v("user.key")), { in: [v("row.last_week_status"), ["draft", "returned"]] })),
         columns: [{ field: F("person", "name"), label: "Person", priority: true }, { field: F("person", "team"), label: "Team" }, { derived: "person_last_week_status", label: "Last week", format: "status", status: WEEK_STATUS, priority: true }],
         empty: { title: "Everyone has submitted", message: "Every active person on your projects submitted last week." } },
@@ -543,12 +627,12 @@ const screens = [
       confirm: { title: "Lock this month?", message: "Its time can then change only through a finance correction, with a reason.", confirmLabel: "Lock month" }, success: { toast: "Month locked." } }],
     regions: [
       { id: "counts", kind: "stats", tiles: [
-        { label: "Last month: hours not approved", format: "hours", value: rule(round2(sum(rows("time_entry", and(eq(v("row.month"), lastMonth), ne(v("row.week_status"), "approved"))), "hours"))) },
+        { label: "Last month: hours not approved", format: "hours", value: rule(round2(sum(rows("time_entry", and(eq(v("row.month"), lastMonth), ne(v("row.approval"), "approved"))), "hours"))) },
         { label: "Last month: billable value", format: "currency", value: rule(round2(sum(rows("time_entry", eq(v("row.month"), lastMonth)), "amount"))) },
-        { label: "Weeks waiting for a decision", format: "number", value: rule({ count: [rows("timesheet_week", eq(v("row.status"), "submitted"))] }) },
+        { label: "Weeks waiting for a decision", format: "number", value: rule({ count: [rows("timesheet_week", { in: [v("row.status"), ["submitted", "partly"]] })] }) },
         { label: "Open change requests", format: "number", value: rule(openRequestsFor(true)) },
       ] },
-      { id: "unapproved", kind: "collection", title: "Last month's time not approved yet", record: R("time_entry"), filter: rule(and(eq(v("row.month"), lastMonth), ne(v("row.week_status"), "approved"))),
+      { id: "unapproved", kind: "collection", title: "Last month's time not approved yet", record: R("time_entry"), filter: rule(and(eq(v("row.month"), lastMonth), ne(v("row.approval"), "approved"))),
         groupBy: { derived: "time_entry_person_name", label: "Person" }, columns: entryColumns("finance"), totals: [{ field: F("time_entry", "hours"), label: "Hours", format: "hours" }],
         empty: { title: "Everything is approved", message: "Last month can be locked." } },
       { id: "locks", kind: "collection", title: "Locked months", record: R("month_lock"), sort: [{ by: { field: F("month_lock", "month") }, direction: "descending" }],
@@ -558,9 +642,9 @@ const screens = [
   } },
   { op: "putScreen", args: {
     id: "billing", title: "Billing", pattern: "collection", roles: [FINANCE, LEADERSHIP],
-    description: "Approved billable hours times the rate, by client and project. Corrections made after a month was locked show with their reason.",
+    description: "Approved billable hours times the rate, by client and project (each project's time counts once its lead approves it). Corrections made after a month was locked show with their reason.",
     regions: [
-      { id: "last-month", kind: "collection", title: "Last month", record: R("time_entry"), filter: rule(and(eq(v("row.month"), lastMonth), v("row.billable"), eq(v("row.week_status"), "approved"))), sort: [{ by: { derived: "time_entry_project_name" }, direction: "ascending" }, { by: { field: F("time_entry", "day") }, direction: "ascending" }],
+      { id: "last-month", kind: "collection", title: "Last month", record: R("time_entry"), filter: rule(and(eq(v("row.month"), lastMonth), v("row.billable"), eq(v("row.approval"), "approved"))), sort: [{ by: { derived: "time_entry_project_name" }, direction: "ascending" }, { by: { field: F("time_entry", "day") }, direction: "ascending" }],
         groupBy: { derived: "time_entry_client_name", label: "Client" },
         columns: [
           { derived: "time_entry_project_name", label: "Project", priority: true, secondary: rule(v("row.project_code")) },
@@ -573,7 +657,7 @@ const screens = [
         ],
         totals: [{ field: F("time_entry", "hours"), label: "Hours", format: "hours" }, { derived: "time_entry_amount", label: "Amount", format: "currency" }],
         empty: { title: "Nothing approved and billable last month", message: "Approved billable time appears here." } },
-      { id: "this-month", kind: "collection", title: "This month so far (approved)", record: R("time_entry"), filter: rule(and(eq(v("row.month"), thisMonth), v("row.billable"), eq(v("row.week_status"), "approved"))),
+      { id: "this-month", kind: "collection", title: "This month so far (approved)", record: R("time_entry"), filter: rule(and(eq(v("row.month"), thisMonth), v("row.billable"), eq(v("row.approval"), "approved"))),
         groupBy: { derived: "time_entry_client_name", label: "Client" },
         columns: [
           { derived: "time_entry_project_name", label: "Project", priority: true },
@@ -710,7 +794,7 @@ const screens = [
       { id: "my-time", label: "All my time", icon: "view", screen: "my-time", roles: [MEMBER] },
       { id: "my-timesheets", label: "My timesheets", icon: "check", screen: "my-timesheets", roles: [MEMBER] },
       { id: "requests", label: rule({ cat: ["Change requests", { if: [{ ">": [openRequestsFor(true), 0] }, { cat: [" (", openRequestsFor(true), ")"] }, ""] }] }), icon: "edit", screen: "requests", roles: EVERYONE },
-      { id: "approve", label: rule({ cat: ["To approve", { if: [{ ">": [{ count: [rows("timesheet_week", and(eq(v("row.status"), "submitted"), not(v("row.is_mine"))))] }, 0] }, { cat: [" (", { count: [rows("timesheet_week", and(eq(v("row.status"), "submitted"), not(v("row.is_mine"))))] }, ")"] }, ""] }] }), icon: "check-circle", screen: "approve", roles: [LEAD, FINANCE] },
+      { id: "approve", label: rule({ cat: ["To approve", { if: [{ ">": [{ count: [rows("timesheet_week", v("row.awaiting_me"))] }, 0] }, { cat: [" (", { count: [rows("timesheet_week", v("row.awaiting_me"))] }, ")"] }, ""] }] }), icon: "check-circle", screen: "approve", roles: [LEAD, FINANCE] },
       { id: "team-time", label: "Team time", icon: "user", screen: "team-time", roles: [LEAD, FINANCE, LEADERSHIP] },
       { id: "budgets", label: "Budgets", icon: "info", screen: "budgets", roles: [LEAD, FINANCE, LEADERSHIP] },
       { id: "projects", label: "Clients and projects", icon: "filter", screen: "projects", roles: [FINANCE, LEAD, LEADERSHIP] },
@@ -774,11 +858,23 @@ const SAMPLES = {
   budget: [{ id: "b1", kind: "hours", amount: 600, note: "Phase 1", project_id: "nwh-dp" }, { id: "b2", kind: "money", amount: 30000, note: "Discovery and first model", project_id: "har-fc" }],
   time_entry: entries,
   timesheet_week: [
-    { id: "w1", week_start: week(-2, 0), status: "approved", submitted_on: week(-2, 4), decided_on: week(-1, 0), decided_by: "Priya Shah", return_reason: null, person_id: "alex" },
-    { id: "w2", week_start: week(-2, 0), status: "approved", submitted_on: week(-2, 4), decided_on: week(-1, 0), decided_by: "Priya Shah", return_reason: null, person_id: "sam" },
-    { id: "w3", week_start: week(-1, 0), status: "submitted", submitted_on: week(-1, 4), decided_on: null, decided_by: null, return_reason: null, person_id: "alex" },
-    { id: "w4", week_start: week(-1, 0), status: "returned", submitted_on: week(-1, 4), decided_on: week(0, 0), decided_by: "Priya Shah", return_reason: "Thursday's forecast hours look doubled: please check.", person_id: "sam" },
-    { id: "w5", week_start: week(-2, 0), status: "approved", submitted_on: week(-2, 4), decided_on: week(-1, 0), decided_by: "Jordan Kim", return_reason: null, person_id: "priya" },
+    { id: "w1", week_start: week(-2, 0), submitted_on: week(-2, 4), submitted_at: `${week(-2, 4)}T17:00:00Z`, person_id: "alex" },
+    { id: "w2", week_start: week(-2, 0), submitted_on: week(-2, 4), submitted_at: `${week(-2, 4)}T17:30:00Z`, person_id: "sam" },
+    { id: "w3", week_start: week(-1, 0), submitted_on: week(-1, 4), submitted_at: `${week(-1, 4)}T17:00:00Z`, person_id: "alex" },
+    { id: "w4", week_start: week(-1, 0), submitted_on: week(-1, 4), submitted_at: `${week(-1, 4)}T16:45:00Z`, person_id: "sam" },
+    { id: "w5", week_start: week(-2, 0), submitted_on: week(-2, 4), submitted_at: `${week(-2, 4)}T18:00:00Z`, person_id: "priya" },
+  ],
+  // Decisions, project by project. Priya leads both client projects; internal time is decided by finance (Jordan).
+  // Alex's last week is partly approved: internal admin is, the claims platform waits for Priya. Sam's forecasting time came back.
+  project_decision: [
+    { id: "d1", week_id: "w1", project_id: "nwh-dp", status: "approved", reason: null, decided_on: week(-1, 0), decided_at: `${week(-1, 0)}T09:00:00Z`, decided_by: "Priya Shah" },
+    { id: "d2", week_id: "w1", project_id: "int-admin", status: "approved", reason: null, decided_on: week(-1, 0), decided_at: `${week(-1, 0)}T10:00:00Z`, decided_by: "Jordan Kim" },
+    { id: "d3", week_id: "w2", project_id: "har-fc", status: "approved", reason: null, decided_on: week(-1, 0), decided_at: `${week(-1, 0)}T09:05:00Z`, decided_by: "Priya Shah" },
+    { id: "d4", week_id: "w5", project_id: "nwh-dp", status: "approved", reason: null, decided_on: week(-1, 0), decided_at: `${week(-1, 0)}T11:00:00Z`, decided_by: "Jordan Kim" },
+    { id: "d5", week_id: "w5", project_id: "har-fc", status: "approved", reason: null, decided_on: week(-1, 0), decided_at: `${week(-1, 0)}T11:01:00Z`, decided_by: "Jordan Kim" },
+    { id: "d6", week_id: "w3", project_id: "int-admin", status: "approved", reason: null, decided_on: week(0, 0), decided_at: `${week(0, 0)}T10:00:00Z`, decided_by: "Jordan Kim" },
+    { id: "d7", week_id: "w4", project_id: "har-fc", status: "returned", reason: "Thursday's forecast hours look doubled: please check.", decided_on: week(0, 0), decided_at: `${week(0, 0)}T09:30:00Z`, decided_by: "Priya Shah" },
+    { id: "d8", week_id: "w4", project_id: "int-pto", status: "approved", reason: null, decided_on: week(0, 0), decided_at: `${week(0, 0)}T10:05:00Z`, decided_by: "Jordan Kim" },
   ],
   month_lock: [{ id: "m1", month: "2026-10", locked_on: "2026-11-03", locked_by: "Jordan Kim" }],
   change_request: [{ id: "c1", entry_id: "e1", requested_by_id: "jordan", reason: "The client asked us to bill the claims feed setup as discovery, at 4 hours.", proposed_hours: 4, proposed_note: "Discovery: claims feed setup", status: "open", requested_on: week(0, 1), response: null }],
@@ -787,7 +883,7 @@ const samples = [
   ...Object.keys(SAMPLES).map((record) => ({ op: "setSamples", args: { record, rows: SAMPLES[record] } })),
   { op: "setIdentities", args: { record: "person", clock: CLOCK, identities: [
     { id: "alex", name: "Alex Rivera", email: "alex.rivera@example.org", roles: [MEMBER], key: "alex", note: "Team member" },
-    { id: "sam", name: "Sam Lee", email: "sam.lee@example.org", roles: [MEMBER], key: "sam", note: "A returned week" },
+    { id: "sam", name: "Sam Lee", email: "sam.lee@example.org", roles: [MEMBER], key: "sam", note: "Forecasting time came back" },
     { id: "priya", name: "Priya Shah", email: "priya.shah@example.org", roles: [MEMBER, LEAD], key: "priya", note: "Leads both client projects" },
     { id: "jordan", name: "Jordan Kim", email: "jordan.kim@example.org", roles: [MEMBER, FINANCE], key: "jordan", note: "Operations and finance" },
     { id: "casey", name: "Casey Morgan", email: "casey.morgan@example.org", roles: [MEMBER, LEADERSHIP, ADMIN], key: "casey", note: "Leadership and administrator" },
@@ -803,11 +899,11 @@ export const BUILD = {
   app: { name: "Timesheets", description: "Weekly time against client work, reviewed and approved, with rates, budgets, reports and the billing view." },
   steps: [
     { say: "I'll create the app, then build it in batches you can watch in the preview.", action: "catalog_create_app", input: { name: "Timesheets", useCase: REQUEST, description: "Weekly time against client work, reviewed and approved, with rates, budgets, reports and the billing view.", kind: "own-data" } },
-    { say: "First the five roles and the records: people, clients, projects, tasks, assignments, rates, budgets, time entries, timesheet weeks, month locks and change requests.", ...apply("Roles and records", records) },
-    { say: "Now what the app works out: weeks and months, each entry's rate and billable value, week status, budgets used, utilization, and each change request's state.", ...apply("Derived values: weeks, rates, values, budgets, utilization, request state", derived) },
+    { say: "First the five roles and the records: people, clients, projects, tasks, assignments, rates, budgets, time entries, timesheet weeks, decisions on each project's time, month locks and change requests.", ...apply("Roles and records", records) },
+    { say: "Now what the app works out: weeks and months, each entry's rate and billable value, each project's decision and the week's status, budgets used, utilization, and each change request's state.", ...apply("Derived values: weeks, rates, values, decisions, budgets, utilization, request state", derived) },
     { say: "Next, who sees what: team members their own time; leads their projects; finance and leadership everything; cost rates only finance and leadership.", ...apply("Access: own time, projects led, finance and leadership see all, cost rates hidden", access) },
-    { say: "Then what each role can do, with the rules: quarter hours, at most 24 a day, only projects you're on, no changes once submitted or locked, no approving your own week.", ...apply("Actions: logging, submitting, approving, change requests, month close, setup", actions) },
-    { say: "Now the screens for each role, and the navigation.", ...apply("Screens and navigation for every role", screens) },
+    { say: "Then what each role can do, with the rules: quarter hours, at most 24 a day, only projects you're on, no changes once submitted or locked, each project's lead decides on its time, nobody decides on their own.", ...apply("Actions: logging, submitting, per-project approval, change requests, month close, setup", actions) },
+    { say: "Now the screens for each role, starting with the week grid, and the navigation.", ...apply("Screens and navigation for every role", screens) },
     { say: "Finally, fabricated sample data and five people to preview as.", ...apply("Sample data and people to preview as", samples) },
     { say: "Here it is as a team member.", action: "app_set_preview", input: { person: "alex", screen: "my-week" } },
     { say: "And as a project lead.", action: "app_set_preview", input: { person: "priya", screen: "approve" } },
@@ -815,8 +911,8 @@ export const BUILD = {
   ],
   summary:
     "Your timesheets app is ready, and UMF validated every version.\n\n" +
-    "- **Team members** log time in quarter hours to the projects they are on, submit each week, and fix and resubmit a returned week.\n" +
-    "- **Project leads** approve or return weeks with time on their projects, see their budgets, and ask for changes to entries.\n" +
+    "- **Team members** fill in a grid of their projects and tasks by day, in quarter hours; each week starts with last week's lines. They submit the week, and fix and resubmit a returned project.\n" +
+    "- **Project leads** approve or return each person's time on their own projects (a return reopens only that project), see their budgets, and ask for changes to entries.\n" +
     "- **Operations and finance** set up clients, projects, rates and budgets, close months, correct approved time with a reason, and use the billing view.\n" +
     "- **Leadership** reads utilization, billable value and budgets. **Administrators** add and deactivate people.\n\n" +
     "Every change is in the audit trail. Publish it from **Releases** when you are ready to use it on live data.",
@@ -824,15 +920,13 @@ export const BUILD = {
 
 /* What the baseline asks for that this version does not do yet. */
 export const LATER = [
-  "The weekly grid (projects down the side, days across) and copying last week's rows: entries are logged one at a time.",
-  "Approval is per week: a lead approves the whole week, not only their project's lines.",
   "Settings (work week, submission deadline, lock day) are fixed: Monday weeks, targets per person.",
   "The HubSpot deal → project connection, the Xero invoice push, reminders and email or Slack notices.",
   "The Everhour import, and CSV download of the billing view.",
 ];
 
 /* Apply the build to a starter definition (tests and the seed script). */
-export async function buildDefinition(apply, starter) {
+export function buildDefinition(apply, starter) {
   let doc = starter;
   for (const step of BUILD.steps) if (step.action === "app_apply_operations") for (const o of step.input.operations) doc = apply(doc, o.op, o.args);
   return doc;

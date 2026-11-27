@@ -1,8 +1,9 @@
 /* The timesheets app (the Everhour replacement) is valid UMF, deploys through
    UMF's table compiler, and follows the baseline's rules on its sample data:
    who sees what, quarter hours, projects people are on, no changes once a week
-   is submitted, no approving your own week, rates and billable value, change
-   requests, month locks. */
+   is submitted, decisions project by project (never on your own time), rates
+   and billable value, change requests, month locks; and the week grid, whose
+   cells run the app's own actions. */
 process.env.STUDIO_PG_MEMORY = "1";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +13,8 @@ import { buildDefinition } from "../fixtures/timesheets.build.mjs";
 import { starterDefinition } from "../server/apps.ts";
 import { validateDefinition } from "../server/umf.ts";
 import { appStore, deployApp } from "../server/db.ts";
+import { boundParams, createRuntime, placementVisible } from "../../../packages/app-runtime/src/runtime.ts";
+import { parseAmount } from "../../../packages/app-runtime/src/format.ts";
 
 const NOW = "2026-11-25T15:00:00Z";
 const alex = { id: "alex", name: "Alex Rivera", roles: ["member"], key: "alex" };
@@ -71,19 +74,78 @@ test("logging time: quarter hours, only projects you're on, not into a submitted
   assert.equal(ok.ok, true, JSON.stringify(ok));
 });
 
-test("weeks: submit, approve (never your own), return with a reason, submit again", async () => {
-  const lastWeek = (await snap(alex)).records.timesheet_week.find((w: any) => w.week_start === "2026-11-16");
-  assert.equal(lastWeek.status, "submitted");
-  const own = await run(priya, "approve-week", { target: "w5", decided_on: "2026-11-25", decided_by: "Priya Shah" });
-  assert.equal(own.ok, false);
-  const approved = await run(priya, "approve-week", { target: "w3", decided_on: "2026-11-25", decided_by: "Priya Shah" });
-  assert.equal(approved.ok, true, JSON.stringify(approved));
-  assert.equal((await run(alex, "withdraw-week", { target: "w3" }) as any).code, "SUBMITTED", "an approved week is final");
-  const again = await run(sam, "resubmit-week", { target: "w4", submitted_on: "2026-11-25" });
+test("decisions are per project: a lead approves their project's time; finance decides internal time", async () => {
+  const w3 = (await snap(alex)).records.timesheet_week.find((w: any) => w.id === "w3");
+  assert.equal(w3.status, "partly", "internal admin is approved, the claims platform waits for its lead");
+  const lines = (await snap(alex)).records.time_entry.filter((e: any) => e.week_id === "w3");
+  assert.ok(lines.filter((e: any) => e.project_id === "int-admin").every((e: any) => e.approval === "approved"));
+  assert.ok(lines.filter((e: any) => e.project_id === "nwh-dp").every((e: any) => e.approval === "submitted" && !e.editable));
+  const queue = (await snap(priya)).records.timesheet_week.filter((w: any) => w.awaiting_me);
+  assert.deepEqual(queue.map((w: any) => [w.id, w.waiting_on_me]), [["w3", "Claims data platform"]], "Priya waits on Alex's claims platform time only");
+  const decide = (who: any, action: string, week_id: string, project_id: string, extra: Record<string, unknown> = {}) =>
+    run(who, action, { week_id, project_id, decided_on: "2026-11-25", decided_at: NOW, decided_by: who.name, ...extra });
+  assert.equal((await decide(priya, "approve-project", "w3", "int-admin") as any).code, "PENDING", "already approved by finance");
+  const ok = await decide(priya, "approve-project", "w3", "nwh-dp");
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal((await snap(alex)).records.timesheet_week.find((w: any) => w.id === "w3").status, "approved", "every project approved: the week is");
+  assert.equal((await run(alex, "withdraw-week", { target: "w3" }) as any).code, "UNDECIDED", "a decided week can't be withdrawn");
+  // This week: Alex submits; Priya can decide the claims platform but not internal admin, which finance decides.
+  assert.equal((await run(alex, "submit-week", { person_id: "alex", week_start: "2026-11-23", submitted_on: "2026-11-25", submitted_at: NOW }) as any).ok, true);
+  assert.equal((await run(alex, "submit-week", { person_id: "alex", week_start: "2026-11-23", submitted_on: "2026-11-25", submitted_at: NOW }) as any).code, "NOT_YET");
+  const thisWeek = (await snap(alex)).records.timesheet_week.find((w: any) => w.person_id === "alex" && w.week_start === "2026-11-23");
+  assert.equal((await decide(priya, "approve-project", thisWeek.id, "int-admin") as any).code, "MAY_DECIDE");
+  assert.equal((await decide(priya, "return-project", thisWeek.id, "nwh-dp") as any).ok, false, "a return needs a reason");
+  // Nobody decides on their own time: Priya leads her projects, so finance decides hers.
+  assert.equal((await run(priya, "submit-week", { person_id: "priya", week_start: "2026-11-23", submitted_on: "2026-11-25", submitted_at: NOW }) as any).ok, true);
+  const hers = (await snap(priya)).records.timesheet_week.find((w: any) => w.person_id === "priya" && w.week_start === "2026-11-23");
+  assert.equal((await decide(priya, "approve-project", hers.id, "nwh-dp") as any).code, "NOT_OWN");
+  assert.equal((await decide(jordan, "approve-project", hers.id, "nwh-dp") as any).ok, true);
+});
+
+test("a returned project reopens only its own time; submitting again puts it back in review", async () => {
+  const w4 = (await snap(sam)).records.timesheet_week.find((w: any) => w.id === "w4");
+  assert.equal(w4.status, "returned");
+  assert.match(w4.returned_reasons, /Demand forecasting: Thursday/);
+  const lines = (await snap(sam)).records.time_entry.filter((e: any) => e.week_id === "w4");
+  const forecast = lines.find((e: any) => e.project_id === "har-fc");
+  assert.equal(forecast.editable, true, "the returned project's time can change");
+  assert.ok(lines.filter((e: any) => e.project_id === "int-pto").every((e: any) => e.approval === "approved" && !e.editable), "approved time off stays approved");
+  const base = { person_id: "sam", day: "2026-11-19", billable: false, note: "x", hours: 1 };
+  assert.equal((await run(sam, "log-time", { ...base, project_id: "int-pto" }) as any).code, "WEEK_OPEN", "no new time on an approved project");
+  const changed = await run(sam, "change-entry", { target: forecast.id, hours: 3.75, billable: true, note: "Forecast model (corrected)", task_id: forecast.task_id });
+  assert.equal(changed.ok, true, JSON.stringify(changed));
+  const again = await run(sam, "resubmit-week", { target: "w4", submitted_on: "2026-11-25", submitted_at: NOW });
   assert.equal(again.ok, true, JSON.stringify(again));
-  const thisWeek = await run(alex, "submit-week", { person_id: "alex", week_start: "2026-11-23", submitted_on: "2026-11-25" });
-  assert.equal(thisWeek.ok, true, JSON.stringify(thisWeek));
-  assert.equal((await run(alex, "submit-week", { person_id: "alex", week_start: "2026-11-23", submitted_on: "2026-11-25" }) as any).code, "NOT_YET");
+  const after = (await snap(sam)).records.time_entry.filter((e: any) => e.week_id === "w4");
+  assert.ok(after.filter((e: any) => e.project_id === "har-fc").every((e: any) => e.approval === "submitted" && !e.editable), "back in review");
+  assert.ok(after.filter((e: any) => e.project_id === "int-pto").every((e: any) => e.approval === "approved"));
+  assert.equal((await snap(priya)).records.timesheet_week.find((w: any) => w.id === "w4").awaiting_me, true);
+});
+
+test("the week grid: typing into a cell runs the app's own action, with the cell's day, line and amount", async () => {
+  assert.equal(parseAmount("1:30"), 1.5);
+  assert.equal(parseAmount("2,25"), 2.25);
+  assert.equal(parseAmount(""), 0);
+  assert.equal(parseAmount("lots"), null);
+  const grid = doc.extensions["umf.ux"].screens.find((s: any) => s.id === "my-week").regions.find((r: any) => r.kind === "week-grid");
+  const snapshot = await snap(alex);
+  const rt = createRuntime(doc, idx, alex as any, snapshot as any);
+  const scope = (cell: Record<string, unknown>, row?: any) => ({ ...rt.base, row: row ?? null, week: { start: "2026-11-23", end: "2026-11-29" }, cell });
+  // An empty cell on Thursday of the Delivery line: create.
+  const thursday = scope({ project_id: "nwh-dp", task_id: "nwh-dp-build", day: "2026-11-26", amount: 2.5 });
+  assert.equal(placementVisible(rt, grid.cell.create, thursday), false, "this week is submitted (previous test), so its cells are read-only");
+  const sam_ = createRuntime(doc, idx, sam as any, (await snap(sam)) as any);
+  const samCell = { ...sam_.base, row: null, week: { start: "2026-11-23", end: "2026-11-29" }, cell: { project_id: "har-fc", task_id: "har-fc-model", day: "2026-11-26", amount: 2.5 } };
+  assert.equal(placementVisible(sam_, grid.cell.create, samCell), true, "Sam's week is open");
+  const { params } = boundParams(sam_, grid.cell.create, { scope: samCell });
+  assert.deepEqual({ ...params }, { person_id: "sam", day: "2026-11-26", project_id: "har-fc", task_id: "har-fc-model", hours: 2.5, billable: true });
+  const made = await run(sam, "log-time", params);
+  assert.equal(made.ok, true, JSON.stringify(made));
+  // A cell with one entry: change keeps the note and task, takes the new amount.
+  const entry = (await snap(sam)).records.time_entry.find((e: any) => e.day === "2026-11-26" && e.project_id === "har-fc");
+  const one = { ...sam_.base, row: entry, week: { start: "2026-11-23", end: "2026-11-29" }, cell: { project_id: "har-fc", task_id: "har-fc-model", day: "2026-11-26", amount: 3 } };
+  const changed = boundParams(sam_, grid.cell.change, { scope: one, row: entry }).params;
+  assert.deepEqual({ ...changed }, { target: entry.id, hours: 3 });
 });
 
 test("change requests: finance asks, the person and their lead see it, finance applies it as a correction", async () => {
@@ -111,4 +173,15 @@ test("month close: only an ended month, once, with every week approved", async (
   assert.equal((await run(casey, "lock-month", { month: "2026-09", locked_on: "2026-11-25", locked_by: "Casey" }) as any).code, "FORBIDDEN");
   const locked = await run(jordan, "lock-month", { month: "2026-09", locked_on: "2026-11-25", locked_by: "Jordan Kim" });
   assert.equal(locked.ok, true, JSON.stringify(locked));
+});
+
+test("a week grid is checked before it renders: a day field, a number to add up, placements that fit their cell", async () => {
+  const broken = structuredClone(doc);
+  const grid = broken.extensions["umf.ux"].screens.find((s: any) => s.id === "my-week").regions.find((r: any) => r.kind === "week-grid");
+  grid.date = { module: "app", element: "time_entry__note" };
+  grid.measure.field = { module: "app", element: "time_entry__note" };
+  grid.cell.change = { ...grid.cell.change, action: "log-time" };
+  grid.cell.create.when = { ...grid.cell.create.when, expression: JSON.stringify({ "==": [{ var: "cel.day" }, 1] }) };
+  const codes = (await validateDefinition(broken)).errors.map((e: any) => e.code);
+  for (const c of ["UX_GRID_TYPE", "UX_GRID_MEASURE", "UX_GRID_CELL", "EXPR_INVALID"]) assert.ok(codes.includes(c), `${c} in ${codes.join(", ")}`);
 });

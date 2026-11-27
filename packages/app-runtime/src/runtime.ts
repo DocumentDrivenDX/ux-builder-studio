@@ -6,7 +6,7 @@
 import { evaluate, humanize, indexDefinition, makeScope, mayRun, parseRule, refKey, related } from "./engine";
 import type { ActionDecl, ActionParameter, DataScope, DefinitionIndex, DerivedDecl, FieldInfo, RecordInfo, Rule } from "./definition-api";
 import type { AppDefinition, Identity, Json, Location, Row, Snapshot } from "./contract";
-import type { Binding, Control, ControlKind, Format, Navigate, Placement, Region, Screen, StatusMap, Text, Tone, UxExtension, ValueRef } from "./definition";
+import type { Binding, Control, ControlKind, ControlOptions, Format, Navigate, Placement, Region, Screen, StatusMap, Text, Tone, UxExtension, ValueRef } from "./definition";
 import { EMPTY, formatValue, NUMERIC_FORMATS } from "./format";
 
 const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
@@ -19,6 +19,9 @@ export type Scope = DataScope & {
   param?: Record<string, unknown>;
   selection?: string[];
   input?: Record<string, unknown>;
+  /** In a week grid: the cell (day, amount, its line's values) and the week shown. */
+  cell?: Record<string, unknown>;
+  week?: { start: string; end: string };
 };
 
 export interface Runtime {
@@ -365,7 +368,17 @@ function recordOptions(rt: Runtime, rec: RecordInfo, labelField: FieldInfo | und
   };
 }
 
-const CONTROL_OF_TYPE: Partial<Record<FieldInfo["type"], ControlKind>> = {
+/** A control's options as a function of the scope (a filter may read input.<other choice>), or undefined when it names neither a record nor values. */
+export function controlOptions(rt: Runtime, o: ControlOptions | undefined): ((scope: Scope) => Option[]) | undefined {
+  if (o?.values?.length) {
+    const values = o.values.map((x) => ({ value: String(x.value), label: x.label }));
+    return () => values;
+  }
+  const rec = o?.record ? rt.idx.record(o.record) : undefined;
+  return rec ? recordOptions(rt, rec, o?.label ? rt.idx.field(o.label) : undefined, o?.filter) : undefined;
+}
+
+const CONTROL_OF_TYPE:Partial<Record<FieldInfo["type"], ControlKind>> = {
   longtext: "textarea", email: "email", integer: "number", number: "number", money: "currency", hours: "hours", boolean: "checkbox", date: "date", time: "time", datetime: "datetime",
 };
 

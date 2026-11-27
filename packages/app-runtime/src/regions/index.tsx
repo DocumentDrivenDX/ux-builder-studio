@@ -16,8 +16,9 @@ import { EmptyRows, RowsTable, Totals } from "./RowsTable";
 import { FormRegion } from "./FormRegion";
 import { ScheduleRegion } from "./ScheduleRegion";
 import { ChartRegion } from "./ChartRegion";
+import { WeekGridRegion } from "./WeekGridRegion";
 
-export { ChartRegion, CollectionRegion, FormRegion, ScheduleRegion };
+export { ChartRegion, CollectionRegion, FormRegion, ScheduleRegion, WeekGridRegion };
 export type { HeaderSlots };
 
 export interface RegionProps {
@@ -61,6 +62,9 @@ export function RegionView(props: RegionProps) {
         return <FormRegion region={region} scope={scope} screenKey={screenKey} back={back} />;
       case "schedule":
         body = <ScheduleRegion region={region} scope={scope} screenKey={screenKey} title={title} />;
+        break;
+      case "week-grid":
+        body = <WeekGridRegion region={region} scope={scope} screenKey={screenKey} title={title} />;
         break;
       case "stats":
         body = <Stats region={region} scope={scope} />;
