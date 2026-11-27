@@ -9,9 +9,11 @@
 import { join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-import { indexDefinition, readSnapshot, runAction, summarize } from "@ux-builder/app-definition";
+import { connectorHandlers, indexDefinition, readSnapshot, runAction, runChecks, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
-import { AppError, applyOperations, createAppRecord, createVariant, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
+import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
+import { forgetSecrets, hostName, hostProfile, secretStore } from "./host.js";
+import { appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
 import { compileDeployment, loadUmf } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
@@ -33,6 +35,12 @@ const NO_AUTH = new Auth({ mode: "none", issuer: null, clientId: null, clientSec
 export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: AgentRoutes; auth?: Auth; webDir?: string | null }) {
   const app = express();
   app.disable("x-powered-by");
+  setSignIn(auth.config.mode !== "none");
+  /* Connections (umf.connect): on sample data an operation answers with its
+     sample and never calls out; a release calls the service with this host's
+     secrets for the app. */
+  const sampleHandlers = connectorHandlers({ mode: "sample" });
+  const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose) });
   if (webDir) serveWeb(app, webDir);
   app.use(express.json({ limit: "4mb" }));
 
@@ -231,7 +239,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const identity = identityOf(req, definition, req.body?.as);
     const action = String(req.params.action);
     const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action });
-    const result = await runAction(idx, store, identity, action, req.body?.params ?? {}, { now: clockOf(definition) }).catch(actionRefused);
+    const result = await runAction(idx, store, identity, action, req.body?.params ?? {}, { now: clockOf(definition), handlers: sampleHandlers }).catch(actionRefused);
     if (result.ok) emitChange(definition.id, version, "data");
     res.status(result.ok ? 200 : 422).json(result);
   }));
@@ -314,7 +322,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps/:id/live/actions/:action", wrap(async (req, res) => {
     const action = String(req.params.action);
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
-    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, { now: new Date().toISOString() }).catch(actionRefused);
+    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id) }).catch(actionRefused);
     if (result.ok) emitChange(c.doc.id, c.got.release, "live");
     res.status(result.ok ? 200 : 422).json(result);
   }));
@@ -322,6 +330,64 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const id = String(req.params.id);
     mayEdit(req, id);
     res.json({ entries: await readAudit(liveSchemaFor(id), auditQuery(req)) });
+  }));
+
+  /* ---------- checks, needs and secrets ---------- */
+
+  /* Run the draft's checks (umf.app checks) on its sample data, in memory: the live data is never touched. */
+  app.post("/api/apps/:id/checks", wrap(async (req, res) => {
+    mayUse(req, String(req.params.id));
+    const { definition, version } = await getApp(String(req.params.id));
+    const only = Array.isArray(req.body?.only) ? req.body.only.map(String) : undefined;
+    res.json({ version, ...(await runChecks(definition, { only, handlers: sampleHandlers })) });
+  }));
+
+  /* What the app needs from this host (a Batten platform-assets declaration), and whether each is ready. */
+  app.get("/api/apps/:id/needs", wrap(async (req, res) => {
+    mayUse(req, String(req.params.id));
+    const { definition } = await getApp(String(req.params.id));
+    res.json(await appNeeds(definition, await hostFacts()));
+  }));
+
+  /* Set or clear one of the app's declared secrets. Values go to the host's secret store and never come back. */
+  const declaredSecret = async (id: string, secret: string) => {
+    const { definition } = await getApp(id);
+    const s = (definition.extensions?.["umf.connect"]?.secrets ?? []).find((x: any) => x.id === secret);
+    if (!s) throw new AppError(404, "SECRET_UNKNOWN", `The app declares no secret ${secret}`);
+    return s;
+  };
+  app.put("/api/apps/:id/secrets/:secret", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    await declaredSecret(id, String(req.params.secret));
+    const value = req.body?.value;
+    if (typeof value !== "string" || !value.trim() || value.length > 16384) throw new AppError(400, "SECRET_VALUE", "Give the secret's value (up to 16 KB of text)");
+    await secretStore().put(id, String(req.params.secret), value.trim());
+    emitChange(id, 0, "release");
+    res.json({ ok: true, secret: String(req.params.secret), set: true, where: secretStore().where });
+  }));
+  app.delete("/api/apps/:id/secrets/:secret", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    await declaredSecret(id, String(req.params.secret));
+    await secretStore().remove(id, String(req.params.secret));
+    emitChange(id, 0, "release");
+    res.json({ ok: true, secret: String(req.params.secret), set: false });
+  }));
+
+  /* The host the studio runs on: its Batten host profile (bindings name providers and resources, never secrets). */
+  app.get("/api/host", (_req, res) => {
+    res.json({ name: hostName(), profile: hostProfile(), secrets: { provider: secretStore().provider, where: secretStore().where } });
+  });
+
+  /* Remove an app that was never published (its owner only). */
+  app.delete("/api/apps/:id", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayUse(req, id);
+    if (!isOwner(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may remove it");
+    const definition = await deleteApp(id);
+    await forgetSecrets(id, (definition.extensions?.["umf.connect"]?.secrets ?? []).map((s: any) => s.id));
+    res.status(204).end();
   }));
 
   /* ---------- releases ---------- */

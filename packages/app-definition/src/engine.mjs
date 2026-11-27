@@ -193,8 +193,12 @@ const coerce = (f, v) => {
 let seq = 0;
 export const newKey = (prefix = "r") => `${prefix}-${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/* Run an action. Returns {ok:true, created?, changed} or {ok:false, code, message, field}. */
-export async function runAction(idx, store, identity, actionId, params = {}, { now } = {}) {
+/* Run an action. Returns {ok:true, created?, changed} or {ok:false, code, message, field}.
+   An action bound to a handler (umf.actions binding kind "handler", e.g. a
+   umf.connect import or call) runs through `handlers[profile id]`, after the
+   same authorization, parameter and precondition checks; a host that has no
+   handler for it refuses with CONNECTOR_UNBOUND. */
+export async function runAction(idx, store, identity, actionId, params = {}, { now, handlers } = {}) {
   const a = idx.actions.get(actionId);
   const p = { ...params };
   // Mint a create's key when nothing supplied it.
@@ -206,6 +210,11 @@ export async function runAction(idx, store, identity, actionId, params = {}, { n
   const work = async () => {
     const problem = await checkAction(idx, store, identity, actionId, p, { now });
     if (problem) return { ok: false, ...problem };
+    if (a.binding?.kind === "handler") {
+      const handler = handlers?.[a.binding.profile?.id];
+      if (!handler) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${a.name} needs ${a.binding.profile?.id ?? "a handler"}, which is not available here` };
+      return handler({ idx, store, identity, action: a, params: p, now });
+    }
     const changed = [];
     let created;
     const createdKeys = {};

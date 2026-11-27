@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import Ajv2020 from "ajv/dist/2020.js";
-import { apply, appDiagrams } from "@ux-builder/app-definition";
-// @ts-ignore plain JS fixture
-import { buildDefinition } from "../fixtures/time-tracker.build.mjs";
+import { apply, appDiagrams, replayRecording } from "@ux-builder/app-definition";
+import TIME_TRACKER from "../fixtures/recordings/time-tracker.json" with { type: "json" };
 import { starterDefinition } from "../server/apps.ts";
 // @ts-ignore plain JS package
 import { render, check, createTheme, loadTheme } from "@ux-builder/visuals/node";
@@ -23,7 +22,7 @@ const byId = (id: string) => diagrams.find((d) => d.id === id);
 const visual = (id: string) => byId(id).doc.extensions["umf.visual"];
 
 test("the time tracker has a data model, the invoice's states and journey, a flow per role, and an access matrix", async () => {
-  const doc = await buildDefinition(apply, starterDefinition({ id: "app.time-tracker-diagrams", name: "Time tracker" }));
+  const doc = replayRecording(apply, starterDefinition({ id: "app.time-tracker-diagrams", name: "Time tracker" }), TIME_TRACKER);
   diagrams = appDiagrams(doc);
   assert.deepEqual(diagrams.map((d) => d.id), ["data-model", "state-invoice-status", "handoff-invoice-status", "flow-employee", "flow-ap", "access"]);
   for (const d of diagrams) assert.ok(validate(d.doc.extensions["umf.visual"]), `${d.id}: ${JSON.stringify(validate.errors?.slice(0, 3))}`);
@@ -77,7 +76,7 @@ test("the access matrix has a row per action and a column per role", () => {
 
 test("every diagram draws in a theme with no quality findings", async () => {
   const theme = createTheme(loadTheme("ux-builder-databricks", "light"), "light");
-  for (const d of [...diagrams, ...appDiagrams(await buildDefinition(apply, starterDefinition({ id: "app.time-tracker-diagrams", name: "Time tracker" })), { derived: true }).slice(0, 1)]) {
+  for (const d of [...diagrams, ...appDiagrams(replayRecording(apply, starterDefinition({ id: "app.time-tracker-diagrams", name: "Time tracker" }), TIME_TRACKER), { derived: true }).slice(0, 1)]) {
     const r = await render(d.doc, { theme: "ux-builder-databricks", appearance: "light", output: "svg" });
     assert.match(r.content, /^<svg/);
     assert.deepEqual(check(r.layout, { theme }), [], `${d.id} draws cleanly`);

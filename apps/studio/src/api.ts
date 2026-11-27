@@ -15,7 +15,7 @@ export type Channel = "alpha" | "beta" | "ga";
 export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "Beta", ga: "GA" };
 export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[] };
 export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: { alpha: string[]; beta: string[] }; mine: { channel: Channel; release: number } | null; rights: { publish: boolean; groups: boolean } };
-export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> } };
+export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> }; needs: Needs; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> } };
 export type LiveView = { available: true; definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }> };
 export type LiveAnswer = LiveView | { available: false; reason: "NOT_PUBLISHED" | "NOT_RELEASED_TO_YOU" };
 export type AuditEntry = { id: string; at: string; actor: { email: string | null; name: string | null; roles: string[] }; action: string | null; release: number | null; record: string; key: string; change: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
@@ -31,6 +31,10 @@ export type CatalogTable = {
   rowFilter: { function: string; columns: string[]; comment: string | null } | null; access: TableAccess;
 };
 export type ApiError = { ok: false; code: string; message: string; details?: any };
+export type CheckStep = { index: number; as: string; note?: string; kind: "assert" | "action"; action?: string; ok: boolean; expected?: string; got?: string; message?: string };
+export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
+export type Need = { id: string; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
+export type Needs = { kind: "platform-assets"; requirement: string; requirements: Need[]; host: { id: string; mode: string }; ready: boolean; missing: string[] };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -65,6 +69,10 @@ export const api = {
   variant: (id: string, input: { name: string; note?: string; by?: string }) => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/variants`, input),
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
+  checks: (id: string, only?: string[]) => call<CheckRun>("POST", `/api/apps/${encodeURIComponent(id)}/checks`, only ? { only } : {}),
+  needs: (id: string) => call<Needs>("GET", `/api/apps/${encodeURIComponent(id)}/needs`),
+  setSecret: (id: string, secret: string, value: string) => call<{ ok: true }>("PUT", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`, { value }),
+  clearSecret: (id: string, secret: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`),
   deployment: (id: string) => call<{ schema: string; steps: Array<{ id: string; kind: string; sql: string }>; digest: string }>("GET", `/api/apps/${encodeURIComponent(id)}/deployment`),
   agentSession: () => call<{ realtimeUrl: string | null; token: string; model: string; description: string }>("GET", "/api/agent/session"),
   designSystems: () => call<{ designSystems: DesignSystemInfo[] }>("GET", "/api/brand/design-systems"),

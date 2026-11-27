@@ -1,5 +1,5 @@
 {
-  "buildId": "5d8449e0b0aa6c03",
+  "buildId": "e1a4d810b67bcbb4",
   "surfaces": [
     {
       "actions": [
@@ -289,6 +289,27 @@
           ],
           "source": "control",
           "title": "Create variant"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/Panels.tsx",
+          "description": "Press \"Run checks\": Run the app's checks on its sample data; each check's result shows in the Rules panel.",
+          "id": "checks.run",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "checks_run",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Run checks"
         },
         {
           "control": "choice",
@@ -1575,6 +1596,15 @@
                         "setNavigation",
                         "setSamples",
                         "setIdentities",
+                        "putSecret",
+                        "removeSecret",
+                        "putConnection",
+                        "removeConnection",
+                        "putImport",
+                        "removeImport",
+                        "addConnectorAction",
+                        "putCheck",
+                        "removeCheck",
                         "applyPatch"
                       ]
                     }

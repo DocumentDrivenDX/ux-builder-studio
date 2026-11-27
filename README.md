@@ -3,16 +3,23 @@
 Build business apps by talking to an expert. The **App Expert** asks what the
 app is for, builds it in front of you, and keeps working with you as you come
 back to add features. Every app is a **UMF definition**, not code: records,
-relationships, access rules, actions, screens and navigation. ux-builder's
-widgets render it, and its data lives in PostgreSQL tables that UMF deploys.
+relationships, access rules, actions, screens and navigation, connections to
+other services, and checks that say how it must behave. ux-builder's widgets
+render it, and its data lives in PostgreSQL tables that UMF deploys. What an
+app needs that the studio can't yet express is added to the studio, for every
+app; see [docs/apps-as-configuration.md](docs/apps-as-configuration.md).
 Everything runs on your machine; only the AI model is remote.
 
 It builds on three open-source projects:
 
 - [UMF](https://github.com/DocumentDrivenDX/umf), the schema fabric. The studio
-  registers two vocabularies through UMF's extension API (`umf.app` 0.1 for
-  roles, derived values, access and samples; `umf.ux` 0.1 for screens and
-  navigation) and uses UMF to validate every change and deploy the tables.
+  registers three vocabularies through UMF's extension API (`umf.app` 0.1 for
+  roles, derived values, access, samples and checks; `umf.ux` 0.1 for screens
+  and navigation; `umf.connect` 0.1 for connections to other services) and uses
+  UMF to validate every change and deploy the tables.
+- [Batten](https://github.com/DocumentDrivenDX/batten)'s contracts: the studio's
+  hosts are Batten host profiles, and each app's needs are a Batten
+  platform-assets declaration. See [docs/batten-alignment.md](docs/batten-alignment.md).
 - [ux-builder](https://github.com/DocumentDrivenDX/ux-builder): the tokens,
   themes, widgets, patterns, diagrams, palette engine and UX rules.
 - OUI (`@ouispec/*`): the agent operates the studio's own controls and rooms,
@@ -93,6 +100,10 @@ The app needs three resources and four user authorization scopes:
 
 Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`.
 
+Apps' connection secrets are kept in a workspace secret scope
+(`STUDIO_SECRET_SCOPE`, default `uxstudio-apps`); the deploy creates it if
+missing and gives the app's service principal WRITE on it.
+
 ```sh
 DATABRICKS_CONFIG_PROFILE=<profile> STUDIO_DATABRICKS_APP=<app> STUDIO_BUILDER_GROUPS=<group> \
   npm run deploy:databricks --workspace @ux-builder/studio
@@ -111,7 +122,9 @@ in the app brand starts from a logo or image file instead.
 | Path | What |
 |---|---|
 | `apps/studio` | The studio: server (UMF, Postgres, Redis, the App Expert) and UI |
-| `packages/app-definition` | The `umf.app` and `umf.ux` vocabularies, app profile 0.1, the expression language, the engine, the typed operations, and the diagrams read from a definition |
+| `apps/studio/deploy/hosts` | Host profiles (Batten CONTRACT-004): which provider serves app data, the catalog, secrets, the model, calls out and sign-in, locally and on Databricks |
+| `packages/app-definition` | The `umf.app`, `umf.ux` and `umf.connect` vocabularies, app profile 0.1, the expression language, the engine, connections, checks, the typed operations, and the diagrams read from a definition |
+| `examples/apps` | Apps made with the studio, as their UMF documents (no code), e.g. Timesheets |
 | `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only |
 | `vendor/ux-builder` | ux-builder, as a submodule pinned to a commit |
 | `patches/` | ux-builder's open pull requests and the studio's own change to it, not merged yet; `npm run setup` applies them |
@@ -145,7 +158,13 @@ submodule past it.
 ```sh
 npm run check        # typecheck, unit and integration tests, OUI manifest
 npm run e2e          # the user test, with Playwright and the scripted App Expert
+# Build an app artifact in a running studio, as yourself, and run its checks there
+npm run app:build --workspace @ux-builder/studio -- --from ../../examples/apps/timesheets.umf.json --studio <url> --replace [--expert]
 ```
+
+Every app's own checks (umf.app checks) run in the studio before each release;
+`test/app-artifacts.test.ts` runs them for every artifact in `examples/apps`
+and every recorded build.
 
 ## Licence
 

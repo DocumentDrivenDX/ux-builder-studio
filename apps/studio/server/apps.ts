@@ -6,7 +6,7 @@
    app's Postgres schema is redeployed from UMF's SQL. */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "./files.js";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { apply, createApp, makeVariant, OpError, OPERATION_SCHEMAS, putScreen, setLook, setNavigation, summarize } from "@ux-builder/app-definition";
@@ -208,3 +208,19 @@ export async function resetData(id: string) {
 }
 
 export const describe = (doc: AppDefinition) => summarize(doc);
+
+/* Remove an app that was never published: its definition, versions and sharing.
+   A published app keeps its releases and live data, so it can't be removed here. */
+export function deleteApp(id: string) {
+  return serialized(id, async () => {
+    const dir = dirOf(id);
+    if (!existsSync(join(dir, "definition.json"))) throw new AppError(404, "APP_NOT_FOUND", `There is no app ${id}`);
+    if (existsSync(join(dir, "releases.json")) && JSON.parse(readFileSync(join(dir, "releases.json"), "utf8")).releases?.length) {
+      throw new AppError(409, "APP_PUBLISHED", "This app has releases people use, with live data; it can't be removed");
+    }
+    const { definition } = await getApp(id);
+    rmSync(dir, { recursive: true, force: true });
+    emitChange(id, 0, "definition");
+    return definition;
+  });
+}

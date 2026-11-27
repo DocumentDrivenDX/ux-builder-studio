@@ -525,6 +525,195 @@ export function setIdentities(doc, { identities, record, clock }) {
   return d;
 }
 
+/* ---------- connections (umf.connect) ---------- */
+
+const connectOf = (doc) => {
+  doc.vocabularies["umf.connect"] ??= { version: "0.1.0" };
+  return (doc.extensions["umf.connect"] ??= {});
+};
+const tidyConnect = (doc) => {
+  const c = doc.extensions["umf.connect"];
+  if (!c) return;
+  for (const k of ["secrets", "connections", "imports"]) if (Array.isArray(c[k]) && !c[k].length) delete c[k];
+  if (!Object.keys(c).length) {
+    delete doc.extensions["umf.connect"];
+    delete doc.vocabularies["umf.connect"];
+  }
+};
+const putById = (arr, item) => {
+  const at = arr.findIndex((x) => x.id === item.id);
+  if (at >= 0) arr[at] = item;
+  else arr.push(item);
+  return arr;
+};
+/* A request value: a literal, or {expr: tree} for a rule computed per request. */
+const toValue = (v) => {
+  if (v && typeof v === "object" && !Array.isArray(v) && "expr" in v && Object.keys(v).length === 1) return rule(v.expr);
+  if (Array.isArray(v)) return v.map(toValue);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toValue(x)]));
+  return v;
+};
+const values = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toValue(v)])) : undefined);
+
+export function putSecret(doc, { id, title, description, required }) {
+  need(ID.test(id ?? ""), "OP_ID", `Secret id ${id} must be lower-case letters, digits, dashes or underscores`);
+  const d = clone(doc);
+  const c = connectOf(d);
+  c.secrets = putById(list(c.secrets), { id, title: title ?? humanize(id), ...(description ? { description } : {}), ...(required === false ? { required: false } : {}) });
+  return d;
+}
+
+export function removeSecret(doc, { id }) {
+  const d = clone(doc);
+  const c = connectOf(d);
+  c.secrets = list(c.secrets).filter((x) => x.id !== id);
+  tidyConnect(d);
+  return d;
+}
+
+export function putConnection(doc, { id, title, description, baseUrl, auth = { kind: "none" }, headers, timeoutMs, operations }) {
+  need(ID.test(id ?? ""), "OP_ID", `Connection id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(list(operations).length > 0, "OP_CONNECTION_EMPTY", `Connection ${id} needs at least one operation`);
+  const d = clone(doc);
+  const c = connectOf(d);
+  const ops = list(operations).map((o) => {
+    need(ID.test(o?.id ?? ""), "OP_ID", `Operation id ${o?.id} must be lower-case`);
+    return {
+      id: o.id,
+      ...(o.title ? { title: o.title } : {}),
+      method: o.method ?? "GET",
+      path: o.path ?? "",
+      ...(o.pathParams ? { pathParams: values(o.pathParams) } : {}),
+      ...(o.query ? { query: values(o.query) } : {}),
+      ...(o.headers ? { headers: values(o.headers) } : {}),
+      ...(o.body !== undefined ? { body: toValue(o.body) } : {}),
+      ...(o.items !== undefined ? { items: o.items } : {}),
+      ...(o.sample ? { sample: o.sample } : {}),
+    };
+  });
+  c.connections = putById(list(c.connections), { id, title: title ?? humanize(id), ...(description ? { description } : {}), baseUrl, auth, ...(headers ? { headers } : {}), ...(timeoutMs ? { timeoutMs } : {}), operations: ops });
+  return d;
+}
+
+export function removeConnection(doc, { id }) {
+  const d = clone(doc);
+  const c = connectOf(d);
+  need(!list(c.imports).some((i) => i.connection === id), "OP_IN_USE", `Connection ${id} is used by an import; remove the import first`);
+  need(![...actionsOf(d).actions].some((a) => a.binding?.kind === "handler" && String(a.binding.handler?.id).startsWith(`call:${id}.`)), "OP_IN_USE", `Connection ${id} is called by an action; remove the action first`);
+  c.connections = list(c.connections).filter((x) => x.id !== id);
+  tidyConnect(d);
+  return d;
+}
+
+export function putImport(doc, { id, title, description, connection, operation, record, key, map, where, mode }) {
+  need(ID.test(id ?? ""), "OP_ID", `Import id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(map && typeof map === "object" && Object.keys(map).length, "OP_IMPORT_MAP", `Import ${id} needs a map of fields to expressions`);
+  const d = clone(doc);
+  const rec = recordEl(d, record);
+  const c = connectOf(d);
+  c.imports = putById(list(c.imports), {
+    id, title: title ?? humanize(id), ...(description ? { description } : {}), connection, operation, record: ref(d, rec.id), key: key ?? rec.keys[0].fields[0].element.split("__")[1],
+    map: Object.fromEntries(Object.entries(map).map(([k, v]) => [k, rule(v)])), ...(where !== undefined ? { where: rule(where) } : {}), ...(mode ? { mode } : {}),
+  });
+  return d;
+}
+
+export function removeImport(doc, { id }) {
+  const d = clone(doc);
+  need(![...actionsOf(d).actions].some((a) => a.binding?.kind === "handler" && a.binding.handler?.id === `import:${id}`), "OP_IN_USE", `Import ${id} is run by an action; remove the action first`);
+  const c = connectOf(d);
+  c.imports = list(c.imports).filter((x) => x.id !== id);
+  tidyConnect(d);
+  return d;
+}
+
+/* An action that runs a connection: an import (import:<id>) or a call
+   (call:<connection>.<operation>). Its inputs are fields of `record` (their
+   types type the parameters); the request's rules read them as params.<name>.
+   Authorization and preconditions are those of any action. */
+export function addConnectorAction(doc, { id, name, description, record, run, inputs = [], optional = [], preconditions = [], roles }) {
+  need(ID.test(id ?? ""), "OP_ID", `Action id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(list(roles).length > 0, "OP_ACTION_ROLES", `Action ${id} needs the roles that may run it`);
+  need(/^(import:[a-z][a-z0-9_-]*|call:[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$/.test(run ?? ""), "OP_ACTION_RUN", `run must be import:<import id> or call:<connection>.<operation>, not ${run}`);
+  const d = clone(doc);
+  const rec = recordEl(d, record);
+  const acts = actionsOf(d).actions;
+  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists`);
+  const actionName = name ?? humanize(id);
+  need(!acts.some((a) => a.name === actionName), "OP_EXISTS", `Another action is already named "${actionName}"`);
+  const params = inputs.map((n) => {
+    need(rec.members.some((m) => m.element === fieldId(rec.id, n)), "OP_FIELD", `${rec.id} has no field ${n}`);
+    return { id: n, kind: "value", field: ref(d, fieldId(rec.id, n)), required: !optional.includes(n) };
+  });
+  const imp = run.startsWith("import:") ? list(d.extensions["umf.connect"]?.imports).find((i) => i.id === run.slice(7)) : null;
+  const target = imp ? mod0(d).elements.find((e) => e.kind === "record" && e.id === imp.record.element) : null;
+  const conditionFailures = preconditions.map((p) => ({ code: (p.code ?? p.id).toUpperCase().replace(/[^A-Z0-9]+/g, "_"), message: p.message, retryable: false }));
+  acts.push({
+    id,
+    name: actionName,
+    description: description ?? actionName,
+    parameters: params,
+    outputs: [],
+    preconditions: preconditions.map((p, i) => ({ id: p.id, rule: rule(p.when), failure: { code: conditionFailures[i].code, message: p.message } })),
+    postconditions: [],
+    failures: [
+      ...conditionFailures,
+      { code: "CONNECTOR_UNBOUND", message: "The service is not set up for this app on this host", retryable: false },
+      { code: "CONNECTOR_FAILED", message: "The service refused or could not be reached", retryable: true },
+      { code: "CONNECTOR_NO_SAMPLE", message: "The service has no sample answer to run on sample data", retryable: false },
+    ],
+    reads: [],
+    writes: target
+      ? [{ id: `${target.id}-import`, record: ref(d, target.id), selector: { language: "umf.actions.keys", version: "1", expression: JSON.stringify({ any: true }), references: [] }, maxEntities: 256, fields: Object.keys(imp.map).map((f) => ref(d, fieldId(target.id, f))), relationships: [], create: true, delete: false }]
+      : [],
+    binding: { kind: "handler", profile: { id: "umf.connect", version: "0.1.0" }, handler: { id: run, version: "1" } },
+    authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
+    attribution: { subject: "person-required" },
+    atomicity: "single-store",
+    idempotency: "caller-key-optional",
+    result: { identities: "created-and-changed", version: "store-opaque", receipt: "read-at-least" },
+  });
+  return d;
+}
+
+/* ---------- checks ---------- */
+
+/* A check: how the app must behave, as steps on its sample data. Each step
+   runs as a sample person ("as") and either runs an action (action, params,
+   bind: {param: expression}, outcome: ok | refused | a failure code) or
+   asserts an expression (assert). Replaces a check with the same id. */
+export function putCheck(doc, { id, title, description, clock, steps }) {
+  need(ID.test(id ?? ""), "OP_ID", `Check id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(list(steps).length > 0, "OP_CHECK_EMPTY", `Check ${id} needs at least one step`);
+  const d = clone(doc);
+  const out = list(steps).map((s, i) => {
+    need(typeof s?.as === "string" && s.as, "OP_CHECK_STEP", `Check ${id} step ${i + 1} needs the sample person it runs as`);
+    need(!!s.action !== (s.assert !== undefined), "OP_CHECK_STEP", `Check ${id} step ${i + 1} runs an action or asserts an expression, not both`);
+    if (s.assert !== undefined) return { as: s.as, ...(s.note ? { note: s.note } : {}), assert: rule(s.assert) };
+    return {
+      as: s.as,
+      ...(s.note ? { note: s.note } : {}),
+      action: s.action,
+      ...(s.params && Object.keys(s.params).length ? { params: s.params } : {}),
+      ...(s.bind && Object.keys(s.bind).length ? { bind: Object.fromEntries(Object.entries(s.bind).map(([k, v]) => [k, rule(v)])) } : {}),
+      ...(s.outcome && s.outcome !== "ok" ? { outcome: s.outcome } : {}),
+    };
+  });
+  const checks = (app(d).checks = list(app(d).checks));
+  const at = checks.findIndex((c) => c.id === id);
+  const check = { id, title: title ?? humanize(id), ...(description ? { description } : {}), ...(clock ? { clock } : {}), steps: out };
+  if (at >= 0) checks[at] = check;
+  else checks.push(check);
+  return d;
+}
+
+export function removeCheck(doc, { id }) {
+  const d = clone(doc);
+  app(d).checks = list(app(d).checks).filter((c) => c.id !== id);
+  if (!app(d).checks.length) delete app(d).checks;
+  return d;
+}
+
 /* ---------- variants ---------- */
 
 export function makeVariant(doc, { id, name, note }) {
@@ -569,7 +758,8 @@ export function applyPatch(doc, operations) {
 export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
-  setNavigation, setSamples, setIdentities, makeVariant, applyPatch,
+  setNavigation, setSamples, setIdentities, putCheck, removeCheck,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {

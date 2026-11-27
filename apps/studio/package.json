@@ -17,7 +17,9 @@
     "e2e": "node scripts/user-test.mjs",
     "diagrams:docs": "node --import tsx scripts/doc-diagrams.mjs",
     "build:databricks": "node scripts/build-databricks.mjs",
-    "deploy:databricks": "node scripts/deploy-databricks.mjs"
+    "deploy:databricks": "node scripts/deploy-databricks.mjs",
+    "app:build": "node scripts/build-app.mjs",
+    "app:export": "node scripts/export-app.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.102",

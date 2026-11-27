@@ -6,6 +6,8 @@
 #   postgres       a Lakebase database, CAN_CONNECT_AND_CREATE (the studio's database;
 #                  Databricks sets PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE)
 #   model          a model serving endpoint, CAN_QUERY (the App Expert)
+# a workspace secret scope (STUDIO_SECRET_SCOPE, default uxstudio-apps) the
+# app's service principal may WRITE, for app connections' secrets,
 # and user authorization scopes: sql, catalog.catalogs:read,
 # catalog.schemas:read, catalog.tables:read.
 
@@ -35,6 +37,12 @@ env:
     value: "database"
   - name: STUDIO_DATA_DIR
     value: "/tmp/ux-builder-studio"
+  # The host profile (deploy/hosts/databricks.host.json) and the secret scope
+  # app connections' secrets are kept in (the app's service principal has WRITE on it).
+  - name: STUDIO_HOST
+    value: "databricks"
+  - name: STUDIO_SECRET_SCOPE
+    value: "__SECRET_SCOPE__"
   # The App Expert: a model serving endpoint in this workspace.
   - name: STUDIO_MODEL
     value: "databricks:__MODEL__"

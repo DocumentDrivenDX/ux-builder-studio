@@ -129,6 +129,30 @@ export function appSemantics(value, context) {
       if (!roleIds.has(r)) add("APP_ROLE_UNKNOWN", "/roles", `Action ${a.id} authorizes role ${r}, which is not declared in umf.app roles`);
     }
   }
+
+  // Checks: scenarios on the samples, as sample people, running the app's own actions.
+  const people = new Set(list(value.samples?.identities).map((p) => p.id));
+  const checkIds = new Set();
+  list(value.checks).forEach((c, i) => {
+    const at = `/checks/${i}`;
+    if (checkIds.has(c.id)) add("APP_CHECK_DUPLICATE", `${at}/id`, `Check ${c.id} is declared twice`);
+    checkIds.add(c.id);
+    if (c.clock && Number.isNaN(Date.parse(c.clock))) add("APP_CHECK_CLOCK", `${at}/clock`, `Check ${c.id}'s clock ${c.clock} is not a date and time`);
+    list(c.steps).forEach((s, j) => {
+      const st = `${at}/steps/${j}`;
+      if (!people.has(s.as)) add("APP_CHECK_PERSON", `${st}/as`, `Check ${c.id} step ${j + 1} runs as ${s.as}, who is not one of the sample people`);
+      if (s.assert) return exprDiagnostics(s.assert, `${st}/assert`, add);
+      const a = idx.actions.get(s.action);
+      if (!a) return add("APP_CHECK_ACTION", `${st}/action`, `Check ${c.id} step ${j + 1} runs ${s.action}, which is not an action of this app`);
+      const paramIds = new Set(list(a.parameters).map((p) => p.id));
+      for (const k of [...Object.keys(s.params ?? {}), ...Object.keys(s.bind ?? {})]) if (!paramIds.has(k)) add("APP_CHECK_PARAM", `${st}`, `Action ${a.id} has no parameter ${k} (it has ${[...paramIds].join(", ")})`);
+      for (const [k, r] of Object.entries(s.bind ?? {})) exprDiagnostics(r, `${st}/bind/${k}`, add);
+      const code = s.outcome;
+      if (code && code !== "ok" && code !== "refused" && !["FORBIDDEN", "NOT_FOUND", "REQUIRED", "INVALID", "DUPLICATE_KEY", "CONNECTOR_FAILED", "CONNECTOR_UNBOUND"].includes(code) && !list(a.failures).some((f) => f.code === code)) {
+        add("APP_CHECK_OUTCOME", `${st}/outcome`, `Action ${a.id} never fails with ${code}; its failure codes are ${list(a.failures).map((f) => f.code).join(", ") || "none"} (and FORBIDDEN, NOT_FOUND, REQUIRED, INVALID)`);
+      }
+    });
+  });
   return out;
 }
 

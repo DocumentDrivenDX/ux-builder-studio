@@ -258,7 +258,8 @@ await step("UMF validated every version the assistant saved", async ({ check, sh
   view = await apiJson(`/api/apps/${encodeURIComponent(appId)}`);
   check(view.verdict.valid && view.verdict.renderable, "the current definition is valid UMF and renders");
   check(view.verdict.errors.length === 0, "no validation problems");
-  check(view.history.length === 7, `seven versions (created + six batches), found ${view.history.length}`);
+  const batches = JSON.parse(readFileSync(join(here, "..", "fixtures", "recordings", "time-tracker.json"), "utf8")).steps.filter((s) => s.action === "app_apply_operations").length;
+  check(view.history.length === batches + 1, `${batches + 1} versions (created + ${batches} batches), found ${view.history.length}`);
   check(view.history.slice(1).every((h) => h.by === "assistant"), "the assistant saved every batch");
   await panelTab(/^Rules/);
   await wait(800);

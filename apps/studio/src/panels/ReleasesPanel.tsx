@@ -4,14 +4,17 @@
    UMF's SQL and the last release imply), then makes a release on a channel.
    Channels (alpha, beta, GA) say which release each audience gets; release
    groups say who is in alpha and beta; roles say who has which role on the
-   live data, beyond the groups the definition names. The audit trail lists the
+   live data, beyond the groups the definition names. Before publishing, the
+   app's checks run on its sample data and its needs are checked against this
+   host (a database, the data catalog, sign-in groups, the secrets its
+   connections sign in with); secrets are set here and never shown again. The audit trail lists the
    latest changes to the live data. Publishing, channels and groups are the
    builder's own decisions here: the App Expert can show this panel, not act in it. */
 import { useCallback, useEffect, useState } from "react";
 import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { Cluster, DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
-import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type ReleasePlan, type ReleaseState } from "../api";
+import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type Need, type ReleasePlan, type ReleaseState } from "../api";
 import { useStudio } from "../studio";
 
 const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
@@ -36,6 +39,7 @@ export function ReleasesPanel() {
   const [channels, setChannels] = useState<Record<Channel, string>>({ alpha: "", beta: "", ga: "" });
   const [groups, setGroups] = useState({ alpha: "", beta: "" });
   const [roles, setRoles] = useState<Record<string, string>>({});
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +90,10 @@ export function ReleasesPanel() {
           ? `Changes you make here are the draft, on sample data. People get the release on their channel, on the live data: ${CHANNELS.map((c) => `${CHANNEL_LABEL[c]} ${onChannel(c) ? `release ${onChannel(c)}` : "none"}`).join(" · ")}.`
           : "Until you publish, the app runs only on its sample data, in the preview. Publishing creates its live data, empty, and makes the first release."}
       </Notice>
+
+      <NeedsCard needs={plan.needs.requirements} checks={plan.checks} canSet={state.rights.publish} busy={busy} secrets={secrets} setSecrets={setSecrets}
+        onSet={(n, value) => act(`${n.title} is set`, () => api.setSecret(appId, n.secret!, value).then(() => setSecrets((x) => ({ ...x, [n.secret!]: "" }))))}
+        onClear={(n) => act(`${n.title} is cleared`, () => api.clearSecret(appId, n.secret!))} hostId={plan.needs.host.id} />
 
       <Card title={plan.upToDate ? `Version ${plan.version} is published` : `Publish version ${plan.version}`}>
         <Stack gap={3}>
@@ -204,6 +212,51 @@ export function ReleasesPanel() {
     </Stack>
   );
 }
+
+const NEED_STATE: Record<Need["status"], { state: "live" | "limited" | "evaluation"; label: string }> = {
+  ready: { state: "live", label: "Ready" },
+  missing: { state: "limited", label: "Missing" },
+  unchecked: { state: "evaluation", label: "Declared" },
+};
+
+/* The checks and what the app needs from this host, before publishing. */
+function NeedsCard({ needs, checks, canSet, busy, secrets, setSecrets, onSet, onClear, hostId }: {
+  needs: Need[]; checks: ReleasePlan["checks"]; canSet: boolean; busy: boolean; hostId: string;
+  secrets: Record<string, string>; setSecrets: (f: (x: Record<string, string>) => Record<string, string>) => void;
+  onSet: (n: Need, value: string) => void; onClear: (n: Need) => void;
+}) {
+  return (
+    <Card title="Before publishing: checks and needs">
+      <Stack gap={3}>
+        {checks.ran ? (
+          <Notice tone={checks.failed ? "error" : "success"} title={checks.failed ? `${checks.failed} of ${checks.ran} checks fail on the sample data` : `All ${checks.ran} checks pass on the sample data`}>
+            {checks.failed ? <ul>{checks.failing.map((f) => <li key={f.id}>{f.title}: {f.message}</li>)}</ul> : null}
+          </Notice>
+        ) : <p className="studio-meta">This app has no checks yet: nothing proves how it behaves before it is published. Ask the assistant to write them.</p>}
+        <p className="studio-meta">What the app needs from this host ({hostId}):</p>
+        <ul className="studio-list">
+          {needs.map((n) => (
+            <li key={n.id}>
+              <Cluster gap={2} align="center">
+                <StatusPill state={NEED_STATE[n.status].state}>{NEED_STATE[n.status].label}</StatusPill>
+                <span><strong>{n.title}</strong>{n.required ? "" : " (optional)"}: {n.detail}</span>
+              </Cluster>
+              {n.kind === "secret" && canSet ? (
+                <Cluster gap={2} align="end">
+                  <TextField label={n.status === "ready" ? `Replace ${n.title}` : `Set ${n.title}`} type="password" autoComplete="off" value={secrets[n.secret!] ?? ""} onChange={(e: any) => setSecrets((x) => ({ ...x, [n.secret!]: e.target.value }))} agent={NO_SECRETS} />
+                  <Button variant="secondary" disabled={busy || !(secrets[n.secret!] ?? "").trim()} onClick={() => onSet(n, secrets[n.secret!] ?? "")} agent={NO_SECRETS}>Save</Button>
+                  {n.status === "ready" ? <Button variant="text" disabled={busy} onClick={() => onClear(n)} agent={NO_SECRETS}>Clear</Button> : null}
+                </Cluster>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {needs.some((n) => n.kind === "secret") ? <p className="studio-meta">A secret goes straight to the host's secret store; the studio never shows it again, and the app's definition never holds it.</p> : null}
+      </Stack>
+    </Card>
+  );
+}
+const NO_SECRETS = { nonAgent: "secrets are entered by people, never by the assistant" };
 
 /* What changed in a row, briefly: the fields whose values differ. */
 function describeChange(a: AuditEntry) {

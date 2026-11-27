@@ -68,7 +68,7 @@ cpSync(join(studio, "deploy", "databricks", "install.mjs"), join(out, "install.m
 writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfVersion));
 writeFileSync(
   join(out, "app.yaml"),
-  readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8").replaceAll("__APP_URL__", appUrl.replace(/\/$/, "")).replaceAll("__BUILDER_GROUPS__", builderGroups).replaceAll("__MODEL__", model),
+  readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8").replaceAll("__APP_URL__", appUrl.replace(/\/$/, "")).replaceAll("__BUILDER_GROUPS__", builderGroups).replaceAll("__MODEL__", model).replaceAll("__SECRET_SCOPE__", process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps"),
 );
 writeFileSync(
   join(out, "package.json"),

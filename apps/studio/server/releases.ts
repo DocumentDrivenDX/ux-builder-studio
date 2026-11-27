@@ -17,7 +17,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
-import { indexDefinition } from "@ux-builder/app-definition";
+import { connectorHandlers, indexDefinition, runChecks } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, dirOf, emitChange, getApp, serialized } from "./apps.js";
 import { canEdit, canUse, matches, type AppAccess, type Principal } from "./access.js";
@@ -25,6 +25,7 @@ import { database, forgetSchema, liveSchemaFor } from "./db.js";
 import { applyMigration, planMigration, type Plan } from "./migrate.js";
 import { compileDeployment } from "./umf.js";
 import type { User } from "./auth.js";
+import { appNeeds, hostFacts, type NeedsManifest } from "./needs.js";
 
 export type Channel = "alpha" | "beta" | "ga";
 export const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
@@ -65,6 +66,10 @@ export type ReleasePlan = {
   latest: Release | null;
   /** Why the draft cannot be published as it is. */
   blocked: string[];
+  /** The draft's checks, run on its sample data. */
+  checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> };
+  /** What the app needs from this host, and whether each is ready. */
+  needs: NeedsManifest;
   migration: Pick<Plan, "schema" | "first" | "changes" | "warnings" | "blocked"> & { statements: Array<{ sql: string; why: string }> };
 };
 
@@ -73,17 +78,23 @@ async function plan(id: string) {
   const blocked: string[] = [];
   if (!verdict.valid) blocked.push(`Version ${version} has ${verdict.errors.length} problem${verdict.errors.length === 1 ? "" : "s"}: fix them (App configuration, Rules) before publishing`);
   else if (!verdict.renderable) blocked.push(`Version ${version} cannot render: fix it before publishing`);
+  // Every check must pass, and every required need be ready on this host.
+  const run = await runChecks(definition, { handlers: connectorHandlers({ mode: "sample" }) });
+  const failing = (run.checks as any[]).filter((c: any) => !c.ok).map((c: any) => ({ id: c.id, title: c.title, message: c.steps.at(-1)?.message ?? "It failed" }));
+  if (failing.length) blocked.push(`${failing.length} of ${run.ran} check${run.ran === 1 ? "" : "s"} fail${failing.length === 1 ? "s" : ""}: ${failing.map((f: any) => f.title).join("; ")}`);
+  const needs = await appNeeds(definition, await hostFacts());
+  if (!needs.ready) blocked.push(`This host is missing what the app needs: ${needs.missing.join("; ")}`);
   const db = await database();
   const deployment = await compileDeployment(definition, liveSchemaFor(id));
   const migration = await planMigration(db, deployment);
-  return { definition, version, blocked: [...blocked, ...migration.blocked], migration };
+  return { definition, version, blocked: [...blocked, ...migration.blocked], migration, checks: { ran: run.ran, passed: run.passed, failed: run.failed, failing }, needs };
 }
 
 export async function planRelease(id: string): Promise<ReleasePlan> {
   const p = await plan(id);
   const latest = readReleases(id).releases.at(-1) ?? null;
   const { schema, first, changes, warnings, blocked, statements } = p.migration;
-  return { version: p.version, upToDate: latest?.version === p.version, latest, blocked: p.blocked, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) } };
+  return { version: p.version, upToDate: latest?.version === p.version, latest, blocked: p.blocked, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) } };
 }
 
 export function publish(id: string, { by, note = "", channel = "alpha" }: { by: string; note?: string; channel?: Channel }) {

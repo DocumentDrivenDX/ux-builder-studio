@@ -4,9 +4,12 @@
 
    1. checks the app has its resources (sql-warehouse, postgres, model) and
       user authorization (deploy/databricks/app.yaml lists them);
-   2. builds the bundle for the app's address (build-databricks.mjs);
-   3. uploads it to the workspace, under the signed-in person's folder;
-   4. starts the app's compute if it is stopped, and deploys.
+   2. makes sure the secret scope for app connections exists and the app's
+      service principal may WRITE it (STUDIO_SECRET_SCOPE, default
+      uxstudio-apps; the host profile's secrets binding);
+   3. builds the bundle for the app's address (build-databricks.mjs);
+   4. uploads it to the workspace, under the signed-in person's folder;
+   5. starts the app's compute if it is stopped, and deploys.
 
    STUDIO_DATABRICKS_APP names the app (default uxstudio-dev). The build's own
    settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through. */
@@ -28,6 +31,21 @@ const scopes = new Set(app.effective_user_api_scopes ?? []);
 const missingScopes = ["sql", "catalog.catalogs:read", "catalog.schemas:read", "catalog.tables:read"].filter((s) => !scopes.has(s));
 if (missingScopes.length) throw new Error(`App ${name} lacks user authorization scope(s) ${missingScopes.join(", ")}`);
 const model = app.resources.find((r) => r.name === "model")?.serving_endpoint?.name;
+
+// The secret scope app connections keep their secrets in, writable by the app's service principal only (and its creator).
+const scope = process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps";
+const scopes_ = json(["secrets", "list-scopes"]);
+if (!(Array.isArray(scopes_) ? scopes_ : scopes_.scopes ?? []).some((s) => s.name === scope)) {
+  console.log(`Creating secret scope ${scope}`);
+  cli(["secrets", "create-scope", scope]);
+}
+const sp = app.service_principal_client_id;
+if (!sp) throw new Error(`App ${name} has no service principal to give the secret scope to`);
+const acls = json(["secrets", "list-acls", scope]);
+if (!(Array.isArray(acls) ? acls : acls.items ?? []).some((a) => a.principal === sp && ["WRITE", "MANAGE"].includes(a.permission))) {
+  console.log(`Letting ${name}'s service principal write secret scope ${scope}`);
+  cli(["secrets", "put-acl", scope, sp, "WRITE"]);
+}
 
 console.log(`Building for ${app.url}`);
 execFileSync(process.execPath, [join(studio, "scripts", "build-databricks.mjs")], {
