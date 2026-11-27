@@ -63,9 +63,10 @@ export function ReleasesPanel() {
     setDone(null);
     try {
       await fn();
+      // Say it is done once the panel shows the new state (the plan reruns the checks, which takes a moment).
+      await load();
       setDone(what);
       setError(null);
-      await load();
     } catch (e) {
       setError(message(e));
     } finally {
