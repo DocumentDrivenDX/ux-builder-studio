@@ -25,13 +25,13 @@ export function RunPage() {
   useEffect(() => {
     setMode(null);
     setNotice(null);
-    api.live(appId).then(() => setMode("live"), (e) => {
-      const code = e?.body?.code;
-      if (code === "NOT_PUBLISHED") setMode("draft");
-      else if (code === "NOT_RELEASED_TO_YOU") setNotice({ title: "Not released to you yet", body: "This app is published, but its current release is for a smaller group. Ask its owner when it reaches you." });
-      else setNotice({ title: "Could not open this app", body: message(e) });
-    });
-    return onChange((e) => { if (e.appId === appId && e.kind === "release") api.live(appId).then(() => setMode("live"), () => {}); });
+    const open = () => api.live(appId).then((r) => {
+      if (r.available) { setNotice(null); setMode("live"); }
+      else if (r.reason === "NOT_PUBLISHED") setMode("draft");
+      else setNotice({ title: "Not released to you yet", body: "This app is published, but its current release is for a smaller group. Ask its owner when it reaches you." });
+    }, (e) => setNotice({ title: "Could not open this app", body: message(e) }));
+    void open();
+    return onChange((e) => { if (e.appId === appId && e.kind === "release") void open(); });
   }, [appId]);
   if (notice) return <Page><Notice tone={notice.title.startsWith("Could not") ? "error" : "info"} title={notice.title}>{notice.body}</Notice></Page>;
   if (mode === "live") return <LiveRun appId={appId} />;
@@ -44,7 +44,7 @@ function LiveRun({ appId }: { appId: string }) {
   const [view, setView] = useState<LiveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    const load = () => api.live(appId, as === "me" ? undefined : as).then((v) => { setView(v); setError(null); }, (e) => setError(message(e)));
+    const load = () => api.live(appId, as === "me" ? undefined : as).then((v) => { if (v.available) { setView(v); setError(null); } else setError("This app is no longer released to you"); }, (e) => setError(message(e)));
     load();
     return onChange((e) => { if (e.appId === appId && e.kind === "release") load(); });
   }, [appId, as]);
@@ -62,7 +62,7 @@ function LiveRun({ appId }: { appId: string }) {
         ) : null}
         <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
       </div>
-      <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+      <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );
 }
@@ -91,7 +91,7 @@ function DraftRun({ appId }: { appId: string }) {
         <Select label={live ? "Using it as" : "Signed in as (sample person)"} value={person?.id} options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ")})` }))} onChange={(e: any) => setPersonId(e.target.value)} agent={{ id: "run.person", description: "Which sample person the app is signed in as" }} />
         {!live ? <p className="studio-meta">Not published yet: sample data</p> : null}
       </div>
-      <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+      <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );
 }

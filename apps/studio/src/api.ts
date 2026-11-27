@@ -16,7 +16,8 @@ export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "B
 export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[] };
 export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: { alpha: string[]; beta: string[] }; mine: { channel: Channel; release: number } | null; rights: { publish: boolean; groups: boolean } };
 export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> } };
-export type LiveView = { definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }> };
+export type LiveView = { available: true; definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }> };
+export type LiveAnswer = LiveView | { available: false; reason: "NOT_PUBLISHED" | "NOT_RELEASED_TO_YOU" };
 export type AuditEntry = { id: string; at: string; actor: { email: string | null; name: string | null; roles: string[] }; action: string | null; release: number | null; record: string; key: string; change: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 
 /* The organisation's data catalog, as the signed-in person sees it. */
@@ -57,7 +58,7 @@ export const api = {
   publish: (id: string, input: { note?: string; channel?: Channel }) => call<{ release: Release }>("POST", `/api/apps/${encodeURIComponent(id)}/releases`, input),
   setChannels: (id: string, channels: Partial<Record<Channel, number | null>>) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/channels`, channels),
   setReleaseGroups: (id: string, groups: { alpha?: string[]; beta?: string[] }) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/groups`, groups),
-  live: (id: string, as?: string) => call<LiveView>("GET", `/api/apps/${encodeURIComponent(id)}/live${as ? `?as=${encodeURIComponent(as)}` : ""}`),
+  live: (id: string, as?: string) => call<LiveAnswer>("GET", `/api/apps/${encodeURIComponent(id)}/live${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   audit: (id: string, where: "live" | "draft", q: { record?: string; key?: string; limit?: number } = {}) =>
     call<{ entries: AuditEntry[] }>("GET", `/api/apps/${encodeURIComponent(id)}/${where === "live" ? "live" : "runtime"}/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`),
   apply: (id: string, operations: Array<{ op: string; args?: unknown }>, summary?: string, by = "person") => call<AppView & { redeployed: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/operations`, { operations, summary, by }),

@@ -84,7 +84,9 @@ html, body { margin: 0; }
 .studio-diagram { border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); padding: var(--piq-space-4); background: var(--piq-color-surface); overflow: auto; }
 .builder__frame > .piq-notice { margin: var(--piq-space-4); }
 .run { display: flex; flex-direction: column; height: 100dvh; }
-.run__bar { padding: var(--piq-space-2) var(--piq-space-4); border-block-end: 2px dashed var(--piq-color-border); background: var(--piq-color-surface); }
+.run__bar { padding: var(--piq-space-2) var(--piq-space-4); border-block-end: 2px dashed var(--piq-color-border); background: var(--piq-color-surface); display: flex; flex-wrap: wrap; gap: var(--piq-space-2) var(--piq-space-4); align-items: end; }
+/* The app fills the page below the bar, and scrolls inside it. */
+.run > .app-rt { flex: 1 1 auto; min-block-size: 0; }
 /* Brand and style: the website's screenshot and what was found, three options tried on real widgets, and the kit library. */
 .builder__kit { align-self: center; }
 .studio-brand__now h3, .studio-brand__found h3, [aria-labelledby="brand-from-site"] h3, [aria-labelledby="brand-kits"] h3 { margin: 0 0 var(--piq-space-2); font-size: var(--piq-font-size-body); font-weight: var(--piq-font-weight-strong); color: var(--piq-color-text-strong); }

@@ -288,25 +288,33 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     return { u, a, state, got, doc, identity, store, reports };
   };
 
+  /* Opening an app: its release for this person, or why there is none (not an error: the app runs its draft until it is published). */
   app.get("/api/apps/:id/live", wrap(async (req, res) => {
     const id = String(req.params.id);
+    mayUse(req, id);
+    const state = readReleases(id);
+    if (!releaseFor(userOf(req), accessOf(id), state)) return res.json({ available: false, reason: state.releases.length ? "NOT_RELEASED_TO_YOU" : "NOT_PUBLISHED" });
     const c = await liveContext(req, id, req.query.as);
     const declared: Array<{ id: string; name?: string }> = c.doc.extensions?.["umf.app"]?.roles ?? [];
     const tries = canEdit(c.u, c.a) ? declared.map((r) => ({ id: `role:${r.id}`, name: `You, as ${r.name ?? r.id}`, roles: [r.id] })) : [];
     const rel = c.state.releases.find((r) => r.release === c.got.release)!;
-    res.json({ definition: c.doc, release: rel, channel: c.got.channel, identity: c.identity, tries });
+    // Live data runs on today's date, never the sample data's clock.
+    const definition = structuredClone(c.doc);
+    if (definition.extensions?.["umf.app"]?.samples) delete definition.extensions["umf.app"].samples.clock;
+    res.json({ available: true, definition, release: rel, channel: c.got.channel, identity: c.identity, tries });
   }));
   app.get("/api/apps/:id/live/snapshot", wrap(async (req, res) => {
     const c = await liveContext(req, String(req.params.id), req.query.as, { audit: false });
     const idx = indexDefinition(c.doc);
-    const read = () => readSnapshot(idx, c.store, c.identity, {});
+    // Live data runs on today's date: the engine would otherwise fall back to the sample data's clock.
+    const read = () => readSnapshot(idx, c.store, c.identity, { now: new Date().toISOString() });
     const snap = await (c.reports ? read() : c.store.transaction(read)).catch(catalogProblem);
     res.json({ records: snap.records, now: snap.now, revision: c.got.release, identity: c.identity, ...(c.reports ? { sources: [...c.reports.values()] } : {}) });
   }));
   app.post("/api/apps/:id/live/actions/:action", wrap(async (req, res) => {
     const action = String(req.params.action);
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
-    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, {}).catch(actionRefused);
+    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, { now: new Date().toISOString() }).catch(actionRefused);
     if (result.ok) emitChange(c.doc.id, c.got.release, "live");
     res.status(result.ok ? 200 : 422).json(result);
   }));

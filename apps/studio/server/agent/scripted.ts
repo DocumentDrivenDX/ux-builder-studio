@@ -12,11 +12,15 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { conversationOf, messageText, scriptedChatCompletions } from "@ouispec/agent-worker/testing";
 // @ts-ignore plain JS fixture
 import { BUILD as TIME_TRACKER } from "../../fixtures/time-tracker.build.mjs";
+// @ts-ignore plain JS fixture
+import { BUILD as TIMESHEETS } from "../../fixtures/timesheets.build.mjs";
 
 type Msg = { role: string; content?: unknown; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }> };
 type Step = { action: string; input: Record<string, unknown>; say?: string };
 
 const builds: Record<string, { match: RegExp; app: { name: string; description: string }; steps: Step[]; summary: string }> = {
+  // The Everhour replacement first: its request also mentions timesheets.
+  timesheets: TIMESHEETS,
   "time-tracker": TIME_TRACKER,
 };
 

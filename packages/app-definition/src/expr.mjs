@@ -61,6 +61,8 @@ export const OPERATORS = {
   date: [1, 1, "The date part (YYYY-MM-DD) of a timestamp or date."],
   "add-days": [2, 2, "add-days(date, n): a date n days later."],
   "start-of-week": [1, 1, "The Monday of the date's week (YYYY-MM-DD)."],
+  "start-of-month": [1, 1, "The first day of the date's month (YYYY-MM-01)."],
+  month: [1, 1, "The date's month as YYYY-MM, e.g. 2026-11 (for month locks and monthly totals)."],
   hours: [2, 2, "hours(start, end): the decimal hours between two timestamps."],
 };
 
@@ -228,6 +230,8 @@ export function evaluate(tree, scope = {}) {
       case "date": { const v = A(0); return v == null ? null : String(v).slice(0, 10); }
       case "add-days": { const d = toDate(A(0)); d.setUTCDate(d.getUTCDate() + num(A(1))); return isoDate(d); }
       case "start-of-week": { const d = toDate(A(0)); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day); return isoDate(d); }
+      case "start-of-month": { const v = A(0); return v == null || v === "" ? null : `${String(v).slice(0, 7)}-01`; }
+      case "month": { const v = A(0); return v == null || v === "" ? null : String(v).slice(0, 7); }
       case "hours": { const a = toDate(A(0)), b = toDate(A(1)); return Math.round(((b - a) / 36e5) * 100) / 100; }
       default: throw new ExprError("EXPR_OPERATOR", `Unknown operator "${op}"`);
     }

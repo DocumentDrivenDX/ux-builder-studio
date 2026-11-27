@@ -9,7 +9,7 @@ const str = (description, extra = {}) => ({ type: "string", description, ...extr
 const id = (description) => str(description, { pattern: "^[a-z][a-z0-9_-]{0,63}$" });
 const name = (description) => str(description, { pattern: "^[a-z][a-z0-9_]{0,40}$" });
 const ref = { type: "object", required: ["module", "element"], properties: { module: { type: "string" }, element: { type: "string" } }, additionalProperties: false };
-const expr = { description: "An umf.app.expr expression tree (JSON Logic style), e.g. {\"==\":[{\"var\":\"row.status\"},\"draft\"]}. Operators: var, ==, !=, <, <=, >, >=, and, or, not, if, in, +, -, *, /, round, cat, coalesce, present, related, rows, filter, map, sum, count, min, max, some, all, today, now, date, add-days, start-of-week, hours." };
+const expr = { description: "An umf.app.expr expression tree (JSON Logic style), e.g. {\"==\":[{\"var\":\"row.status\"},\"draft\"]}. Operators: var, ==, !=, <, <=, >, >=, and, or, not, if, in, +, -, *, /, round, cat, coalesce, present, related, rows, filter, map, sum, count, min, max, some, all, today, now, date, add-days, start-of-week, start-of-month, month, hours." };
 const field = {
   type: "object",
   required: ["name"],
