@@ -8,7 +8,16 @@ export type AppRights = { owner: string | null; edit: boolean; share: boolean; m
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
 export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; access?: AppRights };
 export type AppKind = "reporting" | "data-management" | "own-data";
-export type AppAccess = { owner: string | null; editors: string[]; users: string[] };
+export type AppAccess = { owner: string | null; editors: string[]; users: string[]; roles?: Record<string, string[]> };
+
+/* Releases: what the app's people use, on its live data. */
+export type Channel = "alpha" | "beta" | "ga";
+export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "Beta", ga: "GA" };
+export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[] };
+export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: { alpha: string[]; beta: string[] }; mine: { channel: Channel; release: number } | null; rights: { publish: boolean; groups: boolean } };
+export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> } };
+export type LiveView = { definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }> };
+export type AuditEntry = { id: string; at: string; actor: { email: string | null; name: string | null; roles: string[] }; action: string | null; release: number | null; record: string; key: string; change: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 
 /* The organisation's data catalog, as the signed-in person sees it. */
 export type TableAccess = { read: boolean; change: boolean; readVia: string | null; changeVia: string | null };
@@ -36,13 +45,21 @@ export const api = {
   apps: () => call<{ apps: CatalogEntry[] }>("GET", "/api/apps"),
   createApp: (input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; designSystem?: string; appearance?: string; by?: string; kind?: AppKind; sources?: Array<{ asset: string; access?: "read" | "change" }> }) => call<AppView>("POST", "/api/apps", input),
   access: (id: string) => call<{ access: AppAccess; rights: AppRights }>("GET", `/api/apps/${encodeURIComponent(id)}/access`),
-  share: (id: string, input: { editors: string[]; users: string[] }) => call<{ access: AppAccess; rights: AppRights }>("PUT", `/api/apps/${encodeURIComponent(id)}/access`, input),
+  share: (id: string, input: { editors?: string[]; users?: string[]; roles?: Record<string, string[]> }) => call<{ access: AppAccess; rights: AppRights }>("PUT", `/api/apps/${encodeURIComponent(id)}/access`, input),
   directory: () => call<{ groups: Array<{ id: string; name: string; description: string }>; people: Array<{ email: string; name: string; title: string }> }>("GET", "/api/directory"),
   catalog: () => call<CatalogInfo>("GET", "/api/catalog"),
   catalogTree: () => call<{ catalog: CatalogInfo; tree: CatalogTree }>("GET", "/api/catalog/tree"),
   catalogTable: (fullName: string) => call<CatalogTable>("GET", `/api/catalog/tables/${encodeURIComponent(fullName)}`),
   catalogRows: (fullName: string, limit = 20) => call<{ columns: string[]; rows: Array<Record<string, string | null>> }>("GET", `/api/catalog/tables/${encodeURIComponent(fullName)}/rows?limit=${limit}`),
   app: (id: string) => call<AppView>("GET", `/api/apps/${encodeURIComponent(id)}`),
+  releases: (id: string) => call<ReleaseState>("GET", `/api/apps/${encodeURIComponent(id)}/releases`),
+  releasePlan: (id: string) => call<ReleasePlan>("GET", `/api/apps/${encodeURIComponent(id)}/releases/plan`),
+  publish: (id: string, input: { note?: string; channel?: Channel }) => call<{ release: Release }>("POST", `/api/apps/${encodeURIComponent(id)}/releases`, input),
+  setChannels: (id: string, channels: Partial<Record<Channel, number | null>>) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/channels`, channels),
+  setReleaseGroups: (id: string, groups: { alpha?: string[]; beta?: string[] }) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/groups`, groups),
+  live: (id: string, as?: string) => call<LiveView>("GET", `/api/apps/${encodeURIComponent(id)}/live${as ? `?as=${encodeURIComponent(as)}` : ""}`),
+  audit: (id: string, where: "live" | "draft", q: { record?: string; key?: string; limit?: number } = {}) =>
+    call<{ entries: AuditEntry[] }>("GET", `/api/apps/${encodeURIComponent(id)}/${where === "live" ? "live" : "runtime"}/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`),
   apply: (id: string, operations: Array<{ op: string; args?: unknown }>, summary?: string, by = "person") => call<AppView & { redeployed: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/operations`, { operations, summary, by }),
   variant: (id: string, input: { name: string; note?: string; by?: string }) => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/variants`, input),
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
@@ -100,7 +117,7 @@ export type KitSources = {
 };
 
 /* One EventSource for the whole tab: definition and data changes. */
-type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" };
+export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" };
 const changeListeners = new Set<(e: ChangeEvent) => void>();
 let source: EventSource | null = null;
 export function onChange(listener: (e: ChangeEvent) => void) {
@@ -117,9 +134,9 @@ export function onChange(listener: (e: ChangeEvent) => void) {
   };
 }
 
-/* The preview's DataClient: the app's runtime on the studio server, as one person. */
-export function httpClient(appId: string, identity: Identity): DataClient {
-  const base = `/api/apps/${encodeURIComponent(appId)}/runtime`;
+/* The app's DataClient, as one person: the draft's data (the builder's preview), or with live: the live data, as the person who is signed in ("as" a role, for editors trying one). */
+export function httpClient(appId: string, identity: Identity, { live = false }: { live?: boolean } = {}): DataClient {
+  const base = `/api/apps/${encodeURIComponent(appId)}/${live ? "live" : "runtime"}`;
   return {
     identity,
     async snapshot(): Promise<Snapshot> {
@@ -131,7 +148,8 @@ export function httpClient(appId: string, identity: Identity): DataClient {
       return (await res.json()) as ActionResult;
     },
     subscribe(listener) {
-      return onChange((e) => { if (e.appId === appId) listener(); });
+      // The draft's data changes with definition and data events; the live data with live ones (and new releases).
+      return onChange((e) => { if (e.appId === appId && (live ? e.kind === "live" || e.kind === "release" : e.kind === "data" || e.kind === "definition")) listener(); });
     },
   };
 }

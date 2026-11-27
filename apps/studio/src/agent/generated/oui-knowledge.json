@@ -1,5 +1,5 @@
 {
-  "buildId": "e5d8272235ff3b34",
+  "buildId": "5d8449e0b0aa6c03",
   "overview": {
     "content": "4 more pages are reached from these or by address; the page you are on is described in full below, and moving to another page gives you its tools.\nGo to any page by its address with [app_navigate]; its path lists every page.",
     "title": "The app’s pages"
@@ -101,7 +101,7 @@
     {
       "adjacent": [],
       "detail": {
-        "content": "The Run page (/run/:appId).\nWhere: reached by address (/run/:appId) or from another page.\n\nWhat you can do here (tool in brackets):\nOn the page:\n- Person [run_person]\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
+        "content": "The Run page (/run/:appId).\nWhere: reached by address (/run/:appId) or from another page.\n\nWhat you can do here (tool in brackets):\nOn the page:\n- Using it as [run_as]\n- Person [run_person]\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
         "title": "Run (/run/:appId)"
       },
       "recipes": [],

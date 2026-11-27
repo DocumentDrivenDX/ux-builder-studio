@@ -1,5 +1,5 @@
 {
-  "buildId": "e5d8272235ff3b34",
+  "buildId": "5d8449e0b0aa6c03",
   "surfaces": [
     {
       "actions": [
@@ -1289,6 +1289,35 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/RunPage.tsx",
+          "description": "Choose \"Using it as\": Use the released app as yourself, or try one of its roles (on its live data)",
+          "id": "run.as",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "run_as",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/run/:appId",
+              "title": "Run"
+            }
+          ],
+          "source": "control",
+          "title": "Using it as"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/pages/RunPage.tsx",
           "description": "Choose \"Person\": Which sample person the app is signed in as.",
           "id": "run.person",
           "input": {
@@ -1321,7 +1350,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: run.person (Person).",
+          "description": "What the page shows now. values: run.as (Using it as), run.person (Person).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1934,6 +1963,7 @@
                   "diagrams",
                   "rules",
                   "versions",
+                  "releases",
                   "deployment"
                 ],
                 "type": "string"

@@ -12,9 +12,9 @@ import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 import { indexDefinition, readSnapshot, runAction, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
-import { appStore, describeDatabase } from "./db.js";
+import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
 import { compileDeployment, loadUmf } from "./umf.js";
-import { schemaFor } from "./db.js";
+import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { Auth, userOf, type User } from "./auth.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, writeAccess, type AppAccess } from "./access.js";
@@ -60,9 +60,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   /* ---------- apps and who may use them ---------- */
 
   const accessOf = (id: string) => readAccess(id);
+  // Shared with the person, or in one of its release groups.
+  const audience = (u: User, id: string, a = accessOf(id)) => canUse(u, a) || inAudience(u, a, readReleases(id));
   const mayUse = (req: Request, id: string) => {
     const a = accessOf(id);
-    if (!canUse(userOf(req), a)) throw new AppError(404, "APP_NOT_FOUND", `There is no app ${id}`);
+    if (!audience(userOf(req), id, a)) throw new AppError(404, "APP_NOT_FOUND", `There is no app ${id}`);
     return a;
   };
   const mayEdit = (req: Request, id: string) => {
@@ -75,7 +77,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
 
   app.get("/api/apps", (req, res) => {
     const u = userOf(req);
-    res.json({ apps: listApps().map((x) => ({ ...x, access: rights(u, accessOf(x.id)) })).filter((x) => canUse(u, accessOf(x.id))), me: u });
+    res.json({ apps: listApps().filter((x) => audience(u, x.id)).map((x) => ({ ...x, access: rights(u, accessOf(x.id)), released: releasedTo(u, x.id) })), me: u });
   });
 
   app.post("/api/apps", wrap(async (req, res) => {
@@ -120,7 +122,12 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const u = userOf(req);
     if (!canShare(u, a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may share it");
     const clean = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(validPrincipal))];
-    const next: AppAccess = { owner: a.owner ?? u.email, editors: clean(req.body?.editors), users: clean(req.body?.users) };
+    const { definition } = await getApp(id);
+    const roleIds = new Set<string>((definition.extensions?.["umf.app"]?.roles ?? []).map((r: any) => r.id));
+    const roles = req.body?.roles && typeof req.body.roles === "object"
+      ? Object.fromEntries(Object.entries(req.body.roles as Record<string, unknown>).filter(([r]) => roleIds.has(r)).map(([r, v]) => [r, clean(v)]).filter(([, v]) => (v as string[]).length))
+      : a.roles ?? {};
+    const next: AppAccess = { owner: a.owner ?? u.email, editors: clean(req.body?.editors ?? a.editors), users: clean(req.body?.users ?? a.users), roles };
     writeAccess(id, next);
     res.json({ access: next, rights: rights(u, next) });
   }));
@@ -160,9 +167,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json(await compileDeployment(definition, schemaFor(definition.id)));
   }));
 
-  /* ---------- running an app ---------- */
+  /* ---------- running an app: its draft ---------- */
 
-  /* Who is using the app. On sample data: one of its sample people. On the
+  /* Who is using the draft. On sample data: one of its sample people. On the
      organisation's data: the signed-in person, with the roles their groups
      give them; someone who may change the app can try it with one role
      ("as"), but the catalog still answers as them. */
@@ -183,34 +190,48 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!found) throw new AppError(400, "NO_IDENTITY", "This app has no sample people to sign in as yet");
     return found;
   };
-  const storeFor = (req: Request, doc: AppDefinition) => {
-    if (!indexDefinition(doc).sources.size) return { store: appStore(doc), reports: null };
+  /* The engine's store: the app's own tables in one schema (draft or live),
+     and the data catalog for records that read it. */
+  const storeFor = (req: Request, doc: AppDefinition, ctx: StoreContext & { schema?: string } = {}) => {
+    const own = appStore(doc, ctx);
+    if (!indexDefinition(doc).sources.size) return { store: own, reports: null };
     let access = null;
     try { access = catalogFor(req); } catch { access = null; }
-    const s = liveStore(doc, appStore(doc), access);
+    const s = liveStore(doc, own, access);
     return { store: s, reports: s.reports };
   };
   const clockOf = (doc: AppDefinition) => (indexDefinition(doc).sources.size ? undefined : doc.extensions?.["umf.app"]?.samples?.clock);
+  const actorOf = (u: User, identity: any) => ({ email: u.email, name: identity?.name && identity.name !== u.name ? `${u.name} (as ${identity.name})` : u.name, roles: identity?.roles ?? [] });
+  const actionRefused = (e: any) => {
+    if (e?.code && /^(FORBIDDEN|NOT_FOUND|NO_CATALOG|CATALOG_|PERMISSION_DENIED|DUPLICATE_KEY)/.test(e.code)) return { ok: false as const, code: e.code, message: e.message };
+    if (e?.code === "23505") return { ok: false as const, code: "DUPLICATE_KEY", message: "That already exists" };
+    throw e;
+  };
+  /* Once an app is published, its draft is for those who may change it; everyone else uses a release. */
+  const mayUseDraft = (req: Request, id: string) => {
+    const a = mayUse(req, id);
+    if (isPublished(id) && !canEdit(userOf(req), a)) throw new AppError(403, "USE_THE_RELEASE", "This app is published: open it to use its released version");
+    return a;
+  };
 
   app.get("/api/apps/:id/runtime/snapshot", wrap(async (req, res) => {
-    mayUse(req, String(req.params.id));
+    mayUseDraft(req, String(req.params.id));
     const { definition, version } = await getApp(String(req.params.id));
     const idx = indexDefinition(definition);
     const identity = identityOf(req, definition, req.query.as);
     const { store, reports } = storeFor(req, definition);
-    const snap = await readSnapshot(idx, store, identity, { now: clockOf(definition) }).catch(catalogProblem);
+    const read = () => readSnapshot(idx, store, identity, { now: clockOf(definition) });
+    const snap = await (reports ? read() : store.transaction(read)).catch(catalogProblem);
     res.json({ records: snap.records, now: snap.now, revision: version, identity, ...(reports ? { sources: [...reports.values()] } : {}) });
   }));
   app.post("/api/apps/:id/runtime/actions/:action", wrap(async (req, res) => {
-    mayUse(req, String(req.params.id));
+    mayUseDraft(req, String(req.params.id));
     const { definition, version } = await getApp(String(req.params.id));
     const idx = indexDefinition(definition);
     const identity = identityOf(req, definition, req.body?.as);
-    const { store } = storeFor(req, definition);
-    const result = await runAction(idx, store, identity, String(req.params.action), req.body?.params ?? {}, { now: clockOf(definition) }).catch((e: any) => {
-      if (e?.code && /^(FORBIDDEN|NOT_FOUND|NO_CATALOG|CATALOG_|PERMISSION_DENIED|DUPLICATE_KEY)/.test(e.code)) return { ok: false as const, code: e.code, message: e.message };
-      throw e;
-    });
+    const action = String(req.params.action);
+    const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action });
+    const result = await runAction(idx, store, identity, action, req.body?.params ?? {}, { now: clockOf(definition) }).catch(actionRefused);
     if (result.ok) emitChange(definition.id, version, "data");
     res.status(result.ok ? 200 : 422).json(result);
   }));
@@ -218,6 +239,114 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     mayEdit(req, String(req.params.id));
     await resetData(String(req.params.id));
     res.json({ ok: true });
+  }));
+  app.get("/api/apps/:id/runtime/audit", wrap(async (req, res) => {
+    mayEdit(req, String(req.params.id));
+    res.json({ entries: await readAudit(schemaFor(String(req.params.id)), auditQuery(req)) });
+  }));
+
+  /* ---------- running an app: its release, on live data ---------- */
+
+  /* The release this person gets, and who they are in it: the signed-in
+     person, with the roles their groups and the owner's assignments give them,
+     and their own row in the app's person record (matched by email) as
+     user.key. Someone who may change the app and has no role gets every role,
+     and may try one ("as": "role:<id>"); their changes are still recorded as
+     theirs. */
+  const releasedTo = (u: User, id: string) => {
+    const state = readReleases(id);
+    if (!state.releases.length) return null;
+    return releaseFor(u, accessOf(id), state);
+  };
+  const liveContext = async (req: Request, id: string, who: unknown, ctx: StoreContext = {}) => {
+    mayUse(req, id);
+    const u = userOf(req);
+    const a = accessOf(id);
+    const state = readReleases(id);
+    const got = releaseFor(u, a, state);
+    if (!got) throw new AppError(404, state.releases.length ? "NOT_RELEASED_TO_YOU" : "NOT_PUBLISHED", state.releases.length ? "This app has not been released to you yet" : "This app has not been published yet");
+    const doc = releaseDefinition(id, got.release);
+    const declared: string[] = (doc.extensions?.["umf.app"]?.roles ?? []).map((r: any) => r.id);
+    const mine = liveRoles(u, doc, a);
+    const tryRole = typeof who === "string" && who.startsWith("role:") ? who.slice(5) : null;
+    const asRole = tryRole && canEdit(u, a) && declared.includes(tryRole) ? [tryRole] : null;
+    const roles = asRole ?? (mine.length ? mine : canEdit(u, a) ? declared : []);
+    const schema = liveSchemaFor(id);
+    const probe = storeFor(req, doc, { schema, audit: false }).store;
+    const ir = identityRecord(doc);
+    let key: string | null = null;
+    if (ir) {
+      const rows = await probe.all(ir.record).catch(() => []);
+      const row = rows.find((r: any) => String(r[ir.emailField] ?? "").toLowerCase() === u.email.toLowerCase());
+      key = row ? String(row[ir.keyName]) : null;
+    }
+    const identity = {
+      id: asRole ? `role:${tryRole}` : "me", name: u.name, email: u.email, roles, key: key ?? undefined, attributes: { groups: u.groups }, live: true,
+      ...(asRole ? { note: `Trying the app as ${tryRole}, on its live data` } : !mine.length && roles.length ? { note: "You have no role in this app; as someone who can change it, you have every role" } : ir && !key ? { note: `You are not in this app's ${ir.record} list yet: ask its administrator to add ${u.email}` } : {}),
+    };
+    const { store, reports } = storeFor(req, doc, { schema, release: got.release, actor: actorOf(u, asRole ? { name: `role ${tryRole}`, roles } : { name: u.name, roles }), ...ctx });
+    return { u, a, state, got, doc, identity, store, reports };
+  };
+
+  app.get("/api/apps/:id/live", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const c = await liveContext(req, id, req.query.as);
+    const declared: Array<{ id: string; name?: string }> = c.doc.extensions?.["umf.app"]?.roles ?? [];
+    const tries = canEdit(c.u, c.a) ? declared.map((r) => ({ id: `role:${r.id}`, name: `You, as ${r.name ?? r.id}`, roles: [r.id] })) : [];
+    const rel = c.state.releases.find((r) => r.release === c.got.release)!;
+    res.json({ definition: c.doc, release: rel, channel: c.got.channel, identity: c.identity, tries });
+  }));
+  app.get("/api/apps/:id/live/snapshot", wrap(async (req, res) => {
+    const c = await liveContext(req, String(req.params.id), req.query.as, { audit: false });
+    const idx = indexDefinition(c.doc);
+    const read = () => readSnapshot(idx, c.store, c.identity, {});
+    const snap = await (c.reports ? read() : c.store.transaction(read)).catch(catalogProblem);
+    res.json({ records: snap.records, now: snap.now, revision: c.got.release, identity: c.identity, ...(c.reports ? { sources: [...c.reports.values()] } : {}) });
+  }));
+  app.post("/api/apps/:id/live/actions/:action", wrap(async (req, res) => {
+    const action = String(req.params.action);
+    const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
+    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, {}).catch(actionRefused);
+    if (result.ok) emitChange(c.doc.id, c.got.release, "live");
+    res.status(result.ok ? 200 : 422).json(result);
+  }));
+  app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    res.json({ entries: await readAudit(liveSchemaFor(id), auditQuery(req)) });
+  }));
+
+  /* ---------- releases ---------- */
+
+  app.get("/api/apps/:id/releases", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayUse(req, id);
+    const u = userOf(req);
+    const state = readReleases(id);
+    res.json({ ...state, mine: releaseFor(u, a, state), rights: { publish: canEdit(u, a), groups: canShare(u, a) } });
+  }));
+  app.get("/api/apps/:id/releases/plan", wrap(async (req, res) => {
+    mayEdit(req, String(req.params.id));
+    res.json(await planRelease(String(req.params.id)));
+  }));
+  app.post("/api/apps/:id/releases", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    const channel = (req.body?.channel ?? "alpha") as Channel;
+    const out = await publish(id, { by: userOf(req).email, note: String(req.body?.note ?? ""), channel });
+    res.status(201).json(out);
+  }));
+  app.put("/api/apps/:id/releases/channels", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    const body = req.body ?? {};
+    res.json(await setChannels(id, Object.fromEntries(CHANNELS.filter((c) => c in body).map((c) => [c, body[c] == null || body[c] === "" ? null : Number(body[c])]))));
+  }));
+  app.put("/api/apps/:id/releases/groups", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayUse(req, id);
+    if (!canShare(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may choose its release groups");
+    res.json(await setReleaseGroups(id, req.body ?? {}, validPrincipal));
   }));
 
   /* Server-sent events: definition and data changes, so every open studio and
@@ -227,7 +356,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.flushHeaders();
     res.write(`event: hello\ndata: {}\n\n`);
     const u = userOf(req);
-    const off = onAppChange((e) => { if (canUse(u, accessOf(e.appId))) res.write(`event: change\ndata: ${JSON.stringify(e)}\n\n`); });
+    const off = onAppChange((e) => { if (audience(u, e.appId)) res.write(`event: change\ndata: ${JSON.stringify(e)}\n\n`); });
     const ping = setInterval(() => res.write(`: ping\n\n`), 20000);
     req.on("close", () => { off(); clearInterval(ping); });
   });
@@ -260,6 +389,8 @@ function serveWeb(app: express.Express, webDir: string) {
 }
 
 /* A catalog that refuses or can't be reached, said plainly. */
+const auditQuery = (req: Request) => ({ record: req.query.record ? String(req.query.record) : undefined, key: req.query.key ? String(req.query.key) : undefined, limit: req.query.limit ? Number(req.query.limit) : 100 });
+
 function catalogProblem(e: any): never {
   if (e instanceof CatalogError) throw e;
   if (e?.code && /^(FORBIDDEN|NO_CATALOG|CATALOG_)/.test(e.code)) throw new AppError(e.code === "NO_CATALOG" ? 401 : 403, e.code, e.message);

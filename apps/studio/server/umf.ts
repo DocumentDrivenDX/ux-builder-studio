@@ -163,6 +163,9 @@ export function withTables(doc: AppDefinition) {
 
 export type Deployment = { schema: string; roles: string[]; steps: Array<{ id: string; kind: string; sql: string }>; digest: string };
 
+/** The name of one of a schema's roles (owner, person, batch), as UMF's policies name them. */
+export const roleName = (schema: string, s: string) => `${schema}_${s}`.slice(0, 63);
+
 const deployments = new Map<string, Deployment>();
 
 /* UMF's table compiler is CPU-heavy; a definition's deployment never changes, so
@@ -181,7 +184,7 @@ async function compileDeploymentUncached(doc: AppDefinition, schema: string): Pr
   const physical = withTables(doc);
   // Every record reads the data catalog: nothing to deploy but the schema.
   if (!physical.modules[0].elements.some((e: any) => e.kind === "record")) return { schema, roles: [], steps: [], digest: "catalog-only" };
-  const role = (s: string) => `${schema}_${s}`.slice(0, 63);
+  const role = (s: string) => roleName(schema, s);
   const configuration = { module: physical.modules[0].id, schema, ownerRole: role("owner"), personRole: role("person"), batchRole: role("batch"), groupRoles: {} };
   const reply = await umf.call({ op: "compile", text: JSON.stringify(physical), configuration });
   if (!reply.ok) throw Object.assign(new Error(`UMF could not compile the table deployment: ${reply.error.message}`), { code: "DEPLOYMENT_BLOCKED" });
