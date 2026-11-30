@@ -141,6 +141,7 @@ repository itself: `vendor/ux-builder`, pinned to ux-builder's `main`.
 | `01-ux-builder-prs-80-81-82.patch` | ux-builder's open PRs #80 (the original themes restored beside the vk- themes), #81 (theme checks: ten theme and colour rules measured on every theme) and #82 (blue accents on the original themes) |
 | `02-ux-builder-pr-83.patch` | ux-builder's open PR #83 (e2e cold-start fix, licence records) |
 | `03-ux-builder-ui-replying-phrases.patch` | The studio's change to ux-builder's Conversation: rotating "replying" phrases |
+| `04-ux-builder-ui-menubutton-top-layer.patch` | The studio's change to ux-builder's MenuButton: the open menu goes in the browser's top layer, placed against its button (above it when there is no room below), so a table's scroll container or a card never clips a row's "more" menu |
 
 To move to a newer ux-builder:
 
