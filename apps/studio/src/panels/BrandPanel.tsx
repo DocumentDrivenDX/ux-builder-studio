@@ -393,7 +393,7 @@ export function BrandPanel() {
 
       <section aria-labelledby="brand-source">
         <h3 id="brand-source">1. Where the brand comes from</h3>
-        <p className="studio-meta">The studio opens the website on this computer, takes a screenshot, and reads its colours, fonts and button style from the page and its CSS. Nothing is sent anywhere else.</p>
+        <p className="studio-meta">The studio opens the website in its own browser, takes a screenshot, and reads its colours, fonts and button style from the page and its CSS. Nothing is sent anywhere else.</p>
         <form className="studio-brand__form" data-non-agent="submitting is the brand.capture button, or the app room's capture-brand action" onSubmit={async (e) => { e.preventDefault(); await b.captureFromUrl(); }}>
           <TextField label="Website" placeholder="www.example.com" value={b.url} onChange={(e: any) => b.setUrl(e.target.value)}
             agent={{ id: "brand.url", description: "The website whose brand to read, such as the organisation's home page" }} />

@@ -56,6 +56,7 @@ execFileSync(
     // Not in a deployed studio: the embedded database (Lakebase is used), the browser for brand capture, pg's optional native driver.
     "--external:@electric-sql/pglite",
     "--external:playwright",
+    "--external:playwright-core",
     "--external:pg-native",
     // CommonJS dependencies call require() and read __dirname; give the ESM bundle both.
     "--banner:js=import { createRequire as __studioRequire } from 'node:module'; import { fileURLToPath as __studioPath } from 'node:url'; const require = __studioRequire(import.meta.url); const __filename = __studioPath(import.meta.url); const __dirname = __studioPath(new URL('.', import.meta.url));",
@@ -70,9 +71,12 @@ writeFileSync(
   join(out, "app.yaml"),
   readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8").replaceAll("__APP_URL__", appUrl.replace(/\/$/, "")).replaceAll("__BUILDER_GROUPS__", builderGroups).replaceAll("__MODEL__", model).replaceAll("__SECRET_SCOPE__", process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps"),
 );
+// The browser for website brand capture is installed by npm in the app (not bundled: far over the 10 MB file limit), at exact versions.
+const CHROMIUM_PACKAGE = "158.0.0";
+const playwrightVersion = JSON.parse(readFileSync(join(studio, "..", "..", "node_modules", "playwright-core", "package.json"), "utf8")).version;
 writeFileSync(
   join(out, "package.json"),
-  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: {} }, null, 2) + "\n",
+  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": CHROMIUM_PACKAGE } }, null, 2) + "\n",
 );
 
 /* Databricks Apps refuses a file over 10 MB. */

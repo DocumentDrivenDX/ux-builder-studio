@@ -73,7 +73,35 @@ async function umf() {
   writeFileSync(join(dir, "installed.json"), JSON.stringify({ version: UMF, asset, sha256: expected }, null, 2));
 }
 
+/* A self-contained Chromium (the @sparticuz/chromium npm package, installed
+   by npm from the bundle's package.json at an exact version), unpacked with
+   its own libraries, SwiftShader and fonts, for reading websites (brand
+   capture): Databricks Apps has no system browser. */
+async function chromiumKit() {
+  const { brotliDecompressSync } = await import("node:zlib");
+  const pkgDir = join(dirname(root), "node_modules", "@sparticuz", "chromium");
+  if (!existsSync(join(pkgDir, "package.json"))) return console.log("No bundled Chromium package: website brand capture stays off");
+  const version = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version;
+  const dir = join(root, "chromium");
+  if (installed(dir, `chromium-${version}`)) return console.log(`Chromium ${version} already unpacked`);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const bin = join(pkgDir, "bin");
+  writeFileSync(join(dir, "chromium"), brotliDecompressSync(readFileSync(join(bin, "chromium.br"))), { mode: 0o755 });
+  for (const [archive, into] of [["al2023", dir], ["swiftshader", join(dir, "swiftshader")], ["fonts", join(dir, "fonts")]]) {
+    mkdirSync(into, { recursive: true });
+    writeFileSync(join(dir, `${archive}.tar`), brotliDecompressSync(readFileSync(join(bin, `${archive}.tar.br`))));
+    execFileSync("tar", ["xf", join(dir, `${archive}.tar`), "-C", into]);
+    rmSync(join(dir, `${archive}.tar`));
+  }
+  // The package's fontconfig file names Lambda's folders; point it at these fonts.
+  writeFileSync(join(dir, "fonts", "fonts.conf"), `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>${join(dir, "fonts", "fonts")}</dir><dir>/usr/share/fonts</dir><cachedir>${join(dir, "fonts-cache")}</cachedir></fontconfig>\n`);
+  execFileSync(join(dir, "chromium"), ["--version"], { stdio: "inherit", env: { ...process.env, LD_LIBRARY_PATH: [join(dir, "lib"), join(dir, "swiftshader")].join(":") } });
+  writeFileSync(join(dir, "installed.json"), JSON.stringify({ version, asset: `chromium-${version}` }, null, 2));
+}
+
 const t0 = Date.now();
 await valkey();
 await umf();
+await chromiumKit();
 console.log(`Runtime installed in ${Math.round((Date.now() - t0) / 1000)} s`);

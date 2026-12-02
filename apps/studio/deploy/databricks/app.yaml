@@ -51,6 +51,6 @@ env:
     value: ".runtime/valkey/bin/valkey-server"
   - name: UMF_SDK_DIR
     value: ".runtime/umf"
-  # No browser here: brand capture starts from a logo or image file.
-  - name: STUDIO_BROWSER
-    value: "none"
+  # The browser for website brand capture: a self-contained Chromium unpacked by install.mjs.
+  - name: STUDIO_CHROMIUM_DIR
+    value: ".runtime/chromium"

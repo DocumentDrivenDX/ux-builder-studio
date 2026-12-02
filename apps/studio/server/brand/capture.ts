@@ -7,6 +7,7 @@
    seen. Nothing is sent to any other service. */
 
 import type { chromium as Chromium } from "playwright";
+import { resolve } from "node:path";
 import { PAGE_FACTS, type PageFacts } from "./page-facts.js";
 
 export type Capture = {
@@ -73,12 +74,39 @@ async function refusal(page: Page, status: number | undefined) {
    browser (a Databricks App) still starts, and says why it cannot read a
    website; a logo or image file still works there, except an SVG one. */
 const NO_BROWSER = "This studio has no browser to read websites with (it is not installed where the studio runs). Start from the organisation's logo or another image file instead.";
+
+/* Where the studio has no system browser (a Databricks App), a self-contained
+   Chromium build, unpacked at deploy time (deploy/databricks/install.mjs) into
+   STUDIO_CHROMIUM_DIR with its own libraries and fonts. */
+function bundledChromium(): { name: string; launch: Parameters<typeof Chromium.launch>[0] } | null {
+  const dir = process.env.STUDIO_CHROMIUM_DIR ? resolve(process.env.STUDIO_CHROMIUM_DIR) : null;
+  if (!dir) return null;
+  return {
+    name: "Chromium (bundled)",
+    launch: {
+      executablePath: `${dir}/chromium`,
+      headless: true,
+      // No GPU where the studio runs: software rendering, and no sandbox (the app is its own container).
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-blink-features=AutomationControlled"],
+      env: {
+        ...process.env,
+        LD_LIBRARY_PATH: [`${dir}/lib`, `${dir}/swiftshader`, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
+        FONTCONFIG_PATH: `${dir}/fonts`,
+      } as Record<string, string>,
+    },
+  };
+}
+
 async function browserKit(): Promise<typeof Chromium> {
   if (process.env.STUDIO_BROWSER === "none") throw new CaptureError("BROWSER_UNAVAILABLE", NO_BROWSER);
   try {
     return (await import("playwright")).chromium;
   } catch {
-    throw new CaptureError("BROWSER_UNAVAILABLE", NO_BROWSER);
+    try {
+      return (await import("playwright-core")).chromium as unknown as typeof Chromium;
+    } catch {
+      throw new CaptureError("BROWSER_UNAVAILABLE", NO_BROWSER);
+    }
   }
 }
 
@@ -87,7 +115,8 @@ export async function capture(input: string, { timeoutMs = 30000 } = {}): Promis
   const chromium = await browserKit();
   const refusals: string[] = [];
   let started = 0, lastLaunchError = "";
-  for (const attempt of ATTEMPTS) {
+  const bundled = bundledChromium();
+  for (const attempt of bundled ? [bundled] : ATTEMPTS) {
     const browser = await chromium.launch(attempt.launch).catch((e: Error) => { lastLaunchError = e.message.split("\n")[0]; return null; });
     if (!browser) continue;
     started++;

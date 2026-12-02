@@ -109,6 +109,19 @@
         "sha256": "232605ce0e40782ff4581ca7a1a16f3a090cedb67df51e752dc47bc6610b7fc1"
       },
       "title": "Who people are, and their organisation groups"
+    },
+    {
+      "requirement": "uxbs.browser",
+      "provider": "playwright.chromium",
+      "placement": "child-process",
+      "ownership": "owned",
+      "resource": "playwright-browsers",
+      "settings": {},
+      "consumer": {
+        "id": "ux-builder-studio",
+        "sha256": "232605ce0e40782ff4581ca7a1a16f3a090cedb67df51e752dc47bc6610b7fc1"
+      },
+      "title": "A headless browser, for website brand capture with screenshots"
     }
   ]
 }
