@@ -65,6 +65,19 @@ execFileSync(
   { cwd: studio, stdio: "inherit" },
 );
 
+/* ux-builder's engine reads its design systems from its repo's tokens/ and
+   brand/ folders, two levels above its own file. In the bundle that file is
+   server/main.mjs, so point it at a copy of those folders beside the server. */
+{
+  const main = join(out, "server", "main.mjs");
+  const code = readFileSync(main, "utf8");
+  const from = 'new URL("../..", import.meta.url)';
+  const hits = code.split(from).length - 1;
+  if (hits !== 1 || !code.includes("${ROOT2}tokens") && !/\$\{ROOT\d*\}tokens/.test(code)) throw new Error(`build: expected ux-builder's engine root once in server/main.mjs, found ${hits}; update this step`);
+  writeFileSync(main, code.replace(from, 'new URL("../ux-builder/", import.meta.url)'));
+  for (const dir of ["tokens", "brand"]) cpSync(join(studio, "..", "..", "vendor", "ux-builder", dir), join(out, "ux-builder", dir), { recursive: true });
+}
+
 cpSync(join(studio, "deploy", "databricks", "install.mjs"), join(out, "install.mjs"));
 writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfVersion));
 writeFileSync(
