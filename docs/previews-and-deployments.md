@@ -104,6 +104,27 @@ exist, Databricks is the only environment the studio can publish to.
 - **The App Expert** knows the environments: it says when an app needs
   something an environment can't provide.
 
+## Where the schemas live
+
+Every piece of configuration here is a UMF document, checked by UMF against a
+registered UMF extension package. The studio owns none of these schemas: it
+reads and writes documents in vocabularies owned by the project responsible
+for their meaning.
+
+| Configuration | Vocabulary (UMF extension package) | Owner |
+| --- | --- | --- |
+| What an app needs from its host | `batten.application` (requirements) | Batten |
+| A host and its providers | `batten.host` (host profile and bindings) | Batten |
+| An environment: where, access, approvers, role mapping, version | `batten.environment` (new) | Batten |
+| Infrastructure an app needs created | Batten platform assets | Batten |
+| The catalog of service interfaces | Batten service interfaces | Batten |
+
+Batten's shapes for these exist today as JSON Schemas in its design docs, and
+its application and host vocabularies are proposed but not yet registered with
+UMF. Registering them as UMF extension packages, in the Batten repo, comes
+before the studio stores any environment. The studio's interim host profiles
+and needs manifest move onto them then.
+
 ## Build order
 
 1. Previews: turn today's studio-hosted releases into previews on test data,
@@ -124,5 +145,5 @@ exist, Databricks is the only environment the studio can publish to.
 - The default Databricks provider: an app per published app, or a shared apps
   host.
 - Who approves publishing to production.
-- Whether environments are stored in Batten's host profile format from the
-  start (recommended), so Batten's providers can deploy them later.
+- Batten's owners agreeing the `batten.*` vocabularies above and registering
+  them with UMF, before the studio builds environments on them.
