@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1033 284" width="1033" height="284" role="img" aria-labelledby="app-time-tracker-ap-flow-title" aria-describedby="app-time-tracker-ap-flow-desc" class="uxb-visual uxb-visual--flow-network" data-visual="app-time-tracker-ap-flow" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-time-tracker-ap-flow-title">Accounts payable: what they can reach</title>
+<desc id="app-time-tracker-ap-flow-desc">4 screens; 3 in the menu.</desc>
+<rect x="0" y="0" width="1033" height="284" style="fill:#FAF9FF"/>
+<g id="app-time-tracker-ap-flow--who-ap--review" class="uxb-edge" data-kind="control">
+<path d="M203 134 L215 134 Q223 134 223 126 L223 69 Q223 61 231 61 L514.33 61" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M514.33 64.78 L523.33 61 L514.33 57.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="292" y="52" width="162" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="373" y="65.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">starts here · menu: Review</text>
+</g>
+<g id="app-time-tracker-ap-flow--who-ap--to-pay" class="uxb-edge" data-kind="control">
+<path d="M203 148 L527.67 148" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M527.67 151.78 L536.67 148 L527.67 144.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="325" y="139" width="89" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="369.5" y="152.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">menu: To pay</text>
+</g>
+<g id="app-time-tracker-ap-flow--who-ap--org-projects" class="uxb-edge" data-kind="control">
+<path d="M203 162 L215 162 Q223 162 223 170 L223 224 Q223 232 231 232 L497 232" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M497 235.78 L506 232 L497 228.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="277" y="223" width="175" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="364.5" y="236.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">menu: Organization projects</text>
+</g>
+<g id="app-time-tracker-ap-flow--review--ap-invoice" class="uxb-edge" data-kind="action">
+<path d="M677.33 52 L703.5 52 Q706 52 706 49.5 L706 49.5 Q706 47 708.5 47 L847 47 Q853 47 853 53 L853 53 Q853 59 859 59 L888 59" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M888 62.78 L897 59 L888 55.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="738" y="38" width="83" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="779.5" y="51.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">opens a row</text>
+</g>
+<g id="app-time-tracker-ap-flow--to-pay--ap-invoice" class="uxb-edge" data-kind="action">
+<path d="M670.67 139 L845 139 Q853 139 853 131 L853 90 Q853 82 861 82 L888 82" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M888 85.78 L897 82 L888 78.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="720" y="130" width="83" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="761.5" y="143.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">opens a row</text>
+</g>
+<g id="app-time-tracker-ap-flow--ap-invoice--review" class="uxb-edge" data-kind="action">
+<path d="M897 70 L686.33 70" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M686.33 66.22 L677.33 70 L686.33 73.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="757" y="61" width="61" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="787.5" y="74.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Approve</text>
+</g>
+<g id="app-time-tracker-ap-flow--ap-invoice--to-pay" class="uxb-edge" data-kind="action">
+<path d="M897 93 L883 93 Q875 93 875 101 L875 154 Q875 162 867 162 L708.5 162 Q706 162 706 159.5 L706 159.5 Q706 157 703.5 157 L679.67 157" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M679.67 153.22 L670.67 157 L679.67 160.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="820" y="153" width="69" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="854.5" y="166.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Mark paid</text>
+</g>
+<g id="app-time-tracker-ap-flow--who-ap" class="uxb-node" data-role="actor">
+<rect x="24" y="120" width="179" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="136.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 149 C40.16 142.16 53.84 142.16 53.84 149" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="144" style="fill:#180F2E;font-size:14px;font-weight:600">Accounts payable</text>
+<text x="62" y="158" style="fill:#4E476B;font-size:12px;font-weight:400">signs in</text>
+</g>
+<g id="app-time-tracker-ap-flow--review" class="uxb-node" data-role="own">
+<rect x="523.33" y="33" width="154" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="537.33" y="57" style="fill:#180F2E;font-size:14px;font-weight:600">Invoices to review</text>
+<text x="537.33" y="71" style="fill:#4E476B;font-size:12px;font-weight:400">queue screen</text>
+</g>
+<g id="app-time-tracker-ap-flow--to-pay" class="uxb-node" data-role="own">
+<rect x="536.67" y="120" width="134" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="550.67" y="144" style="fill:#180F2E;font-size:14px;font-weight:600">Invoices to pay</text>
+<text x="550.67" y="158" style="fill:#4E476B;font-size:12px;font-weight:400">queue screen</text>
+</g>
+<g id="app-time-tracker-ap-flow--ap-invoice" class="uxb-node" data-role="own">
+<rect x="897" y="48" width="112" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="911" y="72" style="fill:#180F2E;font-size:14px;font-weight:600">Ap invoice</text>
+<text x="911" y="86" style="fill:#4E476B;font-size:12px;font-weight:400">record screen</text>
+</g>
+<g id="app-time-tracker-ap-flow--org-projects" class="uxb-node" data-role="own">
+<rect x="506" y="204" width="180" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="520" y="228" style="fill:#180F2E;font-size:14px;font-weight:600">Organization projects</text>
+<text x="520" y="242" style="fill:#4E476B;font-size:12px;font-weight:400">collection screen</text>
+</g>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1264 120" width="1264" height="120" role="img" aria-labelledby="deploy-pipeline-title" aria-describedby="deploy-pipeline-desc" class="uxb-visual uxb-visual--flow-pipeline" data-visual="deploy-pipeline" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="deploy-pipeline-title">What a deploy does</title>
+<desc id="deploy-pipeline-desc">What steps does npm run deploy:databricks take, in order?</desc>
+<rect x="0" y="0" width="1264" height="120" style="fill:#FAF9FF"/>
+<g id="deploy-pipeline--check--scope" class="uxb-edge">
+<path d="M237 60 L292 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M292 63.78 L301 60 L292 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="deploy-pipeline--scope--build" class="uxb-edge">
+<path d="M527 60 L582 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M582 63.78 L591 60 L582 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="deploy-pipeline--build--upload" class="uxb-edge">
+<path d="M746 60 L801 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M801 63.78 L810 60 L801 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="deploy-pipeline--upload--deploy" class="uxb-edge">
+<path d="M967 60 L1022 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1022 63.78 L1031 60 L1022 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="deploy-pipeline--check" class="uxb-node">
+<rect x="24" y="24" width="213" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="38" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Check the app</text>
+<text x="38" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">resources and user scopes; fails</text>
+<text x="38" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">naming the gap</text>
+</g>
+<g id="deploy-pipeline--scope" class="uxb-node">
+<rect x="301" y="24" width="226" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="315" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Secret scope</text>
+<text x="315" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">create it and grant WRITE, or leave</text>
+<text x="315" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">it as it is</text>
+</g>
+<g id="deploy-pipeline--build" class="uxb-node">
+<rect x="591" y="32" width="155" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="605" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Build the bundle</text>
+<text x="605" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">every file under 10 MB</text>
+</g>
+<g id="deploy-pipeline--upload" class="uxb-node">
+<rect x="810" y="32" width="157" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="824" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Upload the source</text>
+<text x="824" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">workspace import-dir</text>
+</g>
+<g id="deploy-pipeline--deploy" class="uxb-node">
+<rect x="1031" y="24" width="209" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1045" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Deploy</text>
+<text x="1045" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">start compute if stopped; apps</text>
+<text x="1045" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">deploy</text>
+</g>
+</svg>

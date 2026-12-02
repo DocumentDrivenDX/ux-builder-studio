@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 866 418" width="866" height="418" role="img" aria-labelledby="model-as-person-title" aria-describedby="model-as-person-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="model-as-person" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="model-as-person-title">A turn calls the model as the person</title>
+<desc id="model-as-person-desc">What happens, step by step, when a builder sends the App Expert a message?</desc>
+<rect x="0" y="0" width="866" height="418" style="fill:#FAF9FF"/>
+<g id="model-as-person--builder" class="uxb-participant" data-role="actor">
+<path d="M75 70 L75 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="32" width="102" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="48.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 61 C40.16 54.16 53.84 54.16 53.84 61" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Builder</text>
+</g>
+<g id="model-as-person--api" class="uxb-participant" data-role="own">
+<path d="M224 70 L224 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="174" y="32" width="100" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="188" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio API</text>
+</g>
+<g id="model-as-person--worker" class="uxb-participant" data-role="own">
+<path d="M488.54336 70 L488.54336 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="427.54" y="32" width="122" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="441.54" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Agent worker</text>
+</g>
+<g id="model-as-person--endpoint" class="uxb-participant" data-role="platform">
+<path d="M767.2016 70 L767.2016 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="693.2" y="32" width="148" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="707.2" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Serving endpoint</text>
+</g>
+<g id="model-as-person--m1" class="uxb-message" data-kind="call">
+<path d="M75 106 L215 106" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M215 109.78 L224 106 L215 102.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="106.82" y="82" width="107.37" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="110.82" y="96" style="fill:#261D3E;font-size:12px;font-weight:400">sends a message</text>
+<circle cx="91.82" cy="91" r="11" style="fill:#6F00E0"/>
+<text x="91.82" y="95.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="model-as-person--m2" class="uxb-message" data-kind="call">
+<path d="M224 150 L479.54 150" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M479.54 153.78 L488.54 150 L479.54 146.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="252" y="126" width="230.54" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="256" y="140" style="fill:#261D3E;font-size:12px;font-weight:400">starts the turn, with the person's token</text>
+<circle cx="237" cy="135" r="11" style="fill:#6F00E0"/>
+<text x="237" y="139.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="model-as-person--m3" class="uxb-message" data-kind="call">
+<path d="M488.54 194 L518.54 194 Q524.54 194 524.54 200 L524.54 206 Q524.54 212 518.54 212 L499.54 212" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M499.54 208.22 L490.54 212 L499.54 215.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="530.54" y="170" width="185.72" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="534.54" y="184" style="fill:#261D3E;font-size:12px;font-weight:400">asks for the model for this turn</text>
+<circle cx="731.26" cy="179" r="11" style="fill:#6F00E0"/>
+<text x="731.26" y="183.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="model-as-person--m4" class="uxb-message" data-kind="call">
+<path d="M488.54 254 L758.2 254" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M758.2 257.78 L767.2 254 L758.2 250.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="520.07" y="230" width="237.61" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="524.07" y="244" style="fill:#261D3E;font-size:12px;font-weight:400">chat request, bearer: the person's token</text>
+<circle cx="505.07" cy="239" r="11" style="fill:#6F00E0"/>
+<text x="505.07" y="243.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="model-as-person--m5" class="uxb-message" data-kind="return">
+<path d="M767.2 298 L497.54 298" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M497.54 294.22 L488.54 298 L497.54 301.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="516.54" y="274" width="244.66" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="520.54" y="288" style="fill:#261D3E;font-size:12px;font-weight:400">reply; usage recorded against the person</text>
+<circle cx="501.54" cy="283" r="11" style="fill:#6F00E0"/>
+<text x="501.54" y="287.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="model-as-person--m6" class="uxb-message" data-kind="call">
+<path d="M488.54 342 L233 342" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M233 338.22 L224 342 L233 345.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="252.96" y="318" width="228.62" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="256.96" y="332" style="fill:#261D3E;font-size:12px;font-weight:400">typed operations that change the app</text>
+<circle cx="237.96" cy="327" r="11" style="fill:#6F00E0"/>
+<text x="237.96" y="331.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+</svg>

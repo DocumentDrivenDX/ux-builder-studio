@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 961" width="800" height="961" role="img" aria-labelledby="app-time-tracker-access-title" aria-describedby="app-time-tracker-access-desc" class="uxb-visual uxb-visual--comparison-matrix" data-visual="app-time-tracker-access" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-time-tracker-access-title">Time tracker: who can do what</title>
+<desc id="app-time-tracker-access-desc">Which roles may run each action?</desc>
+<rect x="0" y="0" width="800" height="961" style="fill:#FFFFFF"/>
+<g id="app-time-tracker-access--matrix" class="uxb-matrix">
+<rect x="0" y="0" width="800" height="41" style="fill:#F0EEFF"/>
+<text x="212" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Employee</text>
+<text x="512" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Accounts payable</text>
+<path d="M0 41 L800 41" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="64" style="fill:#180F2E;font-size:12px;font-weight:600">Connect Google Calendar</text>
+<path d="M212 60 L216 64 L223 55" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="64" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 55 L522 65 M522 55 L512 65" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="64" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 81 L800 81" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="104" style="fill:#180F2E;font-size:12px;font-weight:600">Add to invoice</text>
+<path d="M212 100 L216 104 L223 95" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="104" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 95 L522 105 M522 95 L512 105" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="104" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 121 L800 121" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="144" style="fill:#180F2E;font-size:12px;font-weight:600">Save event</text>
+<path d="M212 140 L216 144 L223 135" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="144" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 135 L522 145 M522 135 L512 145" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="144" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 161 L800 161" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="184" style="fill:#180F2E;font-size:12px;font-weight:600">Remove from invoice</text>
+<path d="M212 180 L216 184 L223 175" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="184" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 175 L522 185 M522 175 L512 185" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="184" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 201 L800 201" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="224" style="fill:#180F2E;font-size:12px;font-weight:600">Add entry</text>
+<path d="M212 220 L216 224 L223 215" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="224" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 215 L522 225 M522 215 L512 225" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="224" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 241 L800 241" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="264" style="fill:#180F2E;font-size:12px;font-weight:600">New invoice</text>
+<path d="M212 260 L216 264 L223 255" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="264" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 255 L522 265 M522 255 L512 265" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="264" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 281 L800 281" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="304" style="fill:#180F2E;font-size:12px;font-weight:600">Add expense</text>
+<path d="M212 300 L216 304 L223 295" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="304" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 295 L522 305 M522 295 L512 305" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="304" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 321 L800 321" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="344" style="fill:#180F2E;font-size:12px;font-weight:600">Remove expense</text>
+<path d="M212 340 L216 344 L223 335" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="344" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 335 L522 345 M522 335 L512 345" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="344" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 361 L800 361" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="384" style="fill:#180F2E;font-size:12px;font-weight:600">Submit to accounts payable</text>
+<path d="M212 380 L216 384 L223 375" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="384" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 375 L522 385 M522 375 L512 385" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="384" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 401 L800 401" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="424" style="fill:#180F2E;font-size:12px;font-weight:600">Withdraw</text>
+<path d="M212 420 L216 424 L223 415" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="424" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 415 L522 425 M522 415 L512 425" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="424" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 441 L800 441" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="464" style="fill:#180F2E;font-size:12px;font-weight:600">Delete draft</text>
+<path d="M212 460 L216 464 L223 455" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="464" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 455 L522 465 M522 455 L512 465" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="464" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 481 L800 481" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="504" style="fill:#180F2E;font-size:12px;font-weight:600">Change my rate</text>
+<path d="M212 500 L216 504 L223 495" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="504" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 495 L522 505 M522 495 L512 505" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="504" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 521 L800 521" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="544" style="fill:#180F2E;font-size:12px;font-weight:600">Set my rate</text>
+<path d="M212 540 L216 544 L223 535" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="544" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 535 L522 545 M522 535 L512 545" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="544" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 561 L800 561" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="584" style="fill:#180F2E;font-size:12px;font-weight:600">Add my own project</text>
+<path d="M212 580 L216 584 L223 575" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="584" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 575 L522 585 M522 575 L512 585" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="584" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 601 L800 601" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="624" style="fill:#180F2E;font-size:12px;font-weight:600">Rename my project</text>
+<path d="M212 620 L216 624 L223 615" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="624" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 615 L522 625 M522 615 L512 625" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="624" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 641 L800 641" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="664" style="fill:#180F2E;font-size:12px;font-weight:600">Remove my project</text>
+<path d="M212 660 L216 664 L223 655" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="664" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M512 655 L522 665 M522 655 L512 665" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="664" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 681 L800 681" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="704" style="fill:#180F2E;font-size:12px;font-weight:600">Approve</text>
+<path d="M212 695 L222 705 M222 695 L212 705" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="704" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 700 L516 704 L523 695" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="704" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 721 L800 721" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="744" style="fill:#180F2E;font-size:12px;font-weight:600">Return to employee</text>
+<path d="M212 735 L222 745 M222 735 L212 745" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="744" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 740 L516 744 L523 735" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="744" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 761 L800 761" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="784" style="fill:#180F2E;font-size:12px;font-weight:600">Mark paid</text>
+<path d="M212 775 L222 785 M222 775 L212 785" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="784" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 780 L516 784 L523 775" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="784" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 801 L800 801" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="824" style="fill:#180F2E;font-size:12px;font-weight:600">Add project</text>
+<path d="M212 815 L222 825 M222 815 L212 825" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="824" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 820 L516 824 L523 815" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="824" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 841 L800 841" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="864" style="fill:#180F2E;font-size:12px;font-weight:600">Rename organization project</text>
+<path d="M212 855 L222 865 M222 855 L212 865" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="864" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 860 L516 864 L523 855" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="864" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 881 L800 881" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="904" style="fill:#180F2E;font-size:12px;font-weight:600">Retire project</text>
+<path d="M212 895 L222 905 M222 895 L212 905" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="904" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 900 L516 904 L523 895" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="904" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 921 L800 921" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="944" style="fill:#180F2E;font-size:12px;font-weight:600">Restore project</text>
+<path d="M212 935 L222 945 M222 935 L212 945" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="944" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 940 L516 944 L523 935" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="944" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M0 961 L800 961" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+</g>
+</svg>
