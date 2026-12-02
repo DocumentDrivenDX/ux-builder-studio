@@ -41,6 +41,20 @@ npm run dev                                      # http://localhost:5173, then s
 Without a model key the App Expert is a scripted builder that replays one
 recorded build (a time tracker), which is what the tests use.
 
+### As close to the Databricks deployment as a laptop allows
+
+```sh
+cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; defaults suit dbw-dev-eus2
+databricks auth login --profile dbw-dev-eus2                                     # once, or when it has expired
+npm run dev:databricks-like --workspace @ux-builder/studio
+```
+
+This runs a real PostgreSQL 18 (Docker, started for you) instead of the
+embedded one, and the App Expert on the workspace's model serving endpoint, the
+same model the deployed studio uses, called as you with a token the CLI keeps
+fresh. Sign-in, groups and the data catalog are the sample organisation's
+stand-ins. Iterate here, run `npm run check` and `npm run e2e`, then deploy.
+
 ## Signing in, and apps on the organisation's data
 
 People sign in as themselves, and can build three kinds of app:

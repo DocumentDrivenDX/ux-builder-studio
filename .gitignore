@@ -8,6 +8,7 @@ dist/
 apps/studio/.umf/
 apps/studio/.data/
 apps/studio/.env
+apps/studio/.env.databricks-like
 
 # Results of the user test and other scratch output.
 _scratch/
