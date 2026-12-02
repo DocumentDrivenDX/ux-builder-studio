@@ -13,6 +13,7 @@ groups, Unity Catalog and the workspace's model.
 4. [Set up Windows by hand (WSL2 with Ubuntu)](#set-up-windows-by-hand-wsl2-with-ubuntu)
 5. [VS Code and Claude Code](#vs-code-and-claude-code)
 6. [Get the code and run the studio](#get-the-code-and-run-the-studio)
+   ([your own Claude or OpenAI key](#optional-your-own-claude-or-openai-key))
 7. [See your changes live](#see-your-changes-live)
 8. [Working with Claude Code](#working-with-claude-code)
 9. [Checks before a pull request](#checks-before-a-pull-request)
@@ -30,7 +31,8 @@ groups, Unity Catalog and the workspace's model.
 | Databricks workspace access | Running the studio as yourself: your identity and groups, Unity Catalog, and the workspace's AI model | Ask for access to the dev workspace and the `db-dev-users` group |
 
 You do **not** need an AI provider key: the App Expert uses the Databricks
-workspace's model, called as you.
+workspace's model, called as you. You can use your own Claude or OpenAI key
+instead; see [Optional: your own Claude or OpenAI key](#optional-your-own-claude-or-openai-key).
 
 **Which machines work:** an Apple silicon Mac (M1 or later), or Windows or
 Linux on a 64-bit Intel or AMD processor (Windows through WSL2). UMF's SDK,
@@ -311,6 +313,50 @@ Testing an app's roles is different from who you are in the studio: an app's
 preview lets you try it as each of its own sample people (a team member, a
 project lead), because that is how you check its rules before releasing it.
 
+### Optional: your own Claude or OpenAI key
+
+Use your own key when you have no Databricks access, or want the App Expert on
+a model of your choice. Calls are billed to your own account.
+
+1. **Get a key:** for Claude, in the [Claude Console](https://console.anthropic.com/)
+   under API keys; for OpenAI, on the [OpenAI platform](https://platform.openai.com/)
+   under API keys.
+
+2. **Put it in `apps/studio/.env`.** The setup script creates this file; if
+   it isn't there, copy the example first:
+
+   ```sh
+   cp apps/studio/.env.example apps/studio/.env
+   ```
+
+   Open `apps/studio/.env` in VS Code, remove the `#` in front of the line for
+   your key, and paste the key after the `=`:
+
+   ```sh
+   ANTHROPIC_API_KEY=sk-ant-...        # Claude
+   # or
+   OPENAI_API_KEY=sk-...               # OpenAI
+   ```
+
+   With a Claude key the studio uses `anthropic:claude-opus-5-5`, with an
+   OpenAI key `openai:gpt-4.1`. To choose another model, also set, for
+   example, `STUDIO_MODEL=anthropic:claude-sonnet-5-5`.
+
+3. **Start the studio with your key:**
+
+   | You start | The App Expert uses |
+   | --- | --- |
+   | `npm run dev` | Your key, from `apps/studio/.env` (the studio runs as one local owner, with no data catalog) |
+   | `npm run dev:databricks` | The Databricks workspace's model, unless `apps/studio/.env.databricks-like` says otherwise: set `STUDIO_MODEL=anthropic:claude-opus-5-5` (or your OpenAI model) there to use your key while staying signed in to Databricks as you |
+
+4. **Check it:** the App Expert panel shows the model it uses under its
+   name, for example `anthropic:claude-opus-5-5`. If the key is wrong or
+   has no credit, the panel says so.
+
+The key is a secret. `apps/studio/.env` is ignored by git, so it is never
+committed; don't paste keys into chats, pull requests or screenshots. Restart
+the studio after changing `.env`.
+
 ## See your changes live
 
 | You change | Where | What happens |
@@ -433,7 +479,8 @@ with every step passed.
 | `vendor/ux-builder` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
 | `node: command not found`, or Node older than 22 | Open a new terminal, then `nvm use 22` |
 | The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `npx playwright install-deps chromium` |
-| The App Expert says it is a scripted builder | You started `npm run dev`, which has no model; use `npm run dev:databricks` |
+| The App Expert says it is a scripted builder | No model is set up: use `npm run dev:databricks`, or add your own key to `apps/studio/.env` ([your own key](#optional-your-own-claude-or-openai-key)) and restart |
+| The App Expert says the key was rejected, or the account has no credit | Check the key in `apps/studio/.env` (no spaces or quotes around it), and its account's billing; then restart the studio |
 | `You are not signed in to Databricks profile dbw-dev-eus2` | Run `databricks auth login --profile dbw-dev-eus2`, then start the studio again |
 | Data catalog says nothing is there for you | Your Databricks account has no read access to those catalogs; ask for it in the workspace |
 | A page is blank after pulling new changes | Stop the studio, run `npm ci && npm run setup`, start it again, and reload the page |
