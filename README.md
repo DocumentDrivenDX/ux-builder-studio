@@ -132,6 +132,8 @@ in the app brand starts from a logo or image file instead.
 
 ## What's here
 
+How an app goes from draft to preview to published in a real environment (Databricks or elsewhere, through Batten): [docs/previews-and-deployments.md](docs/previews-and-deployments.md) (proposal).
+
 | Path | What |
 |---|---|
 | `apps/studio` | The studio: server (UMF, Postgres, Redis, the App Expert) and UI |
