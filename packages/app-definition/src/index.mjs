@@ -7,3 +7,4 @@ export { registerAppVocabularies, appPackage, uxPackage } from "./register.mjs";
 export * from "./engine.mjs";
 export { OPERATION_SCHEMAS, OPERATIONS_INPUT } from "./ops-schema.mjs";
 export { appDiagrams, DIAGRAM_GROUPS } from "./diagrams.mjs";
+export { prepareAppActionGuards } from "./action-preparation.mjs";

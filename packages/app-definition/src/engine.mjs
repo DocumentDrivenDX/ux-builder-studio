@@ -214,6 +214,9 @@ export async function runAction(idx, store, identity, actionId, params = {}, { n
       if (v && typeof v === "object" && "parameter" in v) return coerce(f, p[v.parameter]);
       return coerce(f, literalValue(v?.literal ?? null));
     };
+    const omitted = (assignment) => a.binding.profile?.version === "2" &&
+      paramFields.get(assignment.value?.parameter)?.required === false &&
+      !Object.hasOwn(p, assignment.value.parameter);
     for (const e of list(a.binding?.effects)) {
       if (e.kind === "create") {
         const rec = idx.record(e.record);
@@ -236,6 +239,7 @@ export async function runAction(idx, store, identity, actionId, params = {}, { n
         } else {
           const values = {};
           for (const as of list(e.values)) {
+            if (omitted(as)) continue;
             const f = idx.field(as.field);
             values[f.name] = resolve(as.value, f);
           }

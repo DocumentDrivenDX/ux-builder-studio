@@ -8,9 +8,15 @@
   "exports": {
     ".": "./src/index.mjs",
     "./vocabularies/*": "./vocabularies/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./postgres-action": "./src/postgres-action.mjs",
+    "./postgres-tables": "./src/postgres-tables.mjs"
   },
-  "files": ["src", "vocabularies", "README.md"],
+  "files": [
+    "src",
+    "vocabularies",
+    "README.md"
+  ],
   "scripts": {
     "test": "node --test 'test/*.test.mjs'"
   }
