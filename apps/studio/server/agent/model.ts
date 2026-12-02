@@ -7,16 +7,30 @@
 
    databricks: a model serving endpoint in the workspace (for example
    databricks-claude-opus-5-5), through its OpenAI-compatible API, called as
-   the studio's service principal (databricks.ts). No provider key leaves
-   the workspace, and the workspace records every call. */
+   the signed-in person, with their own token (ADR-002): the workspace's
+   permissions and inference logging then apply to that person. There is no
+   fallback to the studio's service principal. No provider key leaves the
+   workspace. */
 
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { PROMPT_CACHE_BREAKPOINTS } from "@ouispec/agent-worker";
 import { scriptedModel } from "./scripted.js";
-import { needHost, serviceToken } from "../databricks.js";
+import { needHost } from "../databricks.js";
 
-export function pickModel(): { model: any; extras: Record<string, unknown>; label: string } {
+/* A serving endpoint called with one person's token. With no token the call is
+   refused here, in plain words, rather than made as anyone else. */
+export function databricksModel(endpoint: string, token: string | null | undefined) {
+  const withToken: typeof fetch = async (input, init = {}) => {
+    if (!token) throw new Error("The AI model is called as the signed-in person, and this request has no sign-in token. Sign in again.");
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${token}`);
+    return fetch(input, { ...init, headers });
+  };
+  return createOpenAI({ baseURL: `${needHost()}/serving-endpoints`, apiKey: "databricks", fetch: withToken }).chat(endpoint);
+}
+
+export function pickModel(): { model: any; modelFor?: (turn: { userToken?: string }) => any; extras: Record<string, unknown>; label: string } {
   const choice =
     process.env.STUDIO_MODEL ??
     (process.env.ANTHROPIC_API_KEY ? "anthropic:claude-opus-5-5" : process.env.OPENAI_API_KEY ? "openai:gpt-4.1" : "scripted");
@@ -33,15 +47,13 @@ export function pickModel(): { model: any; extras: Record<string, unknown>; labe
   }
   if (provider === "databricks") {
     const endpoint = id || "databricks-claude-opus-5-5";
-    // A fresh service principal token on every call: tokens last an hour, the studio runs for days.
-    const withToken: typeof fetch = async (input, init = {}) => {
-      const headers = new Headers(init.headers);
-      headers.set("authorization", `Bearer ${await serviceToken()}`);
-      return fetch(input, { ...init, headers });
-    };
-    const dbx = createOpenAI({ baseURL: `${needHost()}/serving-endpoints`, apiKey: "databricks", fetch: withToken });
     const claude = /claude/i.test(endpoint);
-    return { model: dbx.chat(endpoint), extras: { forcedToolChoice: false, ...(claude ? { temperature: null, maxTokens: 32000 } : {}) }, label: `databricks:${endpoint}` };
+    return {
+      model: databricksModel(endpoint, null),
+      modelFor: ({ userToken }) => databricksModel(endpoint, userToken),
+      extras: { forcedToolChoice: false, ...(claude ? { temperature: null, maxTokens: 32000 } : {}) },
+      label: `databricks:${endpoint}`,
+    };
   }
   if (provider === "ollama") {
     const ollama = createOpenAI({ baseURL: process.env.OLLAMA_URL ?? "http://localhost:11434/v1", apiKey: "ollama" });

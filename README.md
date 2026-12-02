@@ -103,7 +103,7 @@ Unity Catalog is the data catalog (read as each person, through the app's user
 authorization), Lakebase is the database, and the App Expert uses a model
 serving endpoint in the workspace, so no model key leaves it.
 
-The app needs three resources and four user authorization scopes:
+The app needs three resources and five user authorization scopes:
 
 | Resource | What | Permission |
 |---|---|---|
@@ -111,7 +111,12 @@ The app needs three resources and four user authorization scopes:
 | `postgres` | A Lakebase database: apps' tables, and the studio's own records (the app's disk does not last) | CAN_CONNECT_AND_CREATE; its Postgres role also needs CREATEROLE, for the roles each app's row-level security uses |
 | `model` | A model serving endpoint, such as `databricks-claude-opus-5-5` | CAN_QUERY |
 
-Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`.
+Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`.
+
+Catalog queries and the App Expert's model calls are made as the signed-in
+person with their own token, so their permissions and the workspace's usage
+records apply to them (`docs/helix/02-design/adr/ADR-002-act-as-the-signed-in-user.md`).
+The service principal is for the maintenance tasks that ADR lists.
 
 Apps' connection secrets are kept in a workspace secret scope
 (`STUDIO_SECRET_SCOPE`, default `uxstudio-apps`); the deploy creates it if

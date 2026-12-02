@@ -1,0 +1,38 @@
+# The studio's Databricks App as a Databricks Asset Bundle: the platform side
+# (resources and user authorization scopes) the deploy script checks for.
+# `npm run deploy:databricks` is still how code is deployed (from CI); this file
+# is the declaration of what the app needs, so it can be reviewed and drift
+# checked. Names of workspace objects are variables: set them per target.
+bundle:
+  name: ux-builder-studio
+
+variables:
+  warehouse_id: { description: SQL warehouse for catalog queries, run as each person }
+  serving_endpoint: { description: "Model serving endpoint for the App Expert, for example databricks-claude-opus-5-5" }
+  lakebase_database: { description: Lakebase database resource name (projects/<p>/branches/<b>/databases/<d>) }
+  lakebase_branch: { description: Lakebase branch the database is on }
+
+resources:
+  apps:
+    studio:
+      name: uxstudio
+      description: UX Builder Studio
+      source_code_path: ./apps/studio/.databricks-bundle
+      # Calls made for a person are made with that person's token (ADR-002).
+      user_api_scopes:
+        - sql
+        - catalog.catalogs:read
+        - catalog.schemas:read
+        - catalog.tables:read
+        - serving.serving-endpoints
+      resources:
+        - name: sql-warehouse
+          sql_warehouse: { id: ${var.warehouse_id}, permission: CAN_USE }
+        - name: postgres
+          postgres: { branch: ${var.lakebase_branch}, database: ${var.lakebase_database}, permission: CAN_CONNECT_AND_CREATE }
+        - name: model
+          serving_endpoint: { name: ${var.serving_endpoint}, permission: CAN_QUERY }
+
+targets:
+  dev:
+    default: true

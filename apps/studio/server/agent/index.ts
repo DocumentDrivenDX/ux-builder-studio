@@ -13,7 +13,7 @@ import { pickModel, describeModel } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
 import { ConversationError, conversations, type Scope } from "./conversations.js";
 import { listApps } from "../apps.js";
-import { userOf } from "../auth.js";
+import { sessionOf, userOf } from "../auth.js";
 
 /* Each signed-in person is their own user to OUI: their tab joins only their
    rooms, and the agent's UI actions go only to the tab that asked. The
@@ -87,14 +87,17 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   // Tabs reach the realtime server through the studio's own address (/socket.io/, see proxy.ts), unless it is published elsewhere.
   const publicRealtimeUrl = process.env.STUDIO_REALTIME_PUBLIC_URL ?? null;
 
-  const { model, extras, label } = pickModel();
+  const { model, modelFor, extras, label } = pickModel();
 
   /* Is the model usable right now? A tiny request at start-up, then every
      minute while it is not, so the assistant panel can say why (no credits, a
-     bad key, an unknown model) and clear itself once it is fixed. */
-  const health: { ok: boolean; problem: string | null; checkedAt: string | null } = { ok: label === "scripted", problem: null, checkedAt: null };
+     bad key, an unknown model) and clear itself once it is fixed. A model
+     called as the signed-in person (modelFor) is not probed: there is no person
+     at start-up, and the studio makes no workspace call without one (ADR-002).
+     Its failures surface on the person's own turn. */
+  const health: { ok: boolean; problem: string | null; checkedAt: string | null } = { ok: label === "scripted" || !!modelFor, problem: null, checkedAt: null };
   const check = async () => {
-    if (label === "scripted") return;
+    if (label === "scripted" || modelFor) return;
     try {
       await generateText({ model, prompt: "Reply with the word ok.", maxOutputTokens: 8, ...(extras.temperature === null ? {} : {}) } as any);
       health.ok = true;
@@ -114,6 +117,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   void check();
   const worker = await startContainerAgentWorker({
     model,
+    // Asked once per turn: the model is called with that person's token.
+    ...(modelFor ? { modelFactory: (turn: { userToken?: string }) => modelFor(turn) } : {}),
     ...extras,
     realtime: { url: realtimeUrl, apiKey: internalKey },
     systemPrompt: () => systemPrompt(),
@@ -167,6 +172,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
           userId, accountId: ACCOUNT,
+          ...(sessionOf(req)?.catalogToken ? { userToken: sessionOf(req)!.catalogToken! } : {}),
           content, context: context ?? null,
           ...(approval ? { approval } : {}),
           ...(resume ? { resume } : {}),

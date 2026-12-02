@@ -68,7 +68,7 @@ Publish page.
 | The app's own data | A Lakebase database resource (CAN CONNECT AND CREATE) and the app's schema in it | The app's relational data need |
 | Catalog tables | A SQL warehouse resource (CAN USE) | The app's catalog need |
 | Secrets | A secret scope resource (READ), one key per purpose | The app's declared secrets |
-| A model | A serving endpoint resource (CAN QUERY) | Only for apps with agents |
+| A model | A serving endpoint resource (CAN QUERY) and the user scope `serving.serving-endpoints`; called as the signed-in person | Only for apps with agents |
 | Schedules | Databricks Jobs | Once scheduled jobs exist |
 | How it is deployed | A Databricks Asset Bundle, applied by a deploy service principal after the plan is reviewed | Batten's Databricks platform provider |
 
