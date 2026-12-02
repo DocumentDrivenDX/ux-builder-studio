@@ -1,0 +1,28 @@
+/* Maps Hextra to the ux-builder-databricks tokens (docs/helix/02-design/DESIGN.md). */
+:root{
+  --piq-ground:#FAF9FF;--piq-surface:#FFFFFF;--piq-sunken:#F0EEFF;--piq-border:#DFD9FA;
+  --piq-text:#261D3E;--piq-muted:#4E476B;--piq-accent:#6F00E0;--piq-on-accent:#FFFFFF;
+  --primary-hue:271;--primary-saturation:100%;--primary-lightness:44%;
+}
+html.dark{
+  --piq-ground:#120F1E;--piq-surface:#1D1A2A;--piq-sunken:#272434;--piq-border:#36314A;
+  --piq-text:#ECE8FF;--piq-muted:#BFB7E2;--piq-accent:#AA8EFF;--piq-on-accent:#0D0421;
+  --primary-hue:259;--primary-saturation:100%;--primary-lightness:78%;
+}
+body{font-family:"DM Sans",ui-sans-serif,system-ui,sans-serif;background:var(--piq-ground);color:var(--piq-text)}
+code,kbd,pre,samp{font-family:"DM Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.content{max-width:70ch}
+.content h1,.content h2,.content h3{letter-spacing:0;font-weight:600}
+.content a{text-decoration-color:var(--piq-border)}
+.content a:hover{text-decoration-color:var(--piq-accent)}
+.hextra-feature-card,.hextra-card{border-radius:14px}
+.nav-container,.hextra-footer{background:var(--piq-ground)}
+:focus-visible{outline:2px solid var(--piq-accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* diagrams */
+figure.diagram{margin:1.5rem 0;padding:1rem;background:var(--piq-surface);border:1px solid var(--piq-border);border-radius:14px;max-width:none}
+figure.diagram .scroll{overflow-x:auto}
+figure.diagram img{min-width:640px;width:100%;height:auto;display:block}
+figure.diagram figcaption{margin-top:.75rem;font-size:.875rem;color:var(--piq-muted);line-height:1.5}
+.gap{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 .6em;font-size:.75rem;font-weight:500;color:#8E6300;vertical-align:middle}
+html.dark .gap{color:#FAB219}
