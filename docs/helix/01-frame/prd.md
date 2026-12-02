@@ -64,7 +64,7 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 ### Primary Persona: Builder
 
 **Role**: A person in a group named by `STUDIO_BUILDER_GROUPS` (default
-`studio-builders`; `*` allows everyone).
+`studio-builders`, but `*` in `databricks-cli` mode and in the deployed app; `*` allows everyone).
 **Goals**: Build and change an app by conversation.
 **Pain Points**: Not stated.
 
@@ -92,7 +92,7 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 3. An app cannot widen what the catalog allows its user.
 4. Apps are private to their owner until shared.
 5. Model calls on a person's behalf use that person's identity.
-6. The studio runs as a Databricks App, deployed from CI, with its platform resources declared in this repository.
+6. The studio runs as a Databricks App, deployed from CI. Target state: its platform resources are declared in this repository; today they are created outside it and only commented in `app.yaml`.
 
 ### Should Have (P1) (**inferred**)
 
@@ -125,7 +125,7 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 ### Subsystem: Databricks deployment
 
 - The app needs resources `sql-warehouse`, `postgres`, `model` and user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, plus a secret scope its principal may write.
-- Deploy is `npm run deploy:databricks`; it checks the resources and scopes and fails if one is missing.
+- Deploy is `npm run deploy:databricks`; it checks that resources named `sql-warehouse`, `postgres` and `model` and the four scopes exist and fails if one is missing (permission levels are not checked).
 
 ## Acceptance Test Sketches
 
@@ -148,7 +148,6 @@ Node 22, TypeScript, Vite, PostgreSQL 18, Valkey/Redis, UMF 0.10.10, `@ouispec/a
 ### Constraints
 
 - Every deployed file is under Databricks Apps' 10 MB limit.
-- Website brand capture needs a browser, so in the deployed app brand starts from an uploaded logo or image.
 
 ### Assumptions
 

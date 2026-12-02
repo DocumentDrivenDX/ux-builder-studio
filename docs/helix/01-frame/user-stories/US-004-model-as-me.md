@@ -36,14 +36,14 @@ ADR-002. The first deployment called the model as the app's service principal; a
 
 ## Acceptance Criteria
 
-- [ ] **US-004-AC1** — Given a signed-in builder, when a turn runs, then the endpoint is called with that builder's token. (no test in the main suite; `model-identity.test.ts` in the open change)
+- [ ] **US-004-AC1** — Given a signed-in builder, when a turn runs, then the endpoint is called with that builder's token. (no test on this branch; `model-identity.test.ts` exists only on branch `fix/model-as-signed-in-user`, PR 2)
 - [ ] **US-004-AC2** — Given a request with no token, when the model is asked for, then nothing is sent and the message says to sign in again. (same)
 - [ ] **US-004-AC3** — Given start-up, when the studio starts, then it makes no model call. (no test)
 - [ ] **US-004-AC4** — Given two builders, when each sends a message, then each call carries its own builder's token. (same as AC1)
 
 ## Edge Cases
 
-- **Token expired**: the turn fails with a request to sign in again; the conversation is kept.
+- **Token expired**: target behaviour, not in the code today: the turn fails with a request to sign in again; the conversation is kept.
 
 ## Test Scenarios
 

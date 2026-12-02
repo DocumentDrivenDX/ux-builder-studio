@@ -48,7 +48,7 @@ The first release makes live data. Later releases move it forward by a migration
 
 | Scenario | AC ID | Input / State | Action | Expected Result |
 |---|---|---|---|---|
-| Lossy change | US-006-AC3 | a release that drops a required value | publish | refused, nothing applied |
+| Lossy change | US-006-AC3 | a release that changes `hours` to a date type | publish | refused, nothing applied |
 
 ## Dependencies
 

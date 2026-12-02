@@ -14,7 +14,7 @@ ddx:
 **Priority**: P0
 **Owner**: operator to assign
 **Covered PRD Subsystem(s)**: Apps and releases
-**Covered PRD Requirements**: P0 (ADR-001); P1.1
+**Covered PRD Requirements**: P1.1 (ADR-001 has no PRD requirement of its own)
 **Cross-Subsystem Rationale**: None — single subsystem.
 
 > Backfilled 2026-12-02 from the code, tests and README; requirements are
@@ -32,6 +32,20 @@ and run before each release.
 A builder never writes code. What an app needs that the studio cannot say is
 added to the studio for every app. An app that fails its own checks is not
 released.
+
+## Diagrams
+
+![The Time tracker's data model](../../visuals/time-tracker-data-model.svg)
+
+*What does the data look like? Drawn from the Time tracker example app, as the studio's Diagrams section shows it.* [Text version](../../visuals/time-tracker-data-model.md)
+
+![The invoice's states](../../visuals/time-tracker-state-invoice-status.svg)
+
+*What states can an invoice be in? Drawn from the Time tracker example app, as the studio's Diagrams section shows it.* [Text version](../../visuals/time-tracker-state-invoice-status.md)
+
+![The Time tracker's access matrix](../../visuals/time-tracker-access.svg)
+
+*Who may run which action? Drawn from the Time tracker example app, as the studio's Diagrams section shows it.* [Text version](../../visuals/time-tracker-access.md)
 
 ## Problem Statement
 
@@ -62,7 +76,7 @@ DEF-03. The system must validate every version with UMF and refuse an invalid on
 DEF-04. The system must run an app's checks on its sample data, as the sample people, with each check on a fresh copy of the samples.
 DEF-05. When a check fails, the system must report the step and the reason.
 DEF-06. A failing check must block publishing.
-DEF-07. A builder must be able to run checks on demand.
+DEF-07. A person must be able to run checks on demand (any person who can use the app may; `api.ts`).
 
 #### Diagrams
 

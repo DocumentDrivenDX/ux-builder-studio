@@ -11,7 +11,7 @@ ddx:
 # Feature Specification: FEAT-008 — Conversation history
 
 **Feature ID**: FEAT-008
-**Priority**: P1
+**Priority**: unprioritised (no PRD item)
 **Owner**: operator to assign
 **Covered PRD Subsystem(s)**: App Expert
 **Covered PRD Requirements**: none (not in the PRD; inferred from the product)
@@ -33,7 +33,7 @@ it, and sees only their own.
 
 ## Problem Statement
 
-- **Current situation**: implemented (`agent/conversations.ts`, `conversations.test.ts`): one file per conversation on disk, with the model's history, a title, last activity, the app it is about, and whether it is archived. The architecture states that on Databricks the studio's state is in Lakebase (`STUDIO_STATE=database`) because the app's disk does not last.
+- **Current situation**: implemented (`agent/conversations.ts`, `conversations.test.ts`, which sets no owner): one file per conversation on disk, with the model's history, a title, last activity, the app it is about, and whether it is archived. The architecture states that on Databricks the studio's state is in Lakebase (`STUDIO_STATE=database`) because the app's disk does not last.
 - **Desired outcome**: the same on every host.
 
 ## Functional Areas
@@ -60,11 +60,11 @@ HIS-03. Search must match every word, in the title or a message, and give an exc
 #### Tidy
 
 HIS-04. A person must be able to rename, archive and delete their conversations; a conversation still answering must not be archived or deleted.
-HIS-05. A person must see and open only their own conversations.
+HIS-05. A person must see and open only their own conversations. **Gap**: a conversation with no owner is visible to everyone (`conversations.ts`), and nothing tests ownership.
 
 ### Non-Functional Requirements
 
-- **Reliability**: conversations survive a restart on a host whose disk does not last (**Gap**: stated for the state store in the architecture; not shown for conversations by a test).
+- **Reliability**: conversations go through the studio's file layer, so with `STUDIO_STATE=database` they are copied to the database and survive a restart on a host whose disk does not last. **Gap**: no test shows it.
 
 ## User Stories
 

@@ -34,6 +34,12 @@ Their groups decide whether they may build. The studio holds their token for the
 session and uses it for the catalog and the model; no call made for a person is
 made as anyone else.
 
+## Diagram
+
+![How the studio learns who you are](../../visuals/sign-in.svg)
+
+*What happens when a person opens the studio as a Databricks App?* [Text version](../../visuals/sign-in.md) · [Source](../../visuals/src/sign-in.json)
+
 ## Problem Statement
 
 - **Current situation**: five sign-in modes (`README.md`, "Signing in"): `oidc`, `databricks` (as a Databricks App), `databricks-cli` (on a developer's machine), `local` (tests) and `none`.
@@ -54,13 +60,13 @@ made as anyone else.
 
 #### Who I am
 
-ID-01. The system must answer an unauthenticated request to `/api` with only that sign-in is needed (except sign-in and health).
+ID-01. The system must answer an unauthenticated request to `/api` with only that sign-in is needed (except sign-in, health and `/api/me`).
 ID-02. The system must resolve the person's identity and groups from the organisation's identity provider, or from the Databricks workspace when run as a Databricks App.
-ID-03. The system must treat a person as a builder when they are in a group named by `STUDIO_BUILDER_GROUPS` (default `studio-builders`; `*` means everyone).
+ID-03. The system must treat a person as a builder when they are in a group named by `STUDIO_BUILDER_GROUPS`; `*` means everyone. The default is `studio-builders`, except `*` in `databricks-cli` mode and in the deployed `app.yaml` the build writes (`build-databricks.mjs`); the deploy workflow in CI has its own default.
 
 #### My token
 
-ID-04. The system must keep the sign-in's access token with the person's session and pass it to catalog and model calls made for that person.
+ID-04. The system must keep the sign-in's access token with the person's session and pass it to catalog and model calls made for that person. **Gap**: catalog calls do; model calls use the service principal until FEAT-002 EXP-04 lands.
 ID-05. When the token is missing, the system must refuse the call with a plain message to sign in again, and must not make it as another identity.
 
 #### Modes
@@ -69,7 +75,7 @@ ID-06. The system must provide the modes `oidc`, `databricks`, `databricks-cli`,
 
 ### Non-Functional Requirements
 
-- **Security**: a session's token is never sent to the browser or logged (inferred; **Gap**: not verified by a test).
+- **Security**: a session's token must not be sent to the browser or logged. Tokens are kept on the server's disk (`sessions.json`, mode 0600) for OIDC and local sessions and, with `STUDIO_STATE=database`, copied into the database; Databricks-mode sessions are not stored. **Gap**: no test shows that no route returns one.
 
 ## User Stories
 
@@ -77,8 +83,9 @@ ID-06. The system must provide the modes `oidc`, `databricks`, `databricks-cli`,
 
 ## Edge Cases and Error Handling
 
-- **Forwarded identity without a token** (Databricks App): the person is known but has no catalog access; the studio says so and does not fall back to the app's credentials (`auth.ts`: session with `catalogToken: null`).
+- **Forwarded identity without a token** (Databricks App): the person is known by email only, with no groups, so they count as a builder only if the builder groups are `*`; they have no catalog access, and the studio does not fall back to the app's credentials (`auth.ts`: session with `catalogToken: null`).
 - **`none` mode**: one local owner, no catalog.
+- **Solo sign-in**: under `local`, `/api/auth/solo` signs in as the one local owner (tested in `organisation.test.ts`).
 
 ## Constraints and Assumptions
 

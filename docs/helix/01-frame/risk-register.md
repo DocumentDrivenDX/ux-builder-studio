@@ -24,6 +24,12 @@ ddx:
 - **Low Risks**: 0
 - **Overall Risk Level**: High (inferred)
 
+## Diagram
+
+![Where the risks sit](../visuals/risk-map.svg)
+
+*Which risks are both likely and costly?* [Text version](../visuals/risk-map.md) · [Source](../visuals/src/risk-map.json)
+
 ## Risk Scoring
 
 Probability and impact use the HELIX 1 to 5 scale (score = probability × impact; 12 to 19 is High, 6 to 11 Medium).
@@ -32,7 +38,7 @@ Probability and impact use the HELIX 1 to 5 scale (score = probability × impact
 
 ### RISK-001: The agent worker takes one model, so per-person model credentials need a change upstream
 **Category**: Technical
-**Status**: Mitigating (a per-turn `modelFactory` is proposed in `@ouispec/agent-worker`)
+**Status**: Mitigating (a per-turn `modelFactory` is proposed upstream in `@ouispec/agent-worker`, wesreid/oui#124; the studio side is branch `fix/model-as-signed-in-user`, PR 2; neither is in this repository)
 **Owner**: operator to assign
 
 **Description**: Without a per-turn model, the Databricks model cannot be called as the person (ADR-002); it is refused or falls to the app's principal.
@@ -102,7 +108,7 @@ Probability and impact use the HELIX 1 to 5 scale (score = probability × impact
 **Status**: Monitoring
 **Owner**: operator to assign
 
-**Description**: The studio depends on a submodule with four local patches, two of them open upstream pull requests (`README.md`). Moving to a newer commit can break a patch.
+**Description**: The studio depends on a submodule with four patches in two files: one carries ux-builder's open pull requests #80 to #83, the other the studio's own changes (`README.md`). Moving to a newer commit can break a patch.
 
 **Assessment** (inference): Probability 3, Impact 3, Score 9 (Medium). **Response**: Accept and monitor
 

@@ -58,9 +58,14 @@ graph TB
     API --> CAT[Unity Catalog via SQL warehouse]
     RT --- REDIS[(Valkey)]
     RT --> AGENT[Agent worker]
-    AGENT --> API
     AGENT --> MODEL[Model serving endpoint]
 ```
+
+## Diagram: the parts and what they call
+
+![The studio and what it talks to](../visuals/studio-context.svg)
+
+*What is the studio made of, and what does it depend on? The studio calls four of the organisation's own services: sign-in, catalog, model and database.* [Text version](../visuals/studio-context.md) · [Source](../visuals/src/studio-context.json)
 
 ## Module Boundaries
 
@@ -69,7 +74,7 @@ graph TB
 | Module | Responsibility / Owned Types | Public API | Allowed Dependencies | Forbidden Dependencies |
 |--------|------------------------------|------------|----------------------|------------------------|
 | `apps/studio` | Server and UI | HTTP API, UI | `packages/*`, `vendor/ux-builder` | Not stated |
-| `packages/app-definition` | `umf.app`, `umf.ux`, `umf.connect` vocabularies, expression language, engine, checks, typed operations | Package exports | UMF | Not stated |
+| `packages/app-definition` | `umf.app`, `umf.ux`, `umf.connect` vocabularies (the app profile also requires UMF's own `umf.actions`), expression language, engine, checks, typed operations | Package exports | UMF | Not stated |
 | `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only | Package exports | `packages/app-definition`, ux-builder | Not stated |
 | `apps/studio/deploy/hosts` | Batten host profiles: where data, catalog, secrets, model, calls out and sign-in come from | JSON profiles | Batten CONTRACT-004 | Not stated |
 
@@ -87,8 +92,15 @@ graph TB
 | Catalog and SQL reads and changes | Their forwarded token (`catalog/unity.ts`) | Same |
 | App Expert model calls | **Service principal** (`agent/model.ts`) | The person |
 | Start-up model health check | **Service principal**, no person (`agent/index.ts`) | None: no call without a person |
-| App connection secrets (write) | **Service principal** (`host.ts`) | The person, or a listed exception |
+| App connection secrets (write, and read for live calls) | **Service principal** (`host.ts`) | The person, or a listed exception |
+| Identity in `databricks-cli` mode | The signed-in CLI user's token from `serviceToken()`, which is the app's principal when `DATABRICKS_CLIENT_ID` and `_SECRET` are set (`auth.ts`, `databricks.ts`) | The person; a developer-machine mode only |
 | Lakebase connection | **Service principal** (`db.ts`) | Exception M1, pending confirmation |
+
+## Diagram: which identity each call uses
+
+![Which identity each call uses](../visuals/identity-per-call.svg)
+
+*For each call the studio makes to the workspace, whose identity does it use today, and whose does ADR-002 require? Two of six calls already act as the person; the rest are the work ADR-002 sets.* [Text version](../visuals/identity-per-call.md) · [Source](../visuals/src/identity-per-call.json)
 
 ## Deployment
 
@@ -98,8 +110,8 @@ graph TB
 | Lakebase | A Postgres project, branch and endpoint | Not stated | Not stated | Not stated |
 | Resources the app needs | `sql-warehouse` (CAN_USE), `postgres` (CAN_CONNECT_AND_CREATE; role needs CREATEROLE), `model` (CAN_QUERY); user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read` | n/a | n/a | n/a |
 
-The deploy is `npm run deploy:databricks`: it checks the app has those resources and
-scopes, builds, uploads with `databricks workspace import-dir`, and runs
+The deploy is `npm run deploy:databricks`: it checks the app has resources named
+those and the scopes (not their permission levels), builds, uploads with `databricks workspace import-dir`, and runs
 `databricks apps deploy`. The platform side (the app, its resources and scopes) is
 created outside this repository.
 

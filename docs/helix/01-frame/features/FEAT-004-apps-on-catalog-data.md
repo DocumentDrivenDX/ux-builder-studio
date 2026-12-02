@@ -15,7 +15,7 @@ ddx:
 **Owner**: operator to assign
 **Covered PRD Subsystem(s)**: Identity and access; Apps and releases
 **Covered PRD Requirements**: P0.2, P0.3
-**Cross-Subsystem Rationale**: None — single subsystem.
+**Cross-Subsystem Rationale**: The feature is catalog access for apps, which is the intersection of identity and app building; the PRD requirements P0.2 and P0.3 are one outcome.
 
 > Backfilled 2026-12-02 from the code, tests and README; requirements are
 > stated as the behaviour the studio must have. Where today's behaviour falls
@@ -31,6 +31,12 @@ data. Over catalog tables, rows are read and changed as whoever uses the app.
 A person picks catalog tables they may see and has a first working app at once.
 Whoever uses the app sees exactly what the catalog lets them see, and changes
 what it lets them change.
+
+## Diagram
+
+![A reporting app reads as whoever opens it](../../visuals/catalog-as-person.svg)
+
+*How does an app read catalog rows without giving anyone more than they may see?* [Text version](../../visuals/catalog-as-person.md) · [Source](../../visuals/src/catalog-as-person.json)
 
 ## Problem Statement
 
@@ -65,7 +71,7 @@ CAT-05. Rows filtered or masked for a person by the catalog must stay filtered o
 
 ### Non-Functional Requirements
 
-- **Security**: catalog refusals come from the catalog, not from the studio's own check, so that a grant change takes effect immediately (the test catalog enforces them in PostgreSQL).
+- **Security**: the studio refuses up front what the catalog says the person lacks when an app is made or a source added (403 `CATALOG_ACCESS`); at run time the catalog itself refuses (422 `FORBIDDEN`, `organisation.test.ts:142`). Browse answers can be up to 30 seconds old, so a grant change shows up within that time.
 - **Performance**: browsing answers are cached for 30 seconds per person (`catalog/service.ts`).
 
 ## User Stories

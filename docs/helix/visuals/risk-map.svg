@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 663 526" width="663" height="526" role="img" aria-labelledby="risk-map-title" aria-describedby="risk-map-desc" class="uxb-visual uxb-visual--comparison-quadrant" data-visual="risk-map" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="risk-map-title">Where the risks sit</title>
+<desc id="risk-map-desc">Which risks are both likely and costly?</desc>
+<rect x="0" y="0" width="663" height="526" style="fill:#FAF9FF"/>
+<g id="risk-map--quadrant" class="uxb-quadrant">
+<rect x="120" y="30" width="440" height="440" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1px"/>
+<path d="M340 30 L340 470 M120 250 L560 250" style="fill:none;stroke:#655D83;stroke-width:1px;stroke-dasharray:4 4"/>
+<text x="340" y="510" text-anchor="middle" style="fill:#180F2E;font-size:12px;font-weight:600">Probability</text>
+<text x="120" y="490" style="fill:#261D3E;font-size:12px;font-weight:400">Very low</text>
+<text x="560" y="490" text-anchor="end" style="fill:#261D3E;font-size:12px;font-weight:400">Very high</text>
+<text x="108" y="250" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:600">Impact</text>
+<text x="108" y="42" text-anchor="end" style="fill:#261D3E;font-size:12px;font-weight:400">Critical</text>
+<text x="108" y="466" text-anchor="end" style="fill:#261D3E;font-size:12px;font-weight:400">Negligible</text>
+<circle cx="450.4" cy="139.6" r="7" style="fill:#180F2E;stroke:#FFFFFF;stroke-width:2px"/>
+<text x="462.4" y="143.6" style="fill:#180F2E;font-size:12px;font-weight:400">RISK-001 One model per worker</text>
+<circle cx="376.8" cy="213.2" r="7" style="fill:#180F2E;stroke:#FFFFFF;stroke-width:2px"/>
+<text x="364.8" y="209.2" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">RISK-002 Platform drift</text>
+<text x="364.8" y="225.2" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">RISK-005 Patched ux-builder</text>
+<circle cx="450.4" cy="213.2" r="7" style="fill:#180F2E;stroke:#FFFFFF;stroke-width:2px"/>
+<text x="462.4" y="217.2" style="fill:#180F2E;font-size:12px;font-weight:400">RISK-003 Failures not logged</text>
+<circle cx="376.8" cy="139.6" r="7" style="fill:#180F2E;stroke:#FFFFFF;stroke-width:2px"/>
+<text x="364.8" y="143.6" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">RISK-004 Service principal creep</text>
+</g>
+</svg>

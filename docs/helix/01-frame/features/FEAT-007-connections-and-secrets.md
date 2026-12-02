@@ -11,7 +11,7 @@ ddx:
 # Feature Specification: FEAT-007 — Connections and secrets
 
 **Feature ID**: FEAT-007
-**Priority**: P1
+**Priority**: unprioritised (no PRD item)
 **Owner**: operator to assign
 **Covered PRD Subsystem(s)**: Apps and releases
 **Covered PRD Requirements**: none (not in the PRD; inferred from the product)
@@ -32,6 +32,12 @@ named by purpose in the definition and kept by the host.
 A builder declares a connection and its secrets by name. On sample data the app
 uses the sample answer; on live data it calls only that service, with the host's
 secret. No secret is ever in a definition or in a browser.
+
+## Diagram
+
+![How an app's secret reaches the service](../../visuals/secrets-flow.svg)
+
+*Where does a connection's secret go, and what never sees it?* [Text version](../../visuals/secrets-flow.md) · [Source](../../visuals/src/secrets-flow.json)
 
 ## Problem Statement
 
@@ -59,12 +65,13 @@ CON-02. On sample data the system must use the sample answer and make no call ou
 
 CON-03. On live data, the system must call the service with the host's secret for that purpose, and only that service's host.
 CON-04. The system must keep secrets per app and purpose, and never send a secret value to a browser.
-CON-05. A secret write on Databricks must be made as the person, unless ADR-002 lists it as a maintenance exception. **Gap**: today it uses the service principal.
+CON-05. A secret write on Databricks must be made as the person, unless ADR-002 lists it as a maintenance exception. **Gap**: today secret writes, and reads for live calls, use the service principal.
 
 #### Needs
 
-CON-06. The system must work out an app's needs from its definition and show each as ready, missing or unchecked.
-CON-07. The release plan must refuse to publish while a required need is missing.
+CON-06. The system must work out an app's needs from its definition (secrets, data, catalog and identity) and show each as ready, missing or unchecked.
+CON-07. The release plan must refuse to publish while a required need is missing. An optional secret, or a secret store that cannot be read (shown as unchecked), does not block.
+CON-08. Any editor of an app may set or clear its secrets (`api.ts`).
 
 ### Non-Functional Requirements
 

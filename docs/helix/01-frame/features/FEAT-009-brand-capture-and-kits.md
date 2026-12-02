@@ -11,9 +11,9 @@ ddx:
 # Feature Specification: FEAT-009 — Brand capture and kits
 
 **Feature ID**: FEAT-009
-**Priority**: P2
+**Priority**: unprioritised (no PRD item)
 **Owner**: operator to assign
-**Covered PRD Subsystem(s)**: Apps and releases
+**Covered PRD Subsystem(s)**: none (the PRD has no brand subsystem)
 **Covered PRD Requirements**: none (not in the PRD; inferred from the product)
 **Cross-Subsystem Rationale**: None — single subsystem.
 
@@ -32,10 +32,16 @@ kit an app can wear and exported as design tokens.
 An app looks like the organisation that owns it, with colours that pass the
 studio's theme rules, with no manual colour work.
 
+## Diagram
+
+![From a website to an app's look](../../visuals/brand-pipeline.svg)
+
+*How does a brand get from a website or a logo into an app?* [Text version](../../visuals/brand-pipeline.md) · [Source](../../visuals/src/brand-pipeline.json)
+
 ## Problem Statement
 
 - **Current situation**: implemented (`server/brand`, `brand.test.ts`). Capture runs a headless Chromium on the machine running the studio; the only network request is the browser opening the website.
-- **Desired outcome**: the same on every host. **Gap**: website capture needs a browser, so in the deployed app a brand starts from an uploaded logo or image (PRD constraint).
+- **Desired outcome**: the same on every host. The deployed app installs Chromium (`build-databricks.mjs`, `STUDIO_CHROMIUM_DIR` in `app.yaml`), so website capture works there; the README's statement that it does not is out of date.
 
 ## Functional Areas
 
@@ -82,6 +88,7 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
+- Capture opens any http(s) address, internal ones included, and brand captures and kits are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements).
 
 ## Dependencies
 

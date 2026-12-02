@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1174 418" width="1174" height="418" role="img" aria-labelledby="sign-in-title" aria-describedby="sign-in-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="sign-in" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="sign-in-title">How the studio learns who you are</title>
+<desc id="sign-in-desc">What happens when a person opens the studio as a Databricks App?</desc>
+<rect x="0" y="0" width="1174" height="418" style="fill:#FAF9FF"/>
+<g id="sign-in--browser" class="uxb-participant" data-role="actor">
+<path d="M79 70 L79 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="32" width="110" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="48.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 61 C40.16 54.16 53.84 54.16 53.84 61" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Browser</text>
+</g>
+<g id="sign-in--proxy" class="uxb-participant" data-role="platform">
+<path d="M257.5 70 L257.5 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="182" y="32" width="151" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="196" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Workspace proxy</text>
+</g>
+<g id="sign-in--studio" class="uxb-participant" data-role="own">
+<path d="M557.67376 70 L557.67376 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="507.67" y="32" width="100" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="521.67" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio API</text>
+</g>
+<g id="sign-in--scim" class="uxb-participant" data-role="platform">
+<path d="M1041.30544 70 L1041.30544 394" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="932.81" y="32" width="217" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="946.81" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Workspace identity (SCIM)</text>
+</g>
+<g id="sign-in--m1" class="uxb-message" data-kind="call">
+<path d="M79 106 L248.5 106" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M248.5 109.78 L257.5 106 L248.5 102.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="108.4" y="82" width="141.7" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="112.4" y="96" style="fill:#261D3E;font-size:12px;font-weight:400">opens the app address</text>
+<circle cx="93.4" cy="91" r="11" style="fill:#6F00E0"/>
+<text x="93.4" y="95.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="sign-in--m2" class="uxb-message" data-kind="call">
+<path d="M257.5 150 L548.67 150" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M548.67 153.78 L557.67 150 L548.67 146.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="285.5" y="126" width="266.17" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="289.5" y="140" style="fill:#261D3E;font-size:12px;font-weight:400">forwards it with the person's token and email</text>
+<circle cx="270.5" cy="135" r="11" style="fill:#6F00E0"/>
+<text x="270.5" y="139.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="sign-in--m3" class="uxb-message" data-kind="call">
+<path d="M557.67 194 L1032.31 194" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1032.31 197.78 L1041.31 194 L1032.31 190.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="712.88" y="170" width="195.22" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="716.88" y="184" style="fill:#261D3E;font-size:12px;font-weight:400">GET /Me with the person's token</text>
+<circle cx="697.88" cy="179" r="11" style="fill:#6F00E0"/>
+<text x="697.88" y="183.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="sign-in--m4" class="uxb-message" data-kind="return">
+<path d="M1041.31 238 L566.67 238" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M566.67 234.22 L557.67 238 L566.67 241.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="749.44" y="214" width="122.09" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="753.44" y="228" style="fill:#261D3E;font-size:12px;font-weight:400">name, email, groups</text>
+<circle cx="734.44" cy="223" r="11" style="fill:#6F00E0"/>
+<text x="734.44" y="227.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="sign-in--m5" class="uxb-message" data-kind="call">
+<path d="M557.67 282 L587.67 282 Q593.67 282 593.67 288 L593.67 294 Q593.67 300 587.67 300 L568.67 300" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M568.67 296.22 L559.67 300 L568.67 303.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="599.67" y="258" width="401.63" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="603.67" y="272" style="fill:#261D3E;font-size:12px;font-weight:400">builder if a group is in STUDIO_BUILDER_GROUPS (kept ten minutes)</text>
+<circle cx="1016.31" cy="267" r="11" style="fill:#6F00E0"/>
+<text x="1016.31" y="271.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="sign-in--m6" class="uxb-message" data-kind="return">
+<path d="M557.67 342 L88 342" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M88 338.22 L79 342 L88 345.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="258.25" y="318" width="142.17" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="262.25" y="332" style="fill:#261D3E;font-size:12px;font-weight:400">answers as that person</text>
+<circle cx="243.25" cy="327" r="11" style="fill:#6F00E0"/>
+<text x="243.25" y="331.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+</svg>

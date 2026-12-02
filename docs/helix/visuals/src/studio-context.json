@@ -1,0 +1,139 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:studio-context",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "studio-context",
+      "kind": "flow",
+      "form": "network",
+      "title": "The studio and what it talks to",
+      "question": "What is the studio made of, and what does it depend on?",
+      "source": {
+        "path": "docs/helix/02-design/architecture.md",
+        "view": "Level 2: Container Diagram"
+      },
+      "takeaway": "The studio calls four of the organisation's own services: sign-in, catalog, model and database.",
+      "nodes": [
+        {
+          "id": "person",
+          "label": "Builder / app user",
+          "role": "actor"
+        },
+        {
+          "id": "ui",
+          "label": "Studio UI",
+          "detail": "Vite build, ux-builder widgets",
+          "role": "own"
+        },
+        {
+          "id": "api",
+          "label": "API server",
+          "detail": "Node 22, server/main",
+          "role": "own"
+        },
+        {
+          "id": "realtime",
+          "label": "Realtime server",
+          "detail": "rooms, Valkey/Redis",
+          "role": "own"
+        },
+        {
+          "id": "worker",
+          "label": "Agent worker",
+          "detail": "the App Expert's turns",
+          "role": "own"
+        },
+        {
+          "id": "umf",
+          "label": "UMF worker",
+          "detail": "validates, deploys app tables",
+          "role": "own"
+        },
+        {
+          "id": "state",
+          "label": "PostgreSQL / Lakebase",
+          "detail": "studio state, app data",
+          "role": "store"
+        },
+        {
+          "id": "catalog",
+          "label": "Unity Catalog",
+          "detail": "through a SQL warehouse",
+          "role": "platform"
+        },
+        {
+          "id": "model",
+          "label": "Model serving endpoint",
+          "role": "platform"
+        },
+        {
+          "id": "signin",
+          "label": "Workspace sign-in",
+          "detail": "or the organisation's identity provider",
+          "role": "platform"
+        }
+      ],
+      "edges": [
+        {
+          "id": "person--ui",
+          "from": "person",
+          "to": "ui",
+          "label": "HTTPS"
+        },
+        {
+          "id": "ui--api",
+          "from": "ui",
+          "to": "api",
+          "label": "HTTPS"
+        },
+        {
+          "id": "ui--realtime",
+          "from": "ui",
+          "to": "realtime",
+          "label": "WebSocket"
+        },
+        {
+          "id": "realtime--worker",
+          "from": "realtime",
+          "to": "worker",
+          "label": "turns, tool calls"
+        },
+        {
+          "id": "worker--model",
+          "from": "worker",
+          "to": "model",
+          "label": "OpenAI-compatible API"
+        },
+        {
+          "id": "api--umf",
+          "from": "api",
+          "to": "umf"
+        },
+        {
+          "id": "api--state",
+          "from": "api",
+          "to": "state",
+          "label": "Postgres"
+        },
+        {
+          "id": "api--catalog",
+          "from": "api",
+          "to": "catalog",
+          "label": "SQL, as the person"
+        },
+        {
+          "id": "api--signin",
+          "from": "api",
+          "to": "signin",
+          "label": "who is this person"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

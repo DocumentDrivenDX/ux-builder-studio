@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 178" width="1000" height="178" role="img" aria-labelledby="sharing-matrix-title" aria-describedby="sharing-matrix-desc" class="uxb-visual uxb-visual--comparison-matrix" data-visual="sharing-matrix" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="sharing-matrix-title">Who may do what with an app</title>
+<desc id="sharing-matrix-desc">What may each kind of person do with an app?</desc>
+<rect x="0" y="0" width="1000" height="178" style="fill:#FFFFFF"/>
+<g id="sharing-matrix--matrix" class="uxb-matrix">
+<rect x="0" y="0" width="1000" height="58" style="fill:#F0EEFF"/>
+<text x="212" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Owner who is a</text>
+<text x="212" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">builder</text>
+<text x="372" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Owner who is not a</text>
+<text x="372" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">builder</text>
+<text x="532" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Editor who is a</text>
+<text x="532" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">builder</text>
+<text x="692" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">User</text>
+<text x="852" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Anyone else</text>
+<path d="M0 58 L1000 58" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="81" style="fill:#180F2E;font-size:12px;font-weight:600">Open and use</text>
+<path d="M212 77 L216 81 L223 72" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M372 77 L376 81 L383 72" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="390" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M532 77 L536 81 L543 72" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="550" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M692 77 L696 81 L703 72" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="710" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M852 72 L862 82 M862 72 L852 82" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="870" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 98 L1000 98" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="121" style="fill:#180F2E;font-size:12px;font-weight:600">Change</text>
+<path d="M212 117 L216 121 L223 112" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M372 112 L382 122 M382 112 L372 122" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="390" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M532 117 L536 121 L543 112" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="550" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M692 112 L702 122 M702 112 L692 122" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="710" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M852 112 L862 122 M862 112 L852 122" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="870" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 138 L1000 138" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="161" style="fill:#180F2E;font-size:12px;font-weight:600">Share</text>
+<path d="M212 157 L216 161 L223 152" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M372 157 L376 161 L383 152" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="390" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M532 152 L542 162 M542 152 L532 162" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="550" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M692 152 L702 162 M702 152 L692 162" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="710" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M852 152 L862 162 M862 152 L852 162" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="870" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 178 L1000 178" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+</g>
+</svg>

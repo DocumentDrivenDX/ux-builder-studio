@@ -33,6 +33,12 @@ A builder talks to the expert and watches the app change. Each model call is
 authorized as that builder and recorded against them. If the model is not
 available to them, they are told why in plain words on their own turn.
 
+## Diagram
+
+![A turn calls the model as the person](../../visuals/model-as-person.svg)
+
+*What happens, step by step, when a builder sends the App Expert a message?* [Text version](../../visuals/model-as-person.md) · [Source](../../visuals/src/model-as-person.json)
+
 ## Problem Statement
 
 - **Current situation**: the model was called as the app's service principal. A start-up check, which has no person, reported "The AI model is not available: Forbidden", and usage would have been recorded against the app. A change that calls the model with the person's token is open (PR 2 on this repository).
@@ -52,7 +58,7 @@ available to them, they are told why in plain words on their own turn.
 
 #### Conversation
 
-EXP-01. The system must let a builder start a conversation, send messages, and stop a turn that is running.
+EXP-01. The system must let a signed-in person start a conversation, send messages, and stop a turn that is running. (No builder check is made today; changing an app still needs one.)
 EXP-02. The expert must change an app only through typed operations that UMF validates.
 EXP-03. A new message must supersede a turn still running in the same conversation.
 
@@ -65,7 +71,7 @@ EXP-07. Without a model key, the expert must be a scripted builder that replays 
 
 #### Availability
 
-EXP-08. When a turn fails because the model refuses or is unavailable to the person, the system must say so on that turn, in words that name the cause (credits, key, grant or scope) where it can tell.
+EXP-08. When a turn fails because the model refuses or is unavailable to the person, the system must say so on that turn, in words that name the cause where it can tell. **Gap**: today a global banner distinguishes only credits and a rejected key (`agent/index.ts`); a grant or scope cause, and per-turn reporting, are target behaviour.
 
 ### Non-Functional Requirements
 
@@ -78,8 +84,8 @@ EXP-08. When a turn fails because the model refuses or is unavailable to the per
 
 ## Edge Cases and Error Handling
 
-- **Token expired mid-conversation**: the turn fails with a request to sign in again; the conversation is kept.
-- **Worker takes one model**: until `@ouispec/agent-worker` offers a per-turn model, a Databricks model cannot be called as the person. Resolved in `agent-worker` 0.56.0 (wesreid/oui#124, open).
+- **Token expired mid-conversation**: target behaviour, not in the code today: the turn fails with a request to sign in again and the conversation is kept.
+- **Worker takes one model**: until `@ouispec/agent-worker` offers a per-turn model, a Databricks model cannot be called as the person. External, not in this repository: a per-turn `modelFactory` in `@ouispec/agent-worker` is proposed upstream (wesreid/oui#124, open), with the studio change on branch `fix/model-as-signed-in-user` (PR 2).
 
 ## Constraints and Assumptions
 

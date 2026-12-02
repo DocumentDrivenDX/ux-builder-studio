@@ -30,6 +30,12 @@ ddx:
 
 **Cost/benefit summary**: not stated in the sources.
 
+## Diagram
+
+![How the acceptance criteria are tested](../visuals/criteria-coverage.svg)
+
+*How many of the P0 and P1 acceptance criteria does a test exercise?* [Text version](../visuals/criteria-coverage.md) · [Source](../visuals/src/criteria-coverage.json)
+
 ## Critical Paths (P0)
 
 1. Sign in through an identity provider and be known with groups (US-001).
@@ -43,8 +49,8 @@ ddx:
 
 | AC class / source | Story Test Plan | Primary Layer | Why this layer |
 |-------------------|-----------------|---------------|----------------|
-| Identity, catalog as the person, privacy (US-001 to US-003, US-005) | existing: `organisation.test.ts` | Integration | Needs the sample identity provider and the Postgres-backed catalog stand-in, so a refusal comes from the catalog |
-| Model identity (US-004) | `model-identity.test.ts` (open change) | Unit with a fake `fetch` | Proves the token on the wire without a model |
+| Identity, catalog as the person, app privacy (US-001 to US-003, US-005) | existing: `organisation.test.ts` | Integration | Needs the sample identity provider and the Postgres-backed catalog stand-in, so a refusal comes from the catalog |
+| Model identity (US-004) | `model-identity.test.ts` (branch `fix/model-as-signed-in-user`, PR 2) | Unit with a fake `fetch` | Proves the token on the wire without a model |
 | Releases and channels (US-006, US-007) | existing: `releases.test.ts` | Integration | Needs a live schema and migrations |
 | Checks (US-008) | existing: `app-artifacts.test.ts` | Integration | Runs on real Postgres |
 | Deploy checks (FEAT-010) | none | Unit on the script with a stubbed CLI | **Gap** |
@@ -61,18 +67,19 @@ The sample organisation, Harbor & Vale LLP (fictional), with people, groups and 
 ## Known Gaps
 
 - No test that the deploy script refuses a missing resource or scope.
-- No test that any route returns a session token.
+- No test that no route returns a session token.
 - No test that start-up makes no workspace call as the app.
-- No test for sharing a group as users (US-005-AC2) or for a non-builder's change being refused (US-001-AC3).
+- No test that a non-builder cannot edit an existing app, or that conversations are private to their owner.
 - No test that a failing check blocks publishing (US-008-AC2).
-- 12 existing tests fail in a clone where the `vendor/ux-builder` submodule is not checked out (observed 2026-12-02); the cause was not traced further.
 - No observability test: there is no error logging to test (RISK-003).
+
+Also without a feature or test-plan entry: the studio UI (`src/pages`, `src/panels`, `src/rooms`), the sample organisation (`server/org`), and the scripts `app:build`, `app:export`, `dev:databricks-like`, `diagrams:docs` and `bench-validation`. Charts, the week grid and the engine are tested (`chart.test.ts`, `week-grid.test.ts`, `engine.test.ts`) but belong to no feature here.
 
 ## Build Commands
 
 ```bash
 npm run check   # typecheck, tests, OUI manifest
-npm run e2e     # Playwright, scripted App Expert
+npm run e2e     # Playwright, scripted App Expert (CI runs `node scripts/user-test.mjs --scripted`)
 ```
 
 **Blocking gate**: `npm run check` and `npm run e2e` pass.

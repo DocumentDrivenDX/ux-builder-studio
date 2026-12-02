@@ -32,6 +32,12 @@ fails, naming what is missing, when the app lacks one.
 Everything the app needs is declared in this repository and checked before each
 deploy, so a missing grant is found at deploy and not by a person in production.
 
+## Diagram
+
+![What a deploy does](../../visuals/deploy-pipeline.svg)
+
+*What steps does npm run deploy:databricks take, in order?* [Text version](../../visuals/deploy-pipeline.md) · [Source](../../visuals/src/deploy-pipeline.json)
+
 ## Problem Statement
 
 - **Current situation**: `npm run deploy:databricks` checks the app's resources (`sql-warehouse`, `postgres`, `model`) and user authorization scopes, builds, uploads the source with `databricks workspace import-dir`, and runs `databricks apps deploy`. The platform side (the app, its resources and scopes) is created outside this repository. `docs/previews-and-deployments.md` is a proposal.
@@ -53,7 +59,7 @@ deploy, so a missing grant is found at deploy and not by a person in production.
 
 #### Check
 
-DEP-01. The deploy must fail when the app lacks a required resource (`sql-warehouse` CAN_USE, `postgres` CAN_CONNECT_AND_CREATE, `model` CAN_QUERY), naming it.
+DEP-01. The deploy must fail when the app has no resource named `sql-warehouse`, `postgres` or `model`, naming it. **Gap**: permission levels (CAN_USE, CAN_CONNECT_AND_CREATE, CAN_QUERY) are declared in `app.yaml` comments but not checked.
 DEP-02. The deploy must fail when the app lacks a required user authorization scope (`sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, and the serving-endpoint scope once FEAT-002 needs it), naming it.
 
 #### Build
@@ -63,7 +69,8 @@ DEP-03. The build must fail when a deployed file exceeds the Databricks Apps siz
 #### Deploy
 
 DEP-04. Production deploys must run from CI, not from a person's shell.
-DEP-05. A deploy identity without rights on the connection secret scope must leave it as it is and say so; the scope is set up once by someone who may manage it (ADR-002 exception M2, proposed).
+DEP-05. A deploy identity without rights on the connection secret scope must warn, leave it as it is, and carry on; the scope is set up once by someone who may manage it (ADR-002 exception M2, proposed).
+DEP-07. The deploy expects the app to exist already, and starts its compute if it is stopped.
 
 #### State
 

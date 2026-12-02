@@ -33,6 +33,16 @@ A release goes to alpha, then beta, then everyone, and an older release on one
 channel keeps working beside a newer one on another. Nobody loses a row, and
 each live change is in an audit trail.
 
+## Diagrams
+
+![From draft to everyone](../../visuals/release-pipeline.svg)
+
+*What stages does a change go through before everyone uses it? A release can sit on one channel while an older one stays on another; migrations only add, so both keep working.* [Text version](../../visuals/release-pipeline.md) · [Source](../../visuals/src/release-pipeline.json)
+
+![Which channels each person may use](../../visuals/channel-visibility.svg)
+
+*Which release channels is a person allowed to take a release from? Openness widens from alpha to GA; a person gets the first open channel that has a release.* [Text version](../../visuals/channel-visibility.md) · [Source](../../visuals/src/channel-visibility.json)
+
 ## Problem Statement
 
 - **Current situation**: implemented and tested (`releases.test.ts`).
@@ -60,13 +70,15 @@ REL-01. The system must keep the draft apart from live data; sample data must ne
 REL-02. The system must number releases 1, 2, 3… and keep each as a fixed copy.
 REL-03. The first release must create live data, empty.
 REL-04. A migration must keep every row: a new record is a new table, a new field a new, nullable column, a removed field or record is retired with its data kept.
-REL-05. The system must refuse a change that would lose data, and apply nothing.
-REL-06. The release plan must refuse to publish while a required need is missing, or a check fails.
+REL-05. The system must refuse a change it cannot make without losing data (a column changed to a non-text type, or a key changed), and apply nothing.
+REL-06. The release plan must refuse to publish while a required need is missing (secrets, data, catalog and identity needs; an optional secret, or a secret store that cannot be read, does not block), or a check fails.
 
 #### Channels
 
-REL-07. A person must get the first channel open to them that has a release: alpha people and editors get alpha; beta people get beta, and alpha when beta has none; everyone the app is shared with gets GA.
-REL-08. Migrations must only add, so an older release on one channel keeps working beside a newer one.
+REL-07. Channels open to a person must widen from alpha to GA: alpha people (the alpha release group, and editors who are builders) may use alpha, beta and GA; beta people (the beta release group) may use beta and GA; people the app is shared with may use GA. A person must get the first of alpha, beta, GA that is open to them and has a release (`releases.ts`, `channelsOpenTo`).
+REL-08. A migration must never drop a table or a column, or delete a row, so an older release on one channel keeps working beside a newer one. (It may drop policies, foreign keys and check constraints, widen a column to text, and drop NOT NULL.)
+REL-10. Publishing must put the release on alpha unless another channel is named; a first release therefore reaches no GA user until it is promoted.
+REL-11. Editors must be able to set channels; only the owner must be able to set the release groups.
 
 #### Audit
 
@@ -85,6 +97,9 @@ REL-09. The system must record, for every change to live data, who, which action
 
 - **A new field on a release already on GA**: the column is nullable so GA's older release stays valid.
 - **A yes/no field added**: defaults to no.
+- **A beta person with no beta release**: gets GA, or nothing if GA has none.
+- **A first release**: on alpha only, so GA people have no app until it is promoted.
+- **Release group members**: may use the app at their channel even when it is not shared with them (`channelsOpenTo`).
 
 ## Constraints and Assumptions
 
@@ -94,7 +109,7 @@ REL-09. The system must record, for every change to live data, who, which action
 ## Dependencies
 
 - **Other features**: FEAT-003 (checks), FEAT-005 (who may use), FEAT-007 (needs).
-- **PRD requirements**: P1.1; P2.1 (proposal).
+- **PRD requirements**: P1.1.
 
 ## Out of Scope
 

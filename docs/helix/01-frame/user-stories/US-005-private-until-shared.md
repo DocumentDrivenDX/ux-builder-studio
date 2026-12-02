@@ -20,12 +20,12 @@ ddx:
 ## Story
 
 **As a** builder
-**I want** my apps and conversations to be mine until I share them
+**I want** my apps to be mine until I share them
 **So that** nobody else sees work in progress
 
 ## Context
 
-Each app and conversation has an owner. Sharing is by person, group or everyone.
+Each app has an owner. Sharing is by person, group or everyone.
 
 ## Walkthrough
 
@@ -36,12 +36,13 @@ Each app and conversation has an owner. Sharing is by person, group or everyone.
 
 ## Acceptance Criteria
 
-- [ ] **US-005-AC1** — Given two people, when one makes an app and a conversation, then the other cannot open either. (`organisation.test.ts`: "each person's conversations and apps are their own")
-- [ ] **US-005-AC2** — Given an app shared with a group as users, when a group member opens it, then they may use but not change it. (no test)
+- [ ] **US-005-AC1** — Given two people, when one makes an app, then the other gets 404 for it until it is shared. (`organisation.test.ts:108`) Conversation privacy is not tested (FEAT-008 HIS-05).
+- [ ] **US-005-AC2** — Given an app shared with a group as users, when a group member opens it, then they may use but not change it. (`organisation.test.ts:109-115`: a litigation-group member reads the snapshot; her change request is refused with 403)
 
 ## Edge Cases
 
 - **An app made before sign-in existed**: every builder may change it; everyone may use it.
+- **Release group members**: may use the app at their channel without it being shared with them.
 
 ## Test Scenarios
 

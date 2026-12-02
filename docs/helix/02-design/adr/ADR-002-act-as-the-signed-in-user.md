@@ -45,14 +45,22 @@ is missing: that call fails for the person.
 Open: whether M1 can instead use per-person Lakebase credentials, which needs
 an authorization scope for the Postgres endpoint; unverified.
 
+### Diagram
+
+![Which identity each call uses](../../visuals/identity-per-call.svg)
+
+*For each call the studio makes to the workspace, whose identity does it use today, and whose does ADR-002 require? Two of six calls already act as the person; the rest are the work ADR-002 sets.* [Text version](../../visuals/identity-per-call.md) · [Source](../../visuals/src/identity-per-call.json)
+
+
 ### Today's deviations (to be removed)
 
 | Where | What runs as the service principal | Required change |
 |-------|------------------------------------|-----------------|
 | `server/agent/model.ts` | Every App Expert model call | Use the person's token for the turn |
 | `server/agent/index.ts` | The model health check at start-up | No model call without a person; report health from a person's first call |
-| `server/host.ts` | Writing an app connection's secrets to the secret scope | Use the person's token if the workspace allows it; otherwise add the task to M-list with the reason |
+| `server/host.ts` | Writing, and reading for live calls, an app connection's secrets in the secret scope | Use the person's token if the workspace allows it; otherwise add the task to M-list with the reason |
 | `server/db.ts` | The Lakebase connection | Covered by M1 |
+| `server/auth.ts` (`databricks-cli` mode) | The identity comes from `serviceToken()`, the app's principal when its client id and secret are set | Keep to developer machines; a rule that bans `serviceToken()` outside the list would flag this line |
 
 ## Why We Chose This
 

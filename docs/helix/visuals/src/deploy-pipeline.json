@@ -1,0 +1,75 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:deploy-pipeline",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "deploy-pipeline",
+      "kind": "flow",
+      "form": "pipeline",
+      "title": "What a deploy does",
+      "question": "What steps does npm run deploy:databricks take, in order?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-010-databricks-app-deployment.md",
+        "view": "Deploy"
+      },
+      "omissions": [
+        "Production deploys run this from CI. The platform side (the app, its resources and scopes) is created outside this repository."
+      ],
+      "nodes": [
+        {
+          "id": "check",
+          "label": "Check the app",
+          "detail": "resources and user scopes; fails naming the gap"
+        },
+        {
+          "id": "scope",
+          "label": "Secret scope",
+          "detail": "create it and grant WRITE, or leave it as it is"
+        },
+        {
+          "id": "build",
+          "label": "Build the bundle",
+          "detail": "every file under 10 MB"
+        },
+        {
+          "id": "upload",
+          "label": "Upload the source",
+          "detail": "workspace import-dir"
+        },
+        {
+          "id": "deploy",
+          "label": "Deploy",
+          "detail": "start compute if stopped; apps deploy"
+        }
+      ],
+      "edges": [
+        {
+          "id": "check--scope",
+          "from": "check",
+          "to": "scope"
+        },
+        {
+          "id": "scope--build",
+          "from": "scope",
+          "to": "build"
+        },
+        {
+          "id": "build--upload",
+          "from": "build",
+          "to": "upload"
+        },
+        {
+          "id": "upload--deploy",
+          "from": "upload",
+          "to": "deploy"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

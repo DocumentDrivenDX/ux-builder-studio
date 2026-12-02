@@ -36,13 +36,13 @@ Today a person signs in through an OIDC provider or, as a Databricks App, throug
 
 ## Acceptance Criteria
 
-- [ ] **US-001-AC1** — Given no sign-in, when any `/api` call is made (other than sign-in and health), then the answer says only that sign-in is needed. (`organisation.test.ts`: "without signing in…")
+- [ ] **US-001-AC1** — Given no sign-in, when any `/api` call is made (other than sign-in and health), then the answer says only that sign-in is needed (sign-in, health and `/api/me` are open). (`organisation.test.ts`: "without signing in…")
 - [ ] **US-001-AC2** — Given the organisation's identity provider, when a person signs in, then the studio knows them and their groups. (`organisation.test.ts`: "people sign in through the organisation's identity provider, with their groups")
-- [ ] **US-001-AC3** — Given a person not in a builder group, when they try to change an app, then it is refused. (no test)
+- [ ] **US-001-AC3** — Given a person not in a builder group, when they try to change an app, then it is refused. (`organisation.test.ts:76` shows a non-builder has `builder: false`; `:122` shows a non-builder's POST `/api/apps` is refused with 403. A non-builder editing an existing app has no test.)
 
 ## Edge Cases
 
-- **Forwarded identity without a token**: the person is known; catalog access is refused with a request to sign in again.
+- **Forwarded identity without a token**: the person is known by email only, with no groups; catalog access is refused with a request to sign in again.
 
 ## Test Scenarios
 

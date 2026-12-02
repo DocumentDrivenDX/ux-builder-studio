@@ -24,9 +24,11 @@ core for records, fields and relationships, and vocabularies the studio
 registers: `umf.app` (roles, derived values, access, samples, checks),
 `umf.actions` (what people can do), `umf.ux` (screens, navigation, look), and
 `umf.connect` (connections to other services, with secrets named by purpose,
-never stored as values). The README names three of these and omits
-`umf.actions`, which `docs/apps-as-configuration.md` lists; the source for the
-count is unresolved. Every change is a typed operation and UMF validates every version.
+never stored as values). The studio registers `umf.app`, `umf.ux` and
+`umf.connect`; `umf.actions` belongs to UMF itself (`docs/batten-alignment.md`).
+The app profile requires `umf.app`, `umf.ux` and `umf.actions`; `umf.connect`
+is optional (`packages/app-definition/src/profile.mjs`). The README names
+three and omits `umf.actions`. Every change is a typed operation and UMF validates every version.
 When an app needs something the studio cannot express, the capability is added
 to the studio, for every app, and never to one app.
 

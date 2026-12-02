@@ -1,0 +1,94 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:sign-in",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "sign-in",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "How the studio learns who you are",
+      "question": "What happens when a person opens the studio as a Databricks App?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-001-sign-in-and-identity.md",
+        "view": "Who I am"
+      },
+      "omissions": [
+        "Databricks App mode only; the other sign-in modes (oidc, databricks-cli, local, none) are not drawn."
+      ],
+      "sequence": {
+        "participants": [
+          {
+            "id": "browser",
+            "label": "Browser",
+            "role": "actor"
+          },
+          {
+            "id": "proxy",
+            "label": "Workspace proxy",
+            "role": "platform"
+          },
+          {
+            "id": "studio",
+            "label": "Studio API",
+            "role": "own"
+          },
+          {
+            "id": "scim",
+            "label": "Workspace identity (SCIM)",
+            "role": "platform"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "browser",
+            "to": "proxy",
+            "label": "opens the app address",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "proxy",
+            "to": "studio",
+            "label": "forwards it with the person's token and email",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "studio",
+            "to": "scim",
+            "label": "GET /Me with the person's token",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "scim",
+            "to": "studio",
+            "label": "name, email, groups",
+            "kind": "return"
+          },
+          {
+            "id": "m5",
+            "from": "studio",
+            "to": "studio",
+            "label": "builder if a group is in STUDIO_BUILDER_GROUPS (kept ten minutes)",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "studio",
+            "to": "browser",
+            "label": "answers as that person",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

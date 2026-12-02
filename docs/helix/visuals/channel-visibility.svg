@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 178" width="1000" height="178" role="img" aria-labelledby="channel-visibility-title" aria-describedby="channel-visibility-desc" class="uxb-visual uxb-visual--comparison-matrix" data-visual="channel-visibility" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="channel-visibility-title">Which channels each person may use</title>
+<desc id="channel-visibility-desc">Openness widens from alpha to GA; a person gets the first open channel that has a release.</desc>
+<rect x="0" y="0" width="1000" height="178" style="fill:#FFFFFF"/>
+<g id="channel-visibility--matrix" class="uxb-matrix">
+<rect x="0" y="0" width="1000" height="58" style="fill:#F0EEFF"/>
+<text x="212" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Alpha group, or an editor</text>
+<text x="212" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">who is a builder</text>
+<text x="412" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Beta group</text>
+<text x="612" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Anyone the app is shared</text>
+<text x="612" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">with</text>
+<text x="812" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Anyone else</text>
+<path d="M0 58 L1000 58" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="81" style="fill:#180F2E;font-size:12px;font-weight:600">Alpha</text>
+<path d="M212 77 L216 81 L223 72" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M412 72 L422 82 M422 72 L412 82" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="430" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M612 72 L622 82 M622 72 L612 82" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="630" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M812 72 L822 82 M822 72 L812 82" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="830" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 98 L1000 98" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="121" style="fill:#180F2E;font-size:12px;font-weight:600">Beta</text>
+<path d="M212 117 L216 121 L223 112" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M412 117 L416 121 L423 112" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="430" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M612 112 L622 122 M622 112 L612 122" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="630" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M812 112 L822 122 M822 112 L812 122" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="830" y="121" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 138 L1000 138" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="161" style="fill:#180F2E;font-size:12px;font-weight:600">GA</text>
+<path d="M212 157 L216 161 L223 152" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M412 157 L416 161 L423 152" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="430" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M612 157 L616 161 L623 152" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="630" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<path d="M812 152 L822 162 M822 152 L812 162" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="830" y="161" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M0 178 L1000 178" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+</g>
+</svg>

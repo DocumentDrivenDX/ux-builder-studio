@@ -33,6 +33,12 @@ An owner shares an app with people, groups or the whole organisation, and each
 sees what their part allows. Nothing is visible to anyone who has not been
 given it.
 
+## Diagram
+
+![Who may do what with an app](../../visuals/sharing-matrix.svg)
+
+*What may each kind of person do with an app?* [Text version](../../visuals/sharing-matrix.md) · [Source](../../visuals/src/sharing-matrix.json)
+
 ## Problem Statement
 
 - **Current situation**: implemented (`access.ts`); apps made before sign-in existed have no owner, so every builder may change them and everyone may use them.
@@ -52,13 +58,13 @@ given it.
 
 #### Ownership
 
-SHR-01. The system must make the creator an app's owner; the owner may change and share it.
+SHR-01. The system must make the creator an app's owner; the owner may open, use and share it, and may change it only if they are a builder.
 SHR-02. The system must let only a builder change an app.
-SHR-03. Apps must be private to their owner until shared.
+SHR-03. Apps must be private to their owner until shared, except to members of the app's release groups (FEAT-006), who may use it at their channel.
 
 #### Sharing
 
-SHR-04. Editors must be able to change an app; users must be able to open and use it.
+SHR-04. Editors who are builders must be able to change an app; users must be able to open and use it. An editor who is not a builder cannot change it (`access.ts`, `canEdit`).
 SHR-05. The system must accept a person, a group or everyone as an editor or user.
 
 #### Roles
@@ -67,7 +73,8 @@ SHR-06. On live data, a person's roles must be the groups the definition names t
 
 ### Non-Functional Requirements
 
-- **Security**: each person's conversations and apps are their own (`organisation.test.ts`).
+- **Security**: an app not shared with a person is not found for them (404; `organisation.test.ts:108`). **Gap**: nothing tests that conversations are private (HIS-05).
+- **Reliability**: a corrupt `access.json` falls back to the legacy no-owner rule, so everyone may use the app (`access.ts:30`). **Gap**: nothing tests or alerts on it.
 
 ## User Stories
 

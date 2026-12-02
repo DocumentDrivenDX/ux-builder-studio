@@ -1,0 +1,94 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:model-as-person",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "model-as-person",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "A turn calls the model as the person",
+      "question": "What happens, step by step, when a builder sends the App Expert a message?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-002-app-expert.md",
+        "view": "Model"
+      },
+      "omissions": [
+        "Shows the behaviour ADR-002 requires. It needs @ouispec/agent-worker 0.56.0 (a per-turn model); until then the Databricks model is refused, not called as the app."
+      ],
+      "sequence": {
+        "participants": [
+          {
+            "id": "builder",
+            "label": "Builder",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio API",
+            "role": "own"
+          },
+          {
+            "id": "worker",
+            "label": "Agent worker",
+            "role": "own"
+          },
+          {
+            "id": "endpoint",
+            "label": "Serving endpoint",
+            "role": "platform"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "builder",
+            "to": "api",
+            "label": "sends a message",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "worker",
+            "label": "starts the turn, with the person's token",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "worker",
+            "to": "worker",
+            "label": "asks for the model for this turn",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "worker",
+            "to": "endpoint",
+            "label": "chat request, bearer: the person's token",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "endpoint",
+            "to": "worker",
+            "label": "reply; usage recorded against the person",
+            "kind": "return"
+          },
+          {
+            "id": "m6",
+            "from": "worker",
+            "to": "api",
+            "label": "typed operations that change the app",
+            "kind": "call"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

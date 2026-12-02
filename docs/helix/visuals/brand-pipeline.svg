@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1393 120" width="1393" height="120" role="img" aria-labelledby="brand-pipeline-title" aria-describedby="brand-pipeline-desc" class="uxb-visual uxb-visual--flow-pipeline" data-visual="brand-pipeline" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="brand-pipeline-title">From a website to an app's look</title>
+<desc id="brand-pipeline-desc">How does a brand get from a website or a logo into an app?</desc>
+<rect x="0" y="0" width="1393" height="120" style="fill:#FAF9FF"/>
+<g id="brand-pipeline--input--capture" class="uxb-edge">
+<path d="M214 60 L269 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M269 63.78 L278 60 L269 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="brand-pipeline--capture--options" class="uxb-edge">
+<path d="M470 60 L525 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M525 63.78 L534 60 L525 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="brand-pipeline--options--adjust" class="uxb-edge">
+<path d="M757 60 L812 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M812 63.78 L821 60 L812 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="brand-pipeline--adjust--kit" class="uxb-edge">
+<path d="M972 60 L1027 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1027 63.78 L1036 60 L1027 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="brand-pipeline--kit--wear" class="uxb-edge">
+<path d="M1177 60 L1232 60" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1232 63.78 L1241 60 L1232 56.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="brand-pipeline--input" class="uxb-node">
+<rect x="24" y="24" width="190" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="38" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Website or logo</text>
+<text x="38" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">capture runs on the studio's</text>
+<text x="38" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">machine</text>
+</g>
+<g id="brand-pipeline--capture" class="uxb-node">
+<rect x="278" y="24" width="192" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="292" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Capture</text>
+<text x="292" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">CSS, theme colour, logo, first</text>
+<text x="292" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">screen</text>
+</g>
+<g id="brand-pipeline--options" class="uxb-node">
+<rect x="534" y="24" width="223" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="548" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Three options</text>
+<text x="548" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">light and dark tokens, theme rules</text>
+<text x="548" y="78" style="fill:#4E476B;font-size:12px;font-weight:400">met</text>
+</g>
+<g id="brand-pipeline--adjust" class="uxb-node">
+<rect x="821" y="32" width="151" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="835" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Adjust or move</text>
+<text x="835" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">stays within the rules</text>
+</g>
+<g id="brand-pipeline--kit" class="uxb-node">
+<rect x="1036" y="32" width="141" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1050" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Brand kit</text>
+<text x="1050" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">kept with its tokens</text>
+</g>
+<g id="brand-pipeline--wear" class="uxb-node">
+<rect x="1241" y="32" width="128" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1255" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">App wears it</text>
+<text x="1255" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">or a DTCG export</text>
+</g>
+</svg>
