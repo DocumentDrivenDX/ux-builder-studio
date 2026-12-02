@@ -3,7 +3,9 @@
 This guide takes a new Mac or Windows machine to a running copy of UX Builder
 Studio, with VS Code and Claude Code. By the end you can change the studio, see
 the change live in your browser, check it, and send it as a pull request. Plan
-on about an hour the first time; most of it is downloads.
+on about an hour the first time; most of it is downloads. Locally the
+studio runs as you, on the real Databricks workspace: your identity and
+groups, Unity Catalog and the workspace's model.
 
 1. [Before you start](#before-you-start)
 2. [Set up a Mac](#set-up-a-mac)
@@ -14,9 +16,8 @@ on about an hour the first time; most of it is downloads.
 7. [Working with Claude Code](#working-with-claude-code)
 8. [Checks before a pull request](#checks-before-a-pull-request)
 9. [Make a pull request](#make-a-pull-request)
-10. [Optional: run as close to Databricks as a laptop allows](#optional-run-as-close-to-databricks-as-a-laptop-allows)
-11. [Where things are](#where-things-are)
-12. [Troubleshooting](#troubleshooting)
+10. [Where things are](#where-things-are)
+11. [Troubleshooting](#troubleshooting)
 
 ## Before you start
 
@@ -25,10 +26,10 @@ on about an hour the first time; most of it is downloads.
 | A GitHub account | Cloning the repo and opening pull requests | [github.com/signup](https://github.com/signup) |
 | Write access to `DocumentDrivenDX/ux-builder-studio` | Pushing branches to the repo | Ask the repo's maintainers. Without it you can still fork the repo and open pull requests from your fork |
 | A Claude account with Claude Code | The Claude Code extension in VS Code | Your team's Claude plan |
-| Databricks workspace access (optional) | Running the studio against the workspace's AI model, and opening the deployed studio | Ask for access to the dev workspace and the `db-dev-users` group |
+| Databricks workspace access | Running the studio as yourself: your identity and groups, Unity Catalog, and the workspace's AI model | Ask for access to the dev workspace and the `db-dev-users` group |
 
-You do **not** need an AI provider key. Without one, the studio's assistant is
-a recorded "scripted" builder, which is what the tests use.
+You do **not** need an AI provider key: the App Expert uses the Databricks
+workspace's model, called as you.
 
 ## Set up a Mac
 
@@ -49,6 +50,7 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
 
    ```sh
    brew install git redis gh
+   brew tap databricks/tap && brew install databricks
    brew install --cask visual-studio-code
    ```
 
@@ -75,11 +77,11 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
    gh auth login
    ```
 
-5. Optional, for [running as close to Databricks as a laptop allows](#optional-run-as-close-to-databricks-as-a-laptop-allows):
+5. **Sign in to Databricks** (a browser window opens; sign in with your work
+   account):
 
    ```sh
-   brew install --cask docker
-   brew tap databricks/tap && brew install databricks
+   databricks auth login --profile dbw-dev-eus2 --host https://adb-7405619521761591.11.azuredatabricks.net
    ```
 
 Then go to [VS Code and Claude Code](#vs-code-and-claude-code).
@@ -136,13 +138,12 @@ and your browser stay on Windows and reach into WSL2 seamlessly.
    [code.visualstudio.com](https://code.visualstudio.com/), then add Microsoft's
    **WSL** extension in VS Code (Extensions view, search "WSL").
 
-6. Optional, for [running as close to Databricks as a laptop allows](#optional-run-as-close-to-databricks-as-a-laptop-allows):
-   install [Docker Desktop](https://www.docker.com/products/docker-desktop/) on
-   Windows and turn on Settings → Resources → WSL integration for Ubuntu; and
-   install the Databricks CLI inside Ubuntu:
+6. **Install the Databricks CLI** inside Ubuntu and sign in (it prints a link;
+   open it in your Windows browser and sign in with your work account):
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
+   databricks auth login --profile dbw-dev-eus2 --host https://adb-7405619521761591.11.azuredatabricks.net
    ```
 
 From here on, **run every command in the Ubuntu window**, and keep the code in
@@ -191,43 +192,46 @@ below.
    sudo npx playwright install-deps chromium
    ```
 
-3. **Your settings file.** Copy the example; you can leave it as it is:
+3. **Your settings file.** Copy the example; it already names the dev
+   workspace, its SQL warehouse and its model:
 
    ```sh
-   cp apps/studio/.env.example apps/studio/.env
+   cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like
    ```
 
-   Never commit `apps/studio/.env`; git already ignores it.
+   Git ignores it, and it holds nothing secret: your Databricks sign-in stays
+   in the Databricks CLI.
 
 4. **Start the studio:**
 
    ```sh
-   npm run dev
+   npm run dev:databricks --workspace @ux-builder/studio
    ```
 
    When it prints `UX Builder Studio: http://localhost:5173`, open that address
    in your browser (on Windows, your normal Windows browser works).
 
-5. **Sign in.** The studio runs with a made-up law firm, Harbor & Vale LLP, so
-   sign-in, groups and the data catalog behave as they do in an organisation.
-   Click **Sign in** and pick a person:
+   There is no sign-in page: you are who your Databricks sign-in says, with
+   your workspace groups, exactly as in the deployed studio. **Data catalog**
+   shows the workspace's Unity Catalog, read as you, so you see only what you
+   may read. The App Expert uses the workspace's model; each turn is billed to
+   the workspace, as it is in the deployed studio.
 
-   | Person | Can build apps | Sees in the data catalog |
-   | --- | --- | --- |
-   | Alex Morgan | Yes | Everything; may change matters |
-   | Priya Shah | Yes | Litigation only, budgets masked |
-   | Sam Okafor | Yes | Everything; may change invoices and clients |
-   | Jordan Lee | Yes | Employees, with pay |
-   | Casey Brooks | No | Uses apps shared with them |
+5. **Try it.** Ask the App Expert for an app, or start one with **New app**.
+   Stop the studio with `Ctrl+C` in the terminal.
 
-   Or skip sign-in entirely: `STUDIO_AUTH=none npm run dev` gives you one local
-   owner, with no organisation and no catalog.
+Without Databricks access, `npm run dev` runs the studio as one local owner,
+with no data catalog, and an assistant that can only replay a recorded build.
 
-6. **Try it.** Ask the App Expert "Build a time tracker", or start an app with
-   **New app**. Stop the studio with `Ctrl+C` in the terminal.
+Your apps, versions and their data live in `apps/studio/.data` on your
+machine, never in the deployed studio. Delete that folder to start from an
+empty studio. Apps move between your studio and the deployed one with
+`npm run app:export` and `npm run app:build` (see
+[apps-as-configuration.md](apps-as-configuration.md)).
 
-Your apps, versions and data live in `apps/studio/.data` on your machine.
-Delete that folder to start from an empty studio.
+Testing an app's roles is different from who you are in the studio: an app's
+preview lets you try it as each of its own sample people (a team member, a
+project lead), because that is how you check its rules before releasing it.
 
 ## See your changes live
 
@@ -281,8 +285,9 @@ cd ../..
 ```
 
 The walkthrough starts its own studio on other ports (5273 and up), so it runs
-beside your `npm run dev`. It signs in, builds an app with the scripted
-assistant, uses it as each person, publishes it and more, and writes
+beside yours. It never touches Databricks: it uses a made-up organisation and
+a recorded assistant, so it gives the same result every time. It builds an
+app, uses it as each of the app's people, publishes it and more, and writes
 screenshots and a report to `_scratch/studio-user-test/<date>/`. It should end
 with every step passed.
 
@@ -318,24 +323,6 @@ with every step passed.
 4. **After review and merge,** a maintainer deploys `main` to the studio on
    Databricks. Automatic deploys on merge are planned.
 
-## Optional: run as close to Databricks as a laptop allows
-
-This runs a real PostgreSQL 18 (as Lakebase is) and the App Expert on the
-Databricks workspace's own model, the same one the deployed studio uses. You
-need Databricks workspace access, Docker Desktop and the Databricks CLI (the
-optional steps in the setup sections).
-
-```sh
-databricks auth login --profile dbw-dev-eus2 --host https://adb-7405619521761591.11.azuredatabricks.net
-cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like
-npm run dev:databricks-like --workspace @ux-builder/studio
-```
-
-It starts Docker and PostgreSQL if they aren't running, calls the model as you
-(each App Expert turn is billed to the workspace), and keeps your Databricks
-sign-in fresh while it runs. Sign-in, groups and the data catalog are still the
-local sample organisation.
-
 ## Where things are
 
 | Path | What |
@@ -361,6 +348,9 @@ local sample organisation.
 | `vendor/ux-builder` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
 | `node: command not found`, or Node older than 22 | Open a new terminal, then `nvm use 22` |
 | The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `sudo npx playwright install-deps chromium` |
-| The App Expert says it is a scripted builder | No AI model is set up. That's fine for most work; for a real assistant, use the Databricks option above, or add an `ANTHROPIC_API_KEY` to `apps/studio/.env` if you have one |
+| The App Expert says it is a scripted builder | You started `npm run dev`, which has no model; use `npm run dev:databricks` |
+| `You are not signed in to Databricks profile dbw-dev-eus2` | Run `databricks auth login --profile dbw-dev-eus2`, then start the studio again |
+| Data catalog says nothing is there for you | Your Databricks account has no read access to those catalogs; ask for it in the workspace |
 | A page is blank after pulling new changes | Stop the studio, run `npm ci && npm run setup`, start it again, and reload the page |
 | `databricks auth token` errors with "refresh token is invalid" | Sign in again: `databricks auth login --profile dbw-dev-eus2` |
+| You want a real PostgreSQL 18 locally instead of the embedded database | Install Docker Desktop, uncomment `DATABASE_URL` in `apps/studio/.env.databricks-like`; the studio starts the database for you |

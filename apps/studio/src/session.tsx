@@ -5,7 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Me = { id: string; name: string; email: string; groups: string[]; builder: boolean; solo?: boolean };
-export type AuthInfo = { mode: "local" | "oidc" | "none"; label: string; solo?: boolean };
+export type AuthInfo = { mode: "local" | "oidc" | "none" | "databricks" | "databricks-cli"; label: string; solo?: boolean };
 type Session = {
   me: Me | null;
   auth: AuthInfo | null;

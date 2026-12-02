@@ -43,19 +43,20 @@ npm run dev                                      # http://localhost:5173, then s
 Without a model key the App Expert is a scripted builder that replays one
 recorded build (a time tracker), which is what the tests use.
 
-### As close to the Databricks deployment as a laptop allows
+### On Databricks, as you
 
 ```sh
 cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; defaults suit dbw-dev-eus2
 databricks auth login --profile dbw-dev-eus2                                     # once, or when it has expired
-npm run dev:databricks-like --workspace @ux-builder/studio
+npm run dev:databricks --workspace @ux-builder/studio
 ```
 
-This runs a real PostgreSQL 18 (Docker, started for you) instead of the
-embedded one, and the App Expert on the workspace's model serving endpoint, the
-same model the deployed studio uses, called as you with a token the CLI keeps
-fresh. Sign-in, groups and the data catalog are the sample organisation's
-stand-ins. Iterate here, run `npm run check` and `npm run e2e`, then deploy.
+You are who your Databricks sign-in says, with your groups; the data catalog
+is the workspace's Unity Catalog, read as you; the App Expert uses the
+workspace's model serving endpoint, the same model as the deployed studio.
+Your apps and their data stay on this machine (the embedded database, or a
+real PostgreSQL 18 if you set `DATABASE_URL`). Iterate here, run
+`npm run check` and the end-to-end test, then deploy.
 
 ## Signing in, and apps on the organisation's data
 
@@ -71,31 +72,27 @@ their own token, so the catalog's grants, row filters and column masks always
 apply. An app can narrow what the catalog shows, never widen it. Apps are
 private to their owner until shared with people or groups.
 
-By default everything runs on this machine, against a made-up law firm,
-Harbor & Vale LLP:
+On this machine the studio runs as **you**, on the real Databricks workspace:
+signed in to the Databricks CLI, you are who the workspace says, with your
+groups, and the data catalog is its Unity Catalog read with your own token,
+exactly as in the deployed studio (`npm run dev:databricks`, see
+[docs/getting-started.md](docs/getting-started.md)). Without a Databricks
+sign-in, `npm run dev` runs as one local owner with no catalog.
 
-- **Sign-in** through its own OpenID Connect provider (port 8790). You choose
-  one of five people, each in different groups.
-- **Data catalog**: a Unity Catalog stand-in (port 8791) that answers Unity
-  Catalog's REST API and SQL Statement Execution API. Its people are
-  PostgreSQL roles, its grants are PostgreSQL grants, its row filters are
-  row-level security, and its masks are applied by a view.
+The automated tests use a made-up organisation instead (`STUDIO_AUTH=local`:
+its own sign-in and a Unity Catalog stand-in with grants, row filters and
+masks), so they never depend on a real workspace. Nobody needs it to run or
+build the studio.
 
-| Person | Groups | What the catalog lets them do |
-|---|---|---|
-| Alex Morgan, managing partner | partners, studio-builders | Every matter; finance; may change matters |
-| Priya Shah, litigation associate | litigation, studio-builders | Litigation matters and their time only; budgets masked |
-| Sam Okafor, finance operations | finance, data-stewards, studio-builders | Every matter; finance; may change invoices and clients |
-| Jordan Lee, head of people | hr, studio-builders | Employees, with pay; may change them |
-| Casey Brooks, corporate paralegal | corporate | Not a builder: uses the apps shared with them |
-
-To use the organisation's own systems instead:
+All the sign-in settings:
 
 | Setting | What |
 |---|---|
 | `STUDIO_AUTH=oidc` with `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The organisation's identity provider. `OIDC_GROUPS_CLAIM` names the claim with a person's groups (default `groups`); `STUDIO_BUILDER_GROUPS` names the groups that may build (default `studio-builders`) |
-| `STUDIO_CATALOG=unity` with `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID` | A Databricks workspace's Unity Catalog, read with the token from the person's sign-in, so the workspace must be the sign-in's issuer, or accept its tokens. Not yet tried against a live workspace |
-| `STUDIO_AUTH=none` | No sign-in and no catalog: one local owner, building apps on their own data |
+| `STUDIO_CATALOG=unity` with `DATABRICKS_HOST`, `DATABRICKS_WAREHOUSE_ID` | A Databricks workspace's Unity Catalog, read with the token from the person's sign-in |
+| `STUDIO_AUTH=databricks-cli` | On this machine, as the person signed in to the Databricks CLI (`DATABRICKS_CONFIG_PROFILE`, `DATABRICKS_HOST`): their workspace identity and groups, and Unity Catalog read as them when `DATABRICKS_WAREHOUSE_ID` is set. The default when `DATABRICKS_CONFIG_PROFILE` is set |
+| `STUDIO_AUTH=none` | No sign-in and no catalog: one local owner, building apps on their own data. The default otherwise |
+| `STUDIO_AUTH=local` | The made-up organisation the automated tests use |
 | `STUDIO_AUTH=databricks` | Running as a Databricks App: people as the workspace signed them in, their groups from the workspace, and Unity Catalog read with their forwarded token (see below) |
 | `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there |
 

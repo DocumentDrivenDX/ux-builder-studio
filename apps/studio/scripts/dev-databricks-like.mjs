@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-/* The studio on this machine, set up as close to its Databricks deployment as
-   a laptop allows, for fast iteration before a deploy:
+/* The studio on this machine, on the real Databricks workspace, as you, for
+   fast iteration before a deploy:
 
-   - a real PostgreSQL 18 (docker compose, the postgres service only) instead
-     of the embedded one, as Lakebase is real PostgreSQL;
-   - the App Expert on the workspace's model serving endpoint, the same model
-     the deployed studio uses, signed in with your Databricks CLI profile (the
-     token is asked of the CLI again before it expires);
-   - everything else as `npm run dev`: the sample organisation's sign-in and
-     data catalog stand-in, secrets in files, hot reload.
+   - you are who your Databricks CLI sign-in says, with your workspace groups;
+   - the data catalog is the workspace's Unity Catalog, read with your token
+     (through the SQL warehouse in DATABRICKS_WAREHOUSE_ID);
+   - the App Expert uses the workspace's model serving endpoint, the same model
+     the deployed studio uses (the token is asked of the CLI again before it
+     expires);
+   - apps, versions and their data stay on this machine: the embedded
+     database, or a real PostgreSQL 18 when DATABASE_URL is set (started for
+     you with docker compose when it names the compose file's port);
+   - hot reload, as `npm run dev`.
 
    Settings come from .env.databricks-like (copy .env.databricks-like.example),
    then the environment. Never touches apps/studio/.env.
@@ -38,8 +41,7 @@ const env = { ...process.env };
 for (const [k, v] of Object.entries(fromFile)) if (env[k] === undefined) env[k] = v;
 env.DATABRICKS_CONFIG_PROFILE ??= "dbw-dev-eus2";
 env.STUDIO_MODEL ??= "databricks:databricks-claude-opus-5-5";
-env.DATABASE_URL ??= "postgres://studio:studio@127.0.0.1:55432/studio";
-const pgPort = Number(new URL(env.DATABASE_URL).port || 5432);
+env.STUDIO_AUTH ??= "databricks-cli";
 
 /* 1. The Databricks sign-in: the model is called as you. */
 if (!ok("databricks", ["--version"])) fail("The Databricks CLI is not installed: brew install databricks/tap/databricks");
@@ -54,8 +56,9 @@ env.DATABRICKS_HOST ??= host;
 if (!env.DATABRICKS_HOST) fail(`Profile ${env.DATABRICKS_CONFIG_PROFILE} names no workspace host; set DATABRICKS_HOST in .env.databricks-like`);
 say(`Model: ${env.STUDIO_MODEL} in ${env.DATABRICKS_HOST}, as profile ${env.DATABRICKS_CONFIG_PROFILE} (billed to the workspace like the deployed studio)`);
 
-/* 2. PostgreSQL: the compose file's postgres service, started if it isn't running. */
-if (!(await listening(pgPort))) {
+/* 2. The database: embedded, or the PostgreSQL in DATABASE_URL (the compose file's, started if it isn't running). */
+const pgPort = env.DATABASE_URL ? Number(new URL(env.DATABASE_URL).port || 5432) : null;
+if (pgPort && !(await listening(pgPort))) {
   if (!ok("docker", ["--version"])) fail(`Nothing is listening on port ${pgPort} and Docker is not installed. Install Docker, or point DATABASE_URL at a PostgreSQL 18.`);
   if (!ok("docker", ["info"])) {
     say("Starting Docker…");
@@ -75,7 +78,8 @@ if (!(await listening(pgPort))) {
     await wait(1500);
   }
 }
-say(`Database: ${env.DATABASE_URL.replace(/:[^:@/]*@/, ":***@")}`);
+say(`Database: ${env.DATABASE_URL ? env.DATABASE_URL.replace(/:[^:@/]*@/, ":***@") : "embedded, in apps/studio/.data"}`);
+say(env.DATABRICKS_WAREHOUSE_ID ? `Data catalog: Unity Catalog, read as you through warehouse ${env.DATABRICKS_WAREHOUSE_ID}` : "Data catalog: none (set DATABRICKS_WAREHOUSE_ID to read Unity Catalog as you)");
 
 /* 3. The studio, as npm run dev runs it. */
 const child = spawn(process.execPath, [join(root, "scripts", "dev.mjs")], { cwd: root, env, stdio: "inherit" });

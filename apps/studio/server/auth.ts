@@ -1,14 +1,20 @@
 /* Signing in to the studio, with OpenID Connect.
 
    STUDIO_AUTH chooses who people are:
-   - local (the default): the sample organisation's identity provider, which
-     runs on this machine (server/org/idp.ts);
+   - databricks-cli (the default on a machine signed in to the Databricks
+     CLI: DATABRICKS_CONFIG_PROFILE): the person running the studio, as the
+     workspace knows them. Their CLI sign-in gives their token; the workspace
+     says who they are and their groups (SCIM /Me), and the same token reads
+     Unity Catalog as them. The same person, groups and catalog as on the
+     deployed studio;
+   - none (the default otherwise): no sign-in; one local owner, with no data
+     catalog;
+   - local: a made-up organisation's identity provider on this machine
+     (server/org/idp.ts), for the automated tests only;
    - oidc: the organisation's own provider (OIDC_ISSUER, OIDC_CLIENT_ID,
      OIDC_CLIENT_SECRET; OIDC_GROUPS_CLAIM names the claim holding a person's
      groups, "groups" by default). With a Databricks workspace as the issuer,
      the access token it returns also reads its Unity Catalog as the person;
-   - none: no sign-in; one local owner, with no data catalog (for tests and
-     for building apps on their own data only);
    - databricks: the studio runs as a Databricks App, so the workspace has
      already signed the person in. Its proxy sends who they are and, with the
      app's user authorization, their own access token (X-Forwarded-Email,
@@ -26,14 +32,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextFunction, Request, Response, Express } from "express";
 import * as oidc from "openid-client";
-import { needHost } from "./databricks.js";
+import { needHost, serviceToken } from "./databricks.js";
 
 export type User = { id: string; name: string; email: string; groups: string[]; builder: boolean; solo?: boolean };
 type Session = { id: string; user: User; catalogToken: string | null; expiresAt: number; createdAt: number };
 type Pending = { verifier: string; returnTo: string; at: number };
 
 export type AuthConfig = {
-  mode: "local" | "oidc" | "none" | "databricks";
+  mode: "local" | "oidc" | "none" | "databricks" | "databricks-cli";
   issuer: string | null;
   clientId: string | null;
   clientSecret: string | null;
@@ -95,7 +101,16 @@ export class Auth {
      (on Databricks: who the forwarded token belongs to, and their groups). */
   async resolve(req: Request): Promise<Session | null> {
     if (this.config.mode === "databricks") return this.databricksSession(req);
+    if (this.config.mode === "databricks-cli") return this.cliSession();
     return this.session(req);
+  }
+
+  /* On this machine: the person signed in to the Databricks CLI, as the workspace knows them. */
+  private async cliSession(): Promise<Session> {
+    const token = await serviceToken().catch((e: any) => {
+      throw Object.assign(new Error(String(e?.message ?? e)), { status: 401, code: "SIGNED_OUT" });
+    });
+    return this.sessionForToken(token, null);
   }
 
   private people = new Map<string, { at: number; user: User }>();
@@ -108,6 +123,11 @@ export class Auth {
       const user: User = { id: headerOf(req, "x-forwarded-user") ?? email, name: email, email, groups: [], builder: this.config.builderGroups.includes("*") };
       return { id: `dbx:${email}`, user, catalogToken: null, expiresAt: Infinity, createdAt: 0 };
     }
+    return this.sessionForToken(token, email);
+  }
+
+  /* Who a workspace token belongs to, and their groups (kept ten minutes). */
+  private async sessionForToken(token: string, email: string | null): Promise<Session> {
     const key = createHash("sha256").update(token).digest("hex");
     let hit = this.people.get(key);
     if (!hit || Date.now() - hit.at > 10 * 60_000) {
@@ -165,7 +185,7 @@ export class Auth {
 
   private async login(req: Request, res: Response) {
     // On Databricks the workspace signs people in before they reach the studio.
-    if (this.config.mode === "none" || this.config.mode === "databricks") return res.redirect(303, "/");
+    if (this.config.mode === "none" || this.config.mode === "databricks" || this.config.mode === "databricks-cli") return res.redirect(303, "/");
     const config = await this.discovery();
     const verifier = oidc.randomPKCECodeVerifier();
     const state = oidc.randomState();
