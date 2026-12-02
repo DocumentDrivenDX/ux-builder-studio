@@ -300,7 +300,10 @@ if [ "$SKIP_REPO" = 0 ]; then
     else ok "Packages up to date"; fi
     run npm run setup && ok "Studio set up (ux-builder built, UMF SDK, test browser)" || fail "npm run setup failed (see above)"
     if [ "$OS" = debian ]; then
-      if ask "Install the test browser's system libraries (sudo)?"; then run sudo npx --yes playwright install-deps chromium && ok "Browser libraries" || warn "Browser libraries did not install"; fi
+      # Playwright runs apt-get through sudo itself (sudo alone would lose nvm's Node from the PATH).
+      if ask "Install the test browser's system libraries (asks for your password)?"; then
+        run npx --yes playwright install-deps chromium && ok "Browser libraries" || warn "Browser libraries did not install"
+      fi
     fi
     [ -f apps/studio/.env ] || { cp apps/studio/.env.example apps/studio/.env && ok "Created apps/studio/.env from its example"; }
     [ -f apps/studio/.env.databricks-like ] || { cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like && ok "Created apps/studio/.env.databricks-like from its example"; }

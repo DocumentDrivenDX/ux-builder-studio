@@ -267,7 +267,7 @@ below.
    On Windows (Ubuntu) only, add the browser's system libraries once:
 
    ```sh
-   sudo npx playwright install-deps chromium
+   npx playwright install-deps chromium
    ```
 
 3. **Your settings file.** Copy the example; it already names the dev
@@ -432,7 +432,7 @@ with every step passed.
 | `Port ... is in use` | Another copy of the studio is running. Stop it with `Ctrl+C`, or change `STUDIO_WEB_PORT` and `STUDIO_API_PORT` in `apps/studio/.env` |
 | `vendor/ux-builder` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
 | `node: command not found`, or Node older than 22 | Open a new terminal, then `nvm use 22` |
-| The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `sudo npx playwright install-deps chromium` |
+| The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `npx playwright install-deps chromium` |
 | The App Expert says it is a scripted builder | You started `npm run dev`, which has no model; use `npm run dev:databricks` |
 | `You are not signed in to Databricks profile dbw-dev-eus2` | Run `databricks auth login --profile dbw-dev-eus2`, then start the studio again |
 | Data catalog says nothing is there for you | Your Databricks account has no read access to those catalogs; ask for it in the workspace |
