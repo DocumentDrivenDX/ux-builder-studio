@@ -8,16 +8,17 @@ studio runs as you, on the real Databricks workspace: your identity and
 groups, Unity Catalog and the workspace's model.
 
 1. [Before you start](#before-you-start)
-2. [Set up a Mac](#set-up-a-mac)
-3. [Set up Windows (WSL2 with Ubuntu)](#set-up-windows-wsl2-with-ubuntu)
-4. [VS Code and Claude Code](#vs-code-and-claude-code)
-5. [Get the code and run the studio](#get-the-code-and-run-the-studio)
-6. [See your changes live](#see-your-changes-live)
-7. [Working with Claude Code](#working-with-claude-code)
-8. [Checks before a pull request](#checks-before-a-pull-request)
-9. [Make a pull request](#make-a-pull-request)
-10. [Where things are](#where-things-are)
-11. [Troubleshooting](#troubleshooting)
+2. [Quick setup: one script](#quick-setup-one-script)
+3. [Set up a Mac by hand](#set-up-a-mac-by-hand)
+4. [Set up Windows by hand (WSL2 with Ubuntu)](#set-up-windows-by-hand-wsl2-with-ubuntu)
+5. [VS Code and Claude Code](#vs-code-and-claude-code)
+6. [Get the code and run the studio](#get-the-code-and-run-the-studio)
+7. [See your changes live](#see-your-changes-live)
+8. [Working with Claude Code](#working-with-claude-code)
+9. [Checks before a pull request](#checks-before-a-pull-request)
+10. [Make a pull request](#make-a-pull-request)
+11. [Where things are](#where-things-are)
+12. [Troubleshooting](#troubleshooting)
 
 ## Before you start
 
@@ -31,7 +32,84 @@ groups, Unity Catalog and the workspace's model.
 You do **not** need an AI provider key: the App Expert uses the Databricks
 workspace's model, called as you.
 
-## Set up a Mac
+**Which machines work:** an Apple silicon Mac (M1 or later), or Windows or
+Linux on a 64-bit Intel or AMD processor (Windows through WSL2). UMF's SDK,
+which checks every app, has no build for Intel Macs or for Linux on ARM.
+
+## Quick setup: one script
+
+**Copy and paste this** into Terminal on a Mac, or into the Ubuntu window on
+Windows (after installing WSL2, step 1 of
+[Set up Windows by hand](#set-up-windows-by-hand-wsl2-with-ubuntu)):
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/DocumentDrivenDX/ux-builder-studio/main/environment-setup.sh)"
+```
+
+It installs git if you don't have it, asks where to put the repo (press Enter
+for `~/Dev/ux-builder-studio`; folders that don't exist yet are created),
+clones it, and then carries on with the repo's own copy of the script, below.
+
+`environment-setup.sh`, in the repo's root, does everything in the next three
+sections for you. It works on macOS and on Ubuntu (including Ubuntu in WSL2 on
+Windows), and it is forgiving: it never stops at the first problem, it asks
+before installing or updating anything, it is safe to run again, and it ends
+with a summary of anything left to do.
+
+1. **On Windows only, first:** install WSL2 with Ubuntu (step 1 of
+   [Set up Windows by hand](#set-up-windows-by-hand-wsl2-with-ubuntu)), and
+   run everything below in the Ubuntu window. The script tells you if you run
+   it from Windows itself.
+
+2. **Get the repo**, if the copy-and-paste command above didn't already. You
+   need git for this; macOS offers to install it the first time you type
+   `git`, and on Ubuntu run `sudo apt install -y git`:
+
+   ```sh
+   cd ~
+   git clone --recurse-submodules https://github.com/DocumentDrivenDX/ux-builder-studio.git
+   cd ux-builder-studio
+   ```
+
+3. **Run the script:**
+
+   ```sh
+   ./environment-setup.sh
+   ```
+
+   | Option | What it does |
+   | --- | --- |
+   | (none) | Checks everything, asks before installing or updating, then sets up the repo |
+   | `--check` | Only reports what is installed, out of date or missing; changes nothing |
+   | `--yes` | Installs and updates without asking |
+   | `--skip-repo` | Sets up the machine only, not the repo |
+   | `--dir PATH` | Where to clone the repo, when run from outside it (default `~/Dev/ux-builder-studio`) |
+
+4. **Open a new terminal** (so new tools are on your PATH), go back to the
+   repo, and start the studio:
+
+   ```sh
+   cd ~/ux-builder-studio
+   npm run dev:databricks --workspace @ux-builder/studio
+   ```
+
+What the script does, in order (the next three sections are the same steps by
+hand):
+
+| Step | macOS | Ubuntu or WSL2 |
+| --- | --- | --- |
+| Find the system | macOS version and chip; stops on an Intel Mac | Ubuntu version and processor; notices WSL2, and warns if the repo is on the Windows drive |
+| Get the repo (when run from outside it) | Installs git if missing, asks for a folder (default `~/Dev/ux-builder-studio`), clones the repo with its submodule, or updates it if it is already there | The same |
+| Package manager | Installs Homebrew if missing | apt |
+| Base tools | | curl, certificates, build tools, unzip |
+| git, Redis, GitHub CLI | Installs if missing; offers to upgrade Homebrew-installed ones that are out of date | Installs if missing |
+| Databricks CLI | Homebrew tap; offers upgrades | The official installer |
+| VS Code | Installs if missing | Looks for it on Windows; reminds you of the WSL extension |
+| Node.js 22 | nvm, then Node 22; leaves a newer default Node alone (the repo's `.nvmrc` selects 22 with `nvm use`) | The same |
+| Sign-ins | Checks git's name and email; offers to sign in to GitHub and to Databricks | The same |
+| The repo | Fetches the ux-builder submodule, `npm ci` when needed, `npm run setup`, creates `apps/studio/.env` and `.env.databricks-like` from their examples | The same, plus the test browser's system libraries |
+
+## Set up a Mac by hand
 
 Open **Terminal** (Applications → Utilities → Terminal) and run each step.
 
@@ -86,7 +164,7 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
 
 Then go to [VS Code and Claude Code](#vs-code-and-claude-code).
 
-## Set up Windows (WSL2 with Ubuntu)
+## Set up Windows by hand (WSL2 with Ubuntu)
 
 The studio runs on Windows inside **WSL2**, a Linux environment built into
 Windows. It does not run on Windows directly: UMF's SDK, which validates every
@@ -108,7 +186,7 @@ and your browser stay on Windows and reach into WSL2 seamlessly.
 
    ```sh
    sudo apt update
-   sudo apt install -y git redis-server gh build-essential curl
+   sudo apt install -y git redis-server gh build-essential curl unzip
    ```
 
 3. **Install Node.js 22** with nvm:

@@ -27,7 +27,7 @@ It builds on three open-source projects:
 
 ## Run it
 
-**New here?** [docs/getting-started.md](docs/getting-started.md) walks through setting up a Mac or a Windows machine (WSL2) from nothing, with VS Code and Claude Code, running the studio locally, seeing changes live, the checks, and making a pull request.
+**New here?** Clone the repo and run `./environment-setup.sh`: it checks your Mac or Ubuntu (WSL2 on Windows), installs or updates what is missing, and sets up the repo. [docs/getting-started.md](docs/getting-started.md) walks through setting up a Mac or a Windows machine (WSL2) from nothing, with VS Code and Claude Code, running the studio locally, seeing changes live, the checks, and making a pull request.
 
 Needs Node 22, git and `redis-server` on PATH (`brew install redis`).
 
