@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 732 168" width="732" height="168" role="img" aria-labelledby="criteria-coverage-title" aria-describedby="criteria-coverage-desc" class="uxb-visual uxb-visual--metric-bar" data-visual="criteria-coverage" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="criteria-coverage-title">How the acceptance criteria are tested</title>
+<desc id="criteria-coverage-desc">How many of the P0 and P1 acceptance criteria does a test exercise?</desc>
+<rect x="0" y="0" width="732" height="168" style="fill:#FAF9FF"/>
+<g id="criteria-coverage--chart" class="uxb-chart">
+<path d="M153.13696 16 L153.13696 124" style="fill:none;stroke:#655D83;stroke-width:0.75px"/>
+<text x="153.14" y="140" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">0</text>
+<path d="M320.7579733333333 16 L320.7579733333333 124" style="fill:none;stroke:#655D83;stroke-width:0.75px"/>
+<text x="320.76" y="140" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">5</text>
+<path d="M488.37898666666666 16 L488.37898666666666 124" style="fill:none;stroke:#655D83;stroke-width:0.75px"/>
+<text x="488.38" y="140" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">10</text>
+<path d="M656 16 L656 124" style="fill:none;stroke:#655D83;stroke-width:0.75px"/>
+<text x="656" y="140" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">15</text>
+<text x="143.14" y="38" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">Tested on this branch</text>
+<rect x="153.14" y="24" width="502.86" height="20" rx="3" style="fill:#6F00E0;stroke:#6F00E0;stroke-width:0.01px"/>
+<text x="662" y="38" style="fill:#180F2E;font-size:12px;font-weight:600">15</text>
+<text x="143.14" y="74" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">Tested only in PR 2</text>
+<rect x="153.14" y="60" width="100.57" height="20" rx="3" style="fill:#6F00E0;stroke:#6F00E0;stroke-width:0.01px"/>
+<text x="259.71" y="74" style="fill:#180F2E;font-size:12px;font-weight:600">3</text>
+<text x="143.14" y="110" text-anchor="end" style="fill:#180F2E;font-size:12px;font-weight:400">No test</text>
+<rect x="153.14" y="96" width="67.05" height="20" rx="3" style="fill:#6F00E0;stroke:#6F00E0;stroke-width:0.01px"/>
+<text x="226.19" y="110" style="fill:#180F2E;font-size:12px;font-weight:600">2</text>
+<text x="656" y="158" text-anchor="end" style="fill:#261D3E;font-size:12px;font-weight:400">criteria</text>
+</g>
+</svg>

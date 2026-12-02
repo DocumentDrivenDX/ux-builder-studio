@@ -1,0 +1,146 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:feature-dependencies",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "feature-dependencies",
+      "kind": "flow",
+      "form": "network",
+      "title": "How the features depend on each other",
+      "question": "Which features need which others?",
+      "source": {
+        "path": "docs/helix/01-frame/feature-registry.md",
+        "view": "Dependencies"
+      },
+      "takeaway": "Sign-in is the root: everything that acts for a person needs it.",
+      "omissions": [
+        "FEAT-008 (history) and FEAT-009 (brand) are left out: FEAT-008 depends on FEAT-001 and FEAT-002 only, FEAT-009 on ux-builder only."
+      ],
+      "nodes": [
+        {
+          "id": "feat-001",
+          "label": "FEAT-001 Sign-in",
+          "role": "own"
+        },
+        {
+          "id": "feat-002",
+          "label": "FEAT-002 App Expert",
+          "role": "own"
+        },
+        {
+          "id": "feat-003",
+          "label": "FEAT-003 Definitions and checks",
+          "role": "own"
+        },
+        {
+          "id": "feat-004",
+          "label": "FEAT-004 Catalog apps",
+          "role": "own"
+        },
+        {
+          "id": "feat-005",
+          "label": "FEAT-005 Sharing",
+          "role": "own"
+        },
+        {
+          "id": "feat-006",
+          "label": "FEAT-006 Releases",
+          "role": "own"
+        },
+        {
+          "id": "feat-007",
+          "label": "FEAT-007 Connections",
+          "role": "own"
+        },
+        {
+          "id": "feat-010",
+          "label": "FEAT-010 Deployment",
+          "role": "own"
+        },
+        {
+          "id": "feat-011",
+          "label": "FEAT-011 Lifecycle",
+          "role": "own"
+        }
+      ],
+      "edges": [
+        {
+          "id": "feat-002--feat-001",
+          "from": "feat-002",
+          "to": "feat-001"
+        },
+        {
+          "id": "feat-002--feat-003",
+          "from": "feat-002",
+          "to": "feat-003"
+        },
+        {
+          "id": "feat-004--feat-001",
+          "from": "feat-004",
+          "to": "feat-001"
+        },
+        {
+          "id": "feat-005--feat-001",
+          "from": "feat-005",
+          "to": "feat-001"
+        },
+        {
+          "id": "feat-006--feat-003",
+          "from": "feat-006",
+          "to": "feat-003"
+        },
+        {
+          "id": "feat-006--feat-005",
+          "from": "feat-006",
+          "to": "feat-005"
+        },
+        {
+          "id": "feat-007--feat-003",
+          "from": "feat-007",
+          "to": "feat-003"
+        },
+        {
+          "id": "feat-007--feat-006",
+          "from": "feat-007",
+          "to": "feat-006"
+        },
+        {
+          "id": "feat-010--feat-001",
+          "from": "feat-010",
+          "to": "feat-001"
+        },
+        {
+          "id": "feat-010--feat-002",
+          "from": "feat-010",
+          "to": "feat-002"
+        },
+        {
+          "id": "feat-010--feat-004",
+          "from": "feat-010",
+          "to": "feat-004"
+        },
+        {
+          "id": "feat-011--feat-003",
+          "from": "feat-011",
+          "to": "feat-003"
+        },
+        {
+          "id": "feat-011--feat-005",
+          "from": "feat-011",
+          "to": "feat-005"
+        },
+        {
+          "id": "feat-011--feat-006",
+          "from": "feat-011",
+          "to": "feat-006"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

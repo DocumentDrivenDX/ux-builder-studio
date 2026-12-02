@@ -1,7 +1,17 @@
 /* Start the studio server: Redis (spawned locally when nothing listens on its
-   port), OUI's realtime server and agent worker, and the studio API. Every
-   piece runs on this machine; the only outside call is to an AI model
-   provider, and only when a key is configured. */
+   port), OUI's realtime server and agent worker, and the studio API. On this
+   machine every piece runs locally; the only outside call is to an AI model
+   provider, and only when one is configured. As a Databricks App the same
+   process serves the built web UI too, on the port Databricks gives it.
+
+   Settings, besides those of the parts (db.ts, auth.ts, organisation.ts,
+   agent/model.ts, files.ts):
+   - STUDIO_API_PORT (default DATABRICKS_APP_PORT, then 8787) and
+     STUDIO_LISTEN_HOST (default 127.0.0.1): where the server listens;
+   - STUDIO_WEB_DIR: a built web UI (vite build) to serve, with every other
+     path answered by its index.html;
+   - STUDIO_REDIS_SERVER: the Redis-compatible server to start when none
+     listens on REDIS_PORT (default redis-server; valkey-server works). */
 
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
@@ -9,10 +19,14 @@ import { loadUmf } from "./umf.js";
 import { database, describeDatabase } from "./db.js";
 import { createApi } from "./api.js";
 import { startOrganisation } from "./organisation.js";
+import { flushFiles, pendingFiles, restoreFiles } from "./files.js";
+import { createStudioServer } from "./proxy.js";
 
-const API_PORT = Number(process.env.STUDIO_API_PORT ?? 8787);
+const API_PORT = Number(process.env.STUDIO_API_PORT ?? process.env.DATABRICKS_APP_PORT ?? 8787);
+const LISTEN_HOST = process.env.STUDIO_LISTEN_HOST ?? "127.0.0.1";
 const WEB_ORIGINS = (process.env.STUDIO_WEB_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173").split(",");
 const REDIS_PORT = Number(process.env.REDIS_PORT ?? 6379);
+const REDIS_SERVER = process.env.STUDIO_REDIS_SERVER ?? "redis-server";
 
 const listening = (port: number, host = "127.0.0.1") =>
   new Promise<boolean>((resolve) => {
@@ -23,17 +37,21 @@ const listening = (port: number, host = "127.0.0.1") =>
 
 async function ensureRedis() {
   if (await listening(REDIS_PORT)) return "existing";
-  const child = spawn("redis-server", ["--port", String(REDIS_PORT), "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"], { stdio: "ignore" });
+  const child = spawn(REDIS_SERVER, ["--port", String(REDIS_PORT), "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"], { stdio: "ignore" });
+  let failed: Error | null = null;
+  child.on("error", (e) => { failed = e; });
   child.unref();
   process.on("exit", () => child.kill());
-  for (let i = 0; i < 50 && !(await listening(REDIS_PORT)); i++) await new Promise((r) => setTimeout(r, 100));
-  if (!(await listening(REDIS_PORT))) throw new Error("Redis did not start; install it (brew install redis) or set REDIS_PORT to a running server");
+  for (let i = 0; i < 50 && !failed && !(await listening(REDIS_PORT)); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!(await listening(REDIS_PORT))) throw new Error(`Redis did not start (${REDIS_SERVER}${failed ? `: ${(failed as Error).message}` : ""}); install it (brew install redis), set STUDIO_REDIS_SERVER, or set REDIS_PORT to a running server`);
   return "spawned";
 }
 
 const t0 = Date.now();
 const { version } = await loadUmf();
 await database();
+const restored = await restoreFiles();
+if (process.env.STUDIO_STATE === "database") console.log(`files: ${restored} kept in the database, restored to the data folder`);
 let agent = null;
 if (!process.env.STUDIO_NO_AGENT) {
   const redis = await ensureRedis();
@@ -43,14 +61,24 @@ if (!process.env.STUDIO_NO_AGENT) {
 }
 const org = await startOrganisation();
 console.log(`sign-in: ${org.auth.config.label}`);
-const app = createApi({ agent, auth: org.auth });
-const server = app.listen(API_PORT, "127.0.0.1", async () => {
-  console.log(`studio api: http://127.0.0.1:${API_PORT} (UMF ${version}, ${await describeDatabase()}, ready in ${Date.now() - t0} ms)`);
+const app = createApi({ agent, auth: org.auth, webDir: process.env.STUDIO_WEB_DIR ?? null });
+const server = createStudioServer(app, agent?.realtimePort ?? null);
+server.listen(API_PORT, LISTEN_HOST, async () => {
+  console.log(`studio: http://${LISTEN_HOST}:${API_PORT} (UMF ${version}, ${await describeDatabase()}, ready in ${Date.now() - t0} ms)`);
 });
+
+/* Stop: no new requests, keep every change to the studio's files, then close
+   the parts. Databricks Apps allows 15 seconds after SIGTERM. */
+let stopping = false;
 const stop = async () => {
+  if (stopping) return;
+  stopping = true;
+  const deadline = setTimeout(() => { console.error(`stop: gave up after 12 s (${pendingFiles()} change(s) not kept)`); process.exit(1); }, 12_000);
   server.close();
-  await agent?.close();
+  await flushFiles().catch((e) => console.error(`stop: ${e?.message ?? e}`));
+  await agent?.close().catch(() => {});
   await org.close();
+  clearTimeout(deadline);
   process.exit(0);
 };
 process.on("SIGINT", stop);

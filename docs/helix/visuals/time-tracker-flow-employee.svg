@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 628 291" width="628" height="291" role="img" aria-labelledby="app-time-tracker-employee-flow-title" aria-describedby="app-time-tracker-employee-flow-desc" class="uxb-visual uxb-visual--flow-network" data-visual="app-time-tracker-employee-flow" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-time-tracker-employee-flow-title">Employee: what they can reach</title>
+<desc id="app-time-tracker-employee-flow-desc">4 screens; 3 in the menu.</desc>
+<rect x="0" y="0" width="628" height="291" style="fill:#FAF9FF"/>
+<g id="app-time-tracker-employee-flow--who-employee--time" class="uxb-edge" data-kind="control">
+<path d="M145 91 L157 91 Q165 91 165 83 L165 60 Q165 52 173 52 L439 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M439 55.78 L448 52 L439 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="231" y="43" width="151" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="306.5" y="56.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">starts here · menu: Time</text>
+</g>
+<g id="app-time-tracker-employee-flow--who-employee--invoices" class="uxb-edge" data-kind="control">
+<path d="M145 119 L157 119 Q165 119 165 127 L165 143 Q165 151 173 151 L396 151 Q404 151 404 159 L404 198 Q404 206 412 206 L439 206" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M439 209.78 L448 206 L439 202.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="236" y="142" width="98" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="285" y="155.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">menu: Invoices</text>
+</g>
+<g id="app-time-tracker-employee-flow--who-employee--projects" class="uxb-edge" data-kind="control">
+<path d="M145 105 L396 105 Q404 105 404 113 L404 128 Q404 136 412 136 L439 136" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M439 139.78 L448 136 L439 132.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="226" y="96" width="98" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="275" y="109.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">menu: Projects</text>
+</g>
+<g id="app-time-tracker-employee-flow--invoices--invoice" class="uxb-edge" data-kind="action">
+<path d="M448 220 L154 220" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M154 216.22 L145 220 L154 223.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="255" y="211" width="83" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="296.5" y="224.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">opens a row</text>
+</g>
+<g id="app-time-tracker-employee-flow--invoice--invoices" class="uxb-edge" data-kind="action">
+<path d="M145 238 L162.5 238 Q165 238 165 240.5 L165 240.5 Q165 243 167.5 243 L399.5 243 Q404 243 404 238.5 L404 238.5 Q404 234 408.5 234 L439 234" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M439 237.78 L448 234 L439 230.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="197" y="234" width="175" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="284.5" y="247.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Submit to accounts payable</text>
+</g>
+<g id="app-time-tracker-employee-flow--who-employee" class="uxb-node" data-role="actor">
+<rect x="24" y="77" width="121" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="93.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 106 C40.16 99.16 53.84 99.16 53.84 106" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="101" style="fill:#180F2E;font-size:14px;font-weight:600">Employee</text>
+<text x="62" y="115" style="fill:#4E476B;font-size:12px;font-weight:400">signs in</text>
+</g>
+<g id="app-time-tracker-employee-flow--time" class="uxb-node" data-role="own">
+<rect x="448" y="24" width="123" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="462" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Time</text>
+<text x="462" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">schedule screen</text>
+</g>
+<g id="app-time-tracker-employee-flow--invoices" class="uxb-node" data-role="own">
+<rect x="448" y="192" width="128" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="462" y="216" style="fill:#180F2E;font-size:14px;font-weight:600">My invoices</text>
+<text x="462" y="230" style="fill:#4E476B;font-size:12px;font-weight:400">collection screen</text>
+</g>
+<g id="app-time-tracker-employee-flow--invoice" class="uxb-node" data-role="own">
+<rect x="33" y="201" width="112" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="47" y="225" style="fill:#180F2E;font-size:14px;font-weight:600">Invoice</text>
+<text x="47" y="239" style="fill:#4E476B;font-size:12px;font-weight:400">record screen</text>
+</g>
+<g id="app-time-tracker-employee-flow--projects" class="uxb-node" data-role="own">
+<rect x="448" y="108" width="156" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="462" y="132" style="fill:#180F2E;font-size:14px;font-weight:600">Projects and rates</text>
+<text x="462" y="146" style="fill:#4E476B;font-size:12px;font-weight:400">collection screen</text>
+</g>
+</svg>

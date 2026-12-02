@@ -3,22 +3,21 @@
    scriptedChatCompletions, so the real worker, realtime server, tab runtime,
    room actions, UMF validation and preview all run exactly as with a live
    model; only the decisions are fixed. Given a request to build an app, it
-   creates the app, applies the recorded build (fixtures/<script>.build.mjs)
-   batch by batch, opens the preview, and summarises. It is labelled
-   "scripted" everywhere it shows. */
+   creates the app, applies a recorded build (fixtures/recordings/<name>.json:
+   the operation batches a model sent, as data) batch by batch, opens the
+   preview, and summarises. It is labelled "scripted" everywhere it shows. */
 
 import { appendFileSync } from "node:fs";
 import { createOpenAI } from "@ai-sdk/openai";
 import { conversationOf, messageText, scriptedChatCompletions } from "@ouispec/agent-worker/testing";
-// @ts-ignore plain JS fixture
-import { BUILD as TIME_TRACKER } from "../../fixtures/time-tracker.build.mjs";
+import { recordingMatcher } from "@ux-builder/app-definition";
+import TIME_TRACKER from "../../fixtures/recordings/time-tracker.json" with { type: "json" };
 
 type Msg = { role: string; content?: unknown; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }> };
 type Step = { action: string; input: Record<string, unknown>; say?: string };
 
-const builds: Record<string, { match: RegExp; app: { name: string; description: string }; steps: Step[]; summary: string }> = {
-  "time-tracker": TIME_TRACKER,
-};
+const recordings = [TIME_TRACKER] as Array<{ match: { source: string; flags?: string }; app: { name: string; description: string }; steps: Step[]; summary: string }>;
+const builds = recordings.map((r) => ({ ...r, match: recordingMatcher(r) }));
 
 let calls = 0;
 const callId = () => `call_${Date.now().toString(36)}_${(calls++).toString(36)}`;
@@ -34,7 +33,7 @@ export function scriptedModel() {
     const toolText = lastTool ? String(typeof lastTool.content === "string" ? lastTool.content : JSON.stringify(lastTool.content)) : "";
 
     if (process.env.STUDIO_SCRIPT_LOG) appendFileSync(process.env.STUDIO_SCRIPT_LOG, `${JSON.stringify({ done, roles: since.map((m) => m.role), lastTool: toolText.slice(0, 1500) })}\n`);
-    const build = Object.values(builds).find((b) => b.match.test(said));
+    const build = builds.find((b) => b.match.test(said));
     if (!build) {
       return { text: "I'm the studio's scripted builder (no AI model is configured), so I can only build the time-tracking app I was recorded with. Ask for a time tracker, or add an ANTHROPIC_API_KEY or OPENAI_API_KEY to apps/studio/.env for a real assistant." };
     }

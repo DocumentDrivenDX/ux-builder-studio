@@ -6,6 +6,7 @@
 export const UX = "umf.ux";
 export const APP = "umf.app";
 export const ACTIONS = "umf.actions";
+export const CONNECT = "umf.connect";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 export const refKey = (r) => (r && r.module && r.element ? `${r.module}/${r.element}` : "");
@@ -99,6 +100,7 @@ export function indexDefinition(doc) {
     doc,
     app,
     ux,
+    connect: doc?.extensions?.[CONNECT] ?? {},
     elements,
     records,
     fields,

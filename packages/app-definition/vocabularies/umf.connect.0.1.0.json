@@ -1,0 +1,129 @@
+{
+  "id": "umf.connect",
+  "version": "0.1.0",
+  "coreVersion": "0.10.0",
+  "description": "An app's connections to other services, at document scope: which HTTP APIs it calls, how it signs in to them (by secret purpose, never a secret value), the operations it may call with their requests built from closed expressions, what each operation answers on sample data, and imports that turn an operation's answer into rows of a record. umf.actions actions run them through handler bindings.",
+  "semantics": "Connect profile 0.1 (ux-builder studio). A connection names one service by its base URL (https; plain http only to the host's own machine) and how requests sign in: none, an API key in a header or the query, a bearer token, basic credentials, or OAuth 2 client credentials. Every credential is a secret purpose declared in secrets: the definition never holds a secret value; the host binds each purpose to its own secret store (a Databricks secret scope, a local file) and resolves it for each call, server side only. An operation is one HTTP request on its connection: method, path (with {name} placeholders), query, headers and a JSON body, where any value may be a umf.app.expr rule over params (the action's parameters), user and now; items is a JSON pointer to the list in the answer. A request only ever goes to its connection's host. Each operation may declare its sample answer: on sample data (drafts, previews and checks) operations never call out and answer with their sample, so behaviour is checkable without the service. An import runs an operation and writes each answered item to a record: map gives each field a rule over item and params; key names the field that matches existing rows (upsert updates them, insert skips them); where keeps only matching items; one run writes at most 256 rows (the umf.actions write frame limit), so a large import runs over narrower requests. An umf.actions action runs a connection through binding {kind: handler, profile: {id: umf.connect, version: 0.1.0}, handler: {id: import:<import id> | call:<connection id>.<operation id>, version: 1}}, after the action's own authorization and preconditions. Failures: CONNECTOR_UNBOUND (a secret or the service is not bound on this host), CONNECTOR_FAILED (the service refused or could not be reached), CONNECTOR_NO_SAMPLE (no sample answer on sample data).",
+  "scopes": ["document"],
+  "capabilities": {
+    "validation": "semantic",
+    "directions": [],
+    "native": {
+      "system": "ux-builder studio connectors",
+      "version": "0.1.0",
+      "subset": "Document-scope HTTP connections, secret purposes, operations with sample answers and record imports for connect profile 0.1; executed by the studio host"
+    },
+    "evidence": ["apps/studio/test/connect.test.ts"]
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:umf:connect:0.1.0",
+    "title": "UMF connect vocabulary 0.1.0",
+    "type": "object",
+    "properties": {
+      "secrets": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/secret" } },
+      "connections": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/connection" } },
+      "imports": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/import" } }
+    },
+    "additionalProperties": false,
+    "$defs": {
+      "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+      "ref": {
+        "type": "object",
+        "required": ["module", "element"],
+        "properties": { "module": { "type": "string", "minLength": 1 }, "element": { "type": "string", "minLength": 1 } },
+        "additionalProperties": false
+      },
+      "rule": {
+        "type": "object",
+        "required": ["language", "version", "expression", "references"],
+        "properties": {
+          "language": { "const": "umf.app.expr" },
+          "version": { "const": "1" },
+          "expression": { "type": "string", "minLength": 1, "maxLength": 65536 },
+          "references": { "type": "array", "maxItems": 128 }
+        },
+        "additionalProperties": false
+      },
+      "value": { "description": "A literal string, number or boolean, or a rule computed for each request.", "anyOf": [{ "type": ["string", "number", "boolean"] }, { "$ref": "#/$defs/rule" }] },
+      "secret": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": "string", "maxLength": 1000, "description": "Where an administrator gets it, in plain words." },
+          "required": { "type": "boolean", "description": "Must the host have it before the app is released? Default true." }
+        },
+        "additionalProperties": false
+      },
+      "auth": {
+        "oneOf": [
+          { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "none" } }, "additionalProperties": false },
+          { "type": "object", "required": ["kind", "in", "name", "secret"], "properties": { "kind": { "const": "api-key" }, "in": { "enum": ["header", "query"] }, "name": { "type": "string", "minLength": 1 }, "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false },
+          { "type": "object", "required": ["kind", "secret"], "properties": { "kind": { "const": "bearer" }, "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false },
+          { "type": "object", "required": ["kind", "username", "secret"], "properties": { "kind": { "const": "basic" }, "username": { "type": "string", "minLength": 1 }, "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false },
+          { "type": "object", "required": ["kind", "tokenUrl", "clientId", "secret"], "properties": { "kind": { "const": "oauth2-client-credentials" }, "tokenUrl": { "type": "string", "pattern": "^https?://" }, "clientId": { "type": "string", "minLength": 1 }, "secret": { "$ref": "#/$defs/id" }, "scopes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 32 } }, "additionalProperties": false }
+        ]
+      },
+      "connection": {
+        "type": "object",
+        "required": ["id", "title", "baseUrl", "auth", "operations"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "baseUrl": {
+            "description": "The service's address, e.g. https://api.everhour.com; or a secret purpose whose value is the address (an incoming webhook URL).",
+            "anyOf": [{ "type": "string", "pattern": "^https?://[^\\s/]+(/[^\\s]*)?$" }, { "type": "object", "required": ["secret"], "properties": { "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false }]
+          },
+          "auth": { "$ref": "#/$defs/auth" },
+          "headers": { "type": "object", "description": "Fixed, non-secret headers sent with every request.", "additionalProperties": { "type": "string" } },
+          "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 60000, "description": "How long a request may take (default 15000)." },
+          "operations": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/operation" } }
+        },
+        "additionalProperties": false
+      },
+      "operation": {
+        "type": "object",
+        "required": ["id", "method", "path"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "maxLength": 200 },
+          "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          "path": { "type": "string", "pattern": "^(/[^\\s]*)?$", "description": "Appended to the base URL; {name} placeholders take values from pathParams." },
+          "pathParams": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+          "query": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+          "headers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
+          "body": { "description": "A JSON body; any value in it may be a rule." },
+          "items": { "type": "string", "pattern": "^(/.*)?$", "description": "JSON pointer to the list of items in the answer (default: the answer itself; an object answer is one item)." },
+          "sample": {
+            "type": "object",
+            "description": "What this operation answers on sample data, where it never calls out.",
+            "required": ["body"],
+            "properties": { "status": { "type": "integer", "minimum": 100, "maximum": 599 }, "body": {} },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "import": {
+        "type": "object",
+        "required": ["id", "title", "connection", "operation", "record", "key", "map"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "connection": { "$ref": "#/$defs/id" },
+          "operation": { "$ref": "#/$defs/id" },
+          "record": { "$ref": "#/$defs/ref" },
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "The record's field that identifies an item (usually its key)." },
+          "map": { "type": "object", "minProperties": 1, "description": "Field name to a rule over item (the answered item), params and user.", "additionalProperties": { "$ref": "#/$defs/rule" } },
+          "where": { "$ref": "#/$defs/rule", "description": "Only items for which this holds are written." },
+          "mode": { "enum": ["upsert", "insert"], "description": "upsert (default) updates rows whose key is already there; insert leaves them." }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

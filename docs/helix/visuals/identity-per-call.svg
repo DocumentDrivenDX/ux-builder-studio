@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 186" width="1100" height="186" role="img" aria-labelledby="identity-per-call-title" aria-describedby="identity-per-call-desc" class="uxb-visual uxb-visual--comparison-matrix" data-visual="identity-per-call" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="identity-per-call-title">Which identity each call uses</title>
+<desc id="identity-per-call-desc">Two of six calls already act as the person; the rest are the work ADR-002 sets.</desc>
+<rect x="0" y="0" width="1100" height="186" style="fill:#FFFFFF"/>
+<g id="identity-per-call--matrix" class="uxb-matrix">
+<rect x="0" y="0" width="1100" height="58" style="fill:#F0EEFF"/>
+<text x="212" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Who the person is</text>
+<text x="362" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Catalog and SQL</text>
+<text x="512" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">App Expert model</text>
+<text x="512" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">calls</text>
+<text x="662" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Start-up model</text>
+<text x="662" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">health check</text>
+<text x="812" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Connection secret</text>
+<text x="812" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">writes</text>
+<text x="962" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Lakebase</text>
+<text x="962" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">connection</text>
+<path d="M0 58 L1100 58" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="81" style="fill:#180F2E;font-size:12px;font-weight:600">Identity today</text>
+<text x="212" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">The person</text>
+<text x="212" y="97" style="fill:#261D3E;font-size:12px;font-weight:400">(forwarded token,</text>
+<text x="212" y="113" style="fill:#261D3E;font-size:12px;font-weight:400">SCIM /Me)</text>
+<text x="362" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">The person</text>
+<text x="512" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Service principal</text>
+<text x="662" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Service principal, no</text>
+<text x="662" y="97" style="fill:#261D3E;font-size:12px;font-weight:400">person</text>
+<text x="812" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Service principal</text>
+<text x="962" y="81" style="fill:#261D3E;font-size:12px;font-weight:400">Service principal</text>
+<path d="M0 130 L1100 130" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="153" style="fill:#180F2E;font-size:12px;font-weight:600">ADR-002 requires</text>
+<text x="212" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">The person</text>
+<text x="362" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">The person</text>
+<text x="512" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">The person</text>
+<text x="662" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">None: no call without</text>
+<text x="662" y="169" style="fill:#261D3E;font-size:12px;font-weight:400">a person</text>
+<text x="812" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">The person, or a</text>
+<text x="812" y="169" style="fill:#261D3E;font-size:12px;font-weight:400">listed exception</text>
+<text x="962" y="153" style="fill:#261D3E;font-size:12px;font-weight:400">Exception M1</text>
+<text x="962" y="169" style="fill:#261D3E;font-size:12px;font-weight:400">(proposed)</text>
+<path d="M0 186 L1100 186" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+</g>
+</svg>

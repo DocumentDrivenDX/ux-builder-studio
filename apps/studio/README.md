@@ -27,7 +27,7 @@ Needs Node 22 and `redis-server` on PATH (`brew install redis`). The studio
 starts Redis itself when nothing listens on 6379.
 
 Without a model key, the assistant is the **scripted builder**. It replays the
-recorded time-tracker build (`fixtures/time-tracker.build.mjs`) through the real
+recorded time-tracker build (`fixtures/recordings/time-tracker.json`, data only) through the real
 agent worker, OUI tab runtime, rooms, UMF validation and preview, so it only
 builds that one app. With a key, any request works.
 

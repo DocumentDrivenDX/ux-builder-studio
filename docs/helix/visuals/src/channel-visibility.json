@@ -1,0 +1,126 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:channel-visibility",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "channel-visibility",
+      "kind": "comparison",
+      "form": "matrix",
+      "title": "Which channels each person may use",
+      "question": "Which release channels is a person allowed to take a release from?",
+      "source": {
+        "path": "apps/studio/server/releases.ts",
+        "view": "channelsOpenTo"
+      },
+      "takeaway": "Openness widens from alpha to GA; a person gets the first open channel that has a release.",
+      "omissions": [
+        "Publishing goes to alpha unless another channel is named."
+      ],
+      "comparison": {
+        "items": [
+          {
+            "id": "alpha-person",
+            "label": "Alpha group, or an editor who is a builder"
+          },
+          {
+            "id": "beta-person",
+            "label": "Beta group"
+          },
+          {
+            "id": "shared",
+            "label": "Anyone the app is shared with"
+          },
+          {
+            "id": "other",
+            "label": "Anyone else"
+          }
+        ],
+        "criteria": [
+          {
+            "id": "alpha",
+            "label": "Alpha",
+            "measure": "support"
+          },
+          {
+            "id": "beta",
+            "label": "Beta",
+            "measure": "support"
+          },
+          {
+            "id": "ga",
+            "label": "GA",
+            "measure": "support"
+          }
+        ],
+        "values": [
+          {
+            "item": "alpha-person",
+            "criterion": "alpha",
+            "support": "yes"
+          },
+          {
+            "item": "alpha-person",
+            "criterion": "beta",
+            "support": "yes"
+          },
+          {
+            "item": "alpha-person",
+            "criterion": "ga",
+            "support": "yes"
+          },
+          {
+            "item": "beta-person",
+            "criterion": "alpha",
+            "support": "no"
+          },
+          {
+            "item": "beta-person",
+            "criterion": "beta",
+            "support": "yes"
+          },
+          {
+            "item": "beta-person",
+            "criterion": "ga",
+            "support": "yes"
+          },
+          {
+            "item": "shared",
+            "criterion": "alpha",
+            "support": "no"
+          },
+          {
+            "item": "shared",
+            "criterion": "beta",
+            "support": "no"
+          },
+          {
+            "item": "shared",
+            "criterion": "ga",
+            "support": "yes"
+          },
+          {
+            "item": "other",
+            "criterion": "alpha",
+            "support": "no"
+          },
+          {
+            "item": "other",
+            "criterion": "beta",
+            "support": "no"
+          },
+          {
+            "item": "other",
+            "criterion": "ga",
+            "support": "no"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

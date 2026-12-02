@@ -5,7 +5,7 @@
    what the history list shows: a title, when it was active, the app it is
    about (its scope) and whether it is archived. */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "../files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TurnHistoryMessage } from "@ouispec/agent-worker";

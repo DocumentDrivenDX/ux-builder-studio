@@ -25,7 +25,7 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
   return [you, ...tries];
 }
 
-export type Panel = "overview" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "deployment";
+export type Panel = "overview" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "releases" | "deployment";
 export const PANELS: Array<{ id: Panel; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "brand", label: "Brand and style" },
@@ -35,6 +35,7 @@ export const PANELS: Array<{ id: Panel; label: string }> = [
   { id: "diagrams", label: "Diagrams" },
   { id: "rules", label: "Rules" },
   { id: "versions", label: "Versions" },
+  { id: "releases", label: "Releases" },
   { id: "deployment", label: "Database" },
 ];
 
@@ -45,7 +46,7 @@ export const BUILDER_TABS: Array<{ id: BuilderTab; label: string }> = [
   { id: "preview", label: "App preview" },
 ];
 
-export type ApplyResult = { ok: true; version: number; redeployed: boolean } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
+export type ApplyResult = { ok: true; version: number; redeployed: boolean; checks?: import("./api").ChecksAfterChange | null } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
 
 type Studio = {
   appId: string;
@@ -130,7 +131,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
         version.current = v.version;
         setView(v);
         setPreviewKey((k) => k + 1);
-        return { ok: true, version: v.version, redeployed: v.redeployed };
+        return { ok: true, version: v.version, redeployed: v.redeployed, checks: v.checks };
       } catch (e: any) {
         const b = e?.body ?? {};
         return { ok: false, code: b.code ?? "ERROR", message: b.message ?? String(e?.message ?? e), errors: b.details?.errors };

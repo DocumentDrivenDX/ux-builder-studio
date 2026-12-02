@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1864 104" width="1864" height="104" role="img" aria-labelledby="release-pipeline-title" aria-describedby="release-pipeline-desc" class="uxb-visual uxb-visual--flow-pipeline" data-visual="release-pipeline" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="release-pipeline-title">From draft to everyone</title>
+<desc id="release-pipeline-desc">A release can sit on one channel while an older one stays on another; migrations only add, so both keep working.</desc>
+<rect x="0" y="0" width="1864" height="104" style="fill:#FAF9FF"/>
+<g id="release-pipeline--draft--checks" class="uxb-edge">
+<path d="M205 52 L260 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M260 55.78 L269 52 L260 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="release-pipeline--checks--plan" class="uxb-edge">
+<path d="M420 52 L475 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M475 55.78 L484 52 L475 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="release-pipeline--plan--publish" class="uxb-edge">
+<path d="M655 52 L710 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M710 55.78 L719 52 L710 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="release-pipeline--publish--alpha" class="uxb-edge">
+<path d="M899 52 L954 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M954 55.78 L963 52 L954 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="release-pipeline--alpha--beta" class="uxb-edge">
+<path d="M1135 52 L1316 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1316 55.78 L1325 52 L1316 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1199" y="43" width="62" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1230" y="56.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">promote</text>
+</g>
+<g id="release-pipeline--beta--ga" class="uxb-edge">
+<path d="M1437 52 L1618 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1618 55.78 L1627 52 L1618 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1501" y="43" width="62" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1532" y="56.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">promote</text>
+</g>
+<g id="release-pipeline--draft" class="uxb-node">
+<rect x="24" y="24" width="181" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="38" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Edit the draft</text>
+<text x="38" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">previewed on sample data</text>
+</g>
+<g id="release-pipeline--checks" class="uxb-node">
+<rect x="269" y="24" width="151" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="283" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Run checks</text>
+<text x="283" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">a failing check blocks</text>
+</g>
+<g id="release-pipeline--plan" class="uxb-node">
+<rect x="484" y="24" width="171" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="498" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Release plan</text>
+<text x="498" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">needs, checks, migration</text>
+</g>
+<g id="release-pipeline--publish" class="uxb-node">
+<rect x="719" y="24" width="180" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="733" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Publish release n</text>
+<text x="733" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">migration keeps every row</text>
+</g>
+<g id="release-pipeline--alpha" class="uxb-node">
+<rect x="963" y="24" width="172" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="977" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Alpha</text>
+<text x="977" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">alpha people and editors</text>
+</g>
+<g id="release-pipeline--beta" class="uxb-node">
+<rect x="1325" y="24" width="112" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1339" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">Beta</text>
+<text x="1339" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">beta people</text>
+</g>
+<g id="release-pipeline--ga" class="uxb-node">
+<rect x="1627" y="24" width="213" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1641" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">GA</text>
+<text x="1641" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">everyone the app is shared with</text>
+</g>
+</svg>

@@ -1,0 +1,124 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:risk-map",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "risk-map",
+      "kind": "comparison",
+      "form": "quadrant",
+      "title": "Where the risks sit",
+      "question": "Which risks are both likely and costly?",
+      "source": {
+        "path": "docs/helix/01-frame/risk-register.md",
+        "view": "Active Risks"
+      },
+      "omissions": [
+        "Scores are the register's inference, not measurements."
+      ],
+      "comparison": {
+        "items": [
+          {
+            "id": "risk-001",
+            "label": "RISK-001 One model per worker"
+          },
+          {
+            "id": "risk-002",
+            "label": "RISK-002 Platform drift"
+          },
+          {
+            "id": "risk-003",
+            "label": "RISK-003 Failures not logged"
+          },
+          {
+            "id": "risk-004",
+            "label": "RISK-004 Service principal creep"
+          },
+          {
+            "id": "risk-005",
+            "label": "RISK-005 Patched ux-builder"
+          }
+        ],
+        "criteria": [
+          {
+            "id": "probability",
+            "label": "Probability",
+            "measure": "rating",
+            "max": 5,
+            "low": "Very low",
+            "high": "Very high"
+          },
+          {
+            "id": "impact",
+            "label": "Impact",
+            "measure": "rating",
+            "max": 5,
+            "low": "Negligible",
+            "high": "Critical"
+          }
+        ],
+        "values": [
+          {
+            "item": "risk-001",
+            "criterion": "probability",
+            "rating": 4
+          },
+          {
+            "item": "risk-001",
+            "criterion": "impact",
+            "rating": 4
+          },
+          {
+            "item": "risk-002",
+            "criterion": "probability",
+            "rating": 3
+          },
+          {
+            "item": "risk-002",
+            "criterion": "impact",
+            "rating": 3
+          },
+          {
+            "item": "risk-003",
+            "criterion": "probability",
+            "rating": 4
+          },
+          {
+            "item": "risk-003",
+            "criterion": "impact",
+            "rating": 3
+          },
+          {
+            "item": "risk-004",
+            "criterion": "probability",
+            "rating": 3
+          },
+          {
+            "item": "risk-004",
+            "criterion": "impact",
+            "rating": 4
+          },
+          {
+            "item": "risk-005",
+            "criterion": "probability",
+            "rating": 3
+          },
+          {
+            "item": "risk-005",
+            "criterion": "impact",
+            "rating": 3
+          }
+        ],
+        "axes": {
+          "x": "probability",
+          "y": "impact"
+        }
+      }
+    }
+  },
+  "modules": []
+}

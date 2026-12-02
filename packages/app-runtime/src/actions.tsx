@@ -32,9 +32,14 @@ import {
 
 type Failure = { message: string; field?: string; value?: unknown };
 
+export type Performed = { ok: true } | { ok: false; message: string } | { asked: true };
+
 interface ActionsValue {
   /** Offer an action: ask for inputs or confirmation as the placement says, then run it. Resolves once it has run, or once a dialog has opened. */
   request(p: Placement, ctx: ActionContext): Promise<void>;
+  /** Run an action straight away with its bindings and its inputs' defaults (a week grid's cell). When it needs
+      confirmation, or an input has no value, it asks instead, as request does. quiet: no toast on success. */
+  perform(p: Placement, ctx: ActionContext, opts?: { quiet?: boolean }): Promise<Performed>;
 }
 
 const ActionsContext = createContext<ActionsValue | null>(null);
@@ -64,7 +69,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
   appRef.current = app;
 
   /* Run with the bound parameters plus input values. Returns the failure to show, or null on success. */
-  const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>): Promise<Failure | null> => {
+  const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false): Promise<Failure | null> => {
     const { rt, client, emit, reload, navigate } = appRef.current;
     const a = actionOf(rt, p.action);
     // The host enforces authorization again; the renderer never even asks for an action the person may not run.
@@ -100,7 +105,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
     const runParams = { ...params, ...(keyParam && created ? { [keyParam.id]: created } : {}) };
     const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: runParams, param: runParams };
     const message = p.success?.toast ? text(p.success.toast, scope) : last.message ?? (perSelection ? `${done} ${done === 1 ? "item" : "items"} updated` : defaultSuccess(rt, p.action));
-    toast.show({ message: message || defaultSuccess(rt, p.action) });
+    if (!quiet) toast.show({ message: message || defaultSuccess(rt, p.action) });
     ctx.onDone?.();
     await reload();
     if (p.success?.navigate) navigate(resolveNavigate(p.success.navigate, scope));
@@ -119,8 +124,22 @@ export function ActionHost({ children }: { children: ReactNode }) {
     if (failure) toast.show({ message: failure.message });
   }, [run, toast]);
 
+  const perform = useCallback(async (p: Placement, ctx: ActionContext, opts: { quiet?: boolean } = {}): Promise<Performed> => {
+    const { rt } = appRef.current;
+    if (!placementVisible(rt, p, ctx.scope)) return { ok: false, message: `You can't ${actionLabel(rt, p).toLowerCase()} here` };
+    const inputs = actionInputs(rt, p);
+    const values = initialValues(inputs, { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection });
+    const missing = Object.values(validateInputs(inputs, values)).some(Boolean);
+    if (p.confirm || isDestructive(rt, p) || missing) {
+      await request(p, ctx);
+      return { asked: true };
+    }
+    const failure = await run(p, ctx, inputs, values, opts.quiet);
+    return failure ? { ok: false, message: failure.message } : { ok: true };
+  }, [run, request]);
+
   const close = useCallback(() => setCurrent((c) => (c ? { ...c, open: false } : c)), []);
-  const value = useMemo(() => ({ request }), [request]);
+  const value = useMemo(() => ({ request, perform }), [request, perform]);
 
   let dialog: ReactNode = null;
   if (current) {

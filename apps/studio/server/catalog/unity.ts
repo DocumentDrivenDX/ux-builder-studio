@@ -26,7 +26,9 @@ export type TableInfo = {
 };
 export type Access = { read: boolean; change: boolean; readVia: string | null; changeVia: string | null };
 
-export type CatalogConfig = { host: string; warehouseId: string; label: string; local: boolean };
+/* only: the catalogs offered (by name); without it, every catalog the person can see except the workspace's system ones. */
+export type CatalogConfig = { host: string; warehouseId: string; label: string; local: boolean; only?: string[] };
+const SYSTEM_CATALOGS = new Set(["system", "samples", "__databricks_internal", "hive_metastore"]);
 
 const ident = (s: string) => `\`${String(s).replace(/`/g, "``")}\``;
 const full = (fullName: string) => fullName.split(".").map(ident).join(".");
@@ -45,11 +47,14 @@ export class UnityCatalog {
 
   async catalogs(token: string): Promise<Array<{ name: string; comment: string | null }>> {
     const b = await this.api(token, `/api/2.1/unity-catalog/catalogs`);
-    return (b.catalogs ?? []).map((c: any) => ({ name: c.name, comment: c.comment ?? null }));
+    const only = this.config.only;
+    return (b.catalogs ?? [])
+      .filter((c: any) => (only ? only.includes(c.name) : !SYSTEM_CATALOGS.has(c.name) && c.catalog_type !== "SYSTEM_CATALOG"))
+      .map((c: any) => ({ name: c.name, comment: c.comment ?? null }));
   }
   async schemas(token: string, catalog: string): Promise<Array<{ name: string; fullName: string; comment: string | null }>> {
     const b = await this.api(token, `/api/2.1/unity-catalog/schemas?catalog_name=${encodeURIComponent(catalog)}`);
-    return (b.schemas ?? []).map((s: any) => ({ name: s.name, fullName: s.full_name, comment: s.comment ?? null }));
+    return (b.schemas ?? []).filter((s: any) => s.name !== "information_schema").map((s: any) => ({ name: s.name, fullName: s.full_name, comment: s.comment ?? null }));
   }
   async tables(token: string, catalog: string, schema: string): Promise<TableInfo[]> {
     const b = await this.api(token, `/api/2.1/unity-catalog/tables?catalog_name=${encodeURIComponent(catalog)}&schema_name=${encodeURIComponent(schema)}`);

@@ -1,0 +1,72 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:catalog-as-person",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "catalog-as-person",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "A reporting app reads as whoever opens it",
+      "question": "How does an app read catalog rows without giving anyone more than they may see?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-004-apps-on-catalog-data.md",
+        "view": "Run"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "user",
+            "label": "App user",
+            "role": "actor"
+          },
+          {
+            "id": "studio",
+            "label": "Studio API",
+            "role": "own"
+          },
+          {
+            "id": "catalog",
+            "label": "Unity Catalog and SQL warehouse",
+            "role": "platform"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "user",
+            "to": "studio",
+            "label": "opens the reporting app",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "studio",
+            "to": "catalog",
+            "label": "SQL statement with the person's own token",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "catalog",
+            "to": "studio",
+            "label": "rows after grants, row filters and column masks",
+            "kind": "return"
+          },
+          {
+            "id": "m4",
+            "from": "studio",
+            "to": "user",
+            "label": "the same rows, nothing added",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

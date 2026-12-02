@@ -6,7 +6,7 @@ import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { indexDefinition, parseRule } from "@ux-builder/app-definition";
 import { Button } from "../agent/generated/bound/ux-builder-ui";
-import { api } from "../api";
+import { api, type CheckRun } from "../api";
 import { useStudio } from "../studio";
 
 const list = (v: any) => (Array.isArray(v) ? v : []);
@@ -122,22 +122,70 @@ export function ActionsPanel() {
         id: a.id,
         name: a.name,
         who: list(a.authorization?.roles).map((r: string) => idx.roles.get(r)?.name ?? r).join(", "),
-        does: list(a.binding?.effects).map((e: any) => (e.kind === "create" ? `adds a ${e.record.element}` : e.kind === "delete" ? "deletes the row" : `sets ${list(e.values).map((v: any) => idx.field(v.field)?.name).join(", ")}`)).join("; "),
+        does: a.binding?.kind === "handler" ? connectorText(idx, a.binding.handler?.id) : list(a.binding?.effects).map((e: any) => (e.kind === "create" ? `adds a ${e.record.element}` : e.kind === "delete" ? "deletes the row" : `sets ${list(e.values).map((v: any) => idx.field(v.field)?.name).join(", ")}`)).join("; "),
         checks: list(a.preconditions).map((c: any) => c.failure?.message).join("; ") || "—",
       }))}
     />
   );
 }
 
+/* What a connector action does, in words: which service, and what it brings in. */
+function connectorText(idx: any, handler: string) {
+  const connect = idx.connect ?? {};
+  const imp = /^import:(.+)$/.exec(handler ?? "")?.[1];
+  if (imp) {
+    const i = list(connect.imports).find((x: any) => x.id === imp);
+    const c = list(connect.connections).find((x: any) => x.id === i?.connection);
+    return i ? `brings ${i.record.element} rows in from ${c?.title ?? i.connection}` : `runs import ${imp}`;
+  }
+  const call = /^call:([^.]+)\.(.+)$/.exec(handler ?? "");
+  const c = call ? list(connect.connections).find((x: any) => x.id === call[1]) : null;
+  return call ? `calls ${c?.title ?? call[1]} (${list(c?.operations).find((o: any) => o.id === call[2])?.title ?? call[2]})` : String(handler);
+}
+
 export function RulesPanel() {
-  const { view } = useStudio();
+  const { appId, view } = useStudio();
+  const [run, setRun] = useState<CheckRun | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => { setRun(null); }, [view?.version]);
   if (!view) return null;
   const { errors, warnings, renderable } = view.verdict;
+  const checks = list(view.definition.extensions?.["umf.app"]?.checks);
+  const people = new Map(list(view.definition.extensions?.["umf.app"]?.samples?.identities).map((p: any) => [p.id, p.name]));
+  const runChecks = async () => {
+    setBusy(true);
+    try { setRun(await api.checks(appId)); setFailed(null); } catch (e: any) { setFailed(String(e?.message ?? e)); } finally { setBusy(false); }
+  };
   return (
     <Stack gap={3}>
       {renderable && !warnings.length ? <Notice tone="success" title="UMF validated this version">Every reference resolves, the UX rules hold, and the app renders.</Notice> : null}
       {errors.map((d, i) => <Notice key={`e${i}`} tone="error" title={d.message}>{d.code} at {d.path || "/"}</Notice>)}
       {warnings.map((d, i) => <Notice key={`w${i}`} tone="warning" title={d.message}>{d.code} at {d.path || "/"}</Notice>)}
+      <Card title={checks.length ? `Checks (${checks.length})` : "Checks"} actions={checks.length ? <Button variant="secondary" disabled={busy} onClick={runChecks} agent={{ id: "checks.run", description: "Run the app's checks on its sample data; each check's result shows in the Rules panel" }}>{busy ? "Running…" : "Run checks"}</Button> : undefined}>
+        <Stack gap={3}>
+          {!checks.length ? <p className="studio-meta">No checks yet. Checks say how the app must behave (who sees what, what each rule refuses, each workflow from start to end); they run on the sample data before every release. Ask the assistant to write them.</p> : null}
+          {failed ? <Notice tone="error" title="The checks could not run">{failed}</Notice> : null}
+          {run ? <Notice tone={run.failed ? "error" : "success"} title={run.failed ? `${run.failed} of ${run.ran} checks fail` : `All ${run.ran} checks pass on version ${run.version}`} role="status" /> : null}
+          {checks.length ? (
+            <DataTable
+              caption="Checks"
+              pageSize={50}
+              columns={[{ key: "title", label: "Check" }, { key: "steps", label: "Steps" }, { key: "result", label: "Result" }]}
+              rows={checks.map((c: any) => {
+                const r = run?.checks.find((x) => x.id === c.id);
+                const last = r?.steps.at(-1);
+                return {
+                  id: c.id,
+                  title: c.title,
+                  steps: `${list(c.steps).length}, as ${[...new Set(list(c.steps).map((s: any) => people.get(s.as) ?? s.as))].join(", ")}`,
+                  result: !r ? "Not run" : r.ok ? "Passes" : `Step ${(last?.index ?? 0) + 1} fails: ${last?.message ?? ""}`,
+                };
+              })}
+            />
+          ) : null}
+        </Stack>
+      </Card>
     </Stack>
   );
 }

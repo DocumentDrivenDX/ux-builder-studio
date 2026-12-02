@@ -1,0 +1,95 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:release-pipeline",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "release-pipeline",
+      "kind": "flow",
+      "form": "pipeline",
+      "title": "From draft to everyone",
+      "question": "What stages does a change go through before everyone uses it?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-006-releases-and-live-data.md",
+        "view": "Releases and live data"
+      },
+      "takeaway": "A release can sit on one channel while an older one stays on another; migrations only add, so both keep working.",
+      "nodes": [
+        {
+          "id": "draft",
+          "label": "Edit the draft",
+          "detail": "previewed on sample data"
+        },
+        {
+          "id": "checks",
+          "label": "Run checks",
+          "detail": "a failing check blocks"
+        },
+        {
+          "id": "plan",
+          "label": "Release plan",
+          "detail": "needs, checks, migration"
+        },
+        {
+          "id": "publish",
+          "label": "Publish release n",
+          "detail": "migration keeps every row"
+        },
+        {
+          "id": "alpha",
+          "label": "Alpha",
+          "detail": "alpha people and editors"
+        },
+        {
+          "id": "beta",
+          "label": "Beta",
+          "detail": "beta people"
+        },
+        {
+          "id": "ga",
+          "label": "GA",
+          "detail": "everyone the app is shared with"
+        }
+      ],
+      "edges": [
+        {
+          "id": "draft--checks",
+          "from": "draft",
+          "to": "checks"
+        },
+        {
+          "id": "checks--plan",
+          "from": "checks",
+          "to": "plan"
+        },
+        {
+          "id": "plan--publish",
+          "from": "plan",
+          "to": "publish"
+        },
+        {
+          "id": "publish--alpha",
+          "from": "publish",
+          "to": "alpha"
+        },
+        {
+          "id": "alpha--beta",
+          "from": "alpha",
+          "to": "beta",
+          "label": "promote"
+        },
+        {
+          "id": "beta--ga",
+          "from": "beta",
+          "to": "ga",
+          "label": "promote"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

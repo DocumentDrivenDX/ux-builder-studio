@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 729 332" width="729" height="332" role="img" aria-labelledby="catalog-as-person-title" aria-describedby="catalog-as-person-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="catalog-as-person" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="catalog-as-person-title">A reporting app reads as whoever opens it</title>
+<desc id="catalog-as-person-desc">How does an app read catalog rows without giving anyone more than they may see?</desc>
+<rect x="0" y="0" width="729" height="332" style="fill:#FAF9FF"/>
+<g id="catalog-as-person--user" class="uxb-participant" data-role="actor">
+<path d="M82 88 L82 308" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="116" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">App user</text>
+</g>
+<g id="catalog-as-person--studio" class="uxb-participant" data-role="own">
+<path d="M298.15840000000003 88 L298.15840000000003 308" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="248.16" y="50" width="100" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="262.16" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio API</text>
+</g>
+<g id="catalog-as-person--catalog" class="uxb-participant" data-role="platform">
+<path d="M611.61088 88 L611.61088 308" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="519.11" y="32" width="185" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="533.11" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Unity Catalog and SQL</text>
+<text x="533.11" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">warehouse</text>
+</g>
+<g id="catalog-as-person--m1" class="uxb-message" data-kind="call">
+<path d="M82 124 L289.16 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M289.16 127.78 L298.16 124 L289.16 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="126.79" y="100" width="148.57" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="130.79" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">opens the reporting app</text>
+<circle cx="111.79" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="111.79" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="catalog-as-person--m2" class="uxb-message" data-kind="call">
+<path d="M298.16 168 L602.61 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M602.61 171.78 L611.61 168 L602.61 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="336.52" y="144" width="258.74" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="340.52" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">SQL statement with the person's own token</text>
+<circle cx="321.52" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="321.52" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="catalog-as-person--m3" class="uxb-message" data-kind="return">
+<path d="M611.61 212 L307.16 212" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M307.16 208.22 L298.16 212 L307.16 215.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="326.16" y="188" width="279.45" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="330.16" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">rows after grants, row filters and column masks</text>
+<circle cx="311.16" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="311.16" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="catalog-as-person--m4" class="uxb-message" data-kind="return">
+<path d="M298.16 256 L91 256" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M91 252.22 L82 256 L91 259.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="110" y="232" width="182.16" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="114" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">the same rows, nothing added</text>
+<circle cx="95" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="95" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+</svg>

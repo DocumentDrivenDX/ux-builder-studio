@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1198 774" width="1198" height="774" role="img" aria-labelledby="app-time-tracker-data-model-title" aria-describedby="app-time-tracker-data-model-desc" class="uxb-visual uxb-visual--structure-entities" data-visual="app-time-tracker-data-model" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-time-tracker-data-model-title">Time tracker: data model</title>
+<desc id="app-time-tracker-data-model-desc">6 records and 8 relationships.</desc>
+<rect x="0" y="0" width="1198" height="774" style="fill:#FAF9FF"/>
+<g id="app-time-tracker-data-model--project-owner-id" class="uxb-reference">
+<path d="M669.33 265 L854.5 265 Q856 265 856 263.5 L856 263.5 Q856 262 857.5 262 L932 262" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="737" y="256" width="51" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="762.5" y="269.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Owner</text>
+<path d="M669.3333333333333 272 L681.3333333333333 265" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M669.3333333333333 258 L681.3333333333333 265" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M669.3333333333333 265 L681.3333333333333 265" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="688.33" cy="265" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M926 256 L926 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M921 256 L921 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--rate-person-id" class="uxb-reference">
+<path d="M239 113 L276 113 Q281 113 281 108 L281 108 Q281 103 286 103 L870 103 Q878 103 878 111 L878 254 Q878 262 886 262 L932 262" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="374" y="94" width="52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="400" y="107.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Person</text>
+<path d="M239 120 L251 113" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 106 L251 113" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 113 L251 113" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="113" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M926 256 L926 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M921 256 L921 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--rate-project-id" class="uxb-reference">
+<path d="M239 135 L251 135 Q259 135 259 143 L259 169 Q259 177 267 177 L493.33 177" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="233" y="155" width="53" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="259.5" y="168.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Project</text>
+<path d="M239 142 L251 135" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 128 L251 135" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 135 L251 135" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="135" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M487.3333333333333 171 L487.3333333333333 183" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M482.3333333333333 171 L482.3333333333333 183" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--invoice-person-id" class="uxb-reference">
+<path d="M688 583 L870 583 Q878 583 878 575 L878 270 Q878 262 886 262 L932 262" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="852" y="414" width="52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="878" y="427.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Person</text>
+<path d="M688 590 L700 583" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M688 576 L700 583" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M688 583 L700 583" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="707" cy="583" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M926 256 L926 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M921 256 L921 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--event-person-id" class="uxb-reference">
+<path d="M239 467 L251 467 Q259 467 259 459 L259 318 Q259 310 267 310 L848 310 Q856 310 856 302 L856 270 Q856 262 864 262 L932 262" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="412" y="301" width="52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="438" y="314.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Person</text>
+<path d="M239 474 L251 467" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 460 L251 467" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 467 L251 467" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="467" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M926 256 L926 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M921 256 L921 268" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--event-project-id" class="uxb-reference">
+<path d="M239 489 L251 489 Q259 489 259 481 L259 185 Q259 177 267 177 L493.33 177" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="350" y="168" width="53" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="376.5" y="181.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Project</text>
+<path d="M239 496 L251 489" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 482 L251 489" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 489 L251 489" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="489" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M487.3333333333333 171 L487.3333333333333 183" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M482.3333333333333 171 L482.3333333333333 183" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--event-invoice-id" class="uxb-reference">
+<path d="M239 511 L353.5 511 Q361.5 511 361.5 503 L361.5 415 Q361.5 407 369.5 407 L484 407" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="298" y="502" width="53" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="324.5" y="515.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Invoice</text>
+<path d="M239 518 L251 511" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 504 L251 511" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 511 L251 511" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="511" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M478 401 L478 413" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M473 401 L473 413" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--expense-invoice-id" class="uxb-reference">
+<path d="M239 733 L251 733 Q259 733 259 725 L259 415 Q259 407 267 407 L484 407" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="278" y="398" width="53" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="304.5" y="411.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Invoice</text>
+<path d="M239 740 L251 733" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 726 L251 733" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M239 733 L251 733" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<circle cx="258" cy="733" r="4.5" style="fill:#FAF9FF;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M478 401 L478 413" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M473 401 L473 413" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="app-time-tracker-data-model--person" class="uxb-entity" data-role="store">
+<rect x="932" y="217" width="242" height="128" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M933 251 L1173 251" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="944" y="239" style="fill:#180F2E;font-size:13px;font-weight:600">Person</text>
+<text x="944" y="269" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="970" y="269" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="1162" y="269" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="970" y="291" style="fill:#180F2E;font-size:12px;font-weight:400">name</text>
+<text x="1162" y="291" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="970" y="313" style="fill:#180F2E;font-size:12px;font-weight:400">email</text>
+<text x="1162" y="313" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">email</text>
+<text x="970" y="335" style="fill:#180F2E;font-size:12px;font-weight:400">calendar_connected</text>
+<text x="1162" y="335" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">boolean</text>
+</g>
+<g id="app-time-tracker-data-model--project" class="uxb-entity" data-role="store">
+<rect x="493.33" y="132" width="176" height="150" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M494.3333333333333 166 L668.3333333333333 166" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="505.33" y="154" style="fill:#180F2E;font-size:13px;font-weight:600">Project</text>
+<text x="505.33" y="184" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="531.33" y="184" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="657.33" y="184" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="531.33" y="206" style="fill:#180F2E;font-size:12px;font-weight:400">name</text>
+<text x="657.33" y="206" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="531.33" y="228" style="fill:#180F2E;font-size:12px;font-weight:400">retired</text>
+<text x="657.33" y="228" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">boolean</text>
+<text x="531.33" y="250" style="fill:#180F2E;font-size:12px;font-weight:400">colour</text>
+<text x="657.33" y="250" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">integer</text>
+<text x="505.33" y="272" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="531.33" y="272" style="fill:#180F2E;font-size:12px;font-weight:400">owner_id</text>
+<text x="657.33" y="272" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+</g>
+<g id="app-time-tracker-data-model--rate" class="uxb-entity" data-role="store">
+<rect x="58" y="24" width="181" height="128" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M59 58 L238 58" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="70" y="46" style="fill:#180F2E;font-size:13px;font-weight:600">Rate</text>
+<text x="70" y="76" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="96" y="76" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="227" y="76" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="96" y="98" style="fill:#180F2E;font-size:12px;font-weight:400">hourly_rate</text>
+<text x="227" y="98" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">money</text>
+<text x="70" y="120" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="96" y="120" style="fill:#180F2E;font-size:12px;font-weight:400">person_id</text>
+<text x="227" y="120" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="70" y="142" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="96" y="142" style="fill:#180F2E;font-size:12px;font-weight:400">project_id</text>
+<text x="227" y="142" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+</g>
+<g id="app-time-tracker-data-model--invoice" class="uxb-entity" data-role="store">
+<rect x="484" y="362" width="204" height="238" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M485 396 L687 396" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="496" y="384" style="fill:#180F2E;font-size:13px;font-weight:600">Invoice</text>
+<text x="496" y="414" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="522" y="414" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="676" y="414" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="522" y="436" style="fill:#180F2E;font-size:12px;font-weight:400">number</text>
+<text x="676" y="436" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="522" y="458" style="fill:#180F2E;font-size:12px;font-weight:400">name</text>
+<text x="676" y="458" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="522" y="480" style="fill:#180F2E;font-size:12px;font-weight:400">status</text>
+<text x="676" y="480" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">choice</text>
+<text x="522" y="502" style="fill:#180F2E;font-size:12px;font-weight:400">submitted_on</text>
+<text x="676" y="502" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">date</text>
+<text x="522" y="524" style="fill:#180F2E;font-size:12px;font-weight:400">approved_on</text>
+<text x="676" y="524" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">date</text>
+<text x="522" y="546" style="fill:#180F2E;font-size:12px;font-weight:400">paid_on</text>
+<text x="676" y="546" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">date</text>
+<text x="522" y="568" style="fill:#180F2E;font-size:12px;font-weight:400">return_reason</text>
+<text x="676" y="568" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">longtext</text>
+<text x="496" y="590" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="522" y="590" style="fill:#180F2E;font-size:12px;font-weight:400">person_id</text>
+<text x="676" y="590" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+</g>
+<g id="app-time-tracker-data-model--event" class="uxb-entity" data-role="store">
+<rect x="24" y="180" width="215" height="348" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M25 214 L238 214" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="36" y="202" style="fill:#180F2E;font-size:13px;font-weight:600">Calendar event</text>
+<text x="36" y="232" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="62" y="232" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="227" y="232" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="62" y="254" style="fill:#180F2E;font-size:12px;font-weight:400">title</text>
+<text x="227" y="254" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="62" y="276" style="fill:#180F2E;font-size:12px;font-weight:400">starts_at</text>
+<text x="227" y="276" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">datetime</text>
+<text x="62" y="298" style="fill:#180F2E;font-size:12px;font-weight:400">ends_at</text>
+<text x="227" y="298" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">datetime</text>
+<text x="62" y="320" style="fill:#180F2E;font-size:12px;font-weight:400">location</text>
+<text x="227" y="320" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="62" y="342" style="fill:#180F2E;font-size:12px;font-weight:400">description</text>
+<text x="227" y="342" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">longtext</text>
+<text x="62" y="364" style="fill:#180F2E;font-size:12px;font-weight:400">notes</text>
+<text x="227" y="364" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">longtext</text>
+<text x="62" y="386" style="fill:#180F2E;font-size:12px;font-weight:400">hours_override</text>
+<text x="227" y="386" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">hours</text>
+<text x="62" y="408" style="fill:#180F2E;font-size:12px;font-weight:400">manual</text>
+<text x="227" y="408" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">boolean</text>
+<text x="62" y="430" style="fill:#180F2E;font-size:12px;font-weight:400">all_day</text>
+<text x="227" y="430" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">boolean</text>
+<text x="62" y="452" style="fill:#180F2E;font-size:12px;font-weight:400">declined</text>
+<text x="227" y="452" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">boolean</text>
+<text x="36" y="474" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="62" y="474" style="fill:#180F2E;font-size:12px;font-weight:400">person_id</text>
+<text x="227" y="474" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="36" y="496" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="62" y="496" style="fill:#180F2E;font-size:12px;font-weight:400">project_id</text>
+<text x="227" y="496" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="36" y="518" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="62" y="518" style="fill:#180F2E;font-size:12px;font-weight:400">invoice_id</text>
+<text x="227" y="518" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+</g>
+<g id="app-time-tracker-data-model--expense" class="uxb-entity" data-role="store">
+<rect x="59" y="556" width="180" height="194" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M60 590 L238 590" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="71" y="578" style="fill:#180F2E;font-size:13px;font-weight:600">Expense</text>
+<text x="71" y="608" style="fill:#4E476B;font-size:12px;font-weight:600">PK</text>
+<text x="97" y="608" style="fill:#180F2E;font-size:12px;font-weight:600">id</text>
+<text x="227" y="608" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+<text x="97" y="630" style="fill:#180F2E;font-size:12px;font-weight:400">spent_on</text>
+<text x="227" y="630" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">date</text>
+<text x="97" y="652" style="fill:#180F2E;font-size:12px;font-weight:400">category</text>
+<text x="227" y="652" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">choice</text>
+<text x="97" y="674" style="fill:#180F2E;font-size:12px;font-weight:400">description</text>
+<text x="227" y="674" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="97" y="696" style="fill:#180F2E;font-size:12px;font-weight:400">amount</text>
+<text x="227" y="696" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">money</text>
+<text x="97" y="718" style="fill:#180F2E;font-size:12px;font-weight:400">receipt</text>
+<text x="227" y="718" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">text</text>
+<text x="71" y="740" style="fill:#4E476B;font-size:12px;font-weight:600">FK</text>
+<text x="97" y="740" style="fill:#180F2E;font-size:12px;font-weight:400">invoice_id</text>
+<text x="227" y="740" text-anchor="end" style="fill:#4E476B;font-size:12px;font-weight:400">id</text>
+</g>
+</svg>

@@ -7,7 +7,7 @@ export const APP_PROFILE = Object.freeze({
   version: "0.1.0",
   core: "0.10.0",
   required: { "umf.app": "0.1.0", "umf.ux": "0.1.0", "umf.actions": "0.1.0" },
-  optional: { "umf.dashboard": "0.1.0", "umf.ddd": "0.1.0", "umf.tables": "0.1.0" },
+  optional: { "umf.connect": "0.1.0", "umf.dashboard": "0.1.0", "umf.ddd": "0.1.0", "umf.tables": "0.1.0" },
   expression: { language: "umf.app.expr", version: "1" },
   /* UMF diagnostics an app definition may carry and still render: each is a
      declaration UMF keeps but leaves to a separately qualified executor,

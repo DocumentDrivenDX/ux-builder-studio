@@ -1,7 +1,8 @@
 /* Development harness: the demo definition (plus a schedule, stats, a notice
    and a document, added with the definition operations) rendered by
    <AppView> on an in-memory host, with a person switcher, an appearance
-   switch and a screen jump for checking role access. */
+   switch and a screen jump for checking role access. ?app=<name> renders an
+   app artifact from examples/apps/<name>.umf.json instead (e.g. timesheets). */
 import "@ux-builder/tokens/themes.css";
 import "@ux-builder/tokens/fonts.css";
 import "@ux-builder/ui/ui.css";
@@ -89,8 +90,12 @@ const themeOverride = query.get("theme") ?? undefined;
 const delay = Number(query.get("delay")) || 0;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/* App artifacts: exported UMF documents, configuration only. */
+const ARTIFACTS = (import.meta as any).glob("../../../examples/apps/*.umf.json", { eager: true, import: "default" }) as Record<string, AppDefinition>;
+const artifact = (name: string) => ARTIFACTS[`../../../examples/apps/${name}.umf.json`];
+
 function Harness() {
-  const definition = useMemo(harnessDefinition, []);
+  const definition = useMemo(() => (query.get("app") && artifact(query.get("app")!)) || harnessDefinition(), []);
   const host = useMemo(() => memoryHost(definition), [definition]);
   const people: Identity[] = definition.extensions["umf.app"].samples.identities;
   const [who, setWho] = useState(people[0].id);

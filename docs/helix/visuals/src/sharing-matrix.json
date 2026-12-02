@@ -1,0 +1,144 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:sharing-matrix",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "sharing-matrix",
+      "kind": "comparison",
+      "form": "matrix",
+      "title": "Who may do what with an app",
+      "question": "What may each kind of person do with an app?",
+      "source": {
+        "path": "apps/studio/server/access.ts",
+        "view": "canEdit, canUse, canShare"
+      },
+      "omissions": [
+        "Apps with no owner (made before sign-in existed): every builder may change and share them, and everyone may use them."
+      ],
+      "comparison": {
+        "items": [
+          {
+            "id": "owner-builder",
+            "label": "Owner who is a builder"
+          },
+          {
+            "id": "owner",
+            "label": "Owner who is not a builder"
+          },
+          {
+            "id": "editor",
+            "label": "Editor who is a builder"
+          },
+          {
+            "id": "user",
+            "label": "User"
+          },
+          {
+            "id": "none",
+            "label": "Anyone else"
+          }
+        ],
+        "criteria": [
+          {
+            "id": "use",
+            "label": "Open and use",
+            "measure": "support"
+          },
+          {
+            "id": "change",
+            "label": "Change",
+            "measure": "support"
+          },
+          {
+            "id": "share",
+            "label": "Share",
+            "measure": "support"
+          }
+        ],
+        "values": [
+          {
+            "item": "owner-builder",
+            "criterion": "use",
+            "support": "yes"
+          },
+          {
+            "item": "owner-builder",
+            "criterion": "change",
+            "support": "yes"
+          },
+          {
+            "item": "owner-builder",
+            "criterion": "share",
+            "support": "yes"
+          },
+          {
+            "item": "owner",
+            "criterion": "use",
+            "support": "yes"
+          },
+          {
+            "item": "owner",
+            "criterion": "change",
+            "support": "no"
+          },
+          {
+            "item": "owner",
+            "criterion": "share",
+            "support": "yes"
+          },
+          {
+            "item": "editor",
+            "criterion": "use",
+            "support": "yes"
+          },
+          {
+            "item": "editor",
+            "criterion": "change",
+            "support": "yes"
+          },
+          {
+            "item": "editor",
+            "criterion": "share",
+            "support": "no"
+          },
+          {
+            "item": "user",
+            "criterion": "use",
+            "support": "yes"
+          },
+          {
+            "item": "user",
+            "criterion": "change",
+            "support": "no"
+          },
+          {
+            "item": "user",
+            "criterion": "share",
+            "support": "no"
+          },
+          {
+            "item": "none",
+            "criterion": "use",
+            "support": "no"
+          },
+          {
+            "item": "none",
+            "criterion": "change",
+            "support": "no"
+          },
+          {
+            "item": "none",
+            "criterion": "share",
+            "support": "no"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

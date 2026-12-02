@@ -1,23 +1,78 @@
-/* The app on its own, as its people would use it: full page, no builder. */
+/* The app on its own, as its people use it: full page, no builder.
+
+   A published app runs the release on the person's channel, on its live data,
+   signed in as them. Someone who may change it can also try one role. An app
+   that has not been published yet runs its draft on sample data, as one of its
+   sample people (as the builder's preview does). */
 import { useEffect, useMemo, useState } from "react";
 import { Notice } from "@ux-builder/ui";
 import { Page } from "@ux-builder/ui/patterns";
 import { AppView } from "@ux-builder/app-runtime";
 import type { Identity } from "@ux-builder/app-runtime/contract";
 import { Select } from "../agent/generated/bound/ux-builder-ui";
-import { api, httpClient, onChange, type AppView as View } from "../api";
+import { api, CHANNEL_LABEL, httpClient, onChange, type AppView as View, type LiveView } from "../api";
 import { useParams } from "../router";
 import { useKitTokens } from "../brand/brand";
 import { previewPeople } from "../studio";
 import { useSession } from "../session";
 
+const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
+
 export function RunPage() {
   const { appId } = useParams();
+  const [mode, setMode] = useState<"live" | "draft" | null>(null);
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
+  useEffect(() => {
+    setMode(null);
+    setNotice(null);
+    const open = () => api.live(appId).then((r) => {
+      if (r.available) { setNotice(null); setMode("live"); }
+      else if (r.reason === "NOT_PUBLISHED") setMode("draft");
+      else setNotice({ title: "Not released to you yet", body: "This app is published, but its current release is for a smaller group. Ask its owner when it reaches you." });
+    }, (e) => setNotice({ title: "Could not open this app", body: message(e) }));
+    void open();
+    return onChange((e) => { if (e.appId === appId && e.kind === "release") void open(); });
+  }, [appId]);
+  if (notice) return <Page><Notice tone={notice.title.startsWith("Could not") ? "error" : "info"} title={notice.title}>{notice.body}</Notice></Page>;
+  if (mode === "live") return <LiveRun appId={appId} />;
+  if (mode === "draft") return <DraftRun appId={appId} />;
+  return <Page><p className="studio-meta">Opening…</p></Page>;
+}
+
+function LiveRun({ appId }: { appId: string }) {
+  const [as, setAs] = useState("me");
+  const [view, setView] = useState<LiveView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const load = () => api.live(appId, as === "me" ? undefined : as).then((v) => { if (v.available) { setView(v); setError(null); } else setError("This app is no longer released to you"); }, (e) => setError(message(e)));
+    load();
+    return onChange((e) => { if (e.appId === appId && e.kind === "release") load(); });
+  }, [appId, as]);
+  const client = useMemo(() => (view ? httpClient(appId, view.identity, { live: true }) : null), [appId, view?.identity.id, view?.release.release, view?.identity.key, view?.identity.roles.join(",")]);
+  const kitTokens = useKitTokens(view?.definition.extensions?.["umf.ux"]?.look?.brandKit);
+  if (error) return <Page><Notice tone="error" title="Could not open this app">{error}</Notice></Page>;
+  if (!view || !client) return <Page><p className="studio-meta">Opening…</p></Page>;
+  if (!view.identity.roles.length) return <Page><Notice tone="info" title="You have no role in this app">Ask its owner to give you a role, or one of your groups.</Notice></Page>;
+  const options = [{ value: "me", label: "You, with your own roles" }, ...view.tries.map((t) => ({ value: t.id, label: t.name }))];
+  return (
+    <div className="run">
+      <div className="run__bar">
+        {view.tries.length ? (
+          <Select label="Using it as" value={as} options={options} onChange={(e: any) => setAs(e.target.value)} agent={{ id: "run.as", description: "Use the released app as yourself, or try one of its roles (on its live data)" }} />
+        ) : null}
+        <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
+      </div>
+      <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+    </div>
+  );
+}
+
+function DraftRun({ appId }: { appId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
   useEffect(() => {
-    const load = () => api.app(appId).then(setView, (e) => setError(String(e?.body?.message ?? e?.message ?? e)));
+    const load = () => api.app(appId).then(setView, (e) => setError(message(e)));
     load();
     return onChange((e) => { if (e.appId === appId && e.kind === "definition") load(); });
   }, [appId]);
@@ -34,8 +89,9 @@ export function RunPage() {
     <div className="run">
       <div className="run__bar">
         <Select label={live ? "Using it as" : "Signed in as (sample person)"} value={person?.id} options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ")})` }))} onChange={(e: any) => setPersonId(e.target.value)} agent={{ id: "run.person", description: "Which sample person the app is signed in as" }} />
+        {!live ? <p className="studio-meta">Not published yet: sample data</p> : null}
       </div>
-      <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+      <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );
 }

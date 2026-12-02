@@ -10,6 +10,9 @@ import { indexDefinition, refKey } from "./model.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app"];
+/* A week grid's cell and week placements also read the cell (day, amount, its line's values) and the week shown. */
+const GRID_VARS = [...SCOPE_VARS, "cell", "week"];
+const WEEK_VARS = [...SCOPE_VARS, "week"];
 
 function exprDiagnostics(r, path, add, vars = SCOPE_VARS) {
   if (r == null || typeof r === "string") return;
@@ -126,6 +129,30 @@ export function appSemantics(value, context) {
       if (!roleIds.has(r)) add("APP_ROLE_UNKNOWN", "/roles", `Action ${a.id} authorizes role ${r}, which is not declared in umf.app roles`);
     }
   }
+
+  // Checks: scenarios on the samples, as sample people, running the app's own actions.
+  const people = new Set(list(value.samples?.identities).map((p) => p.id));
+  const checkIds = new Set();
+  list(value.checks).forEach((c, i) => {
+    const at = `/checks/${i}`;
+    if (checkIds.has(c.id)) add("APP_CHECK_DUPLICATE", `${at}/id`, `Check ${c.id} is declared twice`);
+    checkIds.add(c.id);
+    if (c.clock && Number.isNaN(Date.parse(c.clock))) add("APP_CHECK_CLOCK", `${at}/clock`, `Check ${c.id}'s clock ${c.clock} is not a date and time`);
+    list(c.steps).forEach((s, j) => {
+      const st = `${at}/steps/${j}`;
+      if (!people.has(s.as)) add("APP_CHECK_PERSON", `${st}/as`, `Check ${c.id} step ${j + 1} runs as ${s.as}, who is not one of the sample people`);
+      if (s.assert) return exprDiagnostics(s.assert, `${st}/assert`, add);
+      const a = idx.actions.get(s.action);
+      if (!a) return add("APP_CHECK_ACTION", `${st}/action`, `Check ${c.id} step ${j + 1} runs ${s.action}, which is not an action of this app`);
+      const paramIds = new Set(list(a.parameters).map((p) => p.id));
+      for (const k of [...Object.keys(s.params ?? {}), ...Object.keys(s.bind ?? {})]) if (!paramIds.has(k)) add("APP_CHECK_PARAM", `${st}`, `Action ${a.id} has no parameter ${k} (it has ${[...paramIds].join(", ")})`);
+      for (const [k, r] of Object.entries(s.bind ?? {})) exprDiagnostics(r, `${st}/bind/${k}`, add);
+      const code = s.outcome;
+      if (code && code !== "ok" && code !== "refused" && !["FORBIDDEN", "NOT_FOUND", "REQUIRED", "INVALID", "DUPLICATE_KEY", "CONNECTOR_FAILED", "CONNECTOR_UNBOUND"].includes(code) && !list(a.failures).some((f) => f.code === code)) {
+        add("APP_CHECK_OUTCOME", `${st}/outcome`, `Action ${a.id} never fails with ${code}; its failure codes are ${list(a.failures).map((f) => f.code).join(", ") || "none"} (and FORBIDDEN, NOT_FOUND, REQUIRED, INVALID)`);
+      }
+    });
+  });
   return out;
 }
 
@@ -158,7 +185,7 @@ export function uxSemantics(value, context) {
       }
     }
   };
-  const checkValue = (v, at, rec) => {
+  const checkValue = (v, at, rec, vars) => {
     if (!v) return;
     const kinds = ["field", "derived", "value"].filter((k) => v[k] != null);
     if (kinds.length !== 1) return add("UX_VALUE_SHAPE", at, `A value names exactly one of field, derived or value (found ${kinds.join(", ") || "none"})`);
@@ -171,20 +198,20 @@ export function uxSemantics(value, context) {
       const ds = rec ? list(idx.derived.get(refKey(rec))) : [];
       if (!ds.some((d) => d.id === v.derived)) add("UX_REF", `${at}/derived`, `Derived value ${v.derived} is not declared for ${rec?.element ?? "this record"}`);
     }
-    exprDiagnostics(v.value, `${at}/value`, add);
-    exprDiagnostics(v.secondary, `${at}/secondary`, add);
+    exprDiagnostics(v.value, `${at}/value`, add, vars);
+    exprDiagnostics(v.secondary, `${at}/secondary`, add, vars);
     if (v.link) checkNavigate(v.link, `${at}/link`);
   };
-  const checkPlacement = (p, at, screen, ctxRecord) => {
+  const checkPlacement = (p, at, screen, ctxRecord, vars) => {
     const a = idx.actions.get(p.action);
     if (!a) return add("UX_ACTION_UNKNOWN", `${at}/action`, `Action ${p.action} is not declared in umf.actions`);
     roleList(p.roles, `${at}/roles`);
-    exprDiagnostics(p.when, `${at}/when`, add);
+    exprDiagnostics(p.when, `${at}/when`, add, vars);
     const params = new Map(list(a.parameters).map((x) => [x.id, x]));
     const bound = new Set();
     list(p.bind).forEach((b, j) => {
       if (!params.has(b.parameter)) add("UX_PARAM_UNKNOWN", `${at}/bind/${j}/parameter`, `Action ${a.id} has no parameter ${b.parameter}`);
-      if (b.from === "value") exprDiagnostics(b.value, `${at}/bind/${j}/value`, add);
+      if (b.from === "value") exprDiagnostics(b.value, `${at}/bind/${j}/value`, add, vars);
       if (b.from === "param" && !screen?.param) add("UX_PARAM_MISSING", `${at}/bind/${j}`, `Screen ${screen?.id} has no parameter to bind ${b.parameter} from`);
       if (b.from === "row" && !ctxRecord) add("UX_BIND_ROW", `${at}/bind/${j}`, `${b.parameter} is bound from the row, but this placement is not on a row`);
       bound.add(b.parameter);
@@ -206,6 +233,44 @@ export function uxSemantics(value, context) {
       if (blocked.length) add("UX_ROLE_ACTION", at, `${a.name ?? a.id} is shown to ${blocked.join(", ")}, who may not run it; restrict the placement's roles to ${authz.join(", ")}`);
     }
     checkNavigate(p.success?.navigate, `${at}/success/navigate`, screen);
+  };
+
+  /* A week grid: a date field and a numeric measure of its record, the fields that make a line,
+     and cell placements that act on that record (change and remove on the cell's one row). */
+  const checkWeekGrid = (r, rat, s) => {
+    const rec = r.record;
+    const own = (ref, at, what) => {
+      const f = ref && idx.field(ref);
+      if (!f) { add("UX_REF", at, `A week grid needs ${what}`); return null; }
+      if (refKey(f.record) !== refKey(rec)) { add("UX_FIELD_RECORD", at, `${f.name} belongs to ${f.record.element}, not ${rec.element}`); return null; }
+      return f;
+    };
+    const d = own(r.date, `${rat}/date`, "a date field: the day each row belongs to");
+    if (d && d.scalarType !== "date") add("UX_GRID_TYPE", `${rat}/date`, `${d.name} is ${d.scalarType}; a week grid's columns are days, so it needs a date`);
+    const m = r.measure ?? {};
+    if (m.aggregate && m.aggregate !== "sum") add("UX_GRID_MEASURE", `${rat}/measure/aggregate`, "A week grid's cells add up their rows: its measure is a sum");
+    const mf = own(m.field, `${rat}/measure/field`, "a measure: the number field each cell adds up and people type in");
+    if (mf && !["integer", "decimal", "float"].includes(mf.scalarType)) add("UX_GRID_MEASURE", `${rat}/measure/field`, `${mf.name} is ${mf.scalarType}; a cell's amount needs a number`);
+    if (!list(r.rowBy).length) add("UX_GRID_ROWS", rat, "A week grid needs rowBy: the fields that make one line (for example project, then task)");
+    list(r.rowBy).forEach((b, k) => {
+      own(b.field, `${rat}/rowBy/${k}/field`, "the field this part of a line comes from");
+      if (b.options?.record && !idx.record(b.options.record)) add("UX_REF", `${rat}/rowBy/${k}/options/record`, `Record ${refKey(b.options.record)} does not exist`);
+      exprDiagnostics(b.options?.filter, `${rat}/rowBy/${k}/options/filter`, add);
+    });
+    if (r.label) checkValue(r.label, `${rat}/label`, rec);
+    if (r.detail) checkValue(r.detail, `${rat}/detail`, rec);
+    if (r.weekStatus) checkValue(r.weekStatus, `${rat}/weekStatus`, null, WEEK_VARS);
+    for (const k of ["create", "change", "remove"]) {
+      const p = r.cell?.[k];
+      if (!p) continue;
+      checkPlacement(p, `${rat}/cell/${k}`, s, k === "create" ? null : rec, GRID_VARS);
+      const a = idx.actions.get(p.action);
+      const kind = list(a?.binding?.effects).find((e) => ["create", "set", "delete"].includes(e.kind))?.kind;
+      const want = { create: "create", change: "set", remove: "delete" }[k];
+      if (a && kind && kind !== want) add("UX_GRID_CELL", `${rat}/cell/${k}/action`, `The cell's ${k} placement runs ${a.id}, which does not ${k} a row`);
+    }
+    list(r.rowActions).forEach((p, k) => checkPlacement(p, `${rat}/rowActions/${k}`, s, rec, GRID_VARS));
+    list(r.weekActions).forEach((p, k) => checkPlacement(p, `${rat}/weekActions/${k}`, s, null, WEEK_VARS));
   };
 
   // Shell and navigation.
@@ -243,7 +308,7 @@ export function uxSemantics(value, context) {
       roleList(r.roles, `${rat}/roles`);
       exprDiagnostics(r.when, `${rat}/when`, add);
       exprDiagnostics(r.filter, `${rat}/filter`, add);
-      const needRecord = ["collection", "schedule"].includes(r.kind);
+      const needRecord = ["collection", "schedule", "week-grid"].includes(r.kind);
       if (needRecord && !r.record) add("UX_REGION_RECORD", rat, `A ${r.kind} region needs a record`);
       if (r.record && !idx.record(r.record)) add("UX_REF", `${rat}/record`, `Record ${refKey(r.record)} does not exist`);
       if (["record", "related", "document"].includes(r.kind) && !s.param) add("UX_PARAM_MISSING", rat, `A ${r.kind} region shows one row, so screen ${s.id} needs a parameter`);
@@ -255,12 +320,12 @@ export function uxSemantics(value, context) {
       list(r.columns).forEach((c, k) => checkValue(c, `${rat}/columns/${k}`, rowRecord));
       list(r.fields).forEach((c, k) => checkValue(c, `${rat}/fields/${k}`, r.kind === "record" || r.kind === "document" ? s.param?.record : rowRecord));
       list(r.totals).forEach((c, k) => checkValue(c, `${rat}/totals/${k}`, r.kind === "record" || r.kind === "document" ? s.param?.record : rowRecord));
-      list(r.rowActions).forEach((p, k) => checkPlacement(p, `${rat}/rowActions/${k}`, s, rowRecord));
+      if (r.kind !== "week-grid") list(r.rowActions).forEach((p, k) => checkPlacement(p, `${rat}/rowActions/${k}`, s, rowRecord));
       list(r.bulkActions).forEach((p, k) => checkPlacement(p, `${rat}/bulkActions/${k}`, s, null));
       list(r.eventActions).forEach((p, k) => checkPlacement(p, `${rat}/eventActions/${k}`, s, rowRecord));
       list(r.items).forEach((p, k) => checkPlacement(p, `${rat}/items/${k}`, s, s.param?.record));
       if (r.rowLink) checkNavigate(r.rowLink, `${rat}/rowLink`, s);
-      if (["collection", "related", "schedule"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
+      if (["collection", "related", "schedule", "week-grid"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
       if (r.kind === "collection" && !list(r.columns).length) add("UX_COLUMNS", rat, `Collection region ${r.id} has no columns`);
       if (r.kind === "schedule") {
         for (const k of ["start", "end"]) {
@@ -271,6 +336,7 @@ export function uxSemantics(value, context) {
         checkValue(r.label, `${rat}/label`, r.record);
         if (r.colorBy) checkValue(r.colorBy, `${rat}/colorBy`, r.record);
       }
+      if (r.kind === "week-grid" && r.record && idx.record(r.record)) checkWeekGrid(r, rat, s);
       if (r.kind === "form") {
         const a = idx.actions.get(r.action);
         if (!a) add("UX_ACTION_UNKNOWN", `${rat}/action`, `Action ${r.action} is not declared in umf.actions`);

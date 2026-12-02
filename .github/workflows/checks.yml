@@ -1,0 +1,52 @@
+# Every pull request and every push to main: the type check, all tests, the
+# assistant's manifest, and the end-to-end walkthrough with the recorded
+# assistant (no model, no Databricks). Its screenshots and report are kept as
+# an artifact.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Redis (the studio starts it)
+        run: sudo apt-get update && sudo apt-get install -y redis-server
+      - name: Install
+        run: npm ci
+      - name: Set up the studio (ux-builder, UMF SDK, test browser)
+        run: |
+          npm run setup
+          npx playwright install-deps chromium
+      - name: Type check, tests, assistant manifest
+        run: npm run check
+      - name: End-to-end walkthrough (recorded assistant)
+        working-directory: apps/studio
+        run: node scripts/user-test.mjs --scripted --out ../../_scratch/e2e
+      - name: Keep the walkthrough's screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: e2e-walkthrough
+          path: _scratch/e2e
+          if-no-files-found: ignore
+          retention-days: 14

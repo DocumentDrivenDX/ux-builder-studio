@@ -1,0 +1,63 @@
+/* Checks: how an app must behave, declared in its own definition (umf.app
+   checks) and run here against its sample data. Each check starts from the
+   samples in a fresh store, at the samples' clock unless it names its own, and
+   runs its steps in order as sample people: a step runs one of the app's
+   actions and expects an outcome (ok, refused, or a failure code), or asserts
+   a rule that must hold for that person (rows() lists only what they may see).
+   A check stops at its first failing step. Nothing here is specific to any
+   app: an app's behaviour lives in its definition, never in code. */
+
+import { evaluate, holds, parseRule } from "./expr.mjs";
+import { indexDefinition } from "./model.mjs";
+import { makeScope, memoryStore, readSnapshot, runAction } from "./engine.mjs";
+
+const list = (v) => (Array.isArray(v) ? v : []);
+
+/* Run an app's checks. `store(idx)` makes a fresh store seeded with the
+   samples (default: in memory); `handlers` run actions bound to handlers
+   (e.g. connectors, which on sample data answer with their samples).
+   Returns {ran, passed, failed, checks: [{id, title, ok, steps}]}. */
+export async function runChecks(doc, { only, store: makeStore = (idx) => memoryStore(idx), handlers } = {}) {
+  const idx = indexDefinition(doc);
+  const people = list(idx.app.samples?.identities);
+  const checks = [];
+  for (const c of list(idx.app.checks)) {
+    if (only && !only.includes(c.id)) continue;
+    const store = await makeStore(idx);
+    const now = c.clock ?? idx.app.samples?.clock;
+    const steps = [];
+    let ok = true;
+    for (const [index, s] of list(c.steps).entries()) {
+      const who = people.find((p) => p.id === s.as);
+      const step = { index, as: s.as, ...(s.note ? { note: s.note } : {}), kind: s.assert ? "assert" : "action", ...(s.action ? { action: s.action } : {}) };
+      try {
+        if (!who) throw new Error(`There is no sample person ${s.as}`);
+        const snap = await readSnapshot(idx, store, who, { now });
+        const scope = makeScope(idx, snap.records, who, snap.now);
+        if (s.assert) {
+          step.ok = holds(s.assert, scope);
+          if (!step.ok) step.message = `Did not hold for ${who.name}${s.note ? `: ${s.note}` : ""}`;
+        } else {
+          const params = { ...(s.params ?? {}) };
+          for (const [k, r] of Object.entries(s.bind ?? {})) params[k] = evaluate(parseRule(r), scope);
+          const r = await runAction(idx, store, who, s.action, params, { now, handlers });
+          const want = s.outcome ?? "ok";
+          const got = r.ok ? "ok" : r.code;
+          step.expected = want;
+          step.got = got;
+          step.ok = want === "ok" ? r.ok === true : want === "refused" ? r.ok === false : r.ok === false && r.code === want;
+          if (!step.ok) step.message = r.ok ? `${s.action} ran, but it should have been refused (${want})` : `${s.action} was refused with ${r.code}: ${r.message}${want === "ok" ? "" : ` (expected ${want})`}`;
+          else if (!r.ok) step.message = r.message;
+        }
+      } catch (e) {
+        step.ok = false;
+        step.message = `The step could not run: ${e?.message ?? e}`;
+      }
+      steps.push(step);
+      if (!step.ok) { ok = false; break; }
+    }
+    checks.push({ id: c.id, title: c.title, ok, steps, total: list(c.steps).length });
+  }
+  const passed = checks.filter((c) => c.ok).length;
+  return { ran: checks.length, passed, failed: checks.length - passed, checks };
+}

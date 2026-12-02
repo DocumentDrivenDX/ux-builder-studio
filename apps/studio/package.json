@@ -15,7 +15,13 @@
     "oui:check": "oui generate --check",
     "test": "node --import tsx --test 'test/*.test.ts'",
     "e2e": "node scripts/user-test.mjs",
-    "diagrams:docs": "node --import tsx scripts/doc-diagrams.mjs"
+    "diagrams:docs": "node --import tsx scripts/doc-diagrams.mjs",
+    "build:databricks": "node scripts/build-databricks.mjs",
+    "deploy:databricks": "node scripts/deploy-databricks.mjs",
+    "app:build": "node scripts/build-app.mjs",
+    "app:export": "node scripts/export-app.mjs",
+    "dev:databricks-like": "node scripts/dev-databricks-like.mjs",
+    "dev:databricks": "node scripts/dev-databricks-like.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.102",

@@ -14,8 +14,8 @@
    red on actions); an option with one is never offered. A "review" is a
    rule the option or style does not fully meet; it is shown, not hidden. */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// Imported, not read from disk, so the rules travel with a bundled server (scripts/build-databricks.mjs).
+import rulesDoc from "../../../../vendor/ux-builder/guidelines/rules.json" with { type: "json" };
 // @ts-ignore: ux-builder's tools (plain JS, no types).
 import { CHECKS, checkAppearance as themeChecks, checkTheme, isRed as upstreamIsRed } from "../../../../vendor/ux-builder/tools/theme-rules.mjs";
 // @ts-ignore: ux-builder's tools (plain JS, no types).
@@ -25,7 +25,7 @@ export type Tokens = Record<string, string>;
 export type Finding = { rule: string; title: string; appearance: "light" | "dark" | "both"; severity: "error" | "review"; message: string };
 
 const RULES: Map<string, { title: string; statement: string; status?: string }> = new Map(
-  (JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "vendor", "ux-builder", "guidelines", "rules.json"), "utf8")).rules as Array<{ id: string; title: string; statement: string; status?: string }>).map((r) => [r.id, r]),
+  ((rulesDoc as any).rules as Array<{ id: string; title: string; statement: string; status?: string }>).map((r) => [r.id, r]),
 );
 const RULE_OF: Record<string, string> = CHECKS;
 export const ruleTitle = (id: string) => RULES.get(id)?.title ?? id;

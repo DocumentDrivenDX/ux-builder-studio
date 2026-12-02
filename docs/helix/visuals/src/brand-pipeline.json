@@ -1,0 +1,82 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:brand-pipeline",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "brand-pipeline",
+      "kind": "flow",
+      "form": "pipeline",
+      "title": "From a website to an app's look",
+      "question": "How does a brand get from a website or a logo into an app?",
+      "source": {
+        "path": "docs/helix/01-frame/features/FEAT-009-brand-capture-and-kits.md",
+        "view": "Functional Areas"
+      },
+      "nodes": [
+        {
+          "id": "input",
+          "label": "Website or logo",
+          "detail": "capture runs on the studio's machine"
+        },
+        {
+          "id": "capture",
+          "label": "Capture",
+          "detail": "CSS, theme colour, logo, first screen"
+        },
+        {
+          "id": "options",
+          "label": "Three options",
+          "detail": "light and dark tokens, theme rules met"
+        },
+        {
+          "id": "adjust",
+          "label": "Adjust or move",
+          "detail": "stays within the rules"
+        },
+        {
+          "id": "kit",
+          "label": "Brand kit",
+          "detail": "kept with its tokens"
+        },
+        {
+          "id": "wear",
+          "label": "App wears it",
+          "detail": "or a DTCG export"
+        }
+      ],
+      "edges": [
+        {
+          "id": "input--capture",
+          "from": "input",
+          "to": "capture"
+        },
+        {
+          "id": "capture--options",
+          "from": "capture",
+          "to": "options"
+        },
+        {
+          "id": "options--adjust",
+          "from": "options",
+          "to": "adjust"
+        },
+        {
+          "id": "adjust--kit",
+          "from": "adjust",
+          "to": "kit"
+        },
+        {
+          "id": "kit--wear",
+          "from": "kit",
+          "to": "wear"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

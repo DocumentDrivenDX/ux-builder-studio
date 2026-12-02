@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 405" width="970" height="405" role="img" aria-labelledby="feature-dependencies-title" aria-describedby="feature-dependencies-desc" class="uxb-visual uxb-visual--flow-network" data-visual="feature-dependencies" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="feature-dependencies-title">How the features depend on each other</title>
+<desc id="feature-dependencies-desc">Sign-in is the root: everything that acts for a person needs it.</desc>
+<rect x="0" y="0" width="970" height="405" style="fill:#FAF9FF"/>
+<g id="feature-dependencies--feat-002--feat-001" class="uxb-edge">
+<path d="M460 128 L750.5 128 Q752 128 752 126.5 L752 126.5 Q752 125 753.5 125 L787 125" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M787 128.78 L796 125 L787 121.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-002--feat-003" class="uxb-edge">
+<path d="M460 140 L472 140 Q480 140 480 148 L480 173 Q480 181 488 181 L515 181" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M515 184.78 L524 181 L515 177.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-004--feat-001" class="uxb-edge">
+<path d="M726 91 L787 91" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M787 94.78 L796 91 L787 87.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-005--feat-001" class="uxb-edge">
+<path d="M697.33 362 L744 362 Q752 362 752 354 L752 166 Q752 158 760 158 L787 158" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M787 161.78 L796 158 L787 154.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-006--feat-003" class="uxb-edge">
+<path d="M452 248 L515 248" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M515 251.78 L524 248 L515 244.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-006--feat-005" class="uxb-edge">
+<path d="M452 260 L494 260 Q502 260 502 268 L502 348 Q502 356 510 356 L532.33 356" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M532.33 359.78 L541.33 356 L532.33 352.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-007--feat-003" class="uxb-edge">
+<path d="M215 214 L515 214" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M515 217.78 L524 214 L515 210.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-007--feat-006" class="uxb-edge">
+<path d="M215 226 L227 226 Q235 226 235 234 L235 240 Q235 248 243 248 L278 248" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M278 251.78 L287 248 L278 244.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-010--feat-001" class="uxb-edge">
+<path d="M215 82 L227 82 Q235 82 235 74 L235 61 Q235 53 243 53 L749.5 53 Q752 53 752 55.5 L752 55.5 Q752 58 754.5 58 L787 58" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M787 61.78 L796 58 L787 54.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-010--feat-002" class="uxb-edge">
+<path d="M215 101 L227 101 Q235 101 235 109 L235 126 Q235 134 243 134 L270 134" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M270 137.78 L279 134 L270 130.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-010--feat-004" class="uxb-edge">
+<path d="M215 91 L521 91" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M521 94.78 L530 91 L521 87.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-011--feat-003" class="uxb-edge">
+<path d="M215 291 L475 291 Q480 291 480 286 L480 286 Q480 281 485 281 L515 281" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M515 284.78 L524 281 L515 277.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-011--feat-005" class="uxb-edge">
+<path d="M215 301 L227 301 Q235 301 235 309 L235 360 Q235 368 243 368 L532.33 368" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M532.33 371.78 L541.33 368 L532.33 364.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-011--feat-006" class="uxb-edge">
+<path d="M215 282 L227 282 Q235 282 235 274 L235 268 Q235 260 243 260 L278 260" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M278 263.78 L287 260 L278 256.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="feature-dependencies--feat-001" class="uxb-node" data-role="own">
+<rect x="796" y="24" width="150" height="168" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="810" y="113" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-001 Sign-in</text>
+</g>
+<g id="feature-dependencies--feat-002" class="uxb-node" data-role="own">
+<rect x="279" y="115" width="181" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="293" y="139" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-002 App Expert</text>
+</g>
+<g id="feature-dependencies--feat-003" class="uxb-node" data-role="own">
+<rect x="524" y="147" width="208" height="168" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="538" y="227" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-003 Definitions and</text>
+<text x="538" y="245" style="fill:#180F2E;font-size:14px;font-weight:600">checks</text>
+</g>
+<g id="feature-dependencies--feat-004" class="uxb-node" data-role="own">
+<rect x="530" y="72" width="196" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="544" y="96" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-004 Catalog apps</text>
+</g>
+<g id="feature-dependencies--feat-005" class="uxb-node" data-role="own">
+<rect x="541.33" y="343" width="156" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="555.33" y="367" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-005 Sharing</text>
+</g>
+<g id="feature-dependencies--feat-006" class="uxb-node" data-role="own">
+<rect x="287" y="235" width="165" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="301" y="259" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-006 Releases</text>
+</g>
+<g id="feature-dependencies--feat-007" class="uxb-node" data-role="own">
+<rect x="24" y="201" width="191" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="38" y="225" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-007 Connections</text>
+</g>
+<g id="feature-dependencies--feat-010" class="uxb-node" data-role="own">
+<rect x="30" y="72" width="185" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="44" y="96" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-010 Deployment</text>
+</g>
+<g id="feature-dependencies--feat-011" class="uxb-node" data-role="own">
+<rect x="58" y="272" width="157" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="72" y="296" style="fill:#180F2E;font-size:14px;font-weight:600">FEAT-011 Lifecycle</text>
+</g>
+</svg>

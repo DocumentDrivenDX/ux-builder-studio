@@ -6,17 +6,19 @@
    - Editors and users are people ("user:<email>"), groups ("group:<id>") or
      everyone in the organisation ("everyone").
    - Changing any app needs a builder (a member of the builder groups).
+   - Roles: who has each of the app's roles when they use its live data,
+     beyond the groups its definition names (the owner manages them here).
 
    Apps made before sign-in existed have no owner: every builder may change
    them, and everyone may use them. */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { User } from "./auth.js";
 
 export type Principal = string;
-export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[] };
+export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[]; roles?: Record<string, Principal[]> };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = () => join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "apps");
@@ -36,7 +38,7 @@ export function writeAccess(appId: string, access: AppAccess) {
 const PRINCIPAL = /^(everyone|user:[^\s]+|group:[A-Za-z0-9_.-]+)$/;
 export const validPrincipal = (p: string) => PRINCIPAL.test(p);
 
-const matches = (user: User, p: Principal) =>
+export const matches = (user: User, p: Principal) =>
   p === "everyone" || (p.startsWith("user:") && p.slice(5).toLowerCase() === user.email.toLowerCase()) || (p.startsWith("group:") && user.groups.includes(p.slice(6)));
 
 export const isOwner = (user: User, a: AppAccess) => !!a.owner && a.owner.toLowerCase() === user.email.toLowerCase();

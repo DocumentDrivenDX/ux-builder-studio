@@ -6,7 +6,7 @@
    app's Postgres schema is redeployed from UMF's SQL. */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { apply, createApp, makeVariant, OpError, OPERATION_SCHEMAS, putScreen, setLook, setNavigation, summarize } from "@ux-builder/app-definition";
@@ -32,6 +32,7 @@ const ROOT = join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "app
 
 export type Operation = { op: string; args?: Record<string, unknown> };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Operation[] };
+export type ChangeKind = "definition" | "data" | "release" | "live";
 export type AppRecord = { definition: AppDefinition; verdict: Verdict; version: number; history: VersionMeta[] };
 
 const ajv = new Ajv({ allErrors: true, strict: false });
@@ -39,7 +40,7 @@ const argValidators: Record<string, ReturnType<typeof ajv.compile>> = Object.fro
   Object.entries(OPERATION_SCHEMAS as Record<string, { args: object }>).map(([k, v]) => [k, ajv.compile(v.args)]),
 );
 
-const dirOf = (id: string) => join(ROOT, id.replace(/[^a-z0-9.-]/gi, "_"));
+export const dirOf = (id: string) => join(ROOT, id.replace(/[^a-z0-9.-]/gi, "_"));
 const read = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8"));
 const write = (file: string, value: unknown) => {
   mkdirSync(dirname(file), { recursive: true });
@@ -49,17 +50,19 @@ const write = (file: string, value: unknown) => {
 const dataHash = (doc: AppDefinition) =>
   createHash("sha256").update(JSON.stringify([doc.modules, doc.extensions?.["umf.app"]?.samples, doc.extensions?.["umf.app"]?.foreignKeys, doc.extensions?.["umf.app"]?.sources])).digest("hex");
 
-const listeners = new Set<(event: { appId: string; version: number; kind: "definition" | "data" }) => void>();
-export const onAppChange = (l: (e: { appId: string; version: number; kind: "definition" | "data" }) => void) => {
+/* Changes, for everyone with the app open: its definition (draft), its draft
+   data, a release (published or moved between channels), its live data. */
+const listeners = new Set<(event: { appId: string; version: number; kind: ChangeKind }) => void>();
+export const onAppChange = (l: (e: { appId: string; version: number; kind: ChangeKind }) => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-export const emitChange = (appId: string, version: number, kind: "definition" | "data") => listeners.forEach((l) => l({ appId, version, kind }));
+export const emitChange = (appId: string, version: number, kind: ChangeKind) => listeners.forEach((l) => l({ appId, version, kind }));
 
 /* One change at a time per app: each change reads the current version and
    saves the next, so two at once must not both build on the same version. */
 const locks = new Map<string, Promise<unknown>>();
-function serialized<T>(appId: string, fn: () => Promise<T>): Promise<T> {
+export function serialized<T>(appId: string, fn: () => Promise<T>): Promise<T> {
   const prev = locks.get(appId) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   const settled = next.catch(() => {});
@@ -205,3 +208,19 @@ export async function resetData(id: string) {
 }
 
 export const describe = (doc: AppDefinition) => summarize(doc);
+
+/* Remove an app that was never published: its definition, versions and sharing.
+   A published app keeps its releases and live data, so it can't be removed here. */
+export function deleteApp(id: string) {
+  return serialized(id, async () => {
+    const dir = dirOf(id);
+    if (!existsSync(join(dir, "definition.json"))) throw new AppError(404, "APP_NOT_FOUND", `There is no app ${id}`);
+    if (existsSync(join(dir, "releases.json")) && JSON.parse(readFileSync(join(dir, "releases.json"), "utf8")).releases?.length) {
+      throw new AppError(409, "APP_PUBLISHED", "This app has releases people use, with live data; it can't be removed");
+    }
+    const { definition } = await getApp(id);
+    rmSync(dir, { recursive: true, force: true });
+    emitChange(id, 0, "definition");
+    return definition;
+  });
+}

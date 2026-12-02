@@ -1,0 +1,70 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:criteria-coverage",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "criteria-coverage",
+      "kind": "metric",
+      "form": "bar",
+      "title": "How the acceptance criteria are tested",
+      "question": "How many of the P0 and P1 acceptance criteria does a test exercise?",
+      "source": {
+        "path": "docs/helix/01-frame/user-stories",
+        "view": "Acceptance Criteria"
+      },
+      "omissions": [
+        "Counted by hand from US-001 to US-008 on 2026-12-02: 20 criteria. A test existing is not proof it covers the whole criterion."
+      ],
+      "metric": {
+        "unit": "criteria",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        },
+        "axis": {
+          "kind": "category",
+          "categories": [
+            {
+              "id": "tested",
+              "label": "Tested on this branch"
+            },
+            {
+              "id": "pr2",
+              "label": "Tested only in PR 2"
+            },
+            {
+              "id": "none",
+              "label": "No test"
+            }
+          ]
+        },
+        "series": [
+          {
+            "id": "criteria",
+            "label": "Criteria",
+            "points": [
+              {
+                "at": "tested",
+                "value": 15
+              },
+              {
+                "at": "pr2",
+                "value": 3
+              },
+              {
+                "at": "none",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

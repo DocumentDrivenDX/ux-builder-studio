@@ -1,5 +1,5 @@
 {
-  "buildId": "e5d8272235ff3b34",
+  "buildId": "e1a4d810b67bcbb4",
   "surfaces": [
     {
       "actions": [
@@ -289,6 +289,27 @@
           ],
           "source": "control",
           "title": "Create variant"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/Panels.tsx",
+          "description": "Press \"Run checks\": Run the app's checks on its sample data; each check's result shows in the Rules panel.",
+          "id": "checks.run",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "checks_run",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Run checks"
         },
         {
           "control": "choice",
@@ -1289,6 +1310,35 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/RunPage.tsx",
+          "description": "Choose \"Using it as\": Use the released app as yourself, or try one of its roles (on its live data)",
+          "id": "run.as",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "run_as",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/run/:appId",
+              "title": "Run"
+            }
+          ],
+          "source": "control",
+          "title": "Using it as"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/pages/RunPage.tsx",
           "description": "Choose \"Person\": Which sample person the app is signed in as.",
           "id": "run.person",
           "input": {
@@ -1321,7 +1371,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: run.person (Person).",
+          "description": "What the page shows now. values: run.as (Using it as), run.person (Person).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1546,6 +1596,15 @@
                         "setNavigation",
                         "setSamples",
                         "setIdentities",
+                        "putSecret",
+                        "removeSecret",
+                        "putConnection",
+                        "removeConnection",
+                        "putImport",
+                        "removeImport",
+                        "addConnectorAction",
+                        "putCheck",
+                        "removeCheck",
                         "applyPatch"
                       ]
                     }
@@ -1934,6 +1993,7 @@
                   "diagrams",
                   "rules",
                   "versions",
+                  "releases",
                   "deployment"
                 ],
                 "type": "string"

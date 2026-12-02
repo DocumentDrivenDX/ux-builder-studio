@@ -1,0 +1,126 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:identity-per-call",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "identity-per-call",
+      "kind": "comparison",
+      "form": "matrix",
+      "title": "Which identity each call uses",
+      "question": "For each call the studio makes to the workspace, whose identity does it use today, and whose does ADR-002 require?",
+      "source": {
+        "path": "docs/helix/02-design/architecture.md",
+        "view": "Level 3: Identity and credentials"
+      },
+      "takeaway": "Two of six calls already act as the person; the rest are the work ADR-002 sets.",
+      "comparison": {
+        "items": [
+          {
+            "id": "who",
+            "label": "Who the person is"
+          },
+          {
+            "id": "catalog",
+            "label": "Catalog and SQL"
+          },
+          {
+            "id": "model",
+            "label": "App Expert model calls"
+          },
+          {
+            "id": "probe",
+            "label": "Start-up model health check"
+          },
+          {
+            "id": "secrets",
+            "label": "Connection secret writes"
+          },
+          {
+            "id": "lakebase",
+            "label": "Lakebase connection"
+          }
+        ],
+        "criteria": [
+          {
+            "id": "today",
+            "label": "Identity today",
+            "measure": "text"
+          },
+          {
+            "id": "required",
+            "label": "ADR-002 requires",
+            "measure": "text"
+          }
+        ],
+        "values": [
+          {
+            "item": "who",
+            "criterion": "today",
+            "text": "The person (forwarded token, SCIM /Me)"
+          },
+          {
+            "item": "who",
+            "criterion": "required",
+            "text": "The person"
+          },
+          {
+            "item": "catalog",
+            "criterion": "today",
+            "text": "The person"
+          },
+          {
+            "item": "catalog",
+            "criterion": "required",
+            "text": "The person"
+          },
+          {
+            "item": "model",
+            "criterion": "today",
+            "text": "Service principal"
+          },
+          {
+            "item": "model",
+            "criterion": "required",
+            "text": "The person"
+          },
+          {
+            "item": "probe",
+            "criterion": "today",
+            "text": "Service principal, no person"
+          },
+          {
+            "item": "probe",
+            "criterion": "required",
+            "text": "None: no call without a person"
+          },
+          {
+            "item": "secrets",
+            "criterion": "today",
+            "text": "Service principal"
+          },
+          {
+            "item": "secrets",
+            "criterion": "required",
+            "text": "The person, or a listed exception"
+          },
+          {
+            "item": "lakebase",
+            "criterion": "today",
+            "text": "Service principal"
+          },
+          {
+            "item": "lakebase",
+            "criterion": "required",
+            "text": "Exception M1 (proposed)"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

@@ -4,7 +4,7 @@
    (OUI surfaces the tab reports on every turn), so everything it does is
    something the person could do by hand, through the same code path. */
 
-import { randomUUID, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
 import type express from "express";
 import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import { historyOf, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
@@ -15,8 +15,21 @@ import { ConversationError, conversations, type Scope } from "./conversations.js
 import { listApps } from "../apps.js";
 import { userOf } from "../auth.js";
 
-export const LOCAL_USER = { userId: "studio-user", accountId: "studio" } as const;
-const SESSION_TOKEN = process.env.STUDIO_SESSION_TOKEN ?? `studio-${randomBytes(12).toString("hex")}`;
+/* Each signed-in person is their own user to OUI: their tab joins only their
+   rooms, and the agent's UI actions go only to the tab that asked. The
+   realtime token names the person and is signed by this server. */
+const ACCOUNT = "studio";
+const TOKEN_SECRET = process.env.STUDIO_SESSION_SECRET ?? randomBytes(32).toString("hex");
+export const realtimeUserOf = (email: string) => `u-${createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 24)}`;
+const sign = (userId: string) => createHmac("sha256", TOKEN_SECRET).update(userId).digest("base64url");
+const tokenFor = (userId: string) => `${userId}.${sign(userId)}`;
+function userOfToken(token: string) {
+  const [userId, sig] = String(token).split(".");
+  const want = userId ? Buffer.from(sign(userId)) : null;
+  const got = Buffer.from(sig ?? "");
+  if (!want || want.length !== got.length || !timingSafeEqual(want, got)) throw new Error("unknown session");
+  return { userId, accountId: ACCOUNT };
+}
 
 /* Which turn runs in each conversation now (only while this process runs). */
 const running = new Map<string, string>();
@@ -59,8 +72,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   const realtime = await createRealtimeServer({
     auth: {
       async verify(token: string) {
-        if (token !== SESSION_TOKEN) throw new Error("unknown session");
-        return { ...LOCAL_USER };
+        return userOfToken(token);
       },
     },
     roomPolicy,
@@ -72,6 +84,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     port: realtimePort,
   } as any);
   const realtimeUrl = `http://127.0.0.1:${realtime.port}`;
+  // Tabs reach the realtime server through the studio's own address (/socket.io/, see proxy.ts), unless it is published elsewhere.
+  const publicRealtimeUrl = process.env.STUDIO_REALTIME_PUBLIC_URL ?? null;
 
   const { model, extras, label } = pickModel();
 
@@ -125,8 +139,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   };
 
   function mount(app: express.Express) {
-    app.get("/api/agent/session", (_req, res) => {
-      res.json({ realtimeUrl: `http://localhost:${realtime.port}`, token: SESSION_TOKEN, model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
+    app.get("/api/agent/session", (req, res) => {
+      res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
     // Each person's conversations are their own.
     const mine = (req: express.Request, ids: string[]) => {
@@ -145,13 +159,14 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const { content = "", context, approval, resume } = req.body ?? {};
         const turnId = randomUUID();
         const socketRoom = `turn:${turnId}`;
+        const userId = realtimeUserOf(userOf(req).email);
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
-        if (previous) await internal(`/internal/turns/${previous}/stop`, { userId: LOCAL_USER.userId, reason: "superseded" }).catch(() => {});
+        if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
         store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)));
-        const { token } = await internal("/internal/room-token", { userId: LOCAL_USER.userId, room: socketRoom });
+        const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
-          userId: LOCAL_USER.userId, accountId: LOCAL_USER.accountId,
+          userId, accountId: ACCOUNT,
           content, context: context ?? null,
           ...(approval ? { approval } : {}),
           ...(resume ? { resume } : {}),
@@ -202,7 +217,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     }, 204));
     app.post("/api/agent/turns/:turnId/stop", async (req, res, next) => {
       try {
-        await internal(`/internal/turns/${req.params.turnId}/stop`, { userId: LOCAL_USER.userId, reason: "user_stop" });
+        await internal(`/internal/turns/${req.params.turnId}/stop`, { userId: realtimeUserOf(userOf(req).email), reason: "user_stop" });
         res.status(204).end();
       } catch (e) {
         next(e);
@@ -212,6 +227,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
 
   return {
     mount,
+    realtimePort: realtime.port as number,
     model: label,
     health,
     async close() {

@@ -1,0 +1,56 @@
+# UX Builder Studio as a Databricks App. scripts/build-databricks.mjs copies
+# this into the bundle; __APP_URL__ and __BUILDER_GROUPS__ are filled in there.
+#
+# Resources the app must have (scripts/deploy-databricks.mjs checks them):
+#   sql-warehouse  a SQL warehouse, CAN_USE      (catalog queries, as each person)
+#   postgres       a Lakebase database, CAN_CONNECT_AND_CREATE (the studio's database;
+#                  Databricks sets PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE)
+#   model          a model serving endpoint, CAN_QUERY (the App Expert)
+# a workspace secret scope (STUDIO_SECRET_SCOPE, default uxstudio-apps) the
+# app's service principal may WRITE, for app connections' secrets,
+# and user authorization scopes: sql, catalog.catalogs:read,
+# catalog.schemas:read, catalog.tables:read.
+
+command: ["node", "server/main.mjs"]
+env:
+  - name: NODE_ENV
+    value: "production"
+  - name: STUDIO_LISTEN_HOST
+    value: "0.0.0.0"
+  - name: STUDIO_WEB_DIR
+    value: "web"
+  - name: STUDIO_PUBLIC_URL
+    value: "__APP_URL__"
+  - name: STUDIO_WEB_ORIGINS
+    value: "__APP_URL__"
+  # Sign-in and the data catalog: the workspace's own.
+  - name: STUDIO_AUTH
+    value: "databricks"
+  - name: STUDIO_BUILDER_GROUPS
+    value: "__BUILDER_GROUPS__"
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: "sql-warehouse"
+  # The studio's records: the local disk does not last, so they are kept in Lakebase.
+  - name: STUDIO_DATABASE
+    value: "lakebase"
+  - name: STUDIO_STATE
+    value: "database"
+  - name: STUDIO_DATA_DIR
+    value: "/tmp/ux-builder-studio"
+  # The host profile (deploy/hosts/databricks.host.json) and the secret scope
+  # app connections' secrets are kept in (the app's service principal has WRITE on it).
+  - name: STUDIO_HOST
+    value: "databricks"
+  - name: STUDIO_SECRET_SCOPE
+    value: "__SECRET_SCOPE__"
+  # The App Expert: a model serving endpoint in this workspace.
+  - name: STUDIO_MODEL
+    value: "databricks:__MODEL__"
+  # Installed by install.mjs at deploy time.
+  - name: STUDIO_REDIS_SERVER
+    value: ".runtime/valkey/bin/valkey-server"
+  - name: UMF_SDK_DIR
+    value: ".runtime/umf"
+  # The browser for website brand capture: a self-contained Chromium unpacked by install.mjs.
+  - name: STUDIO_CHROMIUM_DIR
+    value: ".runtime/chromium"

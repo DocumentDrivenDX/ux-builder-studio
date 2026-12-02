@@ -9,7 +9,7 @@
    app is shown. */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "../files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrandAnalysis } from "./analyse.js";

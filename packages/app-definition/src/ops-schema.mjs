@@ -9,7 +9,7 @@ const str = (description, extra = {}) => ({ type: "string", description, ...extr
 const id = (description) => str(description, { pattern: "^[a-z][a-z0-9_-]{0,63}$" });
 const name = (description) => str(description, { pattern: "^[a-z][a-z0-9_]{0,40}$" });
 const ref = { type: "object", required: ["module", "element"], properties: { module: { type: "string" }, element: { type: "string" } }, additionalProperties: false };
-const expr = { description: "An umf.app.expr expression tree (JSON Logic style), e.g. {\"==\":[{\"var\":\"row.status\"},\"draft\"]}. Operators: var, ==, !=, <, <=, >, >=, and, or, not, if, in, +, -, *, /, round, cat, coalesce, present, related, rows, filter, map, sum, count, min, max, some, all, today, now, date, add-days, start-of-week, hours." };
+const expr = { description: "An umf.app.expr expression tree (JSON Logic style), e.g. {\"==\":[{\"var\":\"row.status\"},\"draft\"]}. Operators: var, ==, !=, <, <=, >, >=, and, or, not, if, in, +, -, *, /, round, cat, coalesce, present, related, rows, filter, map, sum, count, min, max, some, all, today, now, date, add-days, start-of-week, start-of-month, month, hours." };
 const field = {
   type: "object",
   required: ["name"],
@@ -97,6 +97,57 @@ export const OPERATION_SCHEMAS = {
   },
   setSamples: { description: "Replace a record's sample rows (fabricated preview data; rows use field names; keys must be unique; relationship fields hold the target's key).", args: { type: "object", required: ["record", "rows"], properties: { record: name("Record id."), rows: { type: "array", items: { type: "object" } } }, additionalProperties: false } },
   setIdentities: { description: "Set the sample people the preview can sign in as, the record a person's row lives in, and the preview clock.", args: { type: "object", properties: { identities: { type: "array", items: { type: "object", required: ["id", "name", "roles"], properties: { id: { type: "string" }, name: { type: "string" }, email: { type: "string" }, roles: { type: "array", items: { type: "string" } }, key: { description: "Key of this person's row in the identity record." }, note: { type: "string" } }, additionalProperties: false } }, record: name("Identity record id, e.g. person."), clock: str("ISO timestamp the preview runs at.") }, additionalProperties: false } },
+  putSecret: {
+    description: "Declare a secret the app's connections sign in with (an API key, a client secret, a webhook address), by purpose. Never put a secret's value anywhere in the app: an administrator sets it in the studio (Releases → Needs), and the host keeps it in its own secret store.",
+    args: { type: "object", required: ["id", "title"], properties: { id: id("Secret id, e.g. everhour-api-key."), title: str("What it is, e.g. Everhour API key."), description: str("Where an administrator gets it."), required: { type: "boolean", description: "Must it be set before the app is released? Default true." } }, additionalProperties: false },
+  },
+  removeSecret: { description: "Remove a secret declaration.", args: { type: "object", required: ["id"], properties: { id: id("Secret id.") }, additionalProperties: false } },
+  putConnection: {
+    description: "Add or replace a connection to another service's HTTP API: its base URL (https), how requests sign in (auth, naming declared secrets), and the operations the app may call. Values in pathParams, query, headers and body are literals or {\"expr\": <expression>} computed per request from params.<input> (the running action's inputs), user and now. items is a JSON pointer to the list in the answer. Give every operation a sample answer (sample: {status?, body}): on sample data (drafts, previews, checks) operations never call out and answer with their sample.",
+    args: { type: "object", required: ["id", "baseUrl", "operations"], properties: {
+      id: id("Connection id, e.g. everhour."), title: str("The service's name."), description: str("What the app uses it for."),
+      baseUrl: { description: "https://host[/base path], or {secret: <secret id>} when the address itself is secret (an incoming webhook)." },
+      auth: { type: "object", description: "One of {kind:none}; {kind:api-key, in:header|query, name, secret}; {kind:bearer, secret}; {kind:basic, username, secret}; {kind:oauth2-client-credentials, tokenUrl, clientId, secret, scopes?}. secret is a declared secret id." },
+      headers: { type: "object", description: "Fixed, non-secret headers." }, timeoutMs: { type: "integer", minimum: 1000, maximum: 60000 },
+      operations: { type: "array", minItems: 1, items: { type: "object", required: ["id", "path"], properties: {
+        id: id("Operation id, e.g. list-time."), title: str("What it does."), method: { enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] }, path: str("Path after the base URL; {name} placeholders come from pathParams."),
+        pathParams: { type: "object" }, query: { type: "object" }, headers: { type: "object" }, body: { description: "JSON body; any value may be {expr: …}." },
+        items: str("JSON pointer to the list of items in the answer, e.g. /data; default the whole answer."), sample: { type: "object", required: ["body"], properties: { status: { type: "integer" }, body: {} } },
+      }, additionalProperties: false } },
+    }, additionalProperties: false },
+  },
+  removeConnection: { description: "Remove a connection (not while an import or action uses it).", args: { type: "object", required: ["id"], properties: { id: id("Connection id.") }, additionalProperties: false } },
+  putImport: {
+    description: "Add or replace an import: run a connection's operation and write each answered item as a row of a record. map gives each field an expression over item (the answered item, e.g. item.user.name) and params; key is the field matching rows already there (upsert updates them, insert leaves them). Map every required field and the record's key. where keeps only matching items.",
+    args: { type: "object", required: ["id", "connection", "operation", "record", "map"], properties: {
+      id: id("Import id."), title: str("e.g. Time from Everhour."), description: str("What it brings in."), connection: id("Connection id."), operation: id("Operation id."), record: name("Record id."),
+      key: name("Field that identifies an item (default the record's key)."), map: { type: "object", description: "{field: expression}", additionalProperties: expr }, where: expr, mode: { enum: ["upsert", "insert"] },
+    }, additionalProperties: false },
+  },
+  removeImport: { description: "Remove an import (not while an action runs it).", args: { type: "object", required: ["id"], properties: { id: id("Import id.") }, additionalProperties: false } },
+  addConnectorAction: {
+    description: "An action that runs a connection: run is import:<import id> (bring rows in) or call:<connection id>.<operation id> (send something, e.g. a notification). Its inputs are fields of record (typing the parameters, read by the request as params.<field>); roles and preconditions work as for any action. On sample data it uses the operation's sample answer; on a release it calls the service with the host's secrets.",
+    args: { type: "object", required: ["id", "record", "run", "roles"], properties: {
+      id: id("Action id, e.g. import-everhour-time."), name: str("Unique action name."), description: str("What happens."), record: name("Record whose fields type the inputs (for an import, usually its record)."),
+      run: str("import:<id> or call:<connection>.<operation>"), inputs: { type: "array", items: { type: "string" } }, optional: { type: "array", items: { type: "string" } },
+      preconditions: { type: "array", items: { type: "object", required: ["id", "when", "message"], properties: { id: id("Condition id."), when: expr, message: str("Shown when it does not hold.") }, additionalProperties: false } },
+      roles: { type: "array", items: { type: "string" }, minItems: 1 },
+    }, additionalProperties: false },
+  },
+  putCheck: {
+    description: "Add or replace a check: how the app must behave, as steps on its sample data, run by the studio when asked and before every release. Each step runs as a sample person (as: their id) and either runs an action with params (literal values; a row parameter takes the row's key) and bind (parameters computed by an expression as that person), expecting outcome ok (default), refused, or a failure code (e.g. NOT_OWN); or asserts an expression that must hold for that person (rows() lists only the rows they may see, with derived values). Steps run in order on one copy of the samples, so later steps see earlier changes. Write a check for each rule that matters: who sees what, each precondition, each workflow from start to end.",
+    args: { type: "object", required: ["id", "title", "steps"], properties: {
+      id: id("Check id, e.g. own-invoice-not-approvable."), title: str("What it shows, e.g. Nobody approves their own invoice."), description: str("Why it matters."), clock: str("ISO timestamp the check runs at (default: the samples' clock)."),
+      steps: { type: "array", minItems: 1, maxItems: 64, items: { type: "object", required: ["as"], properties: {
+        as: str("Sample person id."), note: str("What this step shows (reported when it fails)."),
+        action: str("Action id to run."), params: { type: "object", description: "Literal parameter values by parameter id." },
+        bind: { type: "object", description: "Parameter values computed as this person: {param: expression}.", additionalProperties: expr },
+        outcome: str("ok (default), refused, or a failure code.", { pattern: "^(ok|refused|[A-Z][A-Z0-9_]*)$" }),
+        assert: expr,
+      }, additionalProperties: false } },
+    }, additionalProperties: false },
+  },
+  removeCheck: { description: "Remove a check.", args: { type: "object", required: ["id"], properties: { id: id("Check id.") }, additionalProperties: false } },
   makeVariant: { description: "Not available as an operation; use the catalog's Create variant.", args: { type: "object", properties: {} } },
   applyPatch: { description: "Escape hatch: RFC 6902 add/replace/remove operations on the UMF document. Prefer the typed operations.", args: { type: "array", items: { type: "object", required: ["op", "path"], properties: { op: { enum: ["add", "replace", "remove"] }, path: { type: "string" }, value: {} } } } },
 };

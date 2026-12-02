@@ -44,17 +44,20 @@ export interface Binding {
 
 export type ControlKind = "text" | "textarea" | "number" | "currency" | "hours" | "date" | "time" | "datetime" | "select" | "choice" | "checkbox" | "switch" | "email" | "file";
 
+/** The choices of a select or choice: rows of a record (value = key, label = field) or fixed values. */
+export interface ControlOptions {
+  record?: Ref;
+  label?: Ref;
+  filter?: Rule;
+  values?: Array<{ value: unknown; label: string }>;
+}
+
 export interface Control {
   parameter: string;
   label?: string;
   hint?: string;
   control?: ControlKind;
-  options?: {
-    record?: Ref;
-    label?: Ref;
-    filter?: Rule;
-    values?: Array<{ value: unknown; label: string }>;
-  };
+  options?: ControlOptions;
   default?: Rule;
 }
 
@@ -91,7 +94,7 @@ export interface DocumentSection {
   empty?: Text;
 }
 
-export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "stats" | "chart" | "notice" | "actions" | "document";
+export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "notice" | "actions" | "document";
 
 export interface Region {
   id: string;
@@ -129,6 +132,15 @@ export interface Region {
   hours?: { from?: number; to?: number };
   eventActions?: Placement[];
   legend?: Array<{ label: string; description?: string }>;
+
+  /** week-grid: the day field, the fields that make a line, how many weeks' lines a week starts with,
+      what typing into a cell runs, and the shown week's actions and status. */
+  date?: Ref;
+  rowBy?: Array<{ field: Ref; label?: string; options?: ControlOptions }>;
+  carryWeeks?: number;
+  cell?: { create?: Placement; change?: Placement; remove?: Placement };
+  weekActions?: Placement[];
+  weekStatus?: ValueRef;
 
   tiles?: Array<{ label: string; value: Rule; format?: "text" | "number" | "currency" | "hours" | "percent" }>;
 

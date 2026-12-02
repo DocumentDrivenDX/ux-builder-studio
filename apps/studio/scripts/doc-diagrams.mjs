@@ -12,9 +12,9 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { apply, appDiagrams } from "@ux-builder/app-definition";
+import { apply, appDiagrams, replayRecording } from "@ux-builder/app-definition";
 import { render, check, createTheme, loadTheme } from "@ux-builder/visuals/node";
-import { buildDefinition } from "../fixtures/time-tracker.build.mjs";
+import TIME_TRACKER from "../fixtures/recordings/time-tracker.json" with { type: "json" };
 import { starterDefinition } from "../server/apps.ts";
 
 const [source, out] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -27,7 +27,7 @@ mkdirSync(out, { recursive: true });
 const theme = createTheme(loadTheme(themeName, "light"), "light");
 
 // The time tracker as the App Expert builds it, from the recorded build.
-const tracker = await buildDefinition(apply, starterDefinition({ id: "app.time-tracker", name: "Time tracker" }));
+const tracker = replayRecording(apply, starterDefinition({ id: "app.time-tracker", name: "Time tracker" }), TIME_TRACKER);
 
 const docs = [
   ...readdirSync(source).filter((f) => f.endsWith(".json")).map((f) => ({ id: f.replace(/\.json$/, ""), doc: JSON.parse(readFileSync(join(source, f), "utf8")) })),

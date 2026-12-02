@@ -1,0 +1,321 @@
+/* umf.connect: an app's connections to other services, declared in its
+   definition and run here. Nothing in this file knows any particular service:
+   a connection is a base URL, how requests sign in (by secret purpose), and
+   operations whose requests are built from closed umf.app.expr rules. The
+   host decides where secrets come from and whether calls go out at all:
+
+   - on sample data (drafts, previews, checks) an operation answers with its
+     declared sample and never calls out;
+   - on live data the host passes `secret(purpose)`, and requests go only to
+     the connection's own host, with a timeout and a size limit.
+
+   Actions run connections through umf.actions handler bindings:
+     {kind: "handler", profile: {id: "umf.connect", version: "0.1.0"},
+      handler: {id: "import:<import>" | "call:<connection>.<operation>", version: "1"}} */
+
+import { checkExpression, evaluate, parseRule, ExprError } from "./expr.mjs";
+import { CONNECT, indexDefinition, refKey } from "./model.mjs";
+import { makeScope } from "./engine.mjs";
+
+const list = (v) => (Array.isArray(v) ? v : []);
+const isRule = (v) => v && typeof v === "object" && v.language === "umf.app.expr";
+export const CONNECT_PROFILE = Object.freeze({ id: "umf.connect", version: "0.1.0" });
+const VARS = ["params", "param", "user", "app", "item"];
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_ITEMS = 256;
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+
+/* ---------- what a definition declares ---------- */
+
+export function parseHandler(id) {
+  const m = /^(import):([a-z][a-z0-9_-]*)$|^(call):([a-z][a-z0-9_-]*)\.([a-z][a-z0-9_-]*)$/.exec(String(id ?? ""));
+  if (!m) return null;
+  return m[1] ? { kind: "import", import: m[2] } : { kind: "call", connection: m[4], operation: m[5] };
+}
+
+/* Which connection and operation an action's handler runs (or null). */
+export function handlerTarget(connect, handlerId) {
+  const h = parseHandler(handlerId);
+  if (!h) return null;
+  const imp = h.kind === "import" ? list(connect.imports).find((i) => i.id === h.import) : null;
+  const connection = list(connect.connections).find((c) => c.id === (imp ? imp.connection : h.connection));
+  const operation = list(connection?.operations).find((o) => o.id === (imp ? imp.operation : h.operation));
+  return { ...h, imp, connection, operation };
+}
+
+/* Every secret purpose a connection signs in with (and its address, when that is secret). */
+export const secretsOf = (c) => [c.auth?.secret, typeof c.baseUrl === "object" ? c.baseUrl.secret : null].filter(Boolean);
+
+/* ---------- semantic validation ---------- */
+
+function ruleProblems(r, path, add, vars = VARS) {
+  let tree;
+  try {
+    tree = parseRule(r);
+  } catch (e) {
+    return add(e instanceof ExprError ? e.code : "EXPR_INVALID", `${path}/expression`, e.message);
+  }
+  for (const p of checkExpression(tree, { vars: new Set(vars) })) add("EXPR_INVALID", `${path}/expression${p.path}`, p.message);
+}
+
+function valueProblems(v, path, add) {
+  if (isRule(v)) return ruleProblems(v, path, add);
+  if (Array.isArray(v)) return v.forEach((x, i) => valueProblems(x, `${path}/${i}`, add));
+  if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) valueProblems(x, `${path}/${k}`, add);
+}
+
+export function connectSemantics(value, context) {
+  const out = [];
+  const add = (code, path, message, severity = "error") => out.push({ code, path: context.path + path, message, severity });
+  const idx = indexDefinition(context.document);
+  const secrets = new Set();
+  list(value.secrets).forEach((s, i) => {
+    if (secrets.has(s.id)) add("CONNECT_DUPLICATE", `/secrets/${i}/id`, `Secret ${s.id} is declared twice`);
+    secrets.add(s.id);
+  });
+  const used = new Set();
+  const connections = new Map();
+  list(value.connections).forEach((c, i) => {
+    const at = `/connections/${i}`;
+    if (connections.has(c.id)) add("CONNECT_DUPLICATE", `${at}/id`, `Connection ${c.id} is declared twice`);
+    connections.set(c.id, c);
+    for (const s of secretsOf(c)) {
+      used.add(s);
+      if (!secrets.has(s)) add("CONNECT_SECRET", at, `Connection ${c.id} signs in with secret ${s}, which is not declared in secrets`);
+    }
+    if (typeof c.baseUrl === "string") {
+      let url = null;
+      try { url = new URL(c.baseUrl); } catch { add("CONNECT_URL", `${at}/baseUrl`, `${c.baseUrl} is not an address`); }
+      if (url && url.protocol !== "https:" && !LOCAL.test(url.hostname)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id} must use https (plain http only to this machine)`);
+      if (url && (url.username || url.password)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id}'s address holds credentials; declare a secret and an auth kind instead`);
+    }
+    if (c.auth?.kind === "oauth2-client-credentials") {
+      try {
+        const t = new URL(c.auth.tokenUrl);
+        if (t.protocol !== "https:" && !LOCAL.test(t.hostname)) add("CONNECT_URL", `${at}/auth/tokenUrl`, "The token address must use https");
+      } catch { add("CONNECT_URL", `${at}/auth/tokenUrl`, `${c.auth.tokenUrl} is not an address`); }
+    }
+    for (const [k, h] of Object.entries(c.headers ?? {})) if (/^(authorization|cookie|x-api-key)$/i.test(k)) add("CONNECT_HEADER", `${at}/headers/${k}`, `Fixed header ${k} would hold a credential in the definition; use auth with a secret`), void h;
+    const ops = new Set();
+    list(c.operations).forEach((o, j) => {
+      const ot = `${at}/operations/${j}`;
+      if (ops.has(o.id)) add("CONNECT_DUPLICATE", `${ot}/id`, `Operation ${o.id} is declared twice in ${c.id}`);
+      ops.add(o.id);
+      const placeholders = [...String(o.path).matchAll(/\{([a-z][a-z0-9_]*)\}/gi)].map((m) => m[1]);
+      for (const p of placeholders) if (!(o.pathParams && p in o.pathParams)) add("CONNECT_PATH", `${ot}/path`, `${o.path} uses {${p}}, which pathParams does not give`);
+      for (const part of ["pathParams", "query", "headers", "body"]) if (o[part] !== undefined) valueProblems(o[part], `${ot}/${part}`, add);
+      if (!o.sample) add("CONNECT_NO_SAMPLE", ot, `Operation ${c.id}.${o.id} has no sample answer, so previews and checks can't run it`, "warning");
+    });
+  });
+  for (const s of secrets) if (!used.has(s)) add("CONNECT_SECRET_UNUSED", "/secrets", `Secret ${s} is declared but no connection uses it`, "warning");
+
+  const imports = new Set();
+  list(value.imports).forEach((imp, i) => {
+    const at = `/imports/${i}`;
+    if (imports.has(imp.id)) add("CONNECT_DUPLICATE", `${at}/id`, `Import ${imp.id} is declared twice`);
+    imports.add(imp.id);
+    const c = connections.get(imp.connection);
+    if (!c) add("CONNECT_REF", `${at}/connection`, `There is no connection ${imp.connection}`);
+    else if (!list(c.operations).some((o) => o.id === imp.operation)) add("CONNECT_REF", `${at}/operation`, `Connection ${imp.connection} has no operation ${imp.operation}`);
+    const rec = idx.record(imp.record);
+    if (!rec) return add("CONNECT_REF", `${at}/record`, `Record ${refKey(imp.record)} does not exist`);
+    if (idx.sources?.has(rec.id)) add("CONNECT_SOURCE", `${at}/record`, `${rec.name} reads the data catalog; an import writes the app's own records`);
+    const names = new Set(rec.fields.map((f) => f.name));
+    if (!names.has(imp.key)) add("CONNECT_REF", `${at}/key`, `${rec.name} has no field ${imp.key}`);
+    if (!(imp.key in (imp.map ?? {}))) add("CONNECT_KEY", `${at}/map`, `The import must map its key field ${imp.key}`);
+    if (rec.keyName !== imp.key && !(rec.keyName in (imp.map ?? {}))) add("CONNECT_KEY", `${at}/map`, `The import must map ${rec.name}'s key ${rec.keyName}, so new rows have one`);
+    for (const [f, r] of Object.entries(imp.map ?? {})) {
+      if (!names.has(f)) add("CONNECT_REF", `${at}/map/${f}`, `${rec.name} has no field ${f}`);
+      ruleProblems(r, `${at}/map/${f}`, add);
+    }
+    for (const f of rec.fields) if (f.nullability === "required" && !(f.name in (imp.map ?? {}))) add("CONNECT_REQUIRED", `${at}/map`, `${rec.name}.${f.name} is required, so the import must map it`);
+    if (imp.where) ruleProblems(imp.where, `${at}/where`, add);
+  });
+
+  // Actions bound to this profile must name something declared here.
+  for (const a of idx.actions.values()) {
+    if (a.binding?.kind !== "handler" || a.binding.profile?.id !== CONNECT_PROFILE.id) continue;
+    const t = handlerTarget(value, a.binding.handler?.id);
+    if (!t) add("CONNECT_HANDLER", "/", `Action ${a.id}'s handler ${a.binding.handler?.id} is not import:<id> or call:<connection>.<operation>`);
+    else if (t.kind === "import" && !t.imp) add("CONNECT_HANDLER", "/imports", `Action ${a.id} runs import ${t.import}, which is not declared`);
+    else if (!t.connection || !t.operation) add("CONNECT_HANDLER", "/connections", `Action ${a.id} calls ${a.binding.handler.id.slice(5)}, which is not declared`);
+  }
+  return out;
+}
+
+/* Handler-bound actions that name umf.connect, in a document with no umf.connect at all. */
+export function danglingConnectorActions(doc) {
+  if (doc?.extensions?.[CONNECT]) return [];
+  return [...indexDefinition(doc).actions.values()].filter((a) => a.binding?.kind === "handler" && a.binding.profile?.id === CONNECT_PROFILE.id).map((a) => a.id);
+}
+
+/* ---------- running ---------- */
+
+class ConnectorError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const pointer = (doc, p) => {
+  if (!p) return doc;
+  let cur = doc;
+  for (const raw of p.slice(1).split("/")) {
+    const k = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+    cur = cur == null ? undefined : Array.isArray(cur) ? cur[Number(k)] : cur[k];
+  }
+  return cur;
+};
+
+const render = (v, scope) => {
+  if (isRule(v)) return evaluate(parseRule(v), scope);
+  if (Array.isArray(v)) return v.map((x) => render(x, scope));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, render(x, scope)]));
+  return v;
+};
+
+const coerce = (f, v) => {
+  if (v === undefined || v === null || v === "") return null;
+  switch (f?.scalarType) {
+    case "decimal": case "float": { const n = Number(v); return Number.isNaN(n) ? null : n; }
+    case "integer": { const n = Math.trunc(Number(v)); return Number.isNaN(n) ? null : n; }
+    case "boolean": return v === true || v === "true" || v === 1;
+    case "date": return String(v).slice(0, 10);
+    default: return typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
+};
+
+/* The request an operation makes, with nothing secret in it yet. */
+export function buildRequest(connection, operation, scope) {
+  const path = String(operation.path ?? "").replace(/\{([a-z][a-z0-9_]*)\}/gi, (_, name) => encodeURIComponent(String(render(operation.pathParams?.[name], scope) ?? "")));
+  const query = Object.entries(operation.query ?? {}).map(([k, v]) => [k, render(v, scope)]).filter(([, v]) => v !== null && v !== undefined && v !== "");
+  const headers = { accept: "application/json", ...(connection.headers ?? {}), ...Object.fromEntries(Object.entries(operation.headers ?? {}).map(([k, v]) => [k, String(render(v, scope) ?? "")])) };
+  const body = operation.body === undefined ? undefined : render(operation.body, scope);
+  return { method: operation.method, path, query, headers, body };
+}
+
+const tokens = new Map(); // connection key -> {token, expiresAt}
+
+async function oauthToken(c, secretValue, fetcher, key) {
+  const hit = tokens.get(key);
+  if (hit && hit.expiresAt - 60_000 > Date.now()) return hit.token;
+  const res = await fetcher(c.auth.tokenUrl, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: c.auth.clientId, client_secret: secretValue, ...(list(c.auth.scopes).length ? { scope: c.auth.scopes.join(" ") } : {}) }),
+    redirect: "error",
+    signal: AbortSignal.timeout(c.timeoutMs ?? 15000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} refused to sign in (${res.status})`);
+  tokens.set(key, { token: body.access_token, expiresAt: Date.now() + Number(body.expires_in ?? 3600) * 1000 });
+  return body.access_token;
+}
+
+async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, appId }) {
+  const need = async (purpose) => {
+    const v = await secret(purpose);
+    if (v == null || v === "") throw new ConnectorError("CONNECTOR_UNBOUND", `${c.title} needs the secret "${purpose}", which is not set up for this app yet`);
+    return String(v);
+  };
+  const base = typeof c.baseUrl === "object" ? await need(c.baseUrl.secret) : c.baseUrl;
+  let url;
+  try { url = new URL(base.replace(/\/$/, "") + req.path); } catch { throw new ConnectorError("CONNECTOR_FAILED", `${c.title}'s address is not valid`); }
+  const baseHost = new URL(base).host;
+  if (url.host !== baseHost) throw new ConnectorError("CONNECTOR_FAILED", `${c.title}: a request may only go to ${baseHost}`);
+  if (url.protocol !== "https:" && !LOCAL.test(url.hostname)) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} must be called over https`);
+  for (const [k, v] of req.query) url.searchParams.set(k, String(v));
+  const headers = { ...req.headers };
+  const a = c.auth ?? { kind: "none" };
+  if (a.kind === "api-key") {
+    const v = await need(a.secret);
+    if (a.in === "header") headers[a.name] = v;
+    else url.searchParams.set(a.name, v);
+  } else if (a.kind === "bearer") headers.authorization = `Bearer ${await need(a.secret)}`;
+  else if (a.kind === "basic") headers.authorization = `Basic ${btoa(`${a.username}:${await need(a.secret)}`)}`;
+  else if (a.kind === "oauth2-client-credentials") headers.authorization = `Bearer ${await oauthToken(c, await need(a.secret), fetcher, `${appId}/${c.id}`)}`;
+  let body;
+  if (req.body !== undefined && req.method !== "GET") {
+    headers["content-type"] ??= "application/json";
+    body = JSON.stringify(req.body);
+  }
+  let res;
+  try {
+    res = await fetcher(url, { method: req.method, headers, body, redirect: "error", signal: AbortSignal.timeout(c.timeoutMs ?? 15000) });
+  } catch (e) {
+    throw new ConnectorError("CONNECTOR_FAILED", `${c.title} could not be reached: ${e?.name === "TimeoutError" ? "it did not answer in time" : "the request failed"}`);
+  }
+  const text = await res.text();
+  if (text.length > MAX_BYTES) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} answered with more than ${MAX_BYTES / 1024 / 1024} MB`);
+  if (!res.ok) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`);
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+  return { status: res.status, body: json };
+}
+
+/* Handlers for runAction(..., {handlers}). mode "sample" answers every
+   operation with its declared sample; mode "live" calls the service, with
+   `secret(purpose)` resolving the app's secrets on this host. */
+export function connectorHandlers({ mode = "sample", secret = async () => null, fetch, appId = "" } = {}) {
+  return {
+    [CONNECT_PROFILE.id]: async ({ idx, store, identity, action, params, now }) => {
+      const t = handlerTarget(idx.connect, action.binding?.handler?.id);
+      if (!t?.connection || !t.operation) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${action.name}: its connection is not declared` };
+      const scope = { ...makeScope(idx, {}, identity, now), params, param: params };
+      try {
+        const req = buildRequest(t.connection, t.operation, scope);
+        let answer;
+        if (mode === "sample") {
+          if (!t.operation.sample) throw new ConnectorError("CONNECTOR_NO_SAMPLE", `${t.connection.title} has no sample answer for ${t.operation.title ?? t.operation.id}, so it can't run on sample data`);
+          answer = { status: t.operation.sample.status ?? 200, body: structuredClone(t.operation.sample.body) };
+          if (answer.status >= 400) throw new ConnectorError("CONNECTOR_FAILED", `${t.connection.title} answered ${answer.status}`);
+        } else {
+          answer = await callLive(t.connection, req, { secret, fetch, appId });
+        }
+        if (t.kind === "call") return { ok: true, changed: [], status: answer.status };
+        return await importItems(idx, store, t.imp, answer.body, { params, identity, now, operation: t.operation });
+      } catch (e) {
+        if (e instanceof ConnectorError) return { ok: false, code: e.code, message: e.message };
+        if (e instanceof ExprError) return { ok: false, code: "CONNECTOR_FAILED", message: `A request value could not be computed: ${e.message}` };
+        throw e;
+      }
+    },
+  };
+}
+
+async function importItems(idx, store, imp, body, { params, identity, now, operation }) {
+  const rec = idx.record(imp.record);
+  const found = pointer(body, operation.items);
+  const items = Array.isArray(found) ? found : found == null ? [] : [found];
+  // Like any umf.actions write frame, one run writes at most 256 rows: narrow the request (a date range, a page) for more.
+  if (items.length > MAX_ITEMS) return { ok: false, code: "CONNECTOR_FAILED", message: `${imp.title} answered ${items.length} items; one run imports at most ${MAX_ITEMS}, so narrow it (e.g. a shorter date range)` };
+  const byName = new Map(rec.fields.map((f) => [f.name, f]));
+  const existing = new Map((await store.all(rec.id)).map((r) => [String(r[imp.key]), r]));
+  const base = makeScope(idx, {}, identity, now);
+  const changed = [];
+  let created = 0, updated = 0, skipped = 0;
+  for (const item of items) {
+    const scope = { ...base, item, row: item, params, param: params };
+    if (imp.where && !evaluate(parseRule(imp.where), scope)) { skipped++; continue; }
+    const values = {};
+    for (const [name, r] of Object.entries(imp.map)) values[name] = coerce(byName.get(name), evaluate(parseRule(r), scope));
+    const key = values[imp.key];
+    if (key == null) { skipped++; continue; }
+    const had = existing.get(String(key));
+    if (had) {
+      if ((imp.mode ?? "upsert") === "insert") { skipped++; continue; }
+      const { [imp.key]: _k, ...rest } = values;
+      await store.update(rec.id, String(had[rec.keyName]), rest);
+      changed.push({ record: rec.id, key: String(had[rec.keyName]) });
+      updated++;
+    } else {
+      const row = Object.fromEntries(rec.fields.map((f) => [f.name, f.name in values ? values[f.name] : null]));
+      await store.insert(rec.id, row);
+      existing.set(String(key), row);
+      changed.push({ record: rec.id, key: String(row[rec.keyName]) });
+      created++;
+    }
+  }
+  return { ok: true, changed, imported: { created, updated, skipped } };
+}

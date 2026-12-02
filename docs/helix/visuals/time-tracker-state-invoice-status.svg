@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1550 200" width="1550" height="200" role="img" aria-labelledby="app-time-tracker-invoice-status-states-title" aria-describedby="app-time-tracker-invoice-status-states-desc" class="uxb-visual uxb-visual--state-machine" data-visual="app-time-tracker-invoice-status-states" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-time-tracker-invoice-status-states-title">Invoice status</title>
+<desc id="app-time-tracker-invoice-status-states-desc">It starts as draft. Each arrow is an action, with the roles that may run it.</desc>
+<rect x="0" y="0" width="1550" height="200" style="fill:#FAF9FF"/>
+<g id="app-time-tracker-invoice-status-states--t1-submit-invoice" class="uxb-transition" data-kind="action">
+<path d="M168 55 L530 55" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M530 58.78 L539 55 L530 51.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="232" y="46" width="243" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="353.5" y="59.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Submit to accounts payable [Employee]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--t2-submit-invoice" class="uxb-transition" data-kind="control">
+<path d="M1013 121 L692 121 Q684 121 684 113 L684 69 Q684 61 676 61 L651 61" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M651 57.22 L642 61 L651 64.78 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="694" y="112" width="243" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="815.5" y="125.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Submit to accounts payable [Employee]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--t3-withdraw-invoice" class="uxb-transition" data-kind="control">
+<path d="M539 67 L500.5 67 Q495 67 495 72.5 L495 72.5 Q495 78 489.5 78 L193.5 78 Q188 78 188 72.5 L188 72.5 Q188 67 182.5 67 L177 67" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M177 63.22 L168 67 L177 70.78 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="274" y="69" width="136" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="342" y="82.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Withdraw [Employee]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--t4-approve-invoice" class="uxb-transition" data-kind="action">
+<path d="M642 52 L1004 52" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1004 55.78 L1013 52 L1004 48.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="740" y="43" width="176" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="828" y="56.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Approve [Accounts payable]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--t5-return-invoice" class="uxb-transition" data-kind="action">
+<path d="M642 71 L654 71 Q662 71 662 79 L662 136 Q662 144 670 144 L963.5 144 Q969 144 969 138.5 L969 138.5 Q969 133 974.5 133 L1004 133" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1004 136.78 L1013 133 L1004 129.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="696" y="135" width="240" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="816" y="148.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Return to employee [Accounts payable]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--t6-mark-paid" class="uxb-transition" data-kind="action">
+<path d="M1110 52 L1413 52" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1413 55.78 L1422 52 L1413 48.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="1174" y="43" width="184" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1266" y="56.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Mark paid [Accounts payable]</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--draft" class="uxb-state">
+<rect x="72" y="42" width="96" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="86" y="66" style="fill:#180F2E;font-size:14px;font-weight:600">Draft</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--submitted" class="uxb-state">
+<rect x="539" y="42" width="103" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="553" y="66" style="fill:#180F2E;font-size:14px;font-weight:600">Submitted</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--returned" class="uxb-state">
+<rect x="1013" y="108" width="96" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1027" y="132" style="fill:#180F2E;font-size:14px;font-weight:600">Returned</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--approved" class="uxb-state">
+<rect x="1013" y="33" width="97" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1027" y="57" style="fill:#180F2E;font-size:14px;font-weight:600">Approved</text>
+</g>
+<g id="app-time-tracker-invoice-status-states--paid" class="uxb-state">
+<rect x="1422" y="33" width="96" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="1425" y="36" width="90" height="32" rx="16" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1436" y="57" style="fill:#180F2E;font-size:14px;font-weight:600">Paid</text>
+</g>
+<g class="uxb-initial">
+<circle cx="38" cy="61" r="7" style="fill:#180F2E"/>
+<path d="M45 61 L63 61" style="fill:none;stroke:#180F2E;stroke-width:1.5px"/>
+<path d="M63 57.2 L72 61 L63 64.8 Z" style="fill:#180F2E;stroke:#180F2E;stroke-width:1.5px"/>
+</g>
+</svg>

@@ -6,7 +6,8 @@
    screenshot of it, at most SHOT_MAX px tall, as the record of what was
    seen. Nothing is sent to any other service. */
 
-import { chromium } from "playwright";
+import type { chromium as Chromium } from "playwright";
+import { resolve } from "node:path";
 import { PAGE_FACTS, type PageFacts } from "./page-facts.js";
 
 export type Capture = {
@@ -52,12 +53,12 @@ const hexOf = (v: unknown) => (typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]
    still a refusal is reported as one, never analysed as the brand. */
 const BLOCKED_TITLE = /^(access denied|forbidden|attention required|just a moment|request blocked|pardon our interruption|are you a (human|robot)|security check|403 forbidden|blocked|robot or human\??|captcha)/i;
 const BLOCKED_TEXT = /(access denied|you don't have permission to access|request (was )?blocked|verify (that )?you are (a )?human|checking your browser|enable javascript and cookies to continue|unusual traffic|bot detection|reference #[0-9a-f.]+)/i;
-const ATTEMPTS: Array<{ name: string; launch: Parameters<typeof chromium.launch>[0] }> = [
+const ATTEMPTS: Array<{ name: string; launch: Parameters<typeof Chromium.launch>[0] }> = [
   { name: "Chromium", launch: { headless: true, channel: "chromium", args: ["--disable-blink-features=AutomationControlled"] } },
   { name: "Google Chrome", launch: { headless: true, channel: "chrome", args: ["--disable-blink-features=AutomationControlled"] } },
 ];
 
-type Page = Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>["newPage"]>>;
+type Page = Awaited<ReturnType<Awaited<ReturnType<typeof Chromium.launch>>["newPage"]>>;
 
 /* Why a loaded page is a refusal, not the site: its status, title or (for a short page) its text. */
 async function refusal(page: Page, status: number | undefined) {
@@ -69,11 +70,53 @@ async function refusal(page: Page, status: number | undefined) {
   return null;
 }
 
+/* Playwright, loaded when a capture needs it: a studio deployed without a
+   browser (a Databricks App) still starts, and says why it cannot read a
+   website; a logo or image file still works there, except an SVG one. */
+const NO_BROWSER = "This studio has no browser to read websites with (it is not installed where the studio runs). Start from the organisation's logo or another image file instead.";
+
+/* Where the studio has no system browser (a Databricks App), a self-contained
+   Chromium build, unpacked at deploy time (deploy/databricks/install.mjs) into
+   STUDIO_CHROMIUM_DIR with its own libraries and fonts. */
+function bundledChromium(): { name: string; launch: Parameters<typeof Chromium.launch>[0] } | null {
+  const dir = process.env.STUDIO_CHROMIUM_DIR ? resolve(process.env.STUDIO_CHROMIUM_DIR) : null;
+  if (!dir) return null;
+  return {
+    name: "Chromium (bundled)",
+    launch: {
+      executablePath: `${dir}/chromium`,
+      headless: true,
+      // No GPU where the studio runs: software rendering, and no sandbox (the app is its own container).
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-blink-features=AutomationControlled"],
+      env: {
+        ...process.env,
+        LD_LIBRARY_PATH: [`${dir}/lib`, `${dir}/swiftshader`, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
+        FONTCONFIG_PATH: `${dir}/fonts`,
+      } as Record<string, string>,
+    },
+  };
+}
+
+async function browserKit(): Promise<typeof Chromium> {
+  if (process.env.STUDIO_BROWSER === "none") throw new CaptureError("BROWSER_UNAVAILABLE", NO_BROWSER);
+  try {
+    return (await import("playwright")).chromium;
+  } catch {
+    try {
+      return (await import("playwright-core")).chromium as unknown as typeof Chromium;
+    } catch {
+      throw new CaptureError("BROWSER_UNAVAILABLE", NO_BROWSER);
+    }
+  }
+}
+
 export async function capture(input: string, { timeoutMs = 30000 } = {}): Promise<Capture> {
   const url = normaliseUrl(input);
+  const chromium = await browserKit();
   const refusals: string[] = [];
   let started = 0, lastLaunchError = "";
-  for (const attempt of ATTEMPTS) {
+  const bundled = bundledChromium();
+  for (const attempt of bundled ? [bundled] : ATTEMPTS) {
     const browser = await chromium.launch(attempt.launch).catch((e: Error) => { lastLaunchError = e.message.split("\n")[0]; return null; });
     if (!browser) continue;
     started++;
@@ -90,7 +133,7 @@ export async function capture(input: string, { timeoutMs = 30000 } = {}): Promis
   throw new CaptureError("SITE_BLOCKED", `${host} turned the studio's browser away (${refusals.join("; ")}). Some sites block automated browsers. Try another page of the site, or start from the organisation's logo file instead.`);
 }
 
-async function readPage(browser: Awaited<ReturnType<typeof chromium.launch>>, url: string, timeoutMs: number): Promise<Capture | { refused: string }> {
+async function readPage(browser: Awaited<ReturnType<typeof Chromium.launch>>, url: string, timeoutMs: number): Promise<Capture | { refused: string }> {
   const warnings: string[] = [];
   // The browser's own user agent, without "Headless": the same Chrome, as a person's would say.
   const probe = await browser.newPage();
@@ -152,6 +195,7 @@ async function readPage(browser: Awaited<ReturnType<typeof chromium.launch>>, ur
    returned as a PNG, so its colours are measured by the area they cover, as
    ux-builder's theme builder does, not by how often the markup names them. */
 export async function rasteriseSvg(svg: Buffer, size = 480): Promise<Buffer> {
+  const chromium = await browserKit();
   const browser = await chromium.launch({ headless: true }).catch((e: Error) => {
     throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${e.message.split("\n")[0]}). Run npm run setup once.`);
   });

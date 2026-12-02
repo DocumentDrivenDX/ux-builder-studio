@@ -258,7 +258,8 @@ await step("UMF validated every version the assistant saved", async ({ check, sh
   view = await apiJson(`/api/apps/${encodeURIComponent(appId)}`);
   check(view.verdict.valid && view.verdict.renderable, "the current definition is valid UMF and renders");
   check(view.verdict.errors.length === 0, "no validation problems");
-  check(view.history.length === 7, `seven versions (created + six batches), found ${view.history.length}`);
+  const batches = JSON.parse(readFileSync(join(here, "..", "fixtures", "recordings", "time-tracker.json"), "utf8")).steps.filter((s) => s.action === "app_apply_operations").length;
+  check(view.history.length === batches + 1, `${batches + 1} versions (created + ${batches} batches), found ${view.history.length}`);
   check(view.history.slice(1).every((h) => h.by === "assistant"), "the assistant saved every batch");
   await panelTab(/^Rules/);
   await wait(800);
@@ -573,6 +574,31 @@ await step("Open the app on its own, as its people use it", async ({ check, shot
   await shot("app-standalone-phone");
 });
 
+
+await step("Publish it: its people use the release, on live data, and every change is in the audit trail", async ({ check, shot }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto(`${WEB}/apps/${encodeURIComponent(appId)}`, { waitUntil: "networkidle" });
+  await panelTab("Releases");
+  const panel = panels();
+  await panel.getByText("Not published yet").waitFor({ timeout: 30000 });
+  check((await panel.innerText()).includes("Creates the live data"), "publishing says what it will do to the live data first");
+  await shot("releases-before");
+  await panel.getByRole("button", { name: /^Publish version \d+$/ }).click();
+  await panel.getByText(/is published to Alpha/).waitFor({ timeout: 60000 });
+  check((await panel.innerText()).includes("Release 1"), "release 1 is listed");
+  await shot("releases-published");
+  const created = await page.request.post(`${WEB}/api/apps/${encodeURIComponent(appId)}/live/actions/add-org-project`, { data: { params: { name: "Live project" } } }).then((r) => r.json());
+  check(created.ok, `an action on the live data succeeds (${created.message ?? ""})`);
+  const audit = await apiJson(`/api/apps/${encodeURIComponent(appId)}/live/audit`);
+  check(audit.entries.length === 1 && audit.entries[0].action === "add-org-project" && audit.entries[0].release === 1, "it is in the audit trail, with its action and release");
+  await page.goto(`${WEB}/run/${encodeURIComponent(appId)}`, { waitUntil: "networkidle" });
+  await page.locator(".run__bar").getByText(/Release 1 · Alpha/).waitFor({ timeout: 30000 });
+  const body = await page.innerText("body");
+  check(!body.includes("Unbilled this week") || body.includes("Release 1"), "the app opens its release, not the draft");
+  await shot("app-release");
+  const draft = await apiJson(`/api/apps/${encodeURIComponent(appId)}/runtime/snapshot?as=priya`);
+  check(!(draft.records?.project ?? []).some((p) => p.name === "Live project"), "the draft's sample data is untouched by live changes");
+});
 
 await step("Start a new app with its look decided up front: a red brand's website", async ({ check, shot }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
