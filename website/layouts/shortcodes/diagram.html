@@ -1,0 +1,5 @@
+{{- $name := .Get "name" -}}
+<figure class="diagram">
+  <div class="scroll"><a href="{{ printf "diagrams/%s.svg" $name | relURL }}" title="Open full size"><img src="{{ printf "diagrams/%s.svg" $name | relURL }}" alt="{{ .Get "alt" }}" loading="lazy"></a></div>
+  <figcaption>{{ .Get "caption" }} <a href="https://github.com/DocumentDrivenDX/ux-builder-studio/blob/main/docs/helix/visuals/{{ $name }}.md">Text version</a></figcaption>
+</figure>
