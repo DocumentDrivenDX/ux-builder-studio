@@ -398,8 +398,15 @@ with every step passed.
    `gh pr create` offers to fork the repo and opens the pull request from your
    fork.
 
-4. **After review and merge,** a maintainer deploys `main` to the studio on
-   Databricks. Automatic deploys on merge are planned.
+4. **Checks run on every pull request** (GitHub Actions, the "Checks"
+   workflow): the type check, all tests, and the end-to-end walkthrough, whose
+   screenshots are attached to the run. A pull request should merge only when
+   they pass.
+
+5. **After merge,** the "Deploy" workflow deploys `main` to the studio on
+   Databricks once the checks pass on `main`, signed in as a deploy service
+   principal. Until its credentials are added to the repository's Actions
+   secrets, it skips and says so, and a maintainer deploys by hand.
 
 ## Where things are
 

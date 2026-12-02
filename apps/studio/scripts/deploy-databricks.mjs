@@ -34,17 +34,22 @@ const model = app.resources.find((r) => r.name === "model")?.serving_endpoint?.n
 
 // The secret scope app connections keep their secrets in, writable by the app's service principal only (and its creator).
 const scope = process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps";
-const scopes_ = json(["secrets", "list-scopes"]);
-if (!(Array.isArray(scopes_) ? scopes_ : scopes_.scopes ?? []).some((s) => s.name === scope)) {
-  console.log(`Creating secret scope ${scope}`);
-  cli(["secrets", "create-scope", scope]);
-}
-const sp = app.service_principal_client_id;
-if (!sp) throw new Error(`App ${name} has no service principal to give the secret scope to`);
-const acls = json(["secrets", "list-acls", scope]);
-if (!(Array.isArray(acls) ? acls : acls.items ?? []).some((a) => a.principal === sp && ["WRITE", "MANAGE"].includes(a.permission))) {
-  console.log(`Letting ${name}'s service principal write secret scope ${scope}`);
-  cli(["secrets", "put-acl", scope, sp, "WRITE"]);
+// A deploy identity without rights on the scope (CI's service principal) leaves it as it is: it is set up once, by a person.
+try {
+  const scopes_ = json(["secrets", "list-scopes"]);
+  if (!(Array.isArray(scopes_) ? scopes_ : scopes_.scopes ?? []).some((s) => s.name === scope)) {
+    console.log(`Creating secret scope ${scope}`);
+    cli(["secrets", "create-scope", scope]);
+  }
+  const sp = app.service_principal_client_id;
+  if (!sp) throw new Error(`App ${name} has no service principal to give the secret scope to`);
+  const acls = json(["secrets", "list-acls", scope]);
+  if (!(Array.isArray(acls) ? acls : acls.items ?? []).some((a) => a.principal === sp && ["WRITE", "MANAGE"].includes(a.permission))) {
+    console.log(`Letting ${name}'s service principal write secret scope ${scope}`);
+    cli(["secrets", "put-acl", scope, sp, "WRITE"]);
+  }
+} catch (e) {
+  console.warn(`Secret scope ${scope} left as it is (${String(e?.message ?? e).split("\n")[0]}); it only needs setting up once, by someone who may manage it.`);
 }
 
 console.log(`Building for ${app.url}`);
