@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.mjs",
     "./vocabularies/*": "./vocabularies/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./postgres-action": "./src/postgres-action.mjs",
+    "./postgres-tables": "./src/postgres-tables.mjs"
   },
   "files": [
     "src",

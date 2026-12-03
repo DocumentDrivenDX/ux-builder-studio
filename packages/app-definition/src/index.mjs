@@ -7,6 +7,7 @@ export { registerAppVocabularies, appPackage, uxPackage, connectPackage } from "
 export * from "./engine.mjs";
 export { OPERATION_SCHEMAS, OPERATIONS_INPUT } from "./ops-schema.mjs";
 export { appDiagrams, DIAGRAM_GROUPS } from "./diagrams.mjs";
+export { prepareAppActionGuards } from "./action-preparation.mjs";
 export { runChecks } from "./checks.mjs";
 export { connectorHandlers, connectSemantics, CONNECT_PROFILE, handlerTarget, parseHandler, secretsOf, buildRequest, danglingConnectorActions } from "./connect.mjs";
 export { documentBatches, recordingBatches, recordingMatcher, replayRecording, withId } from "./artifacts.mjs";
