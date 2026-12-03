@@ -9,7 +9,9 @@
 # a workspace secret scope (STUDIO_SECRET_SCOPE, default uxstudio-apps) the
 # app's service principal may WRITE, for app connections' secrets,
 # and user authorization scopes: sql, catalog.catalogs:read,
-# catalog.schemas:read, catalog.tables:read.
+# catalog.schemas:read, catalog.tables:read, serving.serving-endpoints.
+# The App Expert calls the endpoint as the signed-in person (the scope), not as
+# the app's service principal; `model` above is the endpoint's declared need.
 
 command: ["node", "server/main.mjs"]
 env:

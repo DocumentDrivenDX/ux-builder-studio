@@ -28,7 +28,7 @@ const have = new Set((app.resources ?? []).map((r) => r.name));
 const missing = ["sql-warehouse", "postgres", "model"].filter((r) => !have.has(r));
 if (missing.length) throw new Error(`App ${name} lacks resource(s) ${missing.join(", ")}: add them (see deploy/databricks/app.yaml) before deploying`);
 const scopes = new Set(app.effective_user_api_scopes ?? []);
-const missingScopes = ["sql", "catalog.catalogs:read", "catalog.schemas:read", "catalog.tables:read"].filter((s) => !scopes.has(s));
+const missingScopes = ["sql", "catalog.catalogs:read", "catalog.schemas:read", "catalog.tables:read", "serving.serving-endpoints"].filter((s) => !scopes.has(s));
 if (missingScopes.length) throw new Error(`App ${name} lacks user authorization scope(s) ${missingScopes.join(", ")}`);
 const model = app.resources.find((r) => r.name === "model")?.serving_endpoint?.name;
 
