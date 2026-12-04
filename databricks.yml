@@ -7,10 +7,14 @@ bundle:
   name: ux-builder-studio
 
 variables:
-  warehouse_id: { description: SQL warehouse for catalog queries, run as each person }
-  serving_endpoint: { description: "Model serving endpoint for the App Expert, for example databricks-claude-opus-5-5" }
-  lakebase_database: { description: Lakebase database resource name (projects/<p>/branches/<b>/databases/<d>) }
-  lakebase_branch: { description: Lakebase branch the database is on }
+  warehouse_id:
+    description: SQL warehouse for catalog queries, run as each person
+  serving_endpoint:
+    description: Model serving endpoint for the App Expert, for example databricks-claude-opus-5-5
+  lakebase_database:
+    description: Lakebase database resource name (projects/<p>/branches/<b>/databases/<d>)
+  lakebase_branch:
+    description: Lakebase branch the database is on
 
 resources:
   apps:
@@ -27,11 +31,18 @@ resources:
         - serving.serving-endpoints
       resources:
         - name: sql-warehouse
-          sql_warehouse: { id: ${var.warehouse_id}, permission: CAN_USE }
+          sql_warehouse:
+            id: "${var.warehouse_id}"
+            permission: CAN_USE
         - name: postgres
-          postgres: { branch: ${var.lakebase_branch}, database: ${var.lakebase_database}, permission: CAN_CONNECT_AND_CREATE }
+          postgres:
+            branch: "${var.lakebase_branch}"
+            database: "${var.lakebase_database}"
+            permission: CAN_CONNECT_AND_CREATE
         - name: model
-          serving_endpoint: { name: ${var.serving_endpoint}, permission: CAN_QUERY }
+          serving_endpoint:
+            name: "${var.serving_endpoint}"
+            permission: CAN_QUERY
 
 targets:
   dev:
