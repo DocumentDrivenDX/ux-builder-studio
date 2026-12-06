@@ -36,7 +36,7 @@ You are who the workspace says, with your groups. The catalog is the workspace's
 
 `npm run deploy:databricks` checks the app's resources (`sql-warehouse`, `postgres` and `model`) and its user authorisation scopes. It then builds, uploads the source and runs `databricks apps deploy`. It fails, naming what is missing, when the app lacks a resource.
 
-The workspace administrator creates the app, its resources and its scopes. A proposed `databricks.yml` would declare them in the repository.
+The workspace administrator creates the app, its resources and its scopes. `databricks.yml`, at the repository's root, declares them.
 
 {{< diagram name="deploy-pipeline" alt="Steps of the Databricks deploy command in order" caption="What a deploy does, in order." >}}
 

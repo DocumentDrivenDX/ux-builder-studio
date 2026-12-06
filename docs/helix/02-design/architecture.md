@@ -90,8 +90,8 @@ graph TB
 |------|----------------|-----------------------------|
 | Who is the person, their groups | Their forwarded token, SCIM `/Me` (`auth.ts`) | Same |
 | Catalog and SQL reads and changes | Their forwarded token (`catalog/unity.ts`) | Same |
-| App Expert model calls | **Service principal** (`agent/model.ts`) | The person |
-| Start-up model health check | **Service principal**, no person (`agent/index.ts`) | None: no call without a person |
+| App Expert model calls | The person (`agent/model.ts`, per turn through OUI's `modelFactory`) | The person |
+| Start-up model health check | None: not called for the Databricks model (`agent/index.ts`) | None: no call without a person |
 | App connection secrets (write, and read for live calls) | **Service principal** (`host.ts`) | The person, or a listed exception |
 | Identity in `databricks-cli` mode | The signed-in CLI user's token from `serviceToken()`, which is the app's principal when `DATABRICKS_CLIENT_ID` and `_SECRET` are set (`auth.ts`, `databricks.ts`) | The person; a developer-machine mode only |
 | Lakebase connection | **Service principal** (`db.ts`) | Exception M1, pending confirmation |

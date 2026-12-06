@@ -56,8 +56,7 @@ an authorization scope for the Postgres endpoint; unverified.
 
 | Where | What runs as the service principal | Required change |
 |-------|------------------------------------|-----------------|
-| `server/agent/model.ts` | Every App Expert model call | Use the person's token for the turn |
-| `server/agent/index.ts` | The model health check at start-up | No model call without a person; report health from a person's first call |
+| `server/agent/index.ts` | The model health check at start-up | Done in part: no model call without a person at start-up. Health is not yet reported from a person's first call, so a missing grant shows only when a turn fails |
 | `server/host.ts` | Writing, and reading for live calls, an app connection's secrets in the secret scope | Use the person's token if the workspace allows it; otherwise add the task to M-list with the reason |
 | `server/db.ts` | The Lakebase connection | Covered by M1 |
 | `server/auth.ts` (`databricks-cli` mode) | The identity comes from `serviceToken()`, the app's principal when its client id and secret are set | Keep to developer machines; a rule that bans `serviceToken()` outside the list would flag this line |
@@ -83,9 +82,9 @@ person. Local development with `databricks-cli` already behaves this way.
 
 **Trade-offs**: The app must declare more user authorization scopes (for the
 model endpoint at least). Work that has no person present, such as a scheduled
-run, has no identity until a task is added to the list. The agent worker takes
-one model at start-up, so passing a person's token per turn needs a change to
-how the model is built or to the worker.
+run, has no identity until a task is added to the list. App Expert model calls use
+the person's token: OUI's agent worker builds the model for each turn
+(`modelFactory`, agent SDK 0.57), from the token on the turn.
 
 **Drift signals to watch**: A new `serviceToken()` call outside the listed
 tasks. A fallback that uses the service principal when the person's token is

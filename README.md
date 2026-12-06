@@ -131,8 +131,9 @@ DATABRICKS_CONFIG_PROFILE=<profile> STUDIO_DATABRICKS_APP=<app> STUDIO_BUILDER_G
 (`build:databricks`: the built UI and a bundled server, every file under the
 Apps 10 MB limit), uploads it under your workspace folder and deploys. At
 deploy time the app installs Valkey (for OUI's realtime server) and UMF's
-Linux SDK, both checksum-verified. Website brand capture needs a browser, so
-in the app brand starts from a logo or image file instead.
+Linux SDK, both checksum-verified, and unpacks a self-contained Chromium
+(the `@sparticuz/chromium` package, installed by npm at an exact version) for
+website brand capture, screenshots included.
 `apps/studio/deploy/databricks/app.yaml` lists the app's settings.
 
 ## What's here

@@ -42,7 +42,7 @@ deploy, so a missing grant is found at deploy and not by a person in production.
 
 - **Current situation**: `npm run deploy:databricks` checks the app's resources (`sql-warehouse`, `postgres`, `model`) and user authorization scopes, builds, uploads the source with `databricks workspace import-dir`, and runs `databricks apps deploy`. The platform side (the app, its resources and scopes) is created outside this repository. `docs/previews-and-deployments.md` is a proposal.
 - **Pain points**: the first deployment failed at runtime on a missing grant (ADR-002, FEAT-002).
-- **Desired outcome**: the platform side is declared here (PRD P0.6; a `databricks.yml` is proposed in an open PR) and the scope list includes what the person's calls need.
+- **Desired outcome**: the platform side is declared here (PRD P0.6; `databricks.yml` at the repo root declares the app, its resources and its scopes, and `databricks bundle validate` checks it) and the scope list includes what the person's calls need.
 
 ## Functional Areas
 

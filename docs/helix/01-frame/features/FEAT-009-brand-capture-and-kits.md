@@ -41,7 +41,7 @@ studio's theme rules, with no manual colour work.
 ## Problem Statement
 
 - **Current situation**: implemented (`server/brand`, `brand.test.ts`). Capture runs a headless Chromium on the machine running the studio; the only network request is the browser opening the website.
-- **Desired outcome**: the same on every host. The deployed app installs Chromium (`build-databricks.mjs`, `STUDIO_CHROMIUM_DIR` in `app.yaml`), so website capture works there; the README's statement that it does not is out of date.
+- **Desired outcome**: the same on every host. The deployed app installs Chromium (npm installs `@sparticuz/chromium` from the bundle's `package.json`, written by `build-databricks.mjs`; `deploy/databricks/install.mjs` unpacks it at deploy time into `STUDIO_CHROMIUM_DIR`, set in `app.yaml`), so website capture works there, screenshots included.
 
 ## Functional Areas
 

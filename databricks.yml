@@ -2,11 +2,17 @@
 # (resources and user authorization scopes) the deploy script checks for.
 # `npm run deploy:databricks` is still how code is deployed (from CI); this file
 # is the declaration of what the app needs, so it can be reviewed and drift
-# checked. Names of workspace objects are variables: set them per target.
+# checked (`databricks bundle validate`). It names the same app the deploy
+# script deploys (uxstudio-dev) and the folder its build writes. The Databricks
+# CLI reads this file on every command run from the repo: a file that does not
+# parse breaks the deploy, so validate it after any change.
 bundle:
   name: ux-builder-studio
 
 variables:
+  app_name:
+    description: The Databricks App's name (the deploy script's STUDIO_DATABRICKS_APP)
+    default: uxstudio-dev
   warehouse_id:
     description: SQL warehouse for catalog queries, run as each person
   serving_endpoint:
@@ -19,9 +25,10 @@ variables:
 resources:
   apps:
     studio:
-      name: uxstudio
-      description: UX Builder Studio
-      source_code_path: ./apps/studio/.databricks-bundle
+      name: ${var.app_name}
+      description: "UX Builder Studio (dev): build apps by talking to the App Expert"
+      # Written by `npm run build:databricks` (scripts/build-databricks.mjs).
+      source_code_path: ./apps/studio/.deploy/databricks
       # Calls made for a person are made with that person's token (ADR-002).
       user_api_scopes:
         - sql
@@ -47,3 +54,10 @@ resources:
 targets:
   dev:
     default: true
+    workspace:
+      host: https://adb-7405619521761591.11.azuredatabricks.net
+    variables:
+      warehouse_id: 2ad65b4df5cd3a9e
+      serving_endpoint: databricks-claude-opus-5-5
+      lakebase_branch: projects/uxstudio-dev/branches/production
+      lakebase_database: projects/uxstudio-dev/branches/production/databases/databricks-postgres
