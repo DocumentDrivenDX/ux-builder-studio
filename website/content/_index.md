@@ -1,6 +1,7 @@
 ---
 title: UX Builder Studio
 layout: hextra-home
+description: The App Expert asks what your app is for, builds it in front of you, and keeps working with you as you add features.
 ---
 
 {{< hextra/hero-badge link="decisions/status/" >}}

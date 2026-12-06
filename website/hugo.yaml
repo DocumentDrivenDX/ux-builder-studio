@@ -58,6 +58,12 @@ menu:
         icon: github
 
 params:
+  title: UX Builder Studio
+  description: The App Expert asks what your app is for, builds it in front of you, and keeps working with you as you add features.
+  # Slack and other unfurlers read the first image: a 1200x630 PNG, made by scripts/og-image.mjs.
+  # A page sets its own with `images:` in front matter.
+  images:
+    - img/og.png
   navbar:
     displayTitle: true
     displayLogo: false
