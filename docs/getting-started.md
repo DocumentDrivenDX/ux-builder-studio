@@ -101,7 +101,7 @@ hand):
 | Step | macOS | Ubuntu or WSL2 |
 | --- | --- | --- |
 | Find the system | macOS version and chip; stops on an Intel Mac | Ubuntu version and processor; notices WSL2, and warns if the repo is on the Windows drive |
-| Get the repo (when run from outside it) | Installs git if missing, asks for a folder (default `~/Dev/ux-builder-studio`), clones the repo with its submodule, or updates it if it is already there | The same |
+| Get the repo (when run from outside it) | Installs git if missing, asks for a folder (default `~/Dev/ux-builder-studio`), clones the repo with its submodules, or updates it if it is already there | The same |
 | Package manager | Installs Homebrew if missing | apt |
 | Base tools | | curl, certificates, build tools, unzip |
 | git, Redis, GitHub CLI | Installs if missing; offers to upgrade Homebrew-installed ones that are out of date | Installs if missing |
@@ -109,7 +109,7 @@ hand):
 | VS Code | Installs if missing | Looks for it on Windows; reminds you of the WSL extension |
 | Node.js 22 | nvm, then Node 22; leaves a newer default Node alone (the repo's `.nvmrc` selects 22 with `nvm use`) | The same |
 | Sign-ins | Checks git's name and email; offers to sign in to GitHub and to Databricks | The same |
-| The repo | Fetches the ux-builder submodule, `npm ci` when needed, `npm run setup`, creates `apps/studio/.env` and `.env.databricks-like` from their examples | The same, plus the test browser's system libraries |
+| The repo | Fetches the ux-builder and Batten submodules, `npm ci` when needed, `npm run setup`, creates `apps/studio/.env` and `.env.databricks-like` from their examples | The same, plus the test browser's system libraries |
 
 ## Set up a Mac by hand
 
@@ -248,7 +248,7 @@ below.
 
 ## Get the code and run the studio
 
-1. **Clone the repo**, with its `vendor/ux-builder` submodule:
+1. **Clone the repo**, with its `vendor/ux-builder` and `vendor/batten` submodules:
 
    ```sh
    cd ~
@@ -467,6 +467,7 @@ with every step passed.
 | `packages/app-runtime` | Renders an app with ux-builder's widgets |
 | `examples/apps` | Apps made with the studio, as their UMF documents (no code), such as Timesheets |
 | `vendor/ux-builder` | ux-builder, as a git submodule; the studio's changes to it are in `patches/` |
+| `vendor/batten` | Batten, as a git submodule: its service inventory and UMF vocabularies, which the studio reads |
 | `docs` | How the studio works, and how it fits with Batten |
 
 ## Troubleshooting
@@ -476,7 +477,7 @@ with every step passed.
 | `UMF ... has no SDK build for win32` | You are running on Windows directly. Run everything inside Ubuntu (WSL2), with the code in your Linux home folder |
 | `Redis did not start` | Install Redis (Mac: `brew install redis`; Ubuntu: `sudo apt install redis-server`), or set `REDIS_PORT` in `apps/studio/.env` to a Redis that is already running. Never use port 6399 |
 | `Port ... is in use` | Another copy of the studio is running. Stop it with `Ctrl+C`, or change `STUDIO_WEB_PORT` and `STUDIO_API_PORT` in `apps/studio/.env` |
-| `vendor/ux-builder` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
+| `vendor/ux-builder` or `vendor/batten` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
 | `node: command not found`, or Node older than 22 | Open a new terminal, then `nvm use 22` |
 | The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `npx playwright install-deps chromium` |
 | The App Expert says it is a scripted builder | No model is set up: use `npm run dev:databricks`, or add your own key to `apps/studio/.env` ([your own key](#optional-your-own-claude-or-openai-key)) and restart |

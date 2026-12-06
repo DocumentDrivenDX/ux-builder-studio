@@ -39,7 +39,7 @@ env:
     value: "database"
   - name: STUDIO_DATA_DIR
     value: "/tmp/ux-builder-studio"
-  # The host profile (deploy/hosts/databricks.host.json) and the secret scope
+  # The host profile (deploy/hosts/databricks.host.umf.json) and the secret scope
   # app connections' secrets are kept in (the app's service principal has WRITE on it).
   - name: STUDIO_HOST
     value: "databricks"

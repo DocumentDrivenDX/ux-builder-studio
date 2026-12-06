@@ -60,7 +60,7 @@ const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).dige
 const verdicts = new Map<string, Verdict>();
 const actionValidations = new Map<string, Validation>();
 
-async function validateIn(op: "validate" | "validateActions", doc: unknown): Promise<Validation> {
+async function validateIn(op: "validate" | "validateActions" | "validateBatten", doc: unknown): Promise<Validation> {
   const umf = await loadUmf();
   const r = await umf.call({ op, doc });
   return r.ok ? r.value : { valid: false, complete: false, diagnostics: [{ ...r.error, severity: "error" }] };
@@ -90,6 +90,12 @@ export async function validateDefinition(doc: AppDefinition): Promise<Verdict> {
   const result = verdict(combined, profile);
   verdicts.set(key, result);
   return result;
+}
+
+/* Validate a Batten document (batten.application, batten.host or
+   batten.environment) with UMF, against the packages Batten publishes. */
+export async function validateBattenDocument(doc: unknown): Promise<Validation> {
+  return validateIn("validateBatten", doc);
 }
 
 export { withTables };

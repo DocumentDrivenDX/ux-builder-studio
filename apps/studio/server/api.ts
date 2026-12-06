@@ -12,10 +12,10 @@ import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 import { connectorHandlers, indexDefinition, readSnapshot, runAction, runChecks, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
-import { forgetSecrets, hostName, hostProfile, secretStore } from "./host.js";
-import { appNeeds, hostFacts, setSignIn } from "./needs.js";
+import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
+import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
-import { compileDeployment, loadUmf } from "./umf.js";
+import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { Auth, userOf, type User } from "./auth.js";
@@ -348,11 +348,24 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json({ version, ...(await runChecks(definition, { only, handlers: sampleHandlers })) });
   }));
 
-  /* What the app needs from this host (a Batten platform-assets declaration), and whether each is ready. */
+  /* What the app needs from this host (a batten.application document, with a row per thing to set up), and whether each is ready. */
   app.get("/api/apps/:id/needs", wrap(async (req, res) => {
     mayUse(req, String(req.params.id));
     const { definition } = await getApp(String(req.params.id));
     res.json(await appNeeds(definition, await hostFacts()));
+  }));
+
+  /* The app's needs as a Batten application document (UMF, batten.application 0.1.0), as UMF validates it. ?download for the file alone. */
+  app.get("/api/apps/:id/batten-application", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    const { definition } = await getApp(id);
+    const { document, gaps } = appApplication(definition);
+    if (req.query.download !== undefined) {
+      res.setHeader("content-disposition", `attachment; filename="${document.id}.umf.json"`);
+      return res.type("application/json").send(JSON.stringify(document, null, 2) + "\n");
+    }
+    res.json({ document, gaps, validation: await validateBattenDocument(document) });
   }));
 
   /* Set or clear one of the app's declared secrets. Values go to the host's secret store and never come back. */
@@ -381,9 +394,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json({ ok: true, secret: String(req.params.secret), set: false });
   }));
 
-  /* The host the studio runs on: its Batten host profile (bindings name providers and resources, never secrets). */
+  /* The host the studio runs on: its batten.host document (bindings name providers and resources, never secrets), and the studio's own batten.application document. */
   app.get("/api/host", (_req, res) => {
-    res.json({ name: hostName(), profile: hostProfile(), secrets: { provider: secretStore().provider, where: secretStore().where } });
+    res.json({ name: hostName(), profile: hostProfile(), document: hostDocument(), application: studioApplicationDocument(), secrets: { provider: secretStore().provider, where: secretStore().where } });
   });
 
   /* Remove an app that was never published (its owner only). */

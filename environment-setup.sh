@@ -290,11 +290,12 @@ if [ "$SKIP_REPO" = 0 ]; then
   cd "$REPO_DIR" || exit 1
   if [ "$CHECK_ONLY" = 1 ]; then
     [ -f vendor/ux-builder/package.json ] && ok "ux-builder submodule present" || warn "ux-builder submodule not fetched"
+    [ -f vendor/batten/docs/services.json ] && ok "Batten submodule present" || warn "Batten submodule not fetched (git submodule update --init)"
     [ -d node_modules ] && ok "Packages installed" || warn "Packages not installed (npm ci)"
     [ -f apps/studio/.umf/installed.json ] && ok "UMF SDK installed" || warn "UMF SDK not installed (npm run setup)"
     [ -f apps/studio/.env.databricks-like ] && ok "Settings file present" || warn "No apps/studio/.env.databricks-like yet"
   elif have node && have npm; then
-    run git submodule update --init --recursive && ok "ux-builder submodule" || fail "Could not fetch the ux-builder submodule"
+    run git submodule update --init --recursive && ok "Submodules (ux-builder, Batten)" || fail "Could not fetch the submodules (ux-builder, Batten)"
     if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
       run npm ci && ok "Packages installed" || fail "npm ci failed"
     else ok "Packages up to date"; fi

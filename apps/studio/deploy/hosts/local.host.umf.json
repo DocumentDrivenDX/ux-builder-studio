@@ -1,0 +1,126 @@
+{
+  "umf": "0.10.0",
+  "id": "uxbs.local",
+  "vocabularies": {
+    "batten.host": {
+      "version": "0.1.0"
+    }
+  },
+  "modules": [],
+  "extensions": {
+    "batten.host": {
+      "kind": "host",
+      "id": "uxbs.local",
+      "version": "0.1.0",
+      "mode": "local",
+      "description": "The studio on one machine: embedded or local PostgreSQL, the sample organisation's sign-in and data catalog stand-ins, secrets in files under the studio's data folder.",
+      "modules": [
+        {
+          "id": "umf.app",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.ux",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.actions",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.connect",
+          "version": "0.1.0"
+        }
+      ],
+      "identity": "uxbs.local-sign-in",
+      "limits": {
+        "connectorTimeoutMs": 15000,
+        "connectorMaxBytes": 5242880
+      },
+      "cohort": {
+        "id": "uxbs.local",
+        "sha256": "e2b2f0dfa79be0f2dc63dbe0c1e08a3adb99cd10a247bbbc6942aca5dd3381ff"
+      },
+      "bindings": [
+        {
+          "requirement": "app-data",
+          "provider": "uxbs.postgres",
+          "placement": "in-process",
+          "ownership": "owned",
+          "resource": "env:STUDIO_DATABASE",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Each app's own tables (drafts and live data)"
+        },
+        {
+          "requirement": "governed_data",
+          "provider": "uxbs.local-catalog",
+          "placement": "child-process",
+          "ownership": "owned",
+          "resource": "env:STUDIO_CATALOG",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "The organisation's data catalog (a local stand-in)"
+        },
+        {
+          "requirement": "secrets",
+          "provider": "uxbs.file-secrets",
+          "placement": "in-process",
+          "ownership": "owned",
+          "resource": "data:secrets",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Secrets for app connections"
+        },
+        {
+          "requirement": "model",
+          "provider": "uxbs.model-provider",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "env:STUDIO_MODEL",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "The App Expert's model"
+        },
+        {
+          "requirement": "connections",
+          "provider": "uxbs.machine-network",
+          "placement": "in-process",
+          "ownership": "borrowed",
+          "resource": "local",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Calls from apps to other services"
+        },
+        {
+          "requirement": "browser",
+          "provider": "playwright.chromium",
+          "placement": "child-process",
+          "ownership": "owned",
+          "resource": "playwright-browsers",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "A headless browser, for website brand capture with screenshots"
+        }
+      ]
+    }
+  }
+}

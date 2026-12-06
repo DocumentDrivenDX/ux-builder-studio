@@ -1,0 +1,129 @@
+{
+  "umf": "0.10.0",
+  "id": "uxbs.databricks",
+  "vocabularies": {
+    "batten.host": {
+      "version": "0.1.0"
+    }
+  },
+  "modules": [],
+  "extensions": {
+    "batten.host": {
+      "kind": "host",
+      "id": "uxbs.databricks",
+      "version": "0.1.0",
+      "mode": "standalone",
+      "description": "The studio as a Databricks App: Lakebase for app data and the studio's records, Unity Catalog read as each person, a workspace secret scope for app connections, a model serving endpoint for the App Expert.",
+      "modules": [
+        {
+          "id": "umf.app",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.ux",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.actions",
+          "version": "0.1.0"
+        },
+        {
+          "id": "umf.connect",
+          "version": "0.1.0"
+        }
+      ],
+      "identity": "databricks.apps.forwarded-user",
+      "limits": {
+        "connectorTimeoutMs": 15000,
+        "connectorMaxBytes": 5242880
+      },
+      "cohort": {
+        "id": "uxbs.databricks",
+        "sha256": "6b8003c4239f5854094c1891dc61d1d3ea2bfaf224e36dec3cdc261b50499d00"
+      },
+      "bindings": [
+        {
+          "requirement": "app-data",
+          "provider": "databricks.lakebase",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "app-resource:postgres",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Each app's own tables (drafts and live data)"
+        },
+        {
+          "requirement": "governed_data",
+          "provider": "databricks.unity-catalog",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "app-resource:sql-warehouse",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "The organisation's data catalog, read as each person"
+        },
+        {
+          "requirement": "secrets",
+          "provider": "databricks.secret-scope",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "env:STUDIO_SECRET_SCOPE",
+          "settings": {
+            "defaultScope": "uxstudio-apps",
+            "key": "{app}--{secret}"
+          },
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Secrets for app connections"
+        },
+        {
+          "requirement": "model",
+          "provider": "databricks.model-serving",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "app-resource:model",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "The App Expert's model"
+        },
+        {
+          "requirement": "connections",
+          "provider": "databricks.apps.egress",
+          "placement": "remote-worker",
+          "ownership": "borrowed",
+          "resource": "workspace",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "Calls from apps to other services"
+        },
+        {
+          "requirement": "browser",
+          "provider": "sparticuz.chromium",
+          "placement": "child-process",
+          "ownership": "owned",
+          "resource": "env:STUDIO_CHROMIUM_DIR",
+          "settings": {},
+          "consumer": {
+            "id": "ux-builder-studio",
+            "sha256": "6a22df4decd5791d15ac051fa284f95a08d8cac00f2829cc4a2746e29ef15d79"
+          },
+          "title": "A headless browser, for website brand capture with screenshots"
+        }
+      ]
+    }
+  }
+}

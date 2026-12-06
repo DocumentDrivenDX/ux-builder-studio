@@ -34,8 +34,9 @@ export type ApiError = { ok: false; code: string; message: string; details?: any
 export type ChecksAfterChange = { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; step: number; message: string }> };
 export type CheckStep = { index: number; as: string; note?: string; kind: "assert" | "action"; action?: string; ok: boolean; expected?: string; got?: string; message?: string };
 export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
-export type Need = { id: string; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
-export type Needs = { kind: "platform-assets"; requirement: string; requirements: Need[]; host: { id: string; mode: string }; ready: boolean; missing: string[] };
+export type Need = { id: string; requirement: string | null; interface: { id: string; version: string }; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
+/** What an app needs from its host: a Batten application document (batten.application), with a row per thing to set up. */
+export type Needs = { application: { id: string; extensions: Record<string, any> }; requirements: Need[]; gaps: Array<{ what: string; why: string }>; host: { id: string; mode: string; identity: string }; ready: boolean; missing: string[] };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });

@@ -115,15 +115,19 @@ for their meaning.
 | --- | --- | --- |
 | What an app needs from its host | `batten.application` (requirements) | Batten |
 | A host and its providers | `batten.host` (host profile and bindings) | Batten |
-| An environment: where, access, approvers, role mapping, version | `batten.environment` (new) | Batten |
+| An environment: where, access, approvers, role mapping, version | `batten.environment` | Batten |
 | Infrastructure an app needs created | Batten platform assets | Batten |
-| The catalog of service interfaces | Batten service interfaces | Batten |
+| The catalog of capabilities an app can require | Batten's service inventory (`docs/services.json`) | Batten |
 
-Batten's shapes for these exist today as JSON Schemas in its design docs, and
-its application and host vocabularies are proposed but not yet registered with
-UMF. Registering them as UMF extension packages, in the Batten repo, comes
-before the studio stores any environment. The studio's interim host profiles
-and needs manifest move onto them then.
+The three `batten.*` vocabularies are registered UMF extension packages in
+Batten (CONTRACT-014), and Batten's Databricks Apps host already admits
+documents in them. The studio reads them, with the service inventory, from
+the `vendor/batten` submodule. Today:
+
+- every app's needs are a `batten.application` document;
+- the studio's host profiles are `batten.host` documents, bound to the
+  studio's own `batten.application` document;
+- environments, the next step, will be `batten.environment` documents.
 
 ## Build order
 
@@ -145,5 +149,5 @@ and needs manifest move onto them then.
 - The default Databricks provider: an app per published app, or a shared apps
   host.
 - Who approves publishing to production.
-- Batten's owners agreeing the `batten.*` vocabularies above and registering
-  them with UMF, before the studio builds environments on them.
+- How a shared apps host binds the needs of every app it hosts (Batten binds
+  per consumer today).

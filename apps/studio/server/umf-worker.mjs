@@ -3,6 +3,8 @@
    studio's API, OUI's realtime server or the agent worker. Messages:
      {id, op: "validate", doc}            -> core + umf.app + umf.ux validation
      {id, op: "validateActions", doc}     -> UMF's umf.actions validation
+     {id, op: "validateBatten", doc}      -> core + Batten's batten.application,
+                                             batten.host and batten.environment
      {id, op: "compile", text, configuration} -> compileTableDeployment's result */
 
 import { createRequire } from "node:module";
@@ -11,6 +13,9 @@ import { dirname, join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import { pathToFileURL } from "node:url";
 import { registerAppVocabularies } from "@ux-builder/app-definition";
+import battenApplication from "../../../vendor/batten/docs/helix/02-design/schemas/batten.application.package.json" with { type: "json" };
+import battenHost from "../../../vendor/batten/docs/helix/02-design/schemas/batten.host.package.json" with { type: "json" };
+import battenEnvironment from "../../../vendor/batten/docs/helix/02-design/schemas/batten.environment.package.json" with { type: "json" };
 
 const entry = join(workerData.sdkDir, "node_modules", "@umf", "core", "package.json");
 if (!existsSync(entry)) {
@@ -23,6 +28,9 @@ if (!existsSync(entry)) {
   // engines on every call, so it runs only when records or actions change).
   const registry = registerAppVocabularies(new umf.Registry());
   const actionsRegistry = umf.registerActions(new umf.Registry());
+  // Batten's deployment vocabularies, as Batten publishes them (structural validation).
+  const battenRegistry = new umf.Registry();
+  for (const p of [battenApplication, battenHost, battenEnvironment]) battenRegistry.register(p);
   const safe = (fn) => {
     try {
       return { ok: true, value: fn() };
@@ -34,6 +42,7 @@ if (!existsSync(entry)) {
     let out;
     if (m.op === "validate") out = safe(() => umf.validateDocument(m.doc, registry));
     else if (m.op === "validateActions") out = safe(() => umf.validateDocument(m.doc, actionsRegistry));
+    else if (m.op === "validateBatten") out = safe(() => umf.validateDocument(m.doc, battenRegistry));
     else if (m.op === "compile") out = safe(() => umf.compileTableDeployment({ text: m.text, configuration: m.configuration }));
     else out = { ok: false, error: { code: "UNKNOWN_OP", path: "", message: `Unknown op ${m.op}` } };
     parentPort.postMessage({ id: m.id, ...out });

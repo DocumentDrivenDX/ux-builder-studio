@@ -94,30 +94,37 @@ reports whether the result is valid and whether its checks pass.
 
 ## Connections, secrets and the host
 
-The host is where the studio runs. It is described by a Batten host profile
-(`apps/studio/deploy/hosts/*.host.json`), which names the provider for each
-need:
+The host is where the studio runs. It is described by a Batten host profile,
+a `batten.host` UMF document (`apps/studio/deploy/hosts/*.host.umf.json`),
+which names the provider for each requirement of the studio's own
+`batten.application` document (`apps/studio/deploy/studio.application.umf.json`):
 
-| Need | Local | Databricks |
+| Requirement (Batten capability) | Local | Databricks |
 |---|---|---|
-| App data (`uxbs.app-data/postgres`) | PGlite or Postgres | Lakebase |
-| Data catalog (`uxbs.catalog/unity`) | the sample organisation's stand-in | Unity Catalog, read as each person |
-| Secrets (`uxbs.secrets`) | files under the data folder | the workspace secret scope `uxstudio-apps` |
-| Model (`uxbs.model`) | Anthropic, OpenAI or scripted | model serving |
-| Calls out (`uxbs.network/https-out`) | this machine | the app's egress |
-| Sign-in groups (`uxbs.identity/groups`) | the sample organisation | the workspace |
+| `app-data` (`batten.data.relational`) | PGlite or Postgres | Lakebase |
+| `governed_data` (`batten.data.catalog`) | the sample organisation's stand-in | Unity Catalog, read as each person |
+| `secrets` (`batten.secrets`) | files under the data folder | the workspace secret scope `uxstudio-apps` |
+| `connections` (`batten.network.egress`) | this machine | the app's egress |
+| `model` (`batten.model`) | Anthropic, OpenAI or scripted | model serving |
+| `browser` (`batten.browser`) | Playwright's Chromium | a Chromium build bundled with the app |
+
+Sign-in is the host's identity: the sample organisation locally, the
+workspace's forwarded identity and groups on Databricks.
 
 Each app's needs follow from its definition:
 
-- its own records need app data;
-- its catalog sources need the data catalog;
-- roles tied to organisation groups need sign-in groups;
-- each declared secret is a need;
-- each connection needs calls out.
+- its own records need relational data;
+- its catalog sources need governed data, read as each person;
+- each declared secret is a secret purpose;
+- each connection needs network egress to its host;
+- roles tied to organisation groups need sign-in with groups.
 
-The studio writes these needs as a Batten platform-assets declaration
-(`GET /api/apps/:id/needs`), and gives each need a status on this host: ready,
-missing, or declared. A required need that is missing blocks publishing.
+The studio writes these needs as a `batten.application` document
+(`GET /api/apps/:id/batten-application`), in the layout Batten's Databricks
+Apps host admits, and lists what Batten can't express yet. For people, the
+same needs are rows (`GET /api/apps/:id/needs`), each with a status on this
+host: ready, missing, or declared. A required need that is missing blocks
+publishing.
 
 Secrets are set in **Releases → Before publishing** and go straight to the
 host's secret store. The studio never shows them again, the definition never

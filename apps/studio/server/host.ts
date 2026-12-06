@@ -1,8 +1,11 @@
-/* The host the studio runs on, as a Batten host profile (CONTRACT-004:
-   host{kind, id, mode, modules, bindings, identity, limits, cohort}): which
-   provider satisfies each thing the studio and its apps need. The profiles
-   are configuration (deploy/hosts/*.host.json); swapping where the studio
-   runs is choosing another profile, never changing an app.
+/* The host the studio runs on, as a Batten host profile: a batten.host UMF
+   document (Batten CONTRACT-004 and CONTRACT-014) binding each requirement to
+   one provider, placement, ownership and resource. The requirements are the
+   studio's own, declared in deploy/studio.application.umf.json (a
+   batten.application document), whose exact bytes every binding pins as its
+   consumer. The profiles are configuration (deploy/hosts/*.host.umf.json);
+   swapping where the studio runs is choosing another profile, never changing
+   an app.
 
      STUDIO_HOST=local       (default) one machine: files, PGlite or Postgres
      STUDIO_HOST=databricks  a Databricks App: Lakebase, Unity Catalog, a
@@ -15,15 +18,22 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import localProfile from "../deploy/hosts/local.host.json" with { type: "json" };
-import databricksProfile from "../deploy/hosts/databricks.host.json" with { type: "json" };
+import { BATTEN_APPLICATION, BATTEN_HOST, battenPayload } from "@ux-builder/app-definition";
+import localDocument from "../deploy/hosts/local.host.umf.json" with { type: "json" };
+import databricksDocument from "../deploy/hosts/databricks.host.umf.json" with { type: "json" };
+import studioApplication from "../deploy/studio.application.umf.json" with { type: "json" };
 import { dataDir } from "./files.js";
 import { needHost, serviceToken } from "./databricks.js";
 
-export type HostBinding = { requirement: string; provider: string; placement: string; ownership: string; resource: string; settings: Record<string, unknown>; title?: string };
+export type HostBinding = { requirement: string; provider: string; placement: string; ownership: string; resource: string; settings: Record<string, unknown>; consumer: { id: string; sha256: string }; title?: string };
 export type HostProfile = { kind: "host"; id: string; version: string; mode: string; description?: string; modules: Array<{ id: string; version: string }>; identity: string; limits: Record<string, number>; cohort: { id: string; sha256: string }; bindings: HostBinding[] };
+export type UmfDocument = { umf: string; id: string; vocabularies: Record<string, { version: string }>; modules: unknown[]; extensions: Record<string, any> };
 
-const PROFILES: Record<string, HostProfile> = { local: localProfile as HostProfile, databricks: databricksProfile as HostProfile };
+const DOCUMENTS: Record<string, UmfDocument> = { local: localDocument as UmfDocument, databricks: databricksDocument as UmfDocument };
+
+/** The studio's own batten.application document: what it needs from any host. */
+export const studioApplicationDocument = () => studioApplication as UmfDocument;
+export const studioRequirements = () => (battenPayload(studioApplication, BATTEN_APPLICATION)?.requires ?? []) as Array<{ id: string; interface: { id: string; version: string }; required: boolean; settings?: Record<string, unknown> }>;
 
 export function hostName() {
   const named = process.env.STUDIO_HOST?.trim();
@@ -31,12 +41,16 @@ export function hostName() {
   return process.env.STUDIO_AUTH === "databricks" && process.env.DATABRICKS_CLIENT_ID ? "databricks" : "local";
 }
 
-export function hostProfile(): HostProfile {
-  const p = PROFILES[hostName()];
-  if (!p) throw new Error(`There is no host profile ${hostName()}; use one of ${Object.keys(PROFILES).join(", ")}`);
-  return p;
+/** The batten.host document of the host the studio runs on. */
+export function hostDocument(): UmfDocument {
+  const d = DOCUMENTS[hostName()];
+  if (!d) throw new Error(`There is no host profile ${hostName()}; use one of ${Object.keys(DOCUMENTS).join(", ")}`);
+  return d;
 }
 
+export const hostProfile = (): HostProfile => battenPayload(hostDocument(), BATTEN_HOST) as HostProfile;
+
+/** This host's binding for one of the studio's requirements (by requirement id, e.g. "secrets"). */
 export const binding = (requirement: string) => hostProfile().bindings.find((b) => b.requirement === requirement) ?? null;
 
 /* ---------- secrets ---------- */
@@ -120,7 +134,7 @@ function scopeSecrets(scope: string, keyFormat: string): SecretStore {
 let store: SecretStore | null = null;
 export function secretStore(): SecretStore {
   if (store) return store;
-  const b = binding("uxbs.secrets");
+  const b = binding("secrets");
   if (b?.provider === "databricks.secret-scope") {
     const scope = process.env.STUDIO_SECRET_SCOPE ?? String(b.settings.defaultScope ?? "uxstudio-apps");
     store = scopeSecrets(scope, String(b.settings.key ?? "{app}--{secret}"));

@@ -145,6 +145,11 @@ await step("What it needs from this host, and its release plan", async () => {
   const needs = await api("GET", `/api/apps/${encodeURIComponent(id)}/needs`);
   const plan = await api("GET", `/api/apps/${encodeURIComponent(id)}/releases/plan`);
   writeFileSync(join(out, "needs.json"), JSON.stringify(needs, null, 2));
+  // The same needs in Batten's terms: a batten.application document, as UMF validates it.
+  const batten = await api("GET", `/api/apps/${encodeURIComponent(id)}/batten-application`);
+  writeFileSync(join(out, "batten.application.umf.json"), JSON.stringify(batten.document, null, 2) + "\n");
+  must(batten.validation.valid, `the Batten application document is not valid: ${JSON.stringify(batten.validation.diagnostics)}`);
+  for (const g of batten.gaps) console.log(`  not in Batten yet: ${g.what}: ${g.why}`);
   writeFileSync(join(out, "plan.json"), JSON.stringify(plan, null, 2));
   for (const n of needs.requirements) console.log(`  ${n.status.padEnd(9)} ${n.title}: ${n.detail}`);
   must(plan.checks.failed === 0, "the plan says checks fail");

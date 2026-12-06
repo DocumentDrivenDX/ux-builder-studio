@@ -2,3 +2,8 @@
 	path = vendor/ux-builder
 	url = https://github.com/DocumentDrivenDX/ux-builder.git
 	ignore = dirty
+[submodule "vendor/batten"]
+	path = vendor/batten
+	url = https://github.com/DocumentDrivenDX/batten.git
+	branch = claude/platform-catalog-proposal-3d503a
+	ignore = dirty

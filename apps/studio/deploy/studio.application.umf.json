@@ -1,0 +1,93 @@
+{
+  "umf": "0.10.0",
+  "id": "ux-builder-studio",
+  "vocabularies": {
+    "batten.application": {
+      "version": "0.1.0"
+    }
+  },
+  "modules": [],
+  "extensions": {
+    "batten.application": {
+      "kind": "application",
+      "id": "ux-builder-studio",
+      "version": "0.1.0",
+      "sdk": "batten/0.1",
+      "description": "UX Builder Studio as a Batten application: what it needs from its host for itself and on behalf of the apps it hosts. Each hosted app's own needs are its own batten.application document, which the studio writes from the app's definition.",
+      "requires": [
+        {
+          "id": "app-data",
+          "interface": {
+            "id": "batten.data.relational",
+            "version": "1"
+          },
+          "required": true
+        },
+        {
+          "id": "governed_data",
+          "interface": {
+            "id": "batten.data.catalog",
+            "version": "1"
+          },
+          "required": false
+        },
+        {
+          "id": "secrets",
+          "interface": {
+            "id": "batten.secrets",
+            "version": "1"
+          },
+          "required": false
+        },
+        {
+          "id": "connections",
+          "interface": {
+            "id": "batten.network.egress",
+            "version": "1"
+          },
+          "required": false
+        },
+        {
+          "id": "model",
+          "interface": {
+            "id": "batten.model",
+            "version": "1"
+          },
+          "required": true,
+          "settings": {
+            "model": {
+              "aliases": [
+                {
+                  "id": "app-expert",
+                  "purpose": "The App Expert, which builds apps in conversation"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "browser",
+          "interface": {
+            "id": "batten.browser",
+            "version": "1"
+          },
+          "required": false,
+          "settings": {
+            "browser": {
+              "sources": [
+                {
+                  "id": "brand"
+                }
+              ],
+              "formats": [
+                "png"
+              ]
+            }
+          }
+        }
+      ],
+      "artifacts": [],
+      "hooks": []
+    }
+  }
+}

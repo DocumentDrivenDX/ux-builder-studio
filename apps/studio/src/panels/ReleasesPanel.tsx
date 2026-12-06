@@ -94,7 +94,8 @@ export function ReleasesPanel() {
 
       <NeedsCard needs={plan.needs.requirements} checks={plan.checks} canSet={state.rights.publish} busy={busy} secrets={secrets} setSecrets={setSecrets}
         onSet={(n, value) => act(`${n.title} is set`, () => api.setSecret(appId, n.secret!, value).then(() => setSecrets((x) => ({ ...x, [n.secret!]: "" }))))}
-        onClear={(n) => act(`${n.title} is cleared`, () => api.clearSecret(appId, n.secret!))} hostId={plan.needs.host.id} />
+        onClear={(n) => act(`${n.title} is cleared`, () => api.clearSecret(appId, n.secret!))} hostId={plan.needs.host.id}
+        gaps={plan.needs.gaps ?? []} applicationHref={`/api/apps/${encodeURIComponent(appId)}/batten-application?download`} />
 
       <Card title={plan.upToDate ? `Version ${plan.version} is published` : `Publish version ${plan.version}`}>
         <Stack gap={3}>
@@ -221,8 +222,9 @@ const NEED_STATE: Record<Need["status"], { state: "live" | "limited" | "evaluati
 };
 
 /* The checks and what the app needs from this host, before publishing. */
-function NeedsCard({ needs, checks, canSet, busy, secrets, setSecrets, onSet, onClear, hostId }: {
+function NeedsCard({ needs, checks, canSet, busy, secrets, setSecrets, onSet, onClear, hostId, gaps, applicationHref }: {
   needs: Need[]; checks: ReleasePlan["checks"]; canSet: boolean; busy: boolean; hostId: string;
+  gaps: ReleasePlan["needs"]["gaps"]; applicationHref: string;
   secrets: Record<string, string>; setSecrets: (f: (x: Record<string, string>) => Record<string, string>) => void;
   onSet: (n: Need, value: string) => void; onClear: (n: Need) => void;
 }) {
@@ -253,6 +255,13 @@ function NeedsCard({ needs, checks, canSet, busy, secrets, setSecrets, onSet, on
           ))}
         </ul>
         {needs.some((n) => n.kind === "secret") ? <p className="studio-meta">A secret goes straight to the host's secret store; the studio never shows it again, and the app's definition never holds it.</p> : null}
+        <p className="studio-meta">These needs are written in Batten's terms, so the app can be published to any host Batten supports: <a href={applicationHref}>download them as a Batten application document</a>.</p>
+        {gaps.length ? (
+          <Notice tone="info" title="Not expressible in Batten yet">
+            <p>This studio runs these, but a Batten host can't take them yet:</p>
+            <ul>{gaps.map((g) => <li key={g.what}><strong>{g.what}</strong>: {g.why}</li>)}</ul>
+          </Notice>
+        ) : null}
       </Stack>
     </Card>
   );

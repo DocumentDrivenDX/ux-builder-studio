@@ -1,0 +1,161 @@
+/* What an app needs from its host, in Batten's terms: a batten.application
+   document (Batten CONTRACT-014) whose requirements name capabilities in
+   Batten's service inventory (docs/services.json) and whose settings follow
+   each capability's settings schema. Batten owns all of these shapes; this
+   module only fills them in from an app definition.
+
+   The requirement layout is the one Batten's Databricks Apps host admits: the
+   relational `app-data` requirement first, then one requirement per
+   capability, named by its setting key, with its value under
+   `settings.<key>` (batten.hosting.databricks._deployment).
+
+   Whatever the app declares that Batten's interfaces can't express yet is
+   returned as a gap, in plain words, rather than dropped or bent to fit.
+
+   Pure: no I/O, no hashing (the caller pins the release bytes), so it runs in
+   the browser and on the server alike. */
+
+import { indexDefinition } from "./model.mjs";
+
+export const BATTEN_APPLICATION = "batten.application";
+export const BATTEN_HOST = "batten.host";
+export const BATTEN_ENVIRONMENT = "batten.environment";
+export const BATTEN_VOCABULARY_VERSION = "0.1.0";
+export const BATTEN_SDK = "batten/0.1";
+export const UMF_CORE = "0.10.0";
+
+/* Each requirement the studio can declare: its id (the setting key Batten's
+   hosts use) and the capability interface in Batten's inventory. */
+export const BATTEN_REQUIREMENTS = {
+  "app-data": { interface: { id: "batten.data.relational", version: "1" }, title: "Relational data" },
+  governed_data: { interface: { id: "batten.data.catalog", version: "1" }, title: "Governed data" },
+  secrets: { interface: { id: "batten.secrets", version: "1" }, title: "Secrets" },
+  connections: { interface: { id: "batten.network.egress", version: "1" }, title: "Network egress" },
+  model: { interface: { id: "batten.model", version: "1" }, title: "AI model" },
+  browser: { interface: { id: "batten.browser", version: "1" }, title: "Headless browser" },
+};
+
+/* Batten's identifiers for purposes, connections and sources. */
+const BATTEN_ID = /^[a-z][a-z0-9-]{0,62}$/;
+const BATTEN_TABLE = /^[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+$/;
+const BATTEN_HOSTNAME = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+
+/** A studio id as a Batten id: the studio allows underscores, Batten doesn't. */
+export const battenId = (id) => String(id).toLowerCase().replace(/_/g, "-");
+
+const requirement = (id, settings) => ({
+  id,
+  interface: { ...BATTEN_REQUIREMENTS[id].interface },
+  required: true,
+  ...(settings === undefined ? {} : { settings: { [id]: settings } }),
+});
+
+/**
+ * The app's requirements in Batten's terms, and what it can't express.
+ * @param {object} doc the app's UMF document
+ */
+export function battenRequirements(doc) {
+  const idx = indexDefinition(doc);
+  const requires = [];
+  const gaps = [];
+  const gap = (what, why) => gaps.push({ what, why });
+  const checkId = (kind, id) => {
+    const b = battenId(id);
+    if (!BATTEN_ID.test(b)) gap(`${kind} ${id}`, `Batten ids are lowercase letters, digits and hyphens, at most 63 characters; ${b} is not`);
+    return b;
+  };
+
+  const own = [...idx.records.values()].filter((r) => !idx.sources.has(r.id));
+  if (own.length) requires.push(requirement("app-data"));
+
+  // Records whose rows live in the data catalog, read (or changed) as each person.
+  const sources = [...idx.sources.values()];
+  if (sources.length) {
+    const list = sources.map((s) => {
+      const record = [...idx.records.values()].find((r) => r.id === s.record?.element);
+      const columns = (record?.fields ?? []).map((f) => s.columns?.[f.name] ?? f.name);
+      if (!BATTEN_TABLE.test(s.asset)) gap(`catalog table ${s.asset}`, "Batten names a table catalog.schema.table with letters, digits and underscores only");
+      return { id: checkId("catalog source", s.id), table: s.asset, access: s.access === "change" ? "write" : "read", ...(columns.length ? { columns } : {}) };
+    });
+    requires.push(requirement("governed_data", { sources: list }));
+  }
+
+  const connect = idx.connect ?? {};
+  const secrets = connect.secrets ?? [];
+  if (secrets.length) {
+    requires.push(requirement("secrets", secrets.map((s) => ({
+      purpose: checkId("secret", s.id),
+      description: s.title,
+      ...(s.required === false ? { required: false } : {}),
+    }))));
+  }
+
+  const connections = connect.connections ?? [];
+  const reachable = [];
+  for (const c of connections) {
+    if (typeof c.baseUrl !== "string") {
+      gap(`connection ${c.title}`, "its address is kept as a secret (for example a webhook URL); Batten's egress declares the host it may reach, so the operator can approve it");
+      continue;
+    }
+    const url = new URL(c.baseUrl);
+    if (url.protocol !== "https:") gap(`connection ${c.title}`, "Batten's egress is https only");
+    if (!BATTEN_HOSTNAME.test(url.hostname)) gap(`connection ${c.title}`, `Batten's egress needs a public host name, not ${url.hostname}`);
+    if (c.auth?.kind === "oauth2-client-credentials" && c.auth.tokenUrl && new URL(c.auth.tokenUrl).hostname !== url.hostname) {
+      gap(`connection ${c.title}`, `it gets its token from another host (${new URL(c.auth.tokenUrl).hostname}); a Batten connection reaches one host`);
+    }
+    const methods = [...new Set((c.operations ?? []).map((o) => o.method))];
+    reachable.push({
+      id: checkId("connection", c.id),
+      host: url.hostname,
+      methods: methods.length ? methods : ["GET"],
+      ...(c.auth?.secret ? { auth: { secret: { purpose: battenId(c.auth.secret) } } } : {}),
+      ...(c.timeoutMs ? { limits: { timeout_ms: c.timeoutMs } } : {}),
+    });
+  }
+  if (reachable.length) requires.push(requirement("connections", reachable));
+
+  if (sources.length || connections.length) {
+    gap("Imports, calls and catalog reads", "the studio runs them declaratively; Batten's hosts reach these capabilities only from operator-supplied hooks until its declarative effects (CONTRACT-030, proposed) are built");
+  }
+  const grouped = [...idx.roles.values()].filter((r) => (r.groups ?? []).length);
+  if (grouped.length) {
+    gap(`Roles given to groups (${grouped.map((r) => r.title ?? r.id).join(", ")})`, "a Batten environment can name groups, but Batten's Databricks host admits only users it lists one by one; group claims are not built");
+  }
+  return { requires, gaps };
+}
+
+/**
+ * The app's needs as a batten.application UMF document.
+ * @param {object} doc the app's UMF document
+ * @param {{ version: string, release: { id: string, sha256: string } }} pin
+ */
+export function battenApplication(doc, { version, release }) {
+  const { requires, gaps } = battenRequirements(doc);
+  const id = `${doc.id}.composition`;
+  return {
+    document: {
+      umf: UMF_CORE,
+      id,
+      vocabularies: { [BATTEN_APPLICATION]: { version: BATTEN_VOCABULARY_VERSION } },
+      modules: [],
+      extensions: {
+        [BATTEN_APPLICATION]: {
+          kind: "application",
+          id,
+          version: String(version),
+          sdk: BATTEN_SDK,
+          requires,
+          artifacts: [{ id: release.id, sha256: release.sha256 }],
+          hooks: [],
+        },
+      },
+    },
+    gaps,
+  };
+}
+
+/** The payload of a Batten UMF document (application, host or environment). */
+export const battenPayload = (doc, vocabulary) => doc?.extensions?.[vocabulary] ?? null;
+
+/** The exact bytes the studio exports for an app, which Batten pins by SHA-256. */
+export const exportBytes = (doc) => JSON.stringify(doc, null, 2) + "\n";

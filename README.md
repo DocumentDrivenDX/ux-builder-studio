@@ -17,9 +17,10 @@ It builds on three open-source projects:
   roles, derived values, access, samples and checks; `umf.ux` 0.1 for screens
   and navigation; `umf.connect` 0.1 for connections to other services) and uses
   UMF to validate every change and deploy the tables.
-- [Batten](https://github.com/DocumentDrivenDX/batten)'s contracts: the studio's
-  hosts are Batten host profiles, and each app's needs are a Batten
-  platform-assets declaration. See [docs/batten-alignment.md](docs/batten-alignment.md).
+- [Batten](https://github.com/DocumentDrivenDX/batten)'s vocabularies and
+  service inventory: the studio's hosts are `batten.host` documents, and each
+  app's needs are a `batten.application` document whose requirements name
+  capabilities in Batten's inventory. See [docs/batten-alignment.md](docs/batten-alignment.md).
 - [ux-builder](https://github.com/DocumentDrivenDX/ux-builder): the tokens,
   themes, widgets, patterns, diagrams, palette engine and UX rules.
 - OUI (`@ouispec/*`): the agent operates the studio's own controls and rooms,
@@ -143,11 +144,13 @@ How an app goes from draft to preview to published in a real environment (Databr
 | Path | What |
 |---|---|
 | `apps/studio` | The studio: server (UMF, Postgres, Redis, the App Expert) and UI |
-| `apps/studio/deploy/hosts` | Host profiles (Batten CONTRACT-004): which provider serves app data, the catalog, secrets, the model, calls out and sign-in, locally and on Databricks |
+| `apps/studio/deploy/hosts` | Host profiles as `batten.host` UMF documents (Batten CONTRACT-004 and CONTRACT-014): which provider serves app data, the catalog, secrets, the model, calls out and the browser, locally and on Databricks |
+| `apps/studio/deploy/studio.application.umf.json` | The studio's own needs, as a `batten.application` document; every host binding pins its exact bytes |
 | `packages/app-definition` | The `umf.app`, `umf.ux` and `umf.connect` vocabularies, app profile 0.1, the expression language, the engine, connections, checks, the typed operations, and the diagrams read from a definition |
 | `examples/apps` | Apps made with the studio, as their UMF documents (no code), e.g. Timesheets |
 | `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only |
 | `vendor/ux-builder` | ux-builder, as a submodule pinned to a commit |
+| `vendor/batten` | Batten, as a submodule pinned to a commit: its service inventory and its UMF vocabularies, which the studio reads and never copies |
 | `patches/` | ux-builder's open pull requests and the studio's own change to it, not merged yet; `npm run setup` applies them |
 
 ## ux-builder as a submodule
@@ -174,6 +177,26 @@ git add vendor/ux-builder && git commit
 
 When a patch lands upstream, delete it in the same commit that moves the
 submodule past it.
+
+## Batten as a submodule
+
+Every app's needs are written in Batten's terms: a `batten.application`
+document whose requirements name capabilities in Batten's service inventory
+(`docs/services.json`) and whose settings follow each capability's settings
+schema. The studio's host profiles are `batten.host` documents. UMF validates
+all of them against the packages Batten publishes, read from `vendor/batten`
+and bundled into the deployed studio, so nothing of Batten's is copied here.
+
+`vendor/batten` is pinned to the head of Batten's open pull request #11 (the
+service inventory), on its branch `claude/platform-catalog-proposal-3d503a`.
+Once #11 merges, move it to Batten's `main`:
+
+```sh
+git -C vendor/batten fetch origin main && git -C vendor/batten checkout origin/main
+git config -f .gitmodules submodule.vendor/batten.branch main
+npm run check
+git add .gitmodules vendor/batten && git commit
+```
 
 ## Checks
 
