@@ -7,9 +7,9 @@ ddx:
 
 # ADR-004: Conversation files are kept in the host's object storage, in Batten's terms
 
-**Status**: Accepted for the studio. The service-principal use is listed as M3
-in [ADR-002](ADR-002-act-as-the-signed-in-user.md), pending the operator's
-confirmation like M1 and M2.
+**Status**: Accepted for the studio. The service-principal use is maintenance
+exception M3 in [ADR-002](ADR-002-act-as-the-signed-in-user.md), confirmed by
+the operator.
 
 ## Problem
 

@@ -94,7 +94,7 @@ graph TB
 | Start-up model health check | None: not called for the Databricks model (`agent/index.ts`) | None: no call without a person |
 | App connection secrets (write, and read for live calls) | **Service principal** (`host.ts`) | The person, or a listed exception |
 | Identity in `databricks-cli` mode | The signed-in CLI user's token from `serviceToken()`, which is the app's principal when `DATABRICKS_CLIENT_ID` and `_SECRET` are set (`auth.ts`, `databricks.ts`) | The person; a developer-machine mode only |
-| Lakebase connection | **Service principal** (`db.ts`) | Exception M1, pending confirmation |
+| Lakebase connection | **Service principal** (`db.ts`) | Exception M1 (ADR-002) |
 
 ## Diagram: which identity each call uses
 

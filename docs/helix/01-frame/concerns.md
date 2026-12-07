@@ -61,7 +61,7 @@ ddx:
 | Conflict | Resolution |
 |----------|------------|
 | `databricks-ai-gateway` (grant to the app's principal) vs. `act-as-the-signed-in-user` | The person's access governs. Follow ADR-002; override recorded above. |
-| `unity-catalog` read as the person vs. the studio's own state store, which has no person at start-up | The state store is a maintenance exception (M1 in ADR-002, pending confirmation). |
+| `unity-catalog` read as the person vs. the studio's own state store, which has no person at start-up | The state store is a maintenance exception (M1 in ADR-002). |
 
 ## Open decisions
 

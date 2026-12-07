@@ -7,8 +7,8 @@ ddx:
 
 # ADR-002: Act as the signed-in user; service principals only for defined maintenance
 
-**Status**: Accepted (operator direction, 2026-12-02). The exception list below
-is a proposal; it is not accepted until the operator confirms it.
+**Status**: Accepted (operator direction). The operator has confirmed the
+maintenance exceptions M1 to M3 below.
 
 ## Problem
 
@@ -35,7 +35,7 @@ is added to it only by amending this ADR, with its reason. Nothing else runs as
 a service principal, and no code path falls back to one when a person's token
 is missing: that call fails for the person.
 
-### Proposed maintenance exceptions (pending confirmation)
+### Maintenance exceptions
 
 | Id | Task | Why it cannot be tied to a person | Evidence of today's use |
 |----|------|-----------------------------------|-------------------------|
