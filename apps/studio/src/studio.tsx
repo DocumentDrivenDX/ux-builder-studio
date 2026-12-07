@@ -5,7 +5,7 @@
    no callbacks around: their only callbacks are bound ux-builder controls. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Identity, Location } from "@ux-builder/app-runtime/contract";
-import { api, onChange, type AppView } from "./api";
+import { api, onChange, type AppView, type NoticeInput } from "./api";
 import { navigate } from "./router";
 import { rolesFor, useSession, type Me } from "./session";
 
@@ -25,7 +25,7 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
   return [you, ...tries];
 }
 
-export type Panel = "overview" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "services" | "releases" | "deployment";
+export type Panel = "overview" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
 export const PANELS: Array<{ id: Panel; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "brand", label: "Brand and style" },
@@ -37,6 +37,8 @@ export const PANELS: Array<{ id: Panel; label: string }> = [
   { id: "versions", label: "Versions" },
   { id: "services", label: "Services" },
   { id: "releases", label: "Releases" },
+  { id: "activity", label: "Activity" },
+  { id: "notices", label: "Notices" },
   { id: "deployment", label: "Database" },
 ];
 
@@ -72,6 +74,9 @@ type Studio = {
   previewKey: number;
   /** The app reads the organisation's data catalog (as whoever uses it). */
   live: boolean;
+  /** A notice the App Expert drafted, for a person to check and post (the Notices panel). */
+  noticeDraft: NoticeInput | null;
+  setNoticeDraft(d: NoticeInput | null): void;
 };
 
 const StudioContext = createContext<Studio | null>(null);
@@ -86,6 +91,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<BuilderTab>("configuration");
   const [panel, setPanelState] = useState<Panel>("overview");
+  const [noticeDraft, setNoticeDraft] = useState<NoticeInput | null>(null);
   const setPanel = useCallback((p: Panel) => { setPanelState(p); setTab("configuration"); }, []);
   const [personId, setPersonId] = useState<string | null>(null);
   const [location, setLocation] = useState<Location | undefined>(undefined);
@@ -162,7 +168,9 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
       await api.reset(appId);
       setPreviewKey((k) => k + 1);
     },
-  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, reload, previewKey, live]);
+    noticeDraft,
+    setNoticeDraft,
+  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, reload, previewKey, live, noticeDraft]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

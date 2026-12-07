@@ -32,7 +32,7 @@ const ROOT = join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "app
 
 export type Operation = { op: string; args?: Record<string, unknown> };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Operation[] };
-export type ChangeKind = "definition" | "data" | "release" | "live";
+export type ChangeKind = "definition" | "data" | "release" | "live" | "notices";
 export type AppRecord = { definition: AppDefinition; verdict: Verdict; version: number; history: VersionMeta[] };
 
 const ajv = new Ajv({ allErrors: true, strict: false });

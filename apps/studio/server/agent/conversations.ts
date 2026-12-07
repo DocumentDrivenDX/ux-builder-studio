@@ -208,6 +208,22 @@ export const conversations = {
     return list.map(summary);
   },
 
+  /** An app is gone (purged): conversations about it stay their person's, no longer filed under it. */
+  unscope(scopeId: string) {
+    mkdirSync(ROOT, { recursive: true });
+    let n = 0;
+    for (const f of readdirSync(ROOT)) {
+      if (!f.endsWith(".json")) continue;
+      const c = load(f.slice(0, -5));
+      if (!c || c.scope?.id !== scopeId) continue;
+      c.scope = null;
+      c.updatedAt = now();
+      save(c);
+      n++;
+    }
+    return n;
+  },
+
   remove(ids: string[]) {
     for (const id of ids) need(id);
     for (const id of ids) {

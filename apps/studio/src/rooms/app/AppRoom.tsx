@@ -10,7 +10,7 @@ import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
-import { api, onChange, type Needs, type ServiceCatalog } from "../../api";
+import { api, onChange, type Activity, type AppNotice, type Needs, type ServiceCatalog } from "../../api";
 
 const asRoom = (r: BrandResult): RoomResult => (r.ok ? { ok: true, ...(r.data ? { data: r.data } : {}) } : { ok: false, code: r.code, message: r.message });
 
@@ -44,11 +44,40 @@ function useAppServices(appId: string, version: number | undefined) {
   }, [needs, catalog]);
 }
 
+/* The app's activity and notices, for the agent: numbers only (never who used it). */
+function useAppActivity(appId: string, canEdit: boolean) {
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [notices, setNotices] = useState<AppNotice[]>([]);
+  useEffect(() => {
+    if (!canEdit) return;
+    const load = () => {
+      api.activity(appId).then(setActivity, () => {});
+      api.allNotices(appId).then((r) => setNotices(r.notices), () => {});
+    };
+    load();
+    return onChange((e) => { if (e.appId === appId && (e.kind === "release" || e.kind === "notices")) load(); });
+  }, [appId, canEdit]);
+  return useMemo(() => {
+    if (!activity) return { summary: "" };
+    const u = activity.usage;
+    return {
+      summary: JSON.stringify({
+        people7: u.people7, people30: u.people30, visits30: u.visits30, changes30: u.changes30, lastUsed: u.lastUsed,
+        releases: u.releases.map((r) => `${r.release === 0 ? "draft" : `release ${r.release}`}: ${r.people} people`),
+        liveData: activity.data.live?.exists ? { rows: activity.data.live.rows, bytes: activity.data.live.bytes, records: activity.data.live.tables.map((t) => `${t.record}: ${t.rows}`) } : "not published",
+        lifecycle: activity.lifecycle, purge: activity.purge.why,
+        notices: notices.map((n) => `${n.tone}: ${n.title ? `${n.title}. ` : ""}${n.message}${n.current ? "" : " (not showing now)"}`),
+      }),
+    };
+  }, [activity, notices]);
+}
+
 export function AppRoom() {
   const s = useStudio();
   const b = useBrand();
   const look = useStudioAppearance();
   const services = useAppServices(s.appId, s.view?.version);
+  const activity = useAppActivity(s.appId, !!s.view?.access?.edit);
   const ctx: AppCtx = useMemo(() => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
     async applyOperations(input) {
@@ -145,6 +174,12 @@ export function AppRoom() {
     async stopBrandKit() {
       return asRoom(await b.stopUsingKit("assistant"));
     },
+    draftNotice({ roles, groups, ...rest }) {
+      if (!s.view?.access?.edit) return { ok: false, code: "READ_ONLY", message: "Only those who may change the app post its notices" };
+      s.setNoticeDraft({ ...rest, ...(roles?.length || groups?.length ? { audience: { ...(roles?.length ? { roles } : {}), ...(groups?.length ? { groups } : {}) } } : {}) });
+      s.setPanel("notices");
+      return { ok: true, data: { shown: "The draft is in the Notices panel; the person checks it and posts it (you don't)" } };
+    },
   }), [s, b, look]);
 
   const run = (actionId: string, input: Record<string, unknown>): RoomResult | Promise<RoomResult> => {
@@ -183,6 +218,7 @@ export function AppRoom() {
         kits: b.kits.map((k) => `${k.id}: ${k.name} (${k.option.title}, ${k.designSystem})`),
       },
       services,
+      activity,
       preview: { tab: s.tab, person: s.person?.id ?? "", screen: s.location?.screen ?? "", people: s.people.map((p) => `${p.id}: ${p.name} (${p.roles.join(", ")})`), screens },
     },
     problems: [],

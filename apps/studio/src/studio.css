@@ -226,3 +226,17 @@ html, body { margin: 0; }
 .studio-share__row { display: flex; align-items: center; justify-content: space-between; gap: var(--piq-space-3); }
 .studio-share__add { display: flex; flex-wrap: wrap; gap: var(--piq-space-3); align-items: end; }
 .builder__live { margin-block-start: var(--piq-space-2); }
+
+/* Activity: people each day (one series: the design system's first series colour; text in text tokens). */
+.activity-chart { inline-size: 100%; block-size: 8.5rem; display: block; }
+.activity-chart__axis { stroke: var(--piq-color-border, currentColor); stroke-width: 1; opacity: 0.6; }
+.activity-chart__mark { fill: var(--piq-color-series-1); }
+.activity-chart__hit { fill: transparent; }
+.activity-chart__bar:hover .activity-chart__mark { opacity: 0.8; }
+.activity-chart__label { fill: var(--piq-color-text-muted); font-size: 11px; }
+
+/* Notices: above a running app, each with its dismiss button. */
+.notice-bar { display: grid; gap: var(--piq-space-2, 0.5rem); margin-block-end: var(--piq-space-3, 0.75rem); }
+.notice-bar__item { display: flex; align-items: flex-start; gap: var(--piq-space-2, 0.5rem); }
+.notice-bar__item > :first-child { flex: 1; }
+.notice-row { display: grid; gap: var(--piq-space-1, 0.25rem); }

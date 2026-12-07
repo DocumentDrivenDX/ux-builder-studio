@@ -16,7 +16,10 @@ import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studio
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
 import { noteGap, readGaps } from "./gaps.js";
-import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
+import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
+import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
+import { archiveApp, archiveNoticeNow, isArchived, lifecycleOf, purgeApp, purgeState, refuseIfArchived, restoreApp } from "./lifecycle.js";
+import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNotices, removeNotice } from "./notices.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
@@ -85,10 +88,17 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   };
   const rights = (u: User, a: AppAccess) => ({ owner: a.owner, edit: canEdit(u, a), share: canShare(u, a), mine: isOwner(u, a) });
 
-  app.get("/api/apps", (req, res) => {
+  /* The apps this person may use. An archived app is hidden, except from those who may change it (who see it marked, to restore or purge it). */
+  app.get("/api/apps", wrap(async (req, res) => {
     const u = userOf(req);
-    res.json({ apps: listApps().filter((x) => audience(u, x.id)).map((x) => ({ ...x, access: rights(u, accessOf(x.id)), released: releasedTo(u, x.id) })), me: u });
-  });
+    const people = await peopleThisMonth().catch(() => new Map<string, number>());
+    const apps = listApps()
+      .filter((x) => audience(u, x.id))
+      .map((x) => ({ x, a: accessOf(x.id), lc: lifecycleOf(x.id) }))
+      .filter(({ a, lc }) => lc.state !== "archived" || canEdit(u, a))
+      .map(({ x, a, lc }) => ({ ...x, access: rights(u, a), released: releasedTo(u, x.id), lifecycle: lc, peopleThisMonth: people.get(x.id) ?? 0 }));
+    res.json({ apps, me: u });
+  }));
 
   app.post("/api/apps", wrap(async (req, res) => {
     const u = userOf(req);
@@ -145,6 +155,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps/:id/operations", wrap(async (req, res) => {
     const id = String(req.params.id);
     mayEdit(req, id);
+    refuseIfArchived(id);
     const { operations, summary, by } = req.body ?? {};
     const resolved = await resolveSources(req, operations);
     const rec = await applyOperations(id, resolved, { summary, by: by ?? "person" });
@@ -163,6 +174,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   }));
   app.post("/api/apps/:id/versions/:version/restore", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
+    refuseIfArchived(String(req.params.id));
     res.json(view(await restoreVersion(String(req.params.id), Number(req.params.version), req.body?.by ?? "person"), userOf(req)));
   }));
 
@@ -231,17 +243,21 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   };
 
   app.get("/api/apps/:id/runtime/snapshot", wrap(async (req, res) => {
-    mayUseDraft(req, String(req.params.id));
+    const a = mayUseDraft(req, String(req.params.id));
     const { definition, version } = await getApp(String(req.params.id));
     const idx = indexDefinition(definition);
     const identity = identityOf(req, definition, req.query.as);
     const { store, reports } = storeFor(req, definition);
     const read = () => readSnapshot(idx, store, identity, { now: clockOf(definition) });
     const snap = await (reports ? read() : store.transaction(read)).catch(catalogProblem);
+    // Building is not using: the draft counts as use only for those who can't change the app.
+    const u = userOf(req);
+    if (!canEdit(u, a)) recordUse({ appId: definition.id, person: u.email, name: u.name, release: 0, kind: "visit" });
     res.json({ records: snap.records, now: snap.now, revision: version, identity, ...(reports ? { sources: [...reports.values()] } : {}) });
   }));
   app.post("/api/apps/:id/runtime/actions/:action", wrap(async (req, res) => {
-    mayUseDraft(req, String(req.params.id));
+    const a = mayUseDraft(req, String(req.params.id));
+    refuseIfArchived(String(req.params.id));
     const { definition, version } = await getApp(String(req.params.id));
     const idx = indexDefinition(definition);
     const identity = identityOf(req, definition, req.body?.as);
@@ -249,11 +265,16 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action });
     const opts = { now: clockOf(definition), handlers: sampleHandlers };
     const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, store, identity, action, req.body.each, opts) : runAction(idx, store, identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
-    if (result.ok) emitChange(definition.id, version, "data");
+    if (result.ok) {
+      emitChange(definition.id, version, "data");
+      const u = userOf(req);
+      if (!canEdit(u, a)) recordUse({ appId: definition.id, person: u.email, name: u.name, release: 0, kind: "change", count: (result as any).runs ?? 1 });
+    }
     res.status(result.ok ? 200 : 422).json(result);
   }));
   app.post("/api/apps/:id/runtime/reset", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
+    refuseIfArchived(String(req.params.id));
     await resetData(String(req.params.id));
     res.json({ ok: true });
   }));
@@ -318,7 +339,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     // Live data runs on today's date, never the sample data's clock.
     const definition = structuredClone(c.doc);
     if (definition.extensions?.["umf.app"]?.samples) delete definition.extensions["umf.app"].samples.clock;
-    res.json({ available: true, definition, release: rel, channel: c.got.channel, identity: c.identity, tries });
+    res.json({ available: true, definition, release: rel, channel: c.got.channel, identity: c.identity, tries, lifecycle: lifecycleOf(id) });
   }));
   app.get("/api/apps/:id/live/snapshot", wrap(async (req, res) => {
     const c = await liveContext(req, String(req.params.id), req.query.as, { audit: false });
@@ -326,15 +347,20 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     // Live data runs on today's date: the engine would otherwise fall back to the sample data's clock.
     const read = () => readSnapshot(idx, c.store, c.identity, { now: new Date().toISOString() });
     const snap = await (c.reports ? read() : c.store.transaction(read)).catch(catalogProblem);
+    recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "visit" });
     res.json({ records: snap.records, now: snap.now, revision: c.got.release, identity: c.identity, ...(c.reports ? { sources: [...c.reports.values()] } : {}) });
   }));
   app.post("/api/apps/:id/live/actions/:action", wrap(async (req, res) => {
     const action = String(req.params.action);
+    refuseIfArchived(String(req.params.id));
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
     const opts = { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id) };
     const idx = indexDefinition(c.doc);
     const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, c.store, c.identity, action, req.body.each, opts) : runAction(idx, c.store, c.identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
-    if (result.ok) emitChange(c.doc.id, c.got.release, "live");
+    if (result.ok) {
+      emitChange(c.doc.id, c.got.release, "live");
+      recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: (result as any).runs ?? 1 });
+    }
     res.status(result.ok ? 200 : 422).json(result);
   }));
   app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
@@ -432,6 +458,98 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!isOwner(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may remove it");
     const definition = await deleteApp(id);
     await forgetSecrets(id, (definition.extensions?.["umf.connect"]?.secrets ?? []).map((s: any) => s.id));
+    // Its draft data goes too: the draft schema and the roles UMF made for it, named exactly.
+    const roles = await compileDeployment(definition, schemaFor(id)).then((d) => d.roles, () => [] as string[]);
+    await dropAppData([schemaFor(id)], roles);
+    res.status(204).end();
+  }));
+
+  /* ---------- activity, lifecycle and notices ---------- */
+
+  /* How the app is used and what its data holds. Those who may change it see the numbers; its owner sees who. */
+  app.get("/api/apps/:id/activity", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayEdit(req, id);
+    const u = userOf(req);
+    const { definition } = await getApp(id);
+    const state = readReleases(id);
+    const latest = state.releases.at(-1);
+    const liveDoc = latest ? releaseDefinition(id, latest.release) : null;
+    const [usage, draft, live, purge] = await Promise.all([
+      appActivity(id, { withPeople: isOwner(u, a) }),
+      schemaStats(definition, schemaFor(id)),
+      liveDoc ? schemaStats(liveDoc, liveSchemaFor(id)) : Promise.resolve(null),
+      purgeState(id),
+    ]);
+    res.json({ usage, data: { draft, live }, releases: state.releases.map((r) => ({ release: r.release, version: r.version, at: r.at })), channels: state.channels, lifecycle: purge.lifecycle, purge, rights: { owner: isOwner(u, a) } });
+  }));
+
+  const mayOwn = (req: Request, id: string) => {
+    const a = mayUse(req, id);
+    if (!isOwner(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may archive, restore or purge it");
+    return a;
+  };
+  app.post("/api/apps/:id/archive", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayOwn(req, id);
+    res.json(await archiveApp(id, { at: req.body?.at ?? null, reason: req.body?.reason ?? null, by: userOf(req).email }));
+  }));
+  app.post("/api/apps/:id/restore", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayOwn(req, id);
+    res.json(await restoreApp(id, userOf(req).email));
+  }));
+  app.post("/api/apps/:id/purge", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayOwn(req, id);
+    res.json(await purgeApp(id, { confirm: String(req.body?.confirm ?? ""), by: userOf(req).email }));
+  }));
+
+  /* The person's roles in the app (for a notice's audience): from the release they get, or the draft. */
+  const rolesIn = (u: User, id: string, a: AppAccess) => {
+    const got = releasedTo(u, id);
+    const doc = got ? releaseDefinition(id, got.release) : null;
+    return doc ? liveRoles(u, doc, a) : [];
+  };
+  /* The notices this person sees now; ?all for everything, to manage (those who may change the app). */
+  app.get("/api/apps/:id/notices", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayUse(req, id);
+    const u = userOf(req);
+    const lc = lifecycleOf(id);
+    if (req.query.all !== undefined) {
+      if (!canEdit(u, a)) throw new AppError(403, "READ_ONLY", "Only those who may change the app manage its notices");
+      return res.json({ notices: readNotices(id).map((n) => ({ ...archiveNoticeNow(n, lc), current: isCurrent(n) })), lifecycle: lc });
+    }
+    const draftRoles = !isPublished(id) ? (await getApp(id)).definition.extensions?.["umf.app"]?.roles?.filter((r: any) => (r.groups ?? []).some((g: string) => g === "*" || u.groups.includes(g))).map((r: any) => r.id) ?? [] : [];
+    const notices = await noticesFor(id, { email: u.email, roles: [...rolesIn(u, id, a), ...draftRoles], groups: u.groups });
+    res.json({ notices: notices.map((n) => archiveNoticeNow(n, lc)), lifecycle: lc });
+  }));
+  app.post("/api/apps/:id/notices", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    const n = postNotice(id, req.body ?? {}, userOf(req).email);
+    emitChange(id, 0, "notices");
+    res.status(201).json(n);
+  }));
+  app.put("/api/apps/:id/notices/:notice", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    const n = changeNotice(id, String(req.params.notice), req.body ?? {});
+    emitChange(id, 0, "notices");
+    res.json(n);
+  }));
+  app.delete("/api/apps/:id/notices/:notice", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    await removeNotice(id, String(req.params.notice));
+    emitChange(id, 0, "notices");
+    res.status(204).end();
+  }));
+  app.post("/api/apps/:id/notices/:notice/dismiss", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    await dismissNotice(id, String(req.params.notice), userOf(req).email);
     res.status(204).end();
   }));
 
@@ -451,6 +569,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps/:id/releases", wrap(async (req, res) => {
     const id = String(req.params.id);
     mayEdit(req, id);
+    refuseIfArchived(id);
     const channel = (req.body?.channel ?? "alpha") as Channel;
     const out = await publish(id, { by: userOf(req).email, note: String(req.body?.note ?? ""), channel });
     res.status(201).json(out);

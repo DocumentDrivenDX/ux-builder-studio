@@ -1,5 +1,5 @@
 {
-  "buildId": "653590ff7948a728",
+  "buildId": "a560a5c35ddcf824",
   "surfaces": [
     {
       "actions": [
@@ -504,6 +504,244 @@
           "title": "Theme"
         },
         {
+          "control": "toggle",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Turn on or off \"People may dismiss it\": Whether each person may dismiss the notice.",
+          "id": "notice.dismissible",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "true to turn it on, false to turn it off",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_dismissible",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "People may dismiss it"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Until (optional)\": When the notice stops showing (local date and time); empty to keep it.",
+          "id": "notice.ends",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_ends",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Until (optional)"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Only for groups (optional)\": Comma-separated organisation groups the notice is for; empty (with no roles) for everyone.",
+          "id": "notice.groups",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_groups",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Only for groups (optional)"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Message\": What the app's people should know, in a sentence or two.",
+          "id": "notice.message",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_message",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Message"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Roles\": Comma-separated role ids the notice is for; empty (with no groups) for everyone.",
+          "id": "notice.roles",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_roles",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Roles"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Show from (optional)\": When the notice starts showing (local date and time); empty for now.",
+          "id": "notice.starts",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_starts",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Show from (optional)"
+        },
+        {
+          "control": "text",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Type into \"Title (optional)\": The notice's short title.",
+          "id": "notice.title",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The text to put in the field, replacing what is there",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_title",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Title (optional)"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/panels/NoticesPanel.tsx",
+          "description": "Choose \"Tone\": The notice's tone: info, warning, success (good news) or error (a problem)",
+          "id": "notice.tone",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose: info = Information; warning = Warning; success = Good news; error = Problem",
+                "enum": [
+                  "info",
+                  "warning",
+                  "success",
+                  "error"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "notice_tone",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Tone"
+        },
+        {
           "control": "choice",
           "declaredIn": "src/pages/AppPage.tsx",
           "description": "Choose \"Person\": Which sample person the live preview is signed in as.",
@@ -763,7 +1001,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width).",
+          "description": "What the page shows now. values: share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1863,6 +2101,74 @@
           "title": "Create variant"
         },
         {
+          "description": "Draft a notice: Drafts a notice for the app's people (shown above the app: a deadline, a change, downtime, good news) in the Notices panel, for the person to check and post: you never post it. Write it for the app's people, in a sentence or two. Archiving posts its own notice; don't draft one for that. (The Notices panel's form)",
+          "effect": "view",
+          "id": "app/action/draft-notice",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "dismissible": {
+                "description": "Whether each person may dismiss it (default true)",
+                "type": "boolean"
+              },
+              "endsAt": {
+                "description": "When it stops showing, ISO date-time (optional)",
+                "type": "string"
+              },
+              "groups": {
+                "description": "Only for people in one of these organisation groups (optional)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "message": {
+                "description": "What the app's people should know",
+                "type": "string"
+              },
+              "roles": {
+                "description": "Only for people with one of these app roles (optional)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "startsAt": {
+                "description": "When it starts showing, ISO date-time (optional; now if left out)",
+                "type": "string"
+              },
+              "title": {
+                "description": "A short title (optional)",
+                "type": "string"
+              },
+              "tone": {
+                "description": "info: something to know; warning: something that changes for them; success: good news; error: something wrong now",
+                "enum": [
+                  "info",
+                  "warning",
+                  "success",
+                  "error"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "type": "object"
+          },
+          "name": "app_draft_notice",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The Notices panel's form"
+            }
+          ],
+          "source": "room-action",
+          "title": "Draft a notice"
+        },
+        {
           "description": "Note what the studio can't build: Records, for the studio's builders, something the person needs that the studio truly cannot build yet: a platform service apps here can't use yet, or something no operation can express. Use it only after checking the operations and the services, and say plainly to the person that you noted it. Never for something you can build. (The Services page's list of what people needed)",
           "effect": "edit",
           "id": "app/action/note-studio-gap",
@@ -2315,6 +2621,19 @@
                 "type": "array"
               },
               "look": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "How the app is used and kept, as its Activity and Notices panels show them (for those who may change it): people in the last 7 and 30 days, visits and changes, when it was last used, people on each release, its live data's rows and storage, its lifecycle (active, to be archived on a date, archived; only its owner archives, restores or purges it, in the Activity panel), and its notices",
+          "id": "activity",
+          "schema": {
+            "properties": {
+              "summary": {
+                "description": "The activity as JSON, or empty while it loads",
                 "type": "string"
               }
             },

@@ -6,7 +6,29 @@ export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Array<{ op: string }> };
 export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean };
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
-export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; access?: AppRights };
+export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
+
+/* An app's lifecycle, use and notices (server/lifecycle.ts, usage.ts, notices.ts). */
+export type Lifecycle = { state: "active" | "archiving" | "archived"; archiveAt: string | null; archivedBy: string | null; reason: string | null };
+export type SchemaStats = { exists: boolean; tables: Array<{ record: string; rows: number; bytes: number }>; rows: number; bytes: number; audit: { rows: number; bytes: number } };
+export type Activity = {
+  usage: {
+    people7: number; people30: number; visits30: number; changes30: number; lastUsed: string | null;
+    days: Array<{ day: string; people: number; visits: number; changes: number }>;
+    releases: Array<{ release: number; people: number; lastUsed: string }>;
+    people?: Array<{ person: string; name: string | null; lastUsed: string; visits30: number; changes30: number; release: number }>;
+  };
+  data: { draft: SchemaStats; live: SchemaStats | null };
+  releases: Array<{ release: number; version: number; at: string }>;
+  channels: Record<Channel, number | null>;
+  lifecycle: Lifecycle;
+  purge: { lastActivity: string | null; idleDays: number; afterDays: number; purgeableAt: string | null; canPurge: boolean; why: string };
+  rights: { owner: boolean };
+};
+export type NoticeTone = "info" | "warning" | "success" | "error";
+export type NoticeAudience = { everyone: true } | { roles?: string[]; groups?: string[] };
+export type AppNotice = { id: string; tone: NoticeTone; title?: string; message: string; startsAt?: string; endsAt?: string; audience: NoticeAudience; dismissible: boolean; source?: "archive"; by: string; at: string; current?: boolean };
+export type NoticeInput = { tone?: NoticeTone; title?: string; message?: string; startsAt?: string | null; endsAt?: string | null; audience?: NoticeAudience; dismissible?: boolean };
 export type AppKind = "reporting" | "data-management" | "own-data";
 export type AppAccess = { owner: string | null; editors: string[]; users: string[]; roles?: Record<string, string[]> };
 
@@ -16,7 +38,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "B
 export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[]; dataSteps?: Array<{ id: string; name: string; changed: number }> };
 export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: { alpha: string[]; beta: string[] }; mine: { channel: Channel; release: number } | null; rights: { publish: boolean; groups: boolean } };
 export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> }; needs: Needs; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> }; dataSteps: Array<{ id: string; name: string; why?: string; changes: number | null }> };
-export type LiveView = { available: true; definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }> };
+export type LiveView = { available: true; definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }>; lifecycle: Lifecycle };
 export type LiveAnswer = LiveView | { available: false; reason: "NOT_PUBLISHED" | "NOT_RELEASED_TO_YOU" };
 export type AuditEntry = { id: string; at: string; actor: { email: string | null; name: string | null; roles: string[] }; action: string | null; release: number | null; record: string; key: string; change: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 
@@ -107,6 +129,17 @@ export const api = {
   removeBrandKit: (id: string) => call<{ ok: true }>("DELETE", `/api/brand/kits/${encodeURIComponent(id)}`),
   brandKitSources: (id: string) => call<KitSources>("GET", `/api/brand/kits/${encodeURIComponent(id)}/sources`),
   brandKitTokens: (id: string) => call<KitTokens>("GET", `/api/brand/kits/${encodeURIComponent(id)}/tokens`),
+  activity: (id: string) => call<Activity>("GET", `/api/apps/${encodeURIComponent(id)}/activity`),
+  archive: (id: string, input: { at?: string | null; reason?: string }) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/archive`, input),
+  unarchive: (id: string) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/restore`, {}),
+  purge: (id: string, confirm: string) => call<{ app: string; schemas: string[]; roles: string[]; kept: string[]; secrets: number; conversations: number }>("POST", `/api/apps/${encodeURIComponent(id)}/purge`, { confirm }),
+  removeApp: (id: string) => call<void>("DELETE", `/api/apps/${encodeURIComponent(id)}`),
+  notices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices`),
+  allNotices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices?all`),
+  postNotice: (id: string, input: NoticeInput) => call<AppNotice>("POST", `/api/apps/${encodeURIComponent(id)}/notices`, input),
+  changeNotice: (id: string, notice: string, input: NoticeInput) => call<AppNotice>("PUT", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`, input),
+  removeNotice: (id: string, notice: string) => call<void>("DELETE", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`),
+  dismissNotice: (id: string, notice: string) => call<void>("POST", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}/dismiss`, {}),
 };
 
 /* Brand: a website's brand, the palette options made from it, and kits. */
@@ -148,7 +181,7 @@ export type KitSources = {
 };
 
 /* One EventSource for the whole tab: definition and data changes. */
-export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" };
+export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" };
 const changeListeners = new Set<(e: ChangeEvent) => void>();
 let source: EventSource | null = null;
 export function onChange(listener: (e: ChangeEvent) => void) {

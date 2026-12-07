@@ -331,3 +331,62 @@ export async function schemaExists(appId: string, schema = schemaFor(appId)) {
 export async function describeDatabase() {
   return (await database()).describe;
 }
+
+/* What an app's data holds in one schema: rows per record (counted as the
+   person role, which UMF's policies let read every row; the app's own rules
+   narrow them later) and the space each table takes, with the audit trail. */
+export type SchemaStats = { exists: boolean; tables: Array<{ record: string; rows: number; bytes: number }>; rows: number; bytes: number; audit: { rows: number; bytes: number } };
+export async function schemaStats(doc: AppDefinition, schema: string): Promise<SchemaStats> {
+  const empty: SchemaStats = { exists: false, tables: [], rows: 0, bytes: 0, audit: { rows: 0, bytes: 0 } };
+  const db = await database();
+  const [there] = await db.query(`SELECT 1 FROM information_schema.schemata WHERE schema_name = $1`, [schema]);
+  if (!there) return empty;
+  const idx = indexDefinition(doc);
+  const present = new Set((await db.query<{ table_name: string }>(`SELECT table_name FROM information_schema.tables WHERE table_schema = $1`, [schema])).map((r) => r.table_name));
+  const tables: SchemaStats["tables"] = [];
+  const size = async (name: string) => Number((await db.query<any>(`SELECT pg_total_relation_size(to_regclass($1)) AS b`, [`${ident(schema)}.${ident(name)}`]))[0]?.b ?? 0);
+  const records = [...idx.records.values()].filter((r: any) => present.has(r.id) && !idx.sources.has(r.id));
+  await asPerson(schema, async (tx) => {
+    for (const rec of records as any[]) {
+      const [c] = await tx.query<any>(`SELECT count(*) AS n FROM ${ident(schema)}.${ident(rec.id)}`);
+      tables.push({ record: rec.id, rows: Number(c?.n ?? 0), bytes: 0 });
+    }
+  }).catch(() => undefined);
+  for (const t of tables) t.bytes = await size(t.record);
+  let audit = { rows: 0, bytes: 0 };
+  if (present.has(AUDIT_TABLE)) {
+    const [c] = await asPerson(schema, (tx) => tx.query<any>(`SELECT count(*) AS n FROM ${ident(schema)}.${ident(AUDIT_TABLE)}`)).catch(() => [{ n: 0 }]);
+    audit = { rows: Number(c?.n ?? 0), bytes: await size(AUDIT_TABLE) };
+  }
+  return { exists: true, tables, rows: tables.reduce((s, t) => s + t.rows, 0), bytes: tables.reduce((s, t) => s + t.bytes, 0) + audit.bytes, audit };
+}
+
+/* Remove an app's data for good: its schemas (draft and live, with every
+   table, row and audit entry) and the roles UMF made for them, named exactly
+   (the roles of each schema's deployment; roles are cluster-wide, so never by
+   pattern). Only for purging an archived app the owner confirmed. */
+export async function dropAppData(schemas: string[], roles: string[]): Promise<{ schemas: string[]; roles: string[]; kept: string[] }> {
+  const db = await database();
+  const dropped: string[] = [];
+  const kept: string[] = [];
+  for (const s of schemas) {
+    const [there] = await db.query(`SELECT 1 FROM information_schema.schemata WHERE schema_name = $1`, [s]);
+    if (!there) continue;
+    await db.exec(`DROP SCHEMA ${ident(s)} CASCADE`);
+    roleChecked.delete(s);
+    dropped.push(s);
+  }
+  const gone: string[] = [];
+  for (const r of [...new Set(roles)]) {
+    const [there] = await db.query(`SELECT 1 FROM pg_roles WHERE rolname = $1`, [r]);
+    if (!there) continue;
+    try {
+      await db.exec(`DROP ROLE ${ident(r)}`);
+      gone.push(r);
+    } catch (e) {
+      // A role still granted something elsewhere stays; it holds no data. Said, not hidden.
+      kept.push(`${r} (${(e as Error).message})`);
+    }
+  }
+  return { schemas: dropped, roles: gone, kept };
+}

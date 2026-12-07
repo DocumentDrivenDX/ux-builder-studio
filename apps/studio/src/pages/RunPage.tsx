@@ -14,6 +14,7 @@ import { api, CHANNEL_LABEL, httpClient, onChange, type AppView as View, type Li
 import { useParams } from "../router";
 import { useKitTokens } from "../brand/brand";
 import { previewPeople } from "../studio";
+import { NoticeBar } from "../panels/NoticesPanel";
 import { useSession } from "../session";
 
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
@@ -60,8 +61,9 @@ function LiveRun({ appId }: { appId: string }) {
         {view.tries.length ? (
           <Select label="Using it as" value={as} options={options} onChange={(e: any) => setAs(e.target.value)} agent={{ id: "run.as", description: "Use the released app as yourself, or try one of its roles (on its live data)" }} />
         ) : null}
-        <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
+        <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.lifecycle?.state === "archived" ? " · Archived: read only" : ""}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
       </div>
+      <NoticeBar appId={appId} />
       <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );
@@ -91,6 +93,7 @@ function DraftRun({ appId }: { appId: string }) {
         <Select label={live ? "Using it as" : "Signed in as (sample person)"} value={person?.id} options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ")})` }))} onChange={(e: any) => setPersonId(e.target.value)} agent={{ id: "run.person", description: "Which sample person the app is signed in as" }} />
         {!live ? <p className="studio-meta">Not published yet: sample data</p> : null}
       </div>
+      <NoticeBar appId={appId} />
       <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );

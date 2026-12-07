@@ -24,6 +24,7 @@ export interface AppCtx {
   stopBrandKit(): Promise<RoomResult>;
   readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step"; id: string }): RoomResult;
   noteStudioGap(input: { need: string; why: string; service?: string }): Promise<RoomResult>;
+  draftNotice(input: { tone?: "info" | "warning" | "success" | "error"; title?: string; message: string; startsAt?: string; endsAt?: string; roles?: string[]; groups?: string[]; dismissible?: boolean }): RoomResult;
 }
 
 export const appRoom: RoomCatalog<AppCtx> = {
@@ -235,6 +236,30 @@ export const appRoom: RoomCatalog<AppCtx> = {
       effect: "edit",
       run: (ctx, input) => ctx.noteStudioGap(input as never),
     },
+    {
+      kind: "action",
+      id: "draft-notice",
+      title: "Draft a notice",
+      description: "Drafts a notice for the app's people (shown above the app: a deadline, a change, downtime, good news) in the Notices panel, for the person to check and post: you never post it. Write it for the app's people, in a sentence or two. Archiving posts its own notice; don't draft one for that.",
+      control: "The Notices panel's form",
+      input: {
+        type: "object",
+        properties: {
+          tone: { type: "string", enum: ["info", "warning", "success", "error"], description: "info: something to know; warning: something that changes for them; success: good news; error: something wrong now" },
+          title: { type: "string", description: "A short title (optional)" },
+          message: { type: "string", description: "What the app's people should know" },
+          startsAt: { type: "string", description: "When it starts showing, ISO date-time (optional; now if left out)" },
+          endsAt: { type: "string", description: "When it stops showing, ISO date-time (optional)" },
+          roles: { type: "array", items: { type: "string" }, description: "Only for people with one of these app roles (optional)" },
+          groups: { type: "array", items: { type: "string" }, description: "Only for people in one of these organisation groups (optional)" },
+          dismissible: { type: "boolean", description: "Whether each person may dismiss it (default true)" },
+        },
+        required: ["message"],
+        additionalProperties: false,
+      },
+      effect: "view",
+      run: (ctx, input) => ctx.draftNotice(input as never),
+    },
   ],
   fields: [],
   commands: [],
@@ -258,6 +283,11 @@ export const appRoom: RoomCatalog<AppCtx> = {
       id: "brand",
       description: "The app's look and the brand step: the theme or brand kit it wears, the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), and the kits in the library",
       schema: { type: "object", properties: { look: { type: "string" }, busy: { type: "string" }, capture: { type: "string", description: "The capture as JSON, or empty" }, kits: { type: "array", items: { type: "string" } } } },
+    },
+    {
+      id: "activity",
+      description: "How the app is used and kept, as its Activity and Notices panels show them (for those who may change it): people in the last 7 and 30 days, visits and changes, when it was last used, people on each release, its live data's rows and storage, its lifecycle (active, to be archived on a date, archived; only its owner archives, restores or purges it, in the Activity panel), and its notices",
+      schema: { type: "object", properties: { summary: { type: "string", description: "The activity as JSON, or empty while it loads" } } },
     },
     {
       id: "services",
