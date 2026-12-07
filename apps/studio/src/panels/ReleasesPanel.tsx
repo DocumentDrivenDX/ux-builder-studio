@@ -5,15 +5,15 @@
    Channels (alpha, beta, GA) say which release each audience gets; release
    groups say who is in alpha and beta; roles say who has which role on the
    live data, beyond the groups the definition names. Before publishing, the
-   app's checks run on its sample data and its needs are checked against this
-   host (a database, the data catalog, sign-in groups, the secrets its
-   connections sign in with); secrets are set here and never shown again. The audit trail lists the
+   app's checks run on its sample data and the services it needs are checked
+   against this host (set up, secrets included, in the Services panel). The audit trail lists the
    latest changes to the live data. Publishing, channels and groups are the
    builder's own decisions here: the App Expert can show this panel, not act in it. */
 import { useCallback, useEffect, useState } from "react";
 import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { Cluster, DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
+import { NEED_STATE } from "./ServicesPanel";
 import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type Need, type ReleasePlan, type ReleaseState } from "../api";
 import { useStudio } from "../studio";
 
@@ -27,7 +27,7 @@ const toPrincipals = (text: string) =>
 const fromPrincipals = (ps: string[] | undefined) => (ps ?? []).map((p) => (p.startsWith("user:") ? p.slice(5) : p)).join("\n");
 
 export function ReleasesPanel() {
-  const { appId, view } = useStudio();
+  const { appId, view, setPanel } = useStudio();
   const [state, setState] = useState<ReleaseState | null>(null);
   const [plan, setPlan] = useState<ReleasePlan | null>(null);
   const [audit, setAudit] = useState<AuditEntry[] | null>(null);
@@ -39,7 +39,6 @@ export function ReleasesPanel() {
   const [channels, setChannels] = useState<Record<Channel, string>>({ alpha: "", beta: "", ga: "" });
   const [groups, setGroups] = useState({ alpha: "", beta: "" });
   const [roles, setRoles] = useState<Record<string, string>>({});
-  const [secrets, setSecrets] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -92,10 +91,7 @@ export function ReleasesPanel() {
           : "Until you publish, the app runs only on its sample data, in the preview. Publishing creates its live data, empty, and makes the first release."}
       </Notice>
 
-      <NeedsCard needs={plan.needs.requirements} checks={plan.checks} canSet={state.rights.publish} busy={busy} secrets={secrets} setSecrets={setSecrets}
-        onSet={(n, value) => act(`${n.title} is set`, () => api.setSecret(appId, n.secret!, value).then(() => setSecrets((x) => ({ ...x, [n.secret!]: "" }))))}
-        onClear={(n) => act(`${n.title} is cleared`, () => api.clearSecret(appId, n.secret!))} hostId={plan.needs.host.id}
-        gaps={plan.needs.gaps ?? []} applicationHref={`/api/apps/${encodeURIComponent(appId)}/batten-application?download`} />
+      <BeforePublishing needs={plan.needs.requirements} checks={plan.checks} hostId={plan.needs.host.id} onServices={() => setPanel("services")} />
 
       <Card title={plan.upToDate ? `Version ${plan.version} is published` : `Publish version ${plan.version}`}>
         <Stack gap={3}>
@@ -215,58 +211,37 @@ export function ReleasesPanel() {
   );
 }
 
-const NEED_STATE: Record<Need["status"], { state: "live" | "limited" | "evaluation"; label: string }> = {
-  ready: { state: "live", label: "Ready" },
-  missing: { state: "limited", label: "Missing" },
-  unchecked: { state: "evaluation", label: "Declared" },
-};
-
-/* The checks and what the app needs from this host, before publishing. */
-function NeedsCard({ needs, checks, canSet, busy, secrets, setSecrets, onSet, onClear, hostId, gaps, applicationHref }: {
-  needs: Need[]; checks: ReleasePlan["checks"]; canSet: boolean; busy: boolean; hostId: string;
-  gaps: ReleasePlan["needs"]["gaps"]; applicationHref: string;
-  secrets: Record<string, string>; setSecrets: (f: (x: Record<string, string>) => Record<string, string>) => void;
-  onSet: (n: Need, value: string) => void; onClear: (n: Need) => void;
-}) {
+/* The checks, and whether what the app needs from this host is ready (set up in the Services panel). */
+function BeforePublishing({ needs, checks, hostId, onServices }: { needs: Need[]; checks: ReleasePlan["checks"]; hostId: string; onServices: () => void }) {
+  const notReady = needs.filter((n) => n.status !== "ready");
   return (
-    <Card title="Before publishing: checks and needs">
+    <Card title="Before publishing: checks and services">
       <Stack gap={3}>
         {checks.ran ? (
           <Notice tone={checks.failed ? "error" : "success"} title={checks.failed ? `${checks.failed} of ${checks.ran} checks fail on the sample data` : `All ${checks.ran} checks pass on the sample data`}>
             {checks.failed ? <ul>{checks.failing.map((f) => <li key={f.id}>{f.title}: {f.message}</li>)}</ul> : null}
           </Notice>
         ) : <p className="studio-meta">This app has no checks yet: nothing proves how it behaves before it is published. Ask the assistant to write them.</p>}
-        <p className="studio-meta">What the app needs from this host ({hostId}):</p>
-        <ul className="studio-list">
-          {needs.map((n) => (
-            <li key={n.id}>
-              <Cluster gap={2} align="center">
-                <StatusPill state={NEED_STATE[n.status].state}>{NEED_STATE[n.status].label}</StatusPill>
-                <span><strong>{n.title}</strong>{n.required ? "" : " (optional)"}: {n.detail}</span>
-              </Cluster>
-              {n.kind === "secret" && canSet ? (
-                <Cluster gap={2} align="end">
-                  <TextField label={n.status === "ready" ? `Replace ${n.title}` : `Set ${n.title}`} type="password" autoComplete="off" value={secrets[n.secret!] ?? ""} onChange={(e: any) => setSecrets((x) => ({ ...x, [n.secret!]: e.target.value }))} agent={NO_SECRETS} />
-                  <Button variant="secondary" disabled={busy || !(secrets[n.secret!] ?? "").trim()} onClick={() => onSet(n, secrets[n.secret!] ?? "")} agent={NO_SECRETS}>Save</Button>
-                  {n.status === "ready" ? <Button variant="text" disabled={busy} onClick={() => onClear(n)} agent={NO_SECRETS}>Clear</Button> : null}
+        {notReady.length ? (
+          <ul className="studio-list">
+            {notReady.map((n) => (
+              <li key={n.id}>
+                <Cluster gap={2} align="center">
+                  <StatusPill state={NEED_STATE[n.status].state}>{NEED_STATE[n.status].label}</StatusPill>
+                  <span><strong>{n.title}</strong>{n.required ? "" : " (optional)"}: {n.detail}</span>
                 </Cluster>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {needs.some((n) => n.kind === "secret") ? <p className="studio-meta">A secret goes straight to the host's secret store; the studio never shows it again, and the app's definition never holds it.</p> : null}
-        <p className="studio-meta">These needs are written in Batten's terms, so the app can be published to any host Batten supports: <a href={applicationHref}>download them as a Batten application document</a>.</p>
-        {gaps.length ? (
-          <Notice tone="info" title="Not expressible in Batten yet">
-            <p>This studio runs these, but a Batten host can't take them yet:</p>
-            <ul>{gaps.map((g) => <li key={g.what}><strong>{g.what}</strong>: {g.why}</li>)}</ul>
-          </Notice>
+              </li>
+            ))}
+          </ul>
         ) : null}
+        <p className="studio-meta">
+          {needs.length ? (notReady.length ? `${needs.length - notReady.length} of ${needs.length} services the app needs are ready on this host (${hostId}). ` : `Every service the app needs is ready on this host (${hostId}). `) : ""}
+          <a className="studio-link" href="?panel=services" onClick={(e) => { e.preventDefault(); onServices(); }} data-non-agent="the Services panel is the app room's show-panel action">See the app's services{needs.some((n) => n.kind === "secret") ? " and set its secrets" : ""}</a>
+        </p>
       </Stack>
     </Card>
   );
 }
-const NO_SECRETS = { nonAgent: "secrets are entered by people, never by the assistant" };
 
 /* What changed in a row, briefly: the fields whose values differ. */
 function describeChange(a: AuditEntry) {

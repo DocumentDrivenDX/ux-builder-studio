@@ -126,7 +126,13 @@ same needs are rows (`GET /api/apps/:id/needs`), each with a status on this
 host: ready, missing, or declared. A required need that is missing blocks
 publishing.
 
-Secrets are set in **Releases → Before publishing** and go straight to the
+The app's **Services** panel shows each need under the Batten service it
+uses, with the provider that answers it on this host, the services the app
+could also use, and what Batten offers that the studio doesn't build with
+yet. The studio's **Services** page lists every capability in Batten's
+inventory the same way (`GET /api/services`).
+
+Secrets are set in the app's **Services** panel and go straight to the
 host's secret store. The studio never shows them again, the definition never
 holds them, and the App Expert cannot set them.
 

@@ -1,7 +1,7 @@
 {
-  "buildId": "e1a4d810b67bcbb4",
+  "buildId": "4d5271dc1c0d7a44",
   "overview": {
-    "content": "4 more pages are reached from these or by address; the page you are on is described in full below, and moving to another page gives you its tools.\nGo to any page by its address with [app_navigate]; its path lists every page.",
+    "content": "5 more pages are reached from these or by address; the page you are on is described in full below, and moving to another page gives you its tools.\nGo to any page by its address with [app_navigate]; its path lists every page.",
     "title": "The app’s pages"
   },
   "pages": [
@@ -114,6 +114,23 @@
         "title": "Run"
       },
       "surface": "page:RunPage"
+    },
+    {
+      "adjacent": [],
+      "detail": {
+        "content": "The Services page (/services).\nWhere: reached by address (/services) or from another page.\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
+        "title": "Services (/services)"
+      },
+      "recipes": [],
+      "relationships": null,
+      "routes": [
+        "/services"
+      ],
+      "summary": {
+        "content": "Services (/services): The Services page (/services).",
+        "title": "Services"
+      },
+      "surface": "page:ServicesPage"
     }
   ],
   "version": 1

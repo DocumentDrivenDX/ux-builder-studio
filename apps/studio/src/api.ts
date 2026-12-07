@@ -36,6 +36,19 @@ export type CheckStep = { index: number; as: string; note?: string; kind: "asser
 export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
 export type Need = { id: string; requirement: string | null; interface: { id: string; version: string }; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
 /** What an app needs from its host: a Batten application document (batten.application), with a row per thing to set up. */
+/** A Batten capability as this studio offers it (GET /api/services; server/services.ts). */
+export type StudioService = {
+  id: string; title: string; summary: string; status: "shipped" | "designed" | "requested";
+  interface: { id: string; version: string } | null;
+  providers: Array<{ host: string; name: string; majors: number[] }>;
+  gaps: string[];
+  links: { contract?: string; guide?: string; design?: string; settings?: string };
+  use: "apps" | "studio" | "not-yet";
+  apps: { requirement: string | null; uses: string; add: string } | null;
+  studio: { requirement: string; required: boolean } | null;
+  provider: string | null;
+};
+export type ServiceCatalog = { host: { name: string; id: string; mode: string; identity: string }; source: { repository: string; branch: string }; services: StudioService[] };
 export type Needs = { application: { id: string; extensions: Record<string, any> }; requirements: Need[]; gaps: Array<{ what: string; why: string }>; host: { id: string; mode: string; identity: string }; ready: boolean; missing: string[] };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -75,6 +88,7 @@ export const api = {
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
   checks: (id: string, only?: string[]) => call<CheckRun>("POST", `/api/apps/${encodeURIComponent(id)}/checks`, only ? { only } : {}),
+  services: () => call<ServiceCatalog>("GET", "/api/services"),
   needs: (id: string) => call<Needs>("GET", `/api/apps/${encodeURIComponent(id)}/needs`),
   setSecret: (id: string, secret: string, value: string) => call<{ ok: true }>("PUT", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`, { value }),
   clearSecret: (id: string, secret: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`),

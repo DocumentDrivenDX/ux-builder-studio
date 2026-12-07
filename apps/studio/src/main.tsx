@@ -70,6 +70,7 @@ function Nav({ path }: { path: string }) {
     <nav className="studio__nav" aria-label="Studio">
       {link("/", "Apps", path === "/" || path.startsWith("/apps/"))}
       {catalog ? link("/catalog", "Data catalog", path.startsWith("/catalog")) : null}
+      {link("/services", "Services", path.startsWith("/services"))}
     </nav>
   );
 }

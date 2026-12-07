@@ -4,7 +4,7 @@
    signed in as one of its sample people. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Dialog, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
-import { iconDatabase, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
+import { iconBlocks, iconDatabase, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
 import { Cluster, ConfirmDialog, Page, PageHeader, PrimaryNav, Stack } from "@ux-builder/ui/patterns";
 import { AppView } from "@ux-builder/app-runtime";
 import { Button, ChoicePicker, Select, Tabs, TextField } from "../agent/generated/bound/ux-builder-ui";
@@ -13,6 +13,7 @@ import { useParams } from "../router";
 import { AppRoom } from "../rooms/app/AppRoom";
 import { ActionsPanel, DataPanel, DeploymentPanel, OverviewPanel, RulesPanel, ScreensPanel, VersionsPanel } from "../panels/Panels";
 import { ReleasesPanel } from "../panels/ReleasesPanel";
+import { ServicesPanel } from "../panels/ServicesPanel";
 import { DiagramsPanel } from "../panels/DiagramsPanel";
 import { BrandPanel } from "../panels/BrandPanel";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
@@ -53,8 +54,8 @@ function StartFromLink() {
   return null;
 }
 
-registerIcons(iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
-const PANEL_ICONS: Record<Panel, string> = { overview: "info", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", diagrams: "network", rules: "list-checks", versions: "history", releases: "rocket", deployment: "server" };
+registerIcons(iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
+const PANEL_ICONS: Record<Panel, string> = { overview: "info", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", deployment: "server" };
 
 const APPEARANCES = [
   { value: "system", label: "Auto" },
@@ -107,6 +108,7 @@ function Builder() {
     actions: <ActionsPanel />,
     rules: <RulesPanel />,
     versions: <VersionsPanel />,
+    services: <ServicesPanel />,
     releases: <ReleasesPanel />,
     diagrams: <DiagramsPanel />,
     deployment: <DeploymentPanel />,

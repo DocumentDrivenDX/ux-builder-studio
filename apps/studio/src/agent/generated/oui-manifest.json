@@ -1,5 +1,5 @@
 {
-  "buildId": "e1a4d810b67bcbb4",
+  "buildId": "4d5271dc1c0d7a44",
   "surfaces": [
     {
       "actions": [
@@ -1462,6 +1462,103 @@
       "title": "Run"
     },
     {
+      "actions": [],
+      "description": "The Services page (/services).",
+      "id": "page:ServicesPage",
+      "kind": "page",
+      "observations": [
+        {
+          "description": "What the page shows now.",
+          "id": "state",
+          "schema": {
+            "properties": {
+              "lists": {
+                "description": "The rows each list-row control is showing, by binding id: their ids (keys) and titles",
+                "type": "object"
+              },
+              "shown": {
+                "description": "What the page shows that is not a control, by display: its binding id, heading and facts, each as text by its label; facts that describe one row of a list (a card each) carry the row as item, and a long list of them keeps an index of its rows",
+                "items": {
+                  "type": "object"
+                },
+                "type": "array",
+                "x-rows": {
+                  "index": [
+                    "id"
+                  ],
+                  "ref": "item.key",
+                  "title": "item.title"
+                }
+              },
+              "unavailable": {
+                "description": "Controls that cannot be used right now",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "values": {
+                "description": "Each field's current value, by binding id",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+          "id": "problems",
+          "schema": {
+            "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "object"
+                },
+                "hides": {
+                  "description": "Ids of what is not shown because of it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "kind": {
+                  "description": "What kind of problem it is, in the page’s own vocabulary",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "The words the page shows for it",
+                  "type": "string"
+                },
+                "resolve": {
+                  "description": "The action that resolves it, and the choices it offers",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "choices": {
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ],
+      "routes": [
+        "/services"
+      ],
+      "title": "Services"
+    },
+    {
       "actions": [
         {
           "description": "Adjust a brand option: Makes one of the captured brand's options again with changed engine settings, when the person says it is not quite right (\"a bit darker\", \"less orange\", \"greyer backgrounds\"). Only the settings given change; earlier adjustments to the option are kept. The engine refits the result to the contrast rules, so never pick colours yourself. hueShift: degrees (-30 to 30) to rotate the brand hue. chromaScale: colour strength (0.5 muted to 1.5 vivid; 1 as found). neutralTint: how much greys and backgrounds take the brand hue (0 pure grey to 2). stateHarmony: how far status colours lean to the brand (0 to 1). groundLight: page lightness in light (0.94 to 1). groundDark: page lightness in dark (0.1 deep to 0.26). Returns the new colours and any rules to review; the person still chooses. (An option's Adjust this option sliders in the Brand and style panel)",
@@ -1993,6 +2090,7 @@
                   "diagrams",
                   "rules",
                   "versions",
+                  "services",
                   "releases",
                   "deployment"
                 ],
@@ -2479,7 +2577,7 @@
                 "type": "object"
               },
               "path": {
-                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /apps/:appId (App), /catalog (Catalog), /run/:appId (Run).",
+                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /apps/:appId (App), /catalog (Catalog), /run/:appId (Run), /services (Services).",
                 "type": "string"
               }
             },
@@ -2562,7 +2660,8 @@
         "/",
         "/apps/:appId",
         "/catalog",
-        "/run/:appId"
+        "/run/:appId",
+        "/services"
       ],
       "title": "Pages"
     }

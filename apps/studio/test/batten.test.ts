@@ -122,3 +122,30 @@ test("an app with only its own records needs only relational data", () => {
   const { requires } = battenRequirements(doc);
   assert.deepEqual(requires, [{ id: "app-data", interface: { id: "batten.data.relational", version: "1" }, required: true }]);
 });
+
+test("the services the studio offers are Batten's capabilities, and what apps built here use is in Batten's inventory", async () => {
+  const { BATTEN_BUILDS_WITH } = await import("@ux-builder/app-definition");
+  const { serviceCatalog } = await import("../server/services.ts");
+  const { BATTEN_SOURCE } = await import("../server/batten.ts");
+  // Links point at the branch the submodule follows.
+  const branch = /\[submodule "vendor\/batten"\][^[]*?branch = (\S+)/.exec(read(join(repo, ".gitmodules")))?.[1];
+  assert.equal(BATTEN_SOURCE.branch, branch, "BATTEN_SOURCE.branch is the branch .gitmodules gives vendor/batten");
+  const builds = BATTEN_BUILDS_WITH as Array<{ interface: string; requirement: string | null }>;
+  for (const b of builds) {
+    const c = capability(b.interface);
+    assert.ok(c, `${b.interface} is a capability in Batten's inventory`);
+    if (b.requirement) assert.equal((BATTEN_REQUIREMENTS as any)[b.requirement]?.interface.id, b.interface, `${b.requirement} is the requirement for ${b.interface}`);
+  }
+  const catalog = serviceCatalog();
+  const capabilities = battenServices().filter((s) => s.kind === "capability");
+  assert.deepEqual(catalog.services.map((s) => s.id).sort(), capabilities.map((s) => s.id).sort(), "every capability in the inventory, and only those");
+  const order = catalog.services.map((s) => s.use);
+  assert.deepEqual(order, [...order].sort((a, b) => ["apps", "studio", "not-yet"].indexOf(a) - ["apps", "studio", "not-yet"].indexOf(b)), "apps' services first, then the studio's own, then the rest");
+  assert.deepEqual(catalog.services.filter((s) => s.use === "apps").map((s) => s.interface?.id).sort(), builds.map((b) => b.interface).sort());
+  // On this (local) host, every service an app can use has a provider, and the studio's own needs are bound.
+  for (const s of catalog.services.filter((x) => x.use !== "not-yet")) assert.ok(s.provider, `${s.id} has a provider on ${catalog.host.id}`);
+  const relational = catalog.services.find((s) => s.interface?.id === "batten.data.relational")!;
+  assert.equal(relational.title, "Relational data");
+  assert.match(relational.links.contract ?? "", new RegExp(`^${BATTEN_SOURCE.repository}/blob/${branch}/docs/`));
+  assert.equal(catalog.services.find((s) => s.id === "ai-model")?.title, "AI model");
+});

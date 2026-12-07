@@ -14,6 +14,7 @@ import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
+import { serviceCatalog } from "./services.js";
 import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
@@ -397,6 +398,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   /* The host the studio runs on: its batten.host document (bindings name providers and resources, never secrets), and the studio's own batten.application document. */
   app.get("/api/host", (_req, res) => {
     res.json({ name: hostName(), profile: hostProfile(), document: hostDocument(), application: studioApplicationDocument(), secrets: { provider: secretStore().provider, where: secretStore().where } });
+  });
+
+  /* Batten's services as this studio offers them: every capability in Batten's inventory, what apps built here use, what the studio itself uses, and which provider answers each on this host. */
+  app.get("/api/services", (_req, res) => {
+    res.json(serviceCatalog());
   });
 
   /* Remove an app that was never published (its owner only). */

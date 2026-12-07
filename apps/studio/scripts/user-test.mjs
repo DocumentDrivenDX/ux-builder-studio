@@ -575,6 +575,29 @@ await step("Open the app on its own, as its people use it", async ({ check, shot
 });
 
 
+await step("Services: Batten's services, what the studio builds with, and what this app uses", async ({ check, shot }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto(`${WEB}/services`, { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Services" });
+  await nav.getByText("Relational data").waitFor({ timeout: 30000 });
+  const listed = await nav.innerText();
+  check(listed.includes("Apps built here use it") && listed.includes("Governed data") && listed.includes("Network egress"), "the services apps built here use are listed first");
+  check(listed.includes("Not in the studio yet") && listed.includes("Scheduled jobs"), "and what Batten offers that the studio doesn't build with yet");
+  await nav.getByRole("button", { name: /Governed data/ }).click();
+  const detail = await page.locator(".catalog__detail").innerText();
+  check(detail.includes("batten.data.catalog/1") && detail.includes("Batten's providers"), "a service says its interface and Batten's providers");
+  await shot("services");
+  await page.goto(`${WEB}/apps/${encodeURIComponent(appId)}`, { waitUntil: "networkidle" });
+  await panelTab("Services");
+  const panel = panels();
+  await panel.getByText("What this app uses").waitFor({ timeout: 30000 });
+  const text = await panel.innerText();
+  check(text.includes("Relational data") && text.includes("batten.data.relational/1"), "the app's own records use Batten's relational data");
+  check(text.includes("It could also use") && text.includes("Governed data"), "it says which other services the app could use");
+  await shot("app-services");
+});
+
+
 await step("Publish it: its people use the release, on live data, and every change is in the audit trail", async ({ check, shot }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`${WEB}/apps/${encodeURIComponent(appId)}`, { waitUntil: "networkidle" });

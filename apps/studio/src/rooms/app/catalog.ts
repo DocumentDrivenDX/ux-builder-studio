@@ -74,7 +74,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       title: "Show panel",
       description: "Shows the App configuration tab with one of its panels.",
       control: "The App configuration tab and its panel tabs",
-      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "brand", "data", "screens", "actions", "diagrams", "rules", "versions", "releases", "deployment"] } }, required: ["panel"], additionalProperties: false },
+      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "brand", "data", "screens", "actions", "diagrams", "rules", "versions", "services", "releases", "deployment"] } }, required: ["panel"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.showPanel(input as never),
     },

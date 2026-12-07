@@ -35,6 +35,19 @@ export const BATTEN_REQUIREMENTS = {
   browser: { interface: { id: "batten.browser", version: "1" }, title: "Headless browser" },
 };
 
+/* The Batten capabilities an app built in the studio can use, and what in its
+   definition makes it use each: `uses` says how a definition declares it, `add`
+   how a person asks for it. `requirement` is the requirement it becomes (null:
+   the host provides it to every app, as Batten's identity is). Everything else
+   in Batten's inventory, the studio does not build with yet. */
+export const BATTEN_BUILDS_WITH = [
+  { interface: "batten.data.relational", requirement: "app-data", uses: "The records the app keeps itself: the studio makes their tables", add: "Describe what the app keeps track of" },
+  { interface: "batten.data.catalog", requirement: "governed_data", uses: "Tables from the organisation's data catalog, read (or changed) as each person, never more than they may", add: "Make an app from a data catalog table, or ask the App Expert to use one" },
+  { interface: "batten.identity", requirement: null, uses: "Who is signed in, and roles given to the organisation's groups", add: "Give a role to a group" },
+  { interface: "batten.secrets", requirement: "secrets", uses: "Keys and tokens a connection signs in with, by purpose; values are set on the host, never in the app", add: "Connect to a service that needs a key" },
+  { interface: "batten.network.egress", requirement: "connections", uses: "Calls to another service's API over https, only to that service's own host", add: "Ask the App Expert to connect to a service's API" },
+];
+
 /* Batten's identifiers for purposes, connections and sources. */
 const BATTEN_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const BATTEN_TABLE = /^[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+$/;
