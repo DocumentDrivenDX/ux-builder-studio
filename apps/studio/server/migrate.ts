@@ -203,11 +203,16 @@ export async function planMigration(db: Executor, deployment: Deployment): Promi
 }
 
 /* Apply a plan, in one transaction with its ledger row. Returns the warnings,
-   including checks that rows already there did not pass. */
-export async function applyMigration(db: Executor, plan: Plan, release: number): Promise<string[]> {
+   including checks that rows already there did not pass, and what `then`
+   returned. `then` runs in the same transaction once the schema has its new
+   shape (the release's data steps); if it throws, nothing is applied. A dry
+   run does all of it and then undoes it: the release plan's preview. */
+const DRY_RUN = Symbol("dry run");
+export async function applyMigration<T = undefined>(db: Executor, plan: Plan, release: number, { then, dryRun = false }: { then?: (tx: Executor) => Promise<T>; dryRun?: boolean } = {}): Promise<{ warnings: string[]; then: T | undefined }> {
   if (plan.blocked.length) throw Object.assign(new Error(`This release can't be applied to the live data: ${plan.blocked.join(" ")}`), { code: "MIGRATION_BLOCKED", blocked: plan.blocked });
   const warnings = [...plan.warnings];
   const schema = ident(plan.schema);
+  let after: T | undefined;
   await db.transaction(async (tx) => {
     await ensureRoles(tx, plan.roles, plan.schema);
     await tx.exec(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
@@ -224,8 +229,12 @@ export async function applyMigration(db: Executor, plan: Plan, release: number):
       }
     }
     await ensureAudit(tx, plan.schema, plan.roles.length > 0);
+    if (then) after = await then(tx);
     // The ledger is the studio's own: the person role has no access to it.
     await tx.query(`INSERT INTO ${schema}.${ident(LEDGER)} ("release", "digest", "steps") VALUES ($1, $2, $3)`, [release, plan.digest, JSON.stringify(plan.target)]);
+    if (dryRun) throw DRY_RUN;
+  }).catch((e) => {
+    if (e !== DRY_RUN) throw e;
   });
-  return warnings;
+  return { warnings, then: after };
 }

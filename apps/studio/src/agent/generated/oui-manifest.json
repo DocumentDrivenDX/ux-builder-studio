@@ -1,5 +1,5 @@
 {
-  "buildId": "80464c16960dfcb4",
+  "buildId": "653590ff7948a728",
   "surfaces": [
     {
       "actions": [
@@ -1688,6 +1688,8 @@
                         "addAccess",
                         "addAction",
                         "removeAction",
+                        "putDataStep",
+                        "removeDataStep",
                         "putScreen",
                         "removeScreen",
                         "setNavigation",
@@ -1898,14 +1900,14 @@
           "title": "Note what the studio can't build"
         },
         {
-          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships) or a check. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
+          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, or a release data step. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
           "effect": "view",
           "id": "app/action/read-definition",
           "input": {
             "additionalProperties": false,
             "properties": {
               "id": {
-                "description": "The screen, action, record or check id (see the definition observation)",
+                "description": "The screen, action, record, check or data step id (see the definition observation)",
                 "type": "string"
               },
               "part": {
@@ -1913,7 +1915,8 @@
                   "screen",
                   "action",
                   "record",
-                  "check"
+                  "check",
+                  "data-step"
                 ],
                 "type": "string"
               }
@@ -2214,7 +2217,7 @@
       "kind": "room",
       "observations": [
         {
-          "description": "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples",
+          "description": "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps",
           "id": "definition",
           "schema": {
             "properties": {

@@ -24,6 +24,19 @@ const field = {
   additionalProperties: false,
 };
 
+const stepItem = {
+  type: "object", required: ["do", "record"], additionalProperties: false,
+  properties: {
+    id: id("Step id (default step-<n>); a later step's row or created.<id> refers to it."),
+    do: { enum: ["create", "update", "delete"] },
+    record: name("The record whose rows it creates, updates or deletes."),
+    row: str("update/delete one row: a row parameter (e.g. target) or the id of an earlier create step. Leave out to work on every row `where` keeps."),
+    from: name("create: make one new row for each row of this record that `where` keeps (row is that row), e.g. copy last week's entries."),
+    where: { ...expr, description: "update/delete: the rows of record to change (each seen as row); create with from: the rows of from to copy. E.g. {\"and\":[{\"==\":[{\"var\":\"row.timesheet_id\"},{\"var\":\"params.target.id\"}]},{\"==\":[{\"var\":\"row.approval\"},\"pending\"]}]}." },
+    values: { type: "object", additionalProperties: expr, description: "{field: expression} for the created or updated row: a literal (\"approved\", 0, true), {\"var\":\"row.hours\"}, {\"add-days\":[{\"var\":\"row.date\"},7]}, {\"var\":\"user.key\"}, {\"now\":[]}, {\"var\":\"created.<step id>.id\"}. A create gives every required field (its key is made for it)." },
+  },
+};
+
 export const OPERATION_SCHEMAS = {
   setIdentity: {
     description: "Name and describe the app (catalog entry).",
@@ -83,18 +96,7 @@ export const OPERATION_SCHEMAS = {
         steps: {
           type: "array", minItems: 1, maxItems: 16,
           description: "kind steps: what it does, in order, as one transaction (a refusal undoes all of it). Expressions see params.<id>, user, today/now, rows(), row (the row this step is working on: the one it updates or deletes, or the `from` row a create copies, with derived values) and created.<step id> (the first row an earlier create step made). Rows are only ever those the person may see.",
-          items: {
-            type: "object", required: ["do", "record"], additionalProperties: false,
-            properties: {
-              id: id("Step id (default step-<n>); a later step's row or created.<id> refers to it."),
-              do: { enum: ["create", "update", "delete"] },
-              record: name("The record whose rows it creates, updates or deletes."),
-              row: str("update/delete one row: a row parameter (e.g. target) or the id of an earlier create step. Leave out to work on every row `where` keeps."),
-              from: name("create: make one new row for each row of this record that `where` keeps (row is that row), e.g. copy last week's entries."),
-              where: { ...expr, description: "update/delete: the rows of record to change (each seen as row); create with from: the rows of from to copy. E.g. {\"and\":[{\"==\":[{\"var\":\"row.timesheet_id\"},{\"var\":\"params.target.id\"}]},{\"==\":[{\"var\":\"row.approval\"},\"pending\"]}]}." },
-              values: { type: "object", additionalProperties: expr, description: "{field: expression} for the created or updated row: a literal (\"approved\", 0, true), {\"var\":\"row.hours\"}, {\"add-days\":[{\"var\":\"row.date\"},7]}, {\"var\":\"user.key\"}, {\"now\":[]}, {\"var\":\"created.<step id>.id\"}. A create gives every required field (its key is made for it)." },
-            },
-          },
+          items: stepItem,
         },
         preconditions: { type: "array", items: { type: "object", required: ["id", "when", "message"], properties: { id: id("Condition id; its failure code is the upper-cased id."), when: expr, message: str("Shown when it does not hold, e.g. \"Add the receipt for every expense before submitting\".") }, additionalProperties: false } },
         roles: { type: "array", items: { type: "string" }, minItems: 1 },
@@ -103,6 +105,19 @@ export const OPERATION_SCHEMAS = {
     },
   },
   removeAction: { description: "Remove an action (and stop offering it).", args: { type: "object", required: ["id"], properties: { id: id("Action id.") }, additionalProperties: false } },
+  putDataStep: {
+    description: "Change the rows already in the app's live data once, when the next release is published: fill a new field from other values, move values to a new shape, fix rows a rule change leaves wrong. It runs in the same transaction as the release's data model change, on every row (not only those one person may see), so the release is published with it or not at all; it runs once (the live data records that it did) and never again. Use it whenever a change to the data model leaves the rows already there needing new values; the release plan shows how many rows each data step changes before anyone publishes. Same steps as an action (no inputs): rows are chosen by where; user is the person publishing. Replaces a data step with the same id.",
+    args: {
+      type: "object", required: ["id", "steps"], additionalProperties: false,
+      properties: {
+        id: str("Data step id, lowercase with dashes, e.g. fill-entry-approval.", { pattern: "^[a-z][a-z0-9-]{0,63}$" }),
+        name: str("What it does, e.g. Mark every entry already there as approved."),
+        why: str("Why the release needs it, for the release notes."),
+        steps: { type: "array", minItems: 1, maxItems: 16, items: stepItem, description: "What it changes, in order. E.g. [{\"do\":\"update\",\"record\":\"entry\",\"where\":{\"not\":[{\"present\":[{\"var\":\"row.approval\"}]}]},\"values\":{\"approval\":\"approved\"}}]." },
+      },
+    },
+  },
+  removeDataStep: { description: "Remove a data step (one already made on the live data stays made).", args: { type: "object", required: ["id"], properties: { id: str("Data step id.") }, additionalProperties: false } },
   putScreen: {
     description: "Add or replace a screen (umf.ux). See the umf.ux knowledge for screen, region and placement shapes. Field references are {module, element} where element is <record>__<field>; records are {module, element:<record>}.",
     args: { type: "object", required: ["id", "title", "pattern", "regions"], properties: { id: id("Screen id."), title: {}, description: {}, pattern: { enum: ["collection", "record", "form", "schedule", "dashboard", "queue", "home"] }, roles: { type: "array", items: { type: "string" } }, param: { type: "object" }, back: { type: "object" }, actions: { type: "array" }, regions: { type: "array", minItems: 1 } }, additionalProperties: false },

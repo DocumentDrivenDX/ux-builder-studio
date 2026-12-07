@@ -341,19 +341,52 @@ async function performAction(idx, store, identity, a, params, { now, handlers })
    row being worked on: the one updated or deleted, or the `from` row a create
    copies), and created.<step id> (the first row an earlier step created).
    A refusal throws, so the caller's transaction undoes every step. */
-async function runSteps(idx, store, identity, a, p, { now }) {
-  const steps = stepsOf(idx, a);
-  if (!steps.length) throw new Refusal("STEP_INVALID", `${a.name} has no steps to carry out`);
+function runSteps(idx, store, identity, a, p, { now }) {
+  return carryOut(idx, store, identity, {
+    name: a.name,
+    steps: stepsOf(idx, a),
+    parameters: list(a.parameters),
+    p,
+    now,
+    everyRow: false,
+    maxRows: MAX_STEP_ROWS,
+  });
+}
+
+/* Release data steps (umf.app `dataSteps`): changes to the rows already
+   there that a new release needs (filling a new field, moving values to a new
+   shape), made once when the release is published, in its migration's
+   transaction. Like the migration itself they work on every row, not only
+   those one person may see; `user` is the person publishing. A refusal
+   throws a Refusal, so the release is not published and nothing changes.
+   Returns {ok:true, changed}. */
+export const MAX_DATA_STEP_ROWS = 10000;
+export async function runDataStep(idx, store, identity, dataStep, { now } = {}) {
+  return carryOut(idx, store, identity, {
+    name: dataStep?.name ?? dataStep?.id ?? "Data step",
+    steps: list(dataStep?.steps),
+    parameters: [],
+    p: {},
+    now,
+    everyRow: true,
+    maxRows: MAX_DATA_STEP_ROWS,
+  });
+}
+
+async function carryOut(idx, store, identity, { name, steps, parameters, p, now, everyRow, maxRows }) {
+  if (!steps.length) throw new Refusal("STEP_INVALID", `${name} has no steps to carry out`);
+  const a = { name };
   const createdRows = {};
   const changed = [];
-  const optionalInputs = new Set(list(a.parameters).filter((x) => x.kind === "value" && x.required === false).map((x) => x.id));
+  const optionalInputs = new Set(parameters.filter((x) => x.kind === "value" && x.required === false).map((x) => x.id));
   let first;
   for (const st of steps) {
     const rec = idx.record(st.record);
     if (!rec) throw new Refusal("STEP_INVALID", `${a.name}: step ${st.id} works on a record that does not exist`);
-    const snap = await readSnapshot(idx, store, identity, { now });
+    const read = await readSnapshot(idx, store, identity, { now });
+    const snap = everyRow ? { ...read, records: read.all } : read;
     const params = {};
-    for (const prm of list(a.parameters)) {
+    for (const prm of parameters) {
       if (prm.kind === "entity") params[prm.id] = list(snap.records[idx.record(prm.target)?.id]).find((r) => r.$key === String(p[prm.id])) ?? null;
       else params[prm.id] = p[prm.id];
     }
@@ -361,7 +394,7 @@ async function runSteps(idx, store, identity, a, p, { now }) {
     const where = st.where ? parseRule(st.where) : null;
     const keep = (row) => !where || safeHolds(where, { ...scope, row });
     const bound = (n) => {
-      if (n > MAX_STEP_ROWS) throw new Refusal("TOO_MANY_ROWS", `${a.name} would change ${n} ${rec.title.toLowerCase()} rows at once; an action changes at most ${MAX_STEP_ROWS}`);
+      if (n > maxRows) throw new Refusal("TOO_MANY_ROWS", `${a.name} would change ${n} ${rec.title.toLowerCase()} rows at once; ${everyRow ? "a data step" : "an action"} changes at most ${maxRows}`);
     };
     const valuesFor = (row, creating) => {
       const out = {};

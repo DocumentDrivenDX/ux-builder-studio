@@ -446,7 +446,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   }));
   app.get("/api/apps/:id/releases/plan", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
-    res.json(await planRelease(String(req.params.id)));
+    res.json(await planRelease(String(req.params.id), userOf(req).email));
   }));
   app.post("/api/apps/:id/releases", wrap(async (req, res) => {
     const id = String(req.params.id);

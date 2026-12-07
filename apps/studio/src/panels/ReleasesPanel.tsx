@@ -110,6 +110,20 @@ export function ReleasesPanel() {
                 {m.warnings.length ? <><p><strong>Kept as they are</strong></p><ul>{m.warnings.map((w) => <li key={w}>{w}</li>)}</ul></> : null}
                 <p className="studio-meta">Nothing that holds data is removed: retired fields and records stay in the database with their values.</p>
               </div>
+              {plan.dataSteps.length ? (
+                <div>
+                  <p><strong>Changes to the rows already there</strong></p>
+                  <ul>
+                    {plan.dataSteps.map((d) => (
+                      <li key={d.id}>
+                        {d.name}: {m.first ? "nothing to change yet (the live data starts empty)" : d.changes == null ? "not tried yet" : `${d.changes} row${d.changes === 1 ? "" : "s"}`}
+                        {d.why ? <span className="studio-meta"> {d.why}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="studio-meta">Made once, in the same transaction as the change above, so the release is published with them or not at all. Each changed row is in the audit trail under your name.</p>
+                </div>
+              ) : null}
               {m.statements.length ? (
                 <details>
                   <summary className="studio-meta">The SQL ({m.statements.length} statement{m.statements.length === 1 ? "" : "s"}, in one transaction, in schema {m.schema})</summary>
@@ -180,7 +194,7 @@ export function ReleasesPanel() {
               release: `${r.release} (version ${r.version})`,
               on: CHANNELS.filter((c) => state.channels[c] === r.release).map((c) => CHANNEL_LABEL[c]).join(", ") || "—",
               when: `${new Date(r.at).toLocaleString()} by ${r.by}`,
-              what: [r.note, ...r.changes, ...r.warnings].filter(Boolean).join("; ") || "Screens, rules or actions",
+              what: [r.note, ...r.changes, ...(r.dataSteps ?? []).map((d) => `${d.name} (${d.changed} row${d.changed === 1 ? "" : "s"})`), ...r.warnings].filter(Boolean).join("; ") || "Screens, rules or actions",
             }))}
           />
         </Card>

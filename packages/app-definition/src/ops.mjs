@@ -468,6 +468,46 @@ function addStepsAction(doc, { id, name, description, record, kind, target, inpu
   }
   need(given.length > 0 && given.length <= 16, "OP_ACTION_STEPS", `Action ${id} needs between 1 and 16 steps`);
 
+  const { steps: out, writes, reads } = buildSteps(d, rec, given, params);
+
+  const conditionFailures = preconditions.map((p) => ({ code: (p.code ?? p.id).toUpperCase().replace(/[^A-Z0-9]+/g, "_"), message: p.message, retryable: false }));
+  acts.push({
+    id,
+    name: actionName,
+    description: description ?? actionName,
+    parameters: params,
+    outputs: [],
+    preconditions: preconditions.map((p, i) => ({ id: p.id, rule: toRule(p.when, `Precondition ${p.id}`), failure: { code: conditionFailures[i].code, message: p.message } })),
+    postconditions: [],
+    failures: [...conditionFailures, ...STEP_FAILURES.map((f) => ({ ...f })), ...failures.map((f) => ({ code: f.code, message: f.message, retryable: !!f.retryable }))],
+    reads,
+    writes,
+    binding: { kind: "handler", profile: { ...STEPS_PROFILE }, handler: { id: stepsHandlerId(id), version: "1" } },
+    authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
+    attribution: { subject: "person-required" },
+    atomicity: "single-store",
+    idempotency: "caller-key-optional",
+    result: { identities: "created-and-changed", version: "store-opaque", receipt: "read-at-least" },
+  });
+  const all = (app(d).actionSteps = list(app(d).actionSteps).filter((x) => x.action !== id));
+  all.push({ action: id, steps: out });
+  return d;
+}
+
+/* The umf.app steps described by `given` ({id, do, record, row, from, where,
+   values} each), with the write and read frames that bound them for an
+   action. `params` are the action's parameters ([] for a data step). */
+function buildSteps(d, rec, given, params) {
+  const paramIds = new Set(params.map((p) => p.id));
+  const toRule = (tree, what) => {
+    need(tree !== undefined, "OP_EXPR", `${what} needs an expression`);
+    return rule(tree, paramReferences(tree, paramIds));
+  };
+  const recByName = (n) => recordEl(d, n);
+  const fieldOf = (recEl, n) => {
+    need(recEl.members.some((m) => m.element === fieldId(recEl.id, n)), "OP_FIELD", `${recEl.id} has no field ${n}`);
+    return mod0(d).elements.find((e) => e.id === fieldId(recEl.id, n));
+  };
   const stepIds = new Set();
   const creates = new Set();
   const out = [];
@@ -480,7 +520,7 @@ function addStepsAction(doc, { id, name, description, record, kind, target, inpu
     stepIds.add(sid);
     const doKind = s.do ?? s.kind;
     need(["create", "update", "delete"].includes(doKind), "OP_ACTION_STEPS", `Step ${sid} must do create, update or delete, not ${doKind}`);
-    const srec = recByName(s.record ?? rec.id);
+    const srec = recByName(s.record ?? rec?.id);
     const step = { id: sid, kind: doKind, record: ref(d, srec.id) };
     let many = false;
     if (doKind === "create") {
@@ -536,28 +576,7 @@ function addStepsAction(doc, { id, name, description, record, kind, target, inpu
     });
   }
 
-  const conditionFailures = preconditions.map((p) => ({ code: (p.code ?? p.id).toUpperCase().replace(/[^A-Z0-9]+/g, "_"), message: p.message, retryable: false }));
-  acts.push({
-    id,
-    name: actionName,
-    description: description ?? actionName,
-    parameters: params,
-    outputs: [],
-    preconditions: preconditions.map((p, i) => ({ id: p.id, rule: toRule(p.when, `Precondition ${p.id}`), failure: { code: conditionFailures[i].code, message: p.message } })),
-    postconditions: [],
-    failures: [...conditionFailures, ...STEP_FAILURES.map((f) => ({ ...f })), ...failures.map((f) => ({ code: f.code, message: f.message, retryable: !!f.retryable }))],
-    reads,
-    writes,
-    binding: { kind: "handler", profile: { ...STEPS_PROFILE }, handler: { id: stepsHandlerId(id), version: "1" } },
-    authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
-    attribution: { subject: "person-required" },
-    atomicity: "single-store",
-    idempotency: "caller-key-optional",
-    result: { identities: "created-and-changed", version: "store-opaque", receipt: "read-at-least" },
-  });
-  const all = (app(d).actionSteps = list(app(d).actionSteps).filter((x) => x.action !== id));
-  all.push({ action: id, steps: out });
-  return d;
+  return { steps: out, writes, reads };
 }
 
 export function removeAction(doc, { id }) {
@@ -905,6 +924,40 @@ export function makeVariant(doc, { id, name, note }) {
   return d;
 }
 
+/* ---------- release data steps ---------- */
+
+/* A change to the rows already there that the next release needs: filling a
+   new field, moving values to a new shape, removing rows a change makes
+   meaningless. The host makes it once, when it publishes the release, in the
+   same transaction as the release's data model change, on every row (not
+   only those one person may see), and records that it did; a release that
+   already made it never makes it again. Steps are those of a steps action,
+   with no inputs: rows are chosen by `where`, or `row` names an earlier create
+   step. Put this one data step (replacing one with the same id). */
+export function putDataStep(doc, { id, name, why, steps }) {
+  need(/^[a-z][a-z0-9-]*$/.test(id ?? ""), "OP_ID", `Data step id ${id} must be lower-case letters, digits and dashes`);
+  const given = list(steps);
+  need(given.length > 0 && given.length <= 16, "OP_DATA_STEP", `Data step ${id} needs between 1 and 16 steps`);
+  for (const s of given) need(!!s?.record, "OP_DATA_STEP", `Each step of data step ${id} names the record it works on`);
+  const d = clone(doc);
+  const { steps: out } = buildSteps(d, null, given, []);
+  const entry = { id, name: name ?? humanize(id), ...(why ? { why: String(why) } : {}), steps: out };
+  const all = list(app(d).dataSteps);
+  const at = all.findIndex((x) => x.id === id);
+  if (at >= 0) all[at] = entry;
+  else all.push(entry);
+  app(d).dataSteps = all;
+  return d;
+}
+
+export function removeDataStep(doc, { id }) {
+  const d = clone(doc);
+  need(list(app(d).dataSteps).some((x) => x.id === id), "OP_NOT_FOUND", `There is no data step ${id}`);
+  app(d).dataSteps = app(d).dataSteps.filter((x) => x.id !== id);
+  if (!app(d).dataSteps.length) delete app(d).dataSteps;
+  return d;
+}
+
 /* ---------- a generic, checked patch ---------- */
 
 export function applyPatch(doc, operations) {
@@ -937,7 +990,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {
@@ -965,6 +1018,7 @@ export function summarize(doc) {
     kind: idx.app.kind ?? (list(idx.app.sources).length ? "reporting" : "own-data"),
     sources: list(idx.app.sources).map((s) => ({ record: s.record.element, asset: s.asset, access: s.access })),
     roleGroups: Object.fromEntries(list(idx.app.roles).filter((r) => list(r.groups).length).map((r) => [r.id, r.groups])),
+    dataSteps: list(idx.app.dataSteps).map((x) => ({ id: x.id, name: x.name, does: list(x.steps).map((st) => `${st.kind} ${idx.record(st.record)?.id ?? st.record?.element}${st.row ? "" : " (each matching row)"}`) })),
   };
 }
 
@@ -998,6 +1052,11 @@ export function describePart(doc, { part, id }) {
           : { runs: a.binding?.handler?.id }),
     };
   }
+  if (part === "data-step") {
+    const x = list(idx.app.dataSteps).find((d) => d.id === id);
+    need(x, "OP_NOT_FOUND", `There is no data step ${id}; data steps: ${list(idx.app.dataSteps).map((d) => d.id).join(", ") || "none"}`);
+    return { id: x.id, name: x.name, why: x.why, steps: list(x.steps).map((st) => ({ id: st.id, do: st.kind, record: name(st.record), ...(st.row ? { row: st.row.created } : {}), ...(st.from ? { from: name(st.from) } : {}), ...(st.where ? { where: tree(st.where) } : {}), ...(st.values ? { values: Object.fromEntries(st.values.map((v) => [name(v.field), tree(v.value)])) } : {}) })) };
+  }
   if (part === "record") {
     const r = idx.recordById(id);
     need(r, "OP_RECORD", `There is no record ${id}`);
@@ -1015,5 +1074,5 @@ export function describePart(doc, { part, id }) {
     need(c, "OP_CHECK", `There is no check ${id}`);
     return { ...c, steps: c.steps.map((st) => ({ ...st, ...(st.assert ? { assert: tree(st.assert) } : {}), ...(st.bind ? { bind: Object.fromEntries(Object.entries(st.bind).map(([k, v]) => [k, tree(v)])) } : {}) })) };
   }
-  throw new OpError("OP_PART", `part is screen, action, record or check, not ${part}`);
+  throw new OpError("OP_PART", `part is screen, action, record, check or data-step, not ${part}`);
 }

@@ -23,6 +23,7 @@ import { AppError, dirOf, emitChange, getApp, serialized } from "./apps.js";
 import { canEdit, canUse, matches, type AppAccess, type Principal } from "./access.js";
 import { database, forgetSchema, liveSchemaFor } from "./db.js";
 import { applyMigration, planMigration, type Plan } from "./migrate.js";
+import { DataStepRefused, dataStepsOf, madeDataSteps, makeDataSteps, type DataStepResult } from "./data-steps.js";
 import { compileDeployment } from "./umf.js";
 import type { User } from "./auth.js";
 import { appNeeds, hostFacts, type NeedsManifest } from "./needs.js";
@@ -30,7 +31,7 @@ import { appNeeds, hostFacts, type NeedsManifest } from "./needs.js";
 export type Channel = "alpha" | "beta" | "ga";
 export const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
 export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "Beta", ga: "GA" };
-export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[] };
+export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[]; dataSteps?: DataStepResult[] };
 export type ReleaseGroups = { alpha: Principal[]; beta: Principal[] };
 export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: ReleaseGroups };
 
@@ -71,6 +72,8 @@ export type ReleasePlan = {
   /** What the app needs from this host, and whether each is ready. */
   needs: NeedsManifest;
   migration: Pick<Plan, "schema" | "first" | "changes" | "warnings" | "blocked"> & { statements: Array<{ sql: string; why: string }> };
+  /** The data steps publishing will make on the live data, with the rows each would change (tried and undone). */
+  dataSteps: Array<{ id: string; name: string; why?: string; changes: number | null }>;
 };
 
 async function plan(id: string) {
@@ -87,14 +90,41 @@ async function plan(id: string) {
   const db = await database();
   const deployment = await compileDeployment(definition, liveSchemaFor(id));
   const migration = await planMigration(db, deployment);
-  return { definition, version, blocked: [...blocked, ...migration.blocked], migration, checks: { ran: run.ran, passed: run.passed, failed: run.failed, failing }, needs };
+  const made = await madeDataSteps(db, migration.schema);
+  const pending = dataStepsOf(definition).filter((d) => !made.has(d.id));
+  return { definition, version, blocked: [...blocked, ...migration.blocked], migration, pending, checks: { ran: run.ran, passed: run.passed, failed: run.failed, failing }, needs };
 }
 
-export async function planRelease(id: string): Promise<ReleasePlan> {
+/* Move the live data to the plan's release, with its data steps, in one
+   transaction; a dry run does it all and undoes it (the plan's preview). */
+async function migrate(p: Awaited<ReturnType<typeof plan>>, n: number, by: string, dryRun = false) {
+  return applyMigration(await database(), p.migration, n, {
+    dryRun,
+    then: (tx) => makeDataSteps(tx, { doc: p.definition, schema: p.migration.schema, release: n, actor: { email: by, name: by, roles: [] }, first: p.migration.first }),
+  });
+}
+
+/* What publishing would do now. Serialized with publishing, since it tries the data steps on the live data. */
+export function planRelease(id: string, by = "release-plan"): Promise<ReleasePlan> {
+  return serialized(id, () => planNow(id, by));
+}
+
+async function planNow(id: string, by: string): Promise<ReleasePlan> {
   const p = await plan(id);
   const latest = readReleases(id).releases.at(-1) ?? null;
   const { schema, first, changes, warnings, blocked, statements } = p.migration;
-  return { version: p.version, upToDate: latest?.version === p.version, latest, blocked: p.blocked, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) } };
+  const blockedNow = [...p.blocked];
+  let dataSteps: ReleasePlan["dataSteps"] = p.pending.map((d) => ({ id: d.id, name: d.name ?? d.id, ...(d.why ? { why: d.why } : {}), changes: first ? 0 : null }));
+  // Try the data steps on the live data, then undo them: how many rows each changes, or why one can't be made.
+  if (p.pending.length && !first && !p.migration.blocked.length) {
+    try {
+      const tried = (await migrate(p, (latest?.release ?? 0) + 1, by, true)).then ?? [];
+      dataSteps = dataSteps.map((d) => ({ ...d, changes: tried.find((t) => t.id === d.id)?.changed ?? 0 }));
+    } catch (e: any) {
+      blockedNow.push(e instanceof DataStepRefused ? e.message : `Trying this release on the live data failed, so it can't be published: ${e?.message ?? e}`);
+    }
+  }
+  return { version: p.version, upToDate: latest?.version === p.version, latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
 }
 
 export function publish(id: string, { by, note = "", channel = "alpha" }: { by: string; note?: string; channel?: Channel }) {
@@ -104,12 +134,13 @@ export function publish(id: string, { by, note = "", channel = "alpha" }: { by: 
     if (p.blocked.length) throw new AppError(422, "RELEASE_BLOCKED", `Version ${p.version} can't be published: ${p.blocked.join(" ")}`, { blocked: p.blocked });
     const state = readReleases(id);
     const n = (state.releases.at(-1)?.release ?? 0) + 1;
-    const warnings = await applyMigration(await database(), p.migration, n).catch((e: any) => {
+    const { warnings, then: made } = await migrate(p, n, by).catch((e: any) => {
+      if (e instanceof DataStepRefused) throw new AppError(422, "DATA_STEP_REFUSED", `${e.message}, so nothing was published`);
       throw new AppError(422, e?.code === "MIGRATION_BLOCKED" ? "RELEASE_BLOCKED" : "MIGRATION_FAILED", `The live data could not be moved to version ${p.version}, so nothing was published: ${e?.message ?? e}`);
     });
     forgetSchema(p.migration.schema);
     write(releaseFile(id, n), p.definition);
-    const release: Release = { release: n, version: p.version, at: new Date().toISOString(), by, note: String(note).slice(0, 500), digest: p.migration.digest, changes: p.migration.changes, warnings };
+    const release: Release = { release: n, version: p.version, at: new Date().toISOString(), by, note: String(note).slice(0, 500), digest: p.migration.digest, changes: p.migration.changes, warnings, ...(made?.length ? { dataSteps: made } : {}) };
     const next: ReleaseState = { ...state, releases: [...state.releases, release], channels: { ...state.channels, [channel]: n } };
     write(stateFile(id), next);
     emitChange(id, p.version, "release");

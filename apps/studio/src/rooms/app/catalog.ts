@@ -22,7 +22,7 @@ export interface AppCtx {
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   applyBrandKit(input: { kit: string }): Promise<RoomResult>;
   stopBrandKit(): Promise<RoomResult>;
-  readDefinition(input: { part: "screen" | "action" | "record" | "check"; id: string }): RoomResult;
+  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step"; id: string }): RoomResult;
   noteStudioGap(input: { need: string; why: string; service?: string }): Promise<RoomResult>;
 }
 
@@ -219,9 +219,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-definition",
       title: "Read part of the app",
-      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships) or a check. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
+      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, or a release data step. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
       control: "The builder's Screens, Actions and Data panels",
-      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check"] }, id: { type: "string", description: "The screen, action, record or check id (see the definition observation)" } }, required: ["part", "id"], additionalProperties: false },
+      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step"] }, id: { type: "string", description: "The screen, action, record, check or data step id (see the definition observation)" } }, required: ["part", "id"], additionalProperties: false },
       effect: "view",
       run: (ctx, input) => ctx.readDefinition(input as never),
     },
@@ -241,7 +241,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
   observations: [
     {
       id: "definition",
-      description: "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples",
+      description: "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps",
       schema: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, version: { type: "integer" }, summary: { type: "string", description: "The definition summary as JSON" } } },
     },
     {

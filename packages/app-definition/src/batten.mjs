@@ -136,6 +136,10 @@ export function battenRequirements(doc) {
   if (stepped.length) {
     gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they work out values or change every row a condition keeps (umf.app action steps); this studio runs them, but Batten's hosts run only single-change graph-write actions (the umf.app.local-postgres/1 program) until they run umf.app steps");
   }
+  const dataSteps = Array.isArray(idx.app.dataSteps) ? idx.app.dataSteps : [];
+  if (dataSteps.length) {
+    gap(`Release data steps (${dataSteps.map((d) => d.name ?? d.id).join(", ")})`, "they change rows already in the live data once, in the release's migration transaction; this studio makes them, but Batten has no migration phases yet (its platform-assets gaps), so a Batten host would publish the release without them");
+  }
   const grouped = [...idx.roles.values()].filter((r) => (r.groups ?? []).length);
   if (grouped.length) {
     gap(`Roles given to groups (${grouped.map((r) => r.title ?? r.id).join(", ")})`, "a Batten environment can name groups, but Batten's Databricks host admits only users it lists one by one; group claims are not built");

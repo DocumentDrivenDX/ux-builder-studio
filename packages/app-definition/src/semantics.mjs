@@ -142,51 +142,22 @@ export function appSemantics(value, context) {
     if (!a) return add("APP_STEPS_ACTION", `${at}/action`, `Action ${e.action} does not exist in umf.actions`);
     if (!isStepsAction(a)) return add("APP_STEPS_BINDING", `${at}/action`, `Action ${a.id} is not bound to the umf.app handler profile, so steps would never run; bind it to handler ${stepsHandlerId(a.id)} or remove its steps`);
     if (a.binding.handler?.id !== stepsHandlerId(a.id)) add("APP_STEPS_BINDING", `${at}/action`, `Action ${a.id}'s handler is ${a.binding.handler?.id}; its steps are handler ${stepsHandlerId(a.id)}`);
-    const params = new Map(list(a.parameters).map((p) => [p.id, p]));
-    const ids = new Set();
-    const creates = new Map();
-    list(e.steps).forEach((s, j) => {
-      const st = `${at}/steps/${j}`;
-      if (ids.has(s.id)) add("APP_STEPS_DUPLICATE", `${st}/id`, `Action ${a.id} has two steps called ${s.id}`);
-      ids.add(s.id);
-      const rec = idx.record(s.record);
-      if (!rec) return add("APP_REF", `${st}/record`, `Step ${s.id} of ${a.id} works on record ${refKey(s.record)}, which does not exist`);
-      if (s.from && !idx.record(s.from)) add("APP_REF", `${st}/from`, `Step ${s.id} of ${a.id} copies from record ${refKey(s.from)}, which does not exist`);
-      if (s.kind === "create") {
-        if (s.row) add("APP_STEP_SHAPE", `${st}/row`, `Step ${s.id} of ${a.id} creates rows; row is for an update or delete`);
-        if (s.where && !s.from) add("APP_STEP_SHAPE", `${st}/where`, `Step ${s.id} of ${a.id} has a where but no from: a create makes one row, or one for each row of from that where keeps`);
-        const given = new Set(list(s.values).map((v) => idx.field(v.field)?.name));
-        for (const f of rec.fields) {
-          if (f.name !== rec.keyName && f.nullability === "required" && !given.has(f.name)) add("APP_STEP_REQUIRED", `${st}/values`, `Step ${s.id} of ${a.id} creates ${rec.name} rows without ${f.name}, which every ${rec.name} needs`);
-        }
-        creates.set(s.id, rec.id);
-      } else {
-        if (s.from) add("APP_STEP_SHAPE", `${st}/from`, `Step ${s.id} of ${a.id}: from is for a create that copies rows`);
-        if (!!s.row === !!s.where) add("APP_STEP_SHAPE", st, `Step ${s.id} of ${a.id} ${s.kind}s either one row (row) or every row its where keeps, not both or neither`);
-        if (s.row?.parameter) {
-          const p = params.get(s.row.parameter);
-          if (!p || p.kind !== "entity") add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on row parameter ${s.row.parameter}, which ${a.id} does not have`);
-          else if (refKey({ module: p.target.module, element: p.target.element }) !== refKey(rec.ref)) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on ${rec.name} rows, but ${s.row.parameter} is a ${p.target.element}`);
-        }
-        if (s.row?.created && creates.get(s.row.created) !== rec.id) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on the row step ${s.row.created} created, which is not an earlier step creating a ${rec.name}`);
-        if (s.kind === "delete" && list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${a.id} deletes rows; it sets no values`);
-        if (s.kind === "update" && !list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${a.id} updates rows but sets nothing`);
-      }
-      list(s.values).forEach((v, k) => {
-        const f = idx.field(v.field);
-        if (!f) add("APP_REF", `${st}/values/${k}/field`, `Step ${s.id} of ${a.id} sets ${refKey(v.field)}, which is not a field`);
-        else if (refKey(f.record) !== refKey(rec.ref)) add("APP_STEP_FIELD", `${st}/values/${k}/field`, `Step ${s.id} of ${a.id} works on ${rec.name}, but ${f.name} belongs to ${f.record.element}`);
-        exprDiagnostics(v.value, `${st}/values/${k}/value`, add, STEP_VARS);
-      });
-      exprDiagnostics(s.where, `${st}/where`, add, STEP_VARS);
-      const many = s.kind === "create" ? !!s.from : !s.row;
-      const frame = list(a.writes).find((w) => refKey(w.record) === refKey(rec.ref) && !!w.create === (s.kind === "create") && !!w.delete === (s.kind === "delete") && (w.maxEntities ?? 1) >= (many ? MAX_STEP_ROWS : 1));
-      if (!frame) add("APP_STEPS_FRAME", st, `Step ${s.id} of ${a.id} ${s.kind}s ${many ? "many" : "one"} ${rec.name} row${many ? "s" : ""}, but the action declares no write frame that permits it`);
-    });
+    checkSteps(idx, list(e.steps), at, a.id, add, { params: new Map(list(a.parameters).map((p) => [p.id, p])), writes: list(a.writes) });
   });
   for (const a of idx.actions.values()) {
     if (isStepsAction(a) && !stepped.has(a.id)) add("APP_STEPS_MISSING", "/actionSteps", `Action ${a.id} is carried out by umf.app steps, but it has none`);
   }
+
+  // Release data steps: changes to rows already there, made once when a release is published.
+  const dataIds = new Set();
+  list(value.dataSteps).forEach((d, i) => {
+    const at = `/dataSteps/${i}`;
+    if (!d?.id || !/^[a-z][a-z0-9-]*$/.test(d.id)) add("APP_DATA_STEP_ID", `${at}/id`, `Data step ${d?.id ?? i} needs an id of lowercase letters, digits and dashes`);
+    if (dataIds.has(d?.id)) add("APP_STEPS_DUPLICATE", `${at}/id`, `There are two data steps called ${d.id}`);
+    dataIds.add(d?.id);
+    if (!list(d?.steps).length) add("APP_STEP_SHAPE", `${at}/steps`, `Data step ${d?.id} changes nothing`);
+    checkSteps(idx, list(d?.steps), at, `data step ${d?.id}`, add, { params: new Map(), writes: null });
+  });
 
   // Checks: scenarios on the samples, as sample people, running the app's own actions.
   const people = new Set(list(value.samples?.identities).map((p) => p.id));
@@ -442,4 +413,52 @@ export function uxSemantics(value, context) {
     if (!reached.has(s.id)) add("UX_UNREACHABLE", `/screens/${i}`, `Screen ${s.id} cannot be reached from navigation, home or any link`, "warning", "flow.reachable");
   });
   return out;
+}
+
+/* One list of umf.app steps (an action's, or a release data step's): each
+   names a record that exists, has the shape its kind needs, sets fields of its
+   own record with expressions in the steps' scope, and (for an action) fits a
+   write frame the action declares. */
+function checkSteps(idx, steps, at, owner, add, { params, writes }) {
+  const ids = new Set();
+  const creates = new Map();
+  steps.forEach((s, j) => {
+    const st = `${at}/steps/${j}`;
+    if (ids.has(s.id)) add("APP_STEPS_DUPLICATE", `${st}/id`, `${owner} has two steps called ${s.id}`);
+    ids.add(s.id);
+    const rec = idx.record(s.record);
+    if (!rec) return add("APP_REF", `${st}/record`, `Step ${s.id} of ${owner} works on record ${refKey(s.record)}, which does not exist`);
+    if (s.from && !idx.record(s.from)) add("APP_REF", `${st}/from`, `Step ${s.id} of ${owner} copies from record ${refKey(s.from)}, which does not exist`);
+    if (s.kind === "create") {
+      if (s.row) add("APP_STEP_SHAPE", `${st}/row`, `Step ${s.id} of ${owner} creates rows; row is for an update or delete`);
+      if (s.where && !s.from) add("APP_STEP_SHAPE", `${st}/where`, `Step ${s.id} of ${owner} has a where but no from: a create makes one row, or one for each row of from that where keeps`);
+      const given = new Set(list(s.values).map((v) => idx.field(v.field)?.name));
+      for (const f of rec.fields) {
+        if (f.name !== rec.keyName && f.nullability === "required" && !given.has(f.name)) add("APP_STEP_REQUIRED", `${st}/values`, `Step ${s.id} of ${owner} creates ${rec.name} rows without ${f.name}, which every ${rec.name} needs`);
+      }
+      creates.set(s.id, rec.id);
+    } else {
+      if (s.from) add("APP_STEP_SHAPE", `${st}/from`, `Step ${s.id} of ${owner}: from is for a create that copies rows`);
+      if (!!s.row === !!s.where) add("APP_STEP_SHAPE", st, `Step ${s.id} of ${owner} ${s.kind}s either one row (row) or every row its where keeps, not both or neither`);
+      if (s.row?.parameter) {
+        const p = params.get(s.row.parameter);
+        if (!p || p.kind !== "entity") add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${owner} works on row parameter ${s.row.parameter}, which ${owner} does not have`);
+        else if (refKey({ module: p.target.module, element: p.target.element }) !== refKey(rec.ref)) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${owner} works on ${rec.name} rows, but ${s.row.parameter} is a ${p.target.element}`);
+      }
+      if (s.row?.created && creates.get(s.row.created) !== rec.id) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${owner} works on the row step ${s.row.created} created, which is not an earlier step creating a ${rec.name}`);
+      if (s.kind === "delete" && list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${owner} deletes rows; it sets no values`);
+      if (s.kind === "update" && !list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${owner} updates rows but sets nothing`);
+    }
+    list(s.values).forEach((v, k) => {
+      const f = idx.field(v.field);
+      if (!f) add("APP_REF", `${st}/values/${k}/field`, `Step ${s.id} of ${owner} sets ${refKey(v.field)}, which is not a field`);
+      else if (refKey(f.record) !== refKey(rec.ref)) add("APP_STEP_FIELD", `${st}/values/${k}/field`, `Step ${s.id} of ${owner} works on ${rec.name}, but ${f.name} belongs to ${f.record.element}`);
+      exprDiagnostics(v.value, `${st}/values/${k}/value`, add, STEP_VARS);
+    });
+    exprDiagnostics(s.where, `${st}/where`, add, STEP_VARS);
+    if (!writes) return;
+    const many = s.kind === "create" ? !!s.from : !s.row;
+    const frame = writes.find((w) => refKey(w.record) === refKey(rec.ref) && !!w.create === (s.kind === "create") && !!w.delete === (s.kind === "delete") && (w.maxEntities ?? 1) >= (many ? MAX_STEP_ROWS : 1));
+    if (!frame) add("APP_STEPS_FRAME", st, `Step ${s.id} of ${owner} ${s.kind}s ${many ? "many" : "one"} ${rec.name} row${many ? "s" : ""}, but the action declares no write frame that permits it`);
+  });
 }
