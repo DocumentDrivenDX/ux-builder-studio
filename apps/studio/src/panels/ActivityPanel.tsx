@@ -15,7 +15,8 @@ const NOT_AGENT = { nonAgent: "archiving, restoring, purging and deleting an app
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
 
 export const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`);
-const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+// A day ("2026-12-07", a UTC day as usage counts them) reads as that day wherever the reader is.
+const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", ...(iso.length === 10 ? { timeZone: "UTC" } : {}) }) : "—");
 const dateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const releaseLabel = (n: number) => (n === 0 ? "Draft (before publishing)" : `Release ${n}`);
 
@@ -33,7 +34,6 @@ export function ActivityPanel() {
   const u = a.usage;
   return (
     <Stack gap={4}>
-      <Lifecycle activity={a} onChanged={load} />
       <Grid columns={{ compact: 2, expanded: 4 }} gap={3}>
         <StatTile label="People, last 7 days" value={String(u.people7)} />
         <StatTile label="People, last 30 days" value={String(u.people30)} />
@@ -55,13 +55,14 @@ export function ActivityPanel() {
           {u.people?.length ? (
             <DataTable caption="People who used the app, most recent first" pageSize={20}
               columns={[{ key: "who", label: "Person" }, { key: "last", label: "Last used" }, { key: "visits", label: "Visits (30 days)" }, { key: "changes", label: "Changes (30 days)" }, { key: "release", label: "Using" }]}
-              rows={u.people.map((p) => ({ id: p.person, who: p.name ? `${p.name} (${p.person})` : p.person, last: dateTime(p.lastUsed), visits: String(p.visits30), changes: String(p.changes30), release: releaseLabel(p.release) }))} />
+              rows={u.people.map((p) => ({ id: p.person, who: p.name ? `${p.name} (${p.person})` : p.person, last: dateTime(p.lastUsed), visits: String(p.visits30), changes: String(p.changes30), release: p.release ? `Release ${p.release}` : "Draft" }))} />
           ) : <p className="studio-meta">Nobody yet.</p>}
           <p className="studio-meta">Only you, as its owner, see who.</p>
         </Card>
       ) : <p className="studio-meta">Its owner sees who used it.</p>}
       <DataHeld title="Live data" stats={a.data.live} empty="Not published yet: there is no live data." />
       <DataHeld title="Draft data (samples, for building)" stats={a.data.draft} empty="No draft data yet." />
+      <Lifecycle activity={a} onChanged={load} />
     </Stack>
   );
 }
@@ -71,26 +72,29 @@ export function ActivityPanel() {
    numbers as a table. */
 function PeoplePerDay({ days }: { days: Activity["usage"]["days"] }) {
   const max = Math.max(1, ...days.map((d) => d.people));
-  const W = 600, H = 120, gap = 2, bw = (W - gap * (days.length - 1)) / days.length;
+  const W = 600, H = 120, TOP = 6, gap = 2, bw = (W - gap * (days.length - 1)) / days.length;
   const empty = days.every((d) => d.people === 0);
   return (
     <ChartFrame title="People each day, last 30 days" status={empty ? "empty" : "ready"} emptyTitle="Nobody used it in the last 30 days"
       table={{ columns: [{ key: "day", label: "Day" }, { key: "people", label: "People", numeric: true }, { key: "visits", label: "Visits", numeric: true }, { key: "changes", label: "Changes", numeric: true }], rows: days.map((d) => ({ day: date(d.day), people: d.people, visits: d.visits, changes: d.changes })) }}>
-      <svg className="activity-chart" viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={`People each day; most in one day: ${max}`} preserveAspectRatio="none">
-        <line x1="0" x2={W} y1={H} y2={H} className="activity-chart__axis" />
-        {days.map((d, i) => {
-          const h = d.people ? Math.max(4, (d.people / max) * (H - 8)) : 0;
-          const x = i * (bw + gap);
-          return (
-            <g key={d.day} className="activity-chart__bar">
-              <rect x={x} y={0} width={bw} height={H} className="activity-chart__hit"><title>{`${date(d.day)}: ${d.people} ${d.people === 1 ? "person" : "people"}, ${d.visits} visits, ${d.changes} changes`}</title></rect>
-              {h ? <path d={`M${x},${H} V${H - h + 4} a4,4 0 0 1 4,-4 h${Math.max(0, bw - 8)} a4,4 0 0 1 4,4 V${H} Z`} className="activity-chart__mark" /> : null}
-            </g>
-          );
-        })}
-        <text x="0" y={H + 14} className="activity-chart__label">{date(days[0]?.day)}</text>
-        <text x={W} y={H + 14} textAnchor="end" className="activity-chart__label">{date(days.at(-1)?.day)}</text>
-      </svg>
+      <div className="activity-chart">
+        <span className="activity-chart__label activity-chart__max">{max} {max === 1 ? "person" : "people"}</span>
+        <svg className="activity-chart__plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`People each day; most in one day: ${max}`} preserveAspectRatio="none">
+          <line x1="0" x2={W} y1={TOP} y2={TOP} className="activity-chart__grid" vectorEffect="non-scaling-stroke" />
+          {days.map((d, i) => {
+            const h = d.people ? Math.max(3, (d.people / max) * (H - TOP)) : 0;
+            const x = i * (bw + gap);
+            return (
+              <g key={d.day} className="activity-chart__bar">
+                <rect x={x} y={0} width={bw} height={H} className="activity-chart__hit"><title>{`${date(d.day)}: ${d.people} ${d.people === 1 ? "person" : "people"}, ${d.visits} visits, ${d.changes} changes`}</title></rect>
+                {h ? <rect x={x} y={H - h} width={bw} height={h} rx={3} className="activity-chart__mark" /> : null}
+              </g>
+            );
+          })}
+          <line x1="0" x2={W} y1={H} y2={H} className="activity-chart__axis" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="activity-chart__ends activity-chart__label"><span>{date(days[0]?.day)}</span><span>{date(days.at(-1)?.day)}</span></div>
+      </div>
     </ChartFrame>
   );
 }
