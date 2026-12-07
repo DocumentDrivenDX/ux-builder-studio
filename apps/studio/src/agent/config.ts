@@ -3,6 +3,33 @@
 import type { AgentClientConfig } from "@ouispec/agent-react";
 import { resolveKnowledge } from "@ouispec/bindings";
 import { ouiRuntime, uiKnowledge } from "./oui-runtime";
+import { STUDIO_ATTACHMENT_LIMITS, mediaTypeOf, unreadableReason } from "../attachment-types";
+
+/* One file into a conversation's file area, with its progress. The bytes are
+   the body; the name and type ride in headers. Refused files reject with the
+   studio's reason, which the composer shows on the file's chip. */
+function uploadFile(file: File, { conversationId, signal, onProgress }: { conversationId: string; signal: AbortSignal; onProgress?: (f: number) => void }) {
+  const type = mediaTypeOf(file.name, file.type);
+  const why = unreadableReason(file.name, type);
+  if (why) return Promise.reject(new Error(why));
+  return new Promise<any>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/agent/conversations/${encodeURIComponent(conversationId)}/files`);
+    xhr.setRequestHeader("content-type", "application/octet-stream");
+    xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+    xhr.setRequestHeader("x-file-type", type);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.onload = () => {
+      const body = (() => { try { return JSON.parse(xhr.responseText); } catch { return null; } })();
+      if (xhr.status >= 200 && xhr.status < 300 && body?.id) resolve(body);
+      else reject(new Error(body?.message ?? `The studio did not take the file (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error("The upload failed: check the connection and try again"));
+    xhr.onabort = () => reject(new DOMException("Cancelled", "AbortError"));
+    signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+}
 
 /* A JSON reply, or the server's reason as an error the history view can show. */
 async function json(res: Response) {
@@ -15,7 +42,7 @@ async function json(res: Response) {
 export function agentConfig(session: { realtimeUrl: string | null; token: string }): AgentClientConfig {
   return {
     createConversation: async () => (await fetch("/api/agent/conversations", { method: "POST" })).json(),
-    sendMessage: async ({ conversationId, content, context, approval, resume }: any) => {
+    sendMessage: async ({ conversationId, content, context, approval, resume, attachments }: any) => {
       const currentPath = context?.currentPath ?? window.location.pathname;
       const res = await fetch(`/api/agent/conversations/${conversationId}/messages`, {
         method: "POST",
@@ -25,9 +52,20 @@ export function agentConfig(session: { realtimeUrl: string | null; token: string
           context: { ...context, oui: ouiRuntime.snapshot(), uiKnowledge: resolveKnowledge(uiKnowledge, currentPath) },
           ...(approval ? { approval } : {}),
           ...(resume ? { resume } : {}),
+          ...(attachments?.length ? { attachments: attachments.map((a: { id: string }) => a.id) } : {}),
         }),
       });
-      return res.json();
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.message ?? `The studio answered ${res.status}`);
+      return body;
+    },
+    // Files the person attaches: uploaded into the conversation's file area, sent by reference.
+    attachments: {
+      limits: STUDIO_ATTACHMENT_LIMITS,
+      upload: uploadFile,
+      remove: async (ref: { id: string }, { conversationId }: { conversationId: string }) => {
+        await json(await fetch(`/api/agent/conversations/${encodeURIComponent(conversationId)}/files/${encodeURIComponent(ref.id)}`, { method: "DELETE" }));
+      },
     },
     stopTurn: async ({ turnId }: { turnId: string }) => {
       await fetch(`/api/agent/turns/${turnId}/stop`, { method: "POST" });

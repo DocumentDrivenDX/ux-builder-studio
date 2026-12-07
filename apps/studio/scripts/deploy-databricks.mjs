@@ -2,7 +2,7 @@
 /* Deploy UX Builder Studio to a Databricks App that already exists, with the
    Databricks CLI signed in (DATABRICKS_CONFIG_PROFILE chooses the profile):
 
-   1. checks the app has its resources (sql-warehouse, postgres, model) and
+   1. checks the app has its resources (sql-warehouse, postgres, model, files) and
       user authorization (deploy/databricks/app.yaml lists them);
    2. makes sure the secret scope for app connections exists and the app's
       service principal may WRITE it (STUDIO_SECRET_SCOPE, default
@@ -25,7 +25,7 @@ const json = (args) => JSON.parse(cli([...args, "-o", "json"]));
 
 const app = json(["apps", "get", name]);
 const have = new Set((app.resources ?? []).map((r) => r.name));
-const missing = ["sql-warehouse", "postgres", "model"].filter((r) => !have.has(r));
+const missing = ["sql-warehouse", "postgres", "model", "files"].filter((r) => !have.has(r));
 if (missing.length) throw new Error(`App ${name} lacks resource(s) ${missing.join(", ")}: add them (see deploy/databricks/app.yaml) before deploying`);
 const scopes = new Set(app.effective_user_api_scopes ?? []);
 const missingScopes = ["sql", "catalog.catalogs:read", "catalog.schemas:read", "catalog.tables:read", "serving.serving-endpoints"].filter((s) => !scopes.has(s));

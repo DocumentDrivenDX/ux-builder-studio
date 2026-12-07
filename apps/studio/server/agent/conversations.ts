@@ -9,11 +9,35 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TurnHistoryMessage } from "@ouispec/agent-worker";
+import type { AttachmentKind, AttachmentRef } from "@ouispec/agent-core";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(process.env.STUDIO_DATA_DIR ?? join(here, "..", "..", ".data"), "conversations");
 
 export type Scope = { id: string; name: string };
+/** A file the person attached (attachments.ts keeps its bytes): the conversation's own record of it. */
+export type FileRecord = {
+  id: string;
+  name: string;
+  /** The checked media type. */
+  mediaType: string;
+  kind: AttachmentKind;
+  bytes: number;
+  /** A picture's rendition: its size in pixels and type. */
+  width?: number;
+  height?: number;
+  modelType?: string;
+  /** A PDF's pages. */
+  pages?: number;
+  /** The length of the text the model is given, for a document read as text. */
+  textChars?: number;
+  /** Who attached it (their email), when, and its bytes' SHA-256. */
+  owner: string;
+  at: string;
+  sha256: string;
+  removed?: boolean;
+  removedAt?: string;
+};
 type Entry = { turnId: string; at: string; msg: TurnHistoryMessage };
 type Conversation = {
   conversationId: string;
@@ -27,6 +51,8 @@ type Conversation = {
   /** Whose conversation it is (their email); conversations from before sign-in have none and are everyone's. */
   owner?: string | null;
   entries: Entry[];
+  /** The files attached in it, removed ones marked. */
+  files?: FileRecord[];
 };
 
 export type Summary = {
@@ -76,7 +102,13 @@ function need(id: string) {
   return c;
 }
 
-const firstUser = (c: Conversation) => c.entries.find((e) => e.msg.role === "user" && e.msg.content)?.msg.content as string | undefined;
+const attachmentsOf = (m: TurnHistoryMessage): AttachmentRef[] => ((m as any).role === "user" ? ((m as any).attachments ?? []) : []);
+/* A message's text, or what it attached when it is files alone. */
+const userText = (m: TurnHistoryMessage) => (m.content ? String(m.content) : attachmentsOf(m).length ? `Attached ${attachmentsOf(m).map((a) => a.name).join(", ")}` : "");
+const firstUser = (c: Conversation) => {
+  const e = c.entries.find((x) => x.msg.role === "user" && userText(x.msg));
+  return e ? userText(e.msg) : undefined;
+};
 const oneLine = (s: string, max: number) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
@@ -110,19 +142,50 @@ export const conversations = {
   },
 
   /** The person's message starts a turn. The conversation is filed under the app it is about, when there is one. */
-  appendUser(id: string, turnId: string, content: string, scope: Scope | null) {
+  appendUser(id: string, turnId: string, content: string, scope: Scope | null, attachments: AttachmentRef[] = []) {
     const c = load(id) ?? (this.create(id), need(id));
     const t = now();
-    if (content) c.entries.push({ turnId, at: t, msg: { role: "user", content } });
+    if (content || attachments.length) c.entries.push({ turnId, at: t, msg: { role: "user", content, ...(attachments.length ? { attachments } : {}) } });
     if (scope) c.scope = scope;
     c.lastActiveAt = t;
     c.updatedAt = t;
     save(c);
   },
 
-  /** What the model is given: every stored message except the running turn's. */
+  /** What the model is given: every stored message except the running turn's (a file removed since says so). */
   historyFor(id: string, turnId: string): TurnHistoryMessage[] {
-    return (load(id)?.entries ?? []).filter((e) => e.turnId !== turnId).map((e) => e.msg);
+    const c = load(id);
+    return (c?.entries ?? []).filter((e) => e.turnId !== turnId).map((e) => withCurrentFiles(c!, e.msg));
+  },
+
+  /* ---------- files ---------- */
+
+  /** The conversation, for a check of whose it is (null when there is none). */
+  owned(id: string): { owner: string | null } | null {
+    try {
+      const c = load(id);
+      return c ? { owner: c.owner ?? null } : null;
+    } catch {
+      return null;
+    }
+  },
+  files(id: string): FileRecord[] {
+    return load(id)?.files ?? [];
+  },
+  addFile(id: string, record: FileRecord) {
+    const c = need(id);
+    c.files = [...(c.files ?? []), record];
+    c.updatedAt = now();
+    save(c);
+  },
+  markFileRemoved(id: string, fileId: string) {
+    const c = need(id);
+    const f = (c.files ?? []).find((x) => x.id === fileId);
+    if (!f || f.removed) return;
+    f.removed = true;
+    f.removedAt = now();
+    c.updatedAt = f.removedAt;
+    save(c);
   },
 
   persist(id: string, turnId: string, msgs: TurnHistoryMessage[]) {
@@ -152,6 +215,8 @@ export const conversations = {
         const texts = c.entries
           .map((e, i) => ({ e, i }))
           .filter(({ e }) => (e.msg.role === "user" || e.msg.role === "assistant") && e.msg.content);
+        // A file's name finds the conversation it was attached in.
+        texts.push(...c.entries.map((e, i) => ({ e, i })).filter(({ e }) => attachmentsOf(e.msg).length).map(({ e, i }) => ({ e: { ...e, msg: { ...e.msg, content: userText({ ...e.msg, content: "" } as any) } }, i })));
         const hay = [c.title ?? "", ...texts.map(({ e }) => e.msg.content as string)].join("\n").toLowerCase();
         if (!words.every((w) => hay.includes(w))) continue;
         s.matches = texts
@@ -183,7 +248,8 @@ export const conversations = {
         };
       }
       if (m.role === "tool") return { ...base, role: "tool", content: m.content ?? null, toolCallId: m.tool_call_id ?? null };
-      return { ...base, role: m.role, content: m.content ?? null };
+      const attachments = attachmentsOf(withCurrentFiles(c, m));
+      return { ...base, role: m.role, content: m.content ?? null, ...(attachments.length ? { attachments } : {}) };
     });
     return { conversationId: c.conversationId, title: c.title ?? (firstUser(c) ? oneLine(firstUser(c)!, 80) : null), messages };
   },
@@ -232,6 +298,14 @@ export const conversations = {
     }
   },
 };
+
+/* A stored message's files as they are now: one removed since is marked removed. */
+function withCurrentFiles(c: Conversation, m: TurnHistoryMessage): TurnHistoryMessage {
+  const refs = attachmentsOf(m);
+  if (!refs.length) return m;
+  const files = c.files ?? [];
+  return { ...m, attachments: refs.map((a) => (files.find((f) => f.id === a.id)?.removed ? { ...a, removed: true } : a)) } as TurnHistoryMessage;
+}
 
 function parseArgs(s: unknown) {
   if (typeof s !== "string") return (s as Record<string, unknown>) ?? {};

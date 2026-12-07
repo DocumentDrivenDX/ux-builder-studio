@@ -48,6 +48,31 @@
           "required": false
         },
         {
+          "id": "storage",
+          "interface": {
+            "id": "batten.storage.objects",
+            "version": "1"
+          },
+          "required": false,
+          "settings": {
+            "storage": {
+              "resource": "conversation-files",
+              "interface": "batten.storage.objects/1",
+              "operations": [
+                "read",
+                "stat",
+                "write",
+                "delete",
+                "list"
+              ],
+              "features": [
+                "create_only"
+              ],
+              "concurrency_domain": "adapter_managed"
+            }
+          }
+        },
+        {
           "id": "model",
           "interface": {
             "id": "batten.model",

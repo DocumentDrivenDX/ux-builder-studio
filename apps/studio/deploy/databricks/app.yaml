@@ -6,6 +6,8 @@
 #   postgres       a Lakebase database, CAN_CONNECT_AND_CREATE (the studio's database;
 #                  Databricks sets PGHOST, PGPORT, PGDATABASE, PGUSER, PGSSLMODE)
 #   model          a model serving endpoint, CAN_QUERY (the App Expert)
+#   files          a Unity Catalog volume, WRITE_VOLUME (files people attach in
+#                  the App Expert's conversations; the host profile's storage binding)
 # a workspace secret scope (STUDIO_SECRET_SCOPE, default uxstudio-apps) the
 # app's service principal may WRITE, for app connections' secrets,
 # and user authorization scopes: sql, catalog.catalogs:read,
@@ -45,6 +47,9 @@ env:
     value: "databricks"
   - name: STUDIO_SECRET_SCOPE
     value: "__SECRET_SCOPE__"
+  # Files people attach in the App Expert's conversations: a Unity Catalog volume.
+  - name: STUDIO_FILES_VOLUME
+    valueFrom: "files"
   # The App Expert: a model serving endpoint in this workspace.
   - name: STUDIO_MODEL
     value: "databricks:__MODEL__"

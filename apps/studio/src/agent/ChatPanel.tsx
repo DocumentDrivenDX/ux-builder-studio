@@ -12,6 +12,7 @@ import { REPLYING_PHRASES } from "./phrases";
 import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
 import { DockControls, useDock } from "./ChatDock";
+import { ACCEPT } from "../attachment-types";
 
 const CONVERSATION_STRINGS = { assistant: "App Expert", replying: REPLYING_PHRASES, replyingStatus: "Working on a reply…" };
 
@@ -48,7 +49,7 @@ function toConversation(messages: any[]) {
       ? { ...original, content: "I couldn't reply: the AI model refused the request. See the notice above." }
       : original;
     if (m.role === "user") {
-      out.push({ id: m.id, role: "user", status: "done", text: m.content ?? "" });
+      out.push({ id: m.id, role: "user", status: "done", text: m.content ?? "", ...(m.attachments?.length ? { attachments: m.attachments } : {}) });
       turn = null;
       continue;
     }
@@ -116,7 +117,7 @@ function sessionMarkdown(messages: any[], session: AgentSession) {
   ];
   for (const m of messages) {
     const when = m.timestamp ? new Date(m.timestamp).toISOString().replace("T", " ").slice(0, 19) : "";
-    if (m.role === "user") lines.push(`## You · ${when}`, "", m.content ?? "", "");
+    if (m.role === "user") lines.push(`## You · ${when}`, "", m.content ?? "", ...(m.attachments?.length ? ["", `Attached: ${m.attachments.map((a: any) => `${a.name}${a.removed ? " (removed)" : ""}`).join(", ")}`] : []), "");
     else if (m.role === "assistant" && m.content) lines.push(`## Assistant · ${when}`, "", m.content, "");
     else if (m.role === "tool" && m.toolCall) {
       const tc = m.toolCall;
@@ -237,6 +238,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         onSend={send}
         onStop={busy ? () => { setPending(null); agent.stopTurn(); } : undefined}
         suggestions={conversation.length ? [] : inApp ? START_OPEN : START_NEW}
+        attachments={agent.attachments?.enabled ? { items: agent.attachments.items, onAttach: agent.attachments.attach, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"

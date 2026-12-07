@@ -58,8 +58,11 @@ execFileSync(
     "--external:playwright",
     "--external:playwright-core",
     "--external:pg-native",
+    // Native: installed by npm in the app, for its platform (pictures attached in conversations).
+    "--external:sharp",
     // CommonJS dependencies call require() and read __dirname; give the ESM bundle both.
-    "--banner:js=import { createRequire as __studioRequire } from 'node:module'; import { fileURLToPath as __studioPath } from 'node:url'; const require = __studioRequire(import.meta.url); const __filename = __studioPath(import.meta.url); const __dirname = __studioPath(new URL('.', import.meta.url));",
+    // globalThis.URL: a bundled module may declare its own URL (read-excel-file does), which would shadow the global in a chunk.
+    "--banner:js=import { createRequire as __studioRequire } from 'node:module'; import { fileURLToPath as __studioPath } from 'node:url'; const require = __studioRequire(import.meta.url); const __filename = __studioPath(import.meta.url); const __dirname = __studioPath(new globalThis.URL('.', import.meta.url));",
     "--log-level=warning",
   ],
   { cwd: studio, stdio: "inherit" },
@@ -86,10 +89,13 @@ writeFileSync(
 );
 // The browser for website brand capture is installed by npm in the app (not bundled: far over the 10 MB file limit), at exact versions.
 const CHROMIUM_PACKAGE = "158.0.0";
-const playwrightVersion = JSON.parse(readFileSync(join(studio, "..", "..", "node_modules", "playwright-core", "package.json"), "utf8")).version;
+const versionOf = (pkg) => JSON.parse(readFileSync(join(studio, "..", "..", "node_modules", pkg, "package.json"), "utf8")).version;
+const playwrightVersion = versionOf("playwright-core");
+// sharp makes the model's rendition of an attached picture; npm installs its native build for the app's platform.
+const sharpVersion = versionOf("sharp");
 writeFileSync(
   join(out, "package.json"),
-  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": CHROMIUM_PACKAGE } }, null, 2) + "\n",
+  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": CHROMIUM_PACKAGE, sharp: sharpVersion } }, null, 2) + "\n",
 );
 
 /* Databricks Apps refuses a file over 10 MB. */

@@ -25,8 +25,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const dataDir = () => process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data");
 const enabled = () => process.env.STUDIO_STATE === "database";
 const TABLE = `"studio"."files"`;
-// The embedded database's own files, the local sample organisation and secrets are never kept: they are not the studio's records (secrets stay in the host's secret store).
-const KEPT = (rel: string) => !rel.startsWith("..") && !/^(pg|org|secrets)(\/|$)/.test(rel) && !rel.endsWith(".tmp");
+// The embedded database's own files, the local sample organisation, secrets and stored objects are never kept: they are not the studio's records (secrets stay in the host's secret store, objects in its object storage).
+const KEPT = (rel: string) => !rel.startsWith("..") && !/^(pg|org|secrets|objects)(\/|$)/.test(rel) && !rel.endsWith(".tmp");
 
 const relOf = (path: string) => relative(dataDir(), path).split(sep).join("/");
 

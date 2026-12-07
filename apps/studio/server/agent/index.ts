@@ -5,14 +5,16 @@
    something the person could do by hand, through the same code path. */
 
 import { createHash, createHmac, randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
-import type express from "express";
+import express from "express";
 import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
+import type { AttachmentRef } from "@ouispec/agent-core";
 import { historyOf, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
 import { generateText } from "ai";
 import { pickModel, describeModel } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
 import { ConversationError, conversations, type Scope } from "./conversations.js";
 import { listApps } from "../apps.js";
+import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
 import { sessionOf, userOf } from "../auth.js";
 
 /* Each signed-in person is their own user to OUI: their tab joins only their
@@ -47,8 +49,8 @@ const appOfPath = (path: unknown) => {
 
 const store = {
   create: (id: string, owner: string | null = null) => conversations.create(id, owner),
-  appendUser(conversationId: string, turnId: string, content: string, scope: Scope | null) {
-    conversations.appendUser(conversationId, turnId, content, scope);
+  appendUser(conversationId: string, turnId: string, content: string, scope: Scope | null, attachments: AttachmentRef[] = []) {
+    conversations.appendUser(conversationId, turnId, content, scope, attachments);
     running.set(conversationId, turnId);
   },
   historyFor: (conversationId: string, turnId: string): TurnHistoryMessage[] => conversations.historyFor(conversationId, turnId),
@@ -123,6 +125,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     realtime: { url: realtimeUrl, apiKey: internalKey },
     systemPrompt: () => systemPrompt(),
     tools: [],
+    // The files a person attaches: given to the model with their message, and reachable with the attachment tools.
+    attachments: { store: attachmentStore(realtimeUserOf), perMessage: LIMITS.perMessage, pdfAsDocument: false },
     maxRounds: 24,
     // Building an app runs UMF validation and a Postgres deploy inside a page action;
     // give the tab time to answer.
@@ -162,18 +166,22 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const conversationId = String(req.params.id);
         if (!conversations.mayOpen(conversationId, userOf(req).email)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
         const { content = "", context, approval, resume } = req.body ?? {};
+        // A message's files travel by reference: each must be one of this conversation's, not removed.
+        const attachments = approval || resume ? [] : refsFor(conversationId, req.body?.attachments);
+        if (!approval && !resume && !String(content).trim() && !attachments.length) return res.status(400).json({ ok: false, code: "EMPTY", message: "Write a message or attach a file" });
         const turnId = randomUUID();
         const socketRoom = `turn:${turnId}`;
         const userId = realtimeUserOf(userOf(req).email);
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
-        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)));
+        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
           userId, accountId: ACCOUNT,
           ...(sessionOf(req)?.catalogToken ? { userToken: sessionOf(req)!.catalogToken! } : {}),
           content, context: context ?? null,
+          ...(attachments.length ? { attachments } : {}),
           ...(approval ? { approval } : {}),
           ...(resume ? { resume } : {}),
           ...(previous ? { supersedes: [previous] } : {}),
@@ -182,6 +190,37 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         if (sent.status !== 202) return res.status(502).json({ ok: false, code: "WORKER", message: `The agent did not take the turn: ${sent.status} ${await sent.text()}` });
         res.json({ turnId, socketRoom, roomToken: token });
       } catch (e) {
+        if (e instanceof ConversationError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });
+        next(e);
+      }
+    });
+    /* Files: the person's own, uploaded into one of their conversations (the
+       bytes as the body; the name and type in headers, so a JSON file is
+       never read as a request). */
+    app.get("/api/agent/attachments/limits", (_req, res) => { res.json(LIMITS); });
+    app.post("/api/agent/conversations/:id/files", express.raw({ type: () => true, limit: Math.max(...Object.values(LIMITS.maxBytes)) + 1024 }), async (req, res, next) => {
+      try {
+        const conversationId = String(req.params.id);
+        const person = userOf(req).email;
+        if (!conversations.mayOpen(conversationId, person)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        if (!conversations.owned(conversationId)) store.create(conversationId, person);
+        const name = decodeURIComponent(String(req.get("x-file-name") ?? "unnamed"));
+        const type = req.get("x-file-type") ?? null;
+        const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        res.json(await attach({ conversationId, person, name, type, bytes }));
+      } catch (e) {
+        if (e instanceof ConversationError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });
+        if ((e as any)?.type === "entity.too.large") return res.status(413).json({ ok: false, code: "FILE_REFUSED", message: "Too large for the App Expert" });
+        next(e);
+      }
+    });
+    app.delete("/api/agent/conversations/:id/files/:fileId", async (req, res, next) => {
+      try {
+        mine(req, [String(req.params.id)]);
+        await detach(String(req.params.id), String(req.params.fileId));
+        res.status(204).end();
+      } catch (e) {
+        if (e instanceof ConversationError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });
         next(e);
       }
     });
@@ -215,12 +254,20 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       if (ids.some((id) => running.has(id) && req.body?.changes?.archived)) throw new ConversationError(409, "RUNNING", "That conversation is still answering");
       return conversations.update(ids, req.body?.changes ?? {}, scopeOf);
     }));
-    app.post("/api/agent/conversations/delete", handle((req) => {
-      const ids: string[] = req.body?.conversationIds ?? [];
-      mine(req, ids);
-      if (ids.some((id) => running.has(id))) throw new ConversationError(409, "RUNNING", "That conversation is still answering");
-      conversations.remove(ids);
-    }, 204));
+    app.post("/api/agent/conversations/delete", async (req, res, next) => {
+      try {
+        const ids: string[] = req.body?.conversationIds ?? [];
+        mine(req, ids);
+        if (ids.some((id) => running.has(id))) throw new ConversationError(409, "RUNNING", "That conversation is still answering");
+        // Its files go with it.
+        await forgetFiles(ids);
+        conversations.remove(ids);
+        res.status(204).end();
+      } catch (e) {
+        if (e instanceof ConversationError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });
+        next(e);
+      }
+    });
     app.post("/api/agent/turns/:turnId/stop", async (req, res, next) => {
       try {
         await internal(`/internal/turns/${req.params.turnId}/stop`, { userId: realtimeUserOf(userOf(req).email), reason: "user_stop" });

@@ -166,6 +166,7 @@ repository itself: `vendor/ux-builder`, pinned to ux-builder's `main`.
 | `02-ux-builder-pr-83.patch` | ux-builder's open PR #83 (e2e cold-start fix, licence records) |
 | `03-ux-builder-ui-replying-phrases.patch` | The studio's change to ux-builder's Conversation: rotating "replying" phrases |
 | `04-ux-builder-ui-menubutton-top-layer.patch` | The studio's change to ux-builder's MenuButton: the open menu goes in the browser's top layer, placed against its button (above it when there is no room below), so a table's scroll container or a card never clips a row's "more" menu |
+| `05-ux-builder-ui-conversation-attachments.patch` | The studio's change to ux-builder's Conversation: files on a message. With `attachments` (`items`, `onAttach`, `onRemove`, `accept`, `waiting`), the composer takes files from a button, a paste or a drop, shows each as a chip with its upload's progress or why it was refused, and sends a message that is files alone; a user message's `attachments` show as chips. The app does the uploading (the studio through OUI's attachment seam) |
 
 To move to a newer ux-builder:
 
