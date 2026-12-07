@@ -23,7 +23,9 @@ html, body { margin: 0; }
 /* The App Expert's panel: docked (a grid column whose width is dragged from its left edge) or floating. */
 .studio-dock { position: relative; display: flex; min-height: 0; min-width: 0; }
 .studio-dock[data-mode="docked"] { inline-size: var(--studio-chat-width, 380px); }
-.studio-dock[data-mode="floating"] { z-index: 20; border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); box-shadow: var(--piq-shadow-overlay); background: var(--piq-color-surface); }
+/* Floating, it is a window over the page: under the page's tooltips (20), context menus (30) and toasts, over its content; with a stronger
+   edge than a card's, since in dark mode its shadow barely shows, so it never reads as part of the cards beneath it. */
+.studio-dock[data-mode="floating"] { z-index: 15; border: var(--piq-border-default) solid color-mix(in oklab, var(--piq-color-border), var(--piq-color-text) 30%); border-radius: var(--piq-radius-card); box-shadow: var(--piq-shadow-overlay); background: var(--piq-color-surface); }
 .studio-dock > .studio-chat { flex: 1 1 auto; min-width: 0; }
 .studio-dock[data-mode="floating"] > .studio-chat { border-inline-start: 0; border-radius: var(--piq-radius-card); }
 .studio-dock__edge { position: absolute; z-index: 2; touch-action: none; }

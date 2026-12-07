@@ -41,13 +41,17 @@ function save(s: DockState) {
   }
 }
 
-/* Keep a floating frame inside the window, with its grip reachable. */
+/* The top of the space a floating panel may use: under the studio's bar, so
+   the bar (its links, the appearance switch and its tooltip) stays uncovered. */
+const top = () => Math.ceil(document.querySelector(".studio__bar")?.getBoundingClientRect().bottom ?? 0) + 8;
+
+/* Keep a floating frame inside the window, below the bar, with its grip reachable. */
 function clamp(s: DockState): DockState {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  const vw = window.innerWidth, vh = window.innerHeight, t = top();
   const w = Math.min(Math.max(s.w, MIN_W), vw - 16);
-  const h = Math.min(Math.max(s.h, MIN_H), vh - 16);
+  const h = Math.min(Math.max(s.h, MIN_H), vh - t - 8);
   const x = Math.min(Math.max(s.x, 8), vw - w - 8);
-  const y = Math.min(Math.max(s.y, 8), vh - h - 8);
+  const y = Math.min(Math.max(s.y, t), vh - h - 8);
   const width = Math.min(Math.max(s.width, MIN_W), Math.min(MAX_DOCK, vw - 360));
   return { ...s, w, h, x, y, width };
 }
@@ -61,6 +65,8 @@ const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
 export function ChatDock({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DockState>(() => clamp(load()));
+  // The bar is laid out after the first render: clamp again against where it really ends.
+  useEffect(() => setState((s) => clamp(s)), []);
   const drag = useRef<{ kind: "move" | Edge | "dock-width"; px: number; py: number; start: DockState } | null>(null);
 
   const update = useCallback((next: DockState) => {
@@ -78,7 +84,7 @@ export function ChatDock({ children }: { children: ReactNode }) {
     if (state.mode === "docked") {
       // Float where it was docked, at its docked width.
       const w = Math.max(state.width, 400);
-      update({ ...state, mode: "floating", w, h: Math.min(state.h || 640, window.innerHeight - 96), x: window.innerWidth - w - 24, y: 72 });
+      update({ ...state, mode: "floating", w, h: Math.min(state.h || 640, window.innerHeight - top() - 24), x: window.innerWidth - w - 24, y: top() });
     } else {
       update({ ...state, mode: "docked" });
     }

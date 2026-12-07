@@ -140,6 +140,15 @@ const START_OPEN = [
   { label: "Check it for problems", prompt: "Check this app for problems (validation warnings, missing screens or actions, gaps for any role) and suggest fixes." },
 ];
 
+/* A model id as people say it: "anthropic:claude-sonnet-5-5" (or a serving
+   endpoint such as "databricks-claude-sonnet-5-5") is Claude Sonnet 5.5. An id
+   that isn't a Claude model is shown as it is. */
+export function modelName(id: string) {
+  const m = /claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/i.exec(id);
+  if (!m) return id;
+  return `Claude ${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}${m[3] ? `.${m[3]}` : ""}`;
+}
+
 function LiveChat({ session }: { session: AgentSession }) {
   const agent = useAgent() as any;
   const dock = useDock();
@@ -212,7 +221,7 @@ function LiveChat({ session }: { session: AgentSession }) {
           ) : null}
         </div>
       </header>
-      <p className="studio-chat__model" title={session.description}>{session.model === "scripted" ? "Scripted builder (no AI model configured)" : session.model}</p>
+      <p className="studio-chat__model" title={session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{session.model === "scripted" ? "Scripted builder (no AI model configured)" : modelName(session.model)}</p>
       <p className="studio-chat__activity" role="status" aria-live="polite">{activity ?? ""}</p>
       {problem ? <Notice tone="warning" title="The App Expert can't reply yet">{problem}</Notice> : null}
       <ApprovalCard
