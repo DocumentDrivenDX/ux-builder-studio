@@ -79,7 +79,18 @@ export function ActionHost({ children }: { children: ReactNode }) {
     const keys = perSelection ? (ctx.selection ?? []) : [null];
     let last: ActionResult | null = null;
     let done = 0;
-    for (const key of keys) {
+    if (perSelection && client.runEach && keys.length) {
+      // A selection runs as one change on the host: every row, or none.
+      const each = keys.map((key) => ({ ...params, [perSelection]: key }));
+      try {
+        last = await client.runEach(p.action, each);
+      } catch (e) {
+        last = { ok: false, code: "CLIENT", message: e instanceof Error ? e.message : "The action could not be sent. Try again." };
+      }
+      emit({ type: "action", action: p.action, params: { ...params, [perSelection]: keys }, result: last });
+      done = last.ok ? keys.length : 0;
+    }
+    for (const key of last ? [] : keys) {
       const sent = key == null ? params : { ...params, [perSelection!]: key };
       let result: ActionResult;
       try {
@@ -103,7 +114,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
     const created = last.created?.key;
     const keyParam = created ? createKeyParam(rt, a) : undefined;
     const runParams = { ...params, ...(keyParam && created ? { [keyParam.id]: created } : {}) };
-    const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: runParams, param: runParams };
+    const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: runParams, param: runParams, ...(last.created ? { created: last.created } : {}) };
     const message = p.success?.toast ? text(p.success.toast, scope) : last.message ?? (perSelection ? `${done} ${done === 1 ? "item" : "items"} updated` : defaultSuccess(rt, p.action));
     if (!quiet) toast.show({ message: message || defaultSuccess(rt, p.action) });
     ctx.onDone?.();

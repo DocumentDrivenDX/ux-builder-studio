@@ -7,8 +7,9 @@
    throw OpError for arguments that cannot be applied; whether the result is a
    good app is the validator's job, run after every operation. */
 
-import { rule } from "./expr.mjs";
+import { parseRule, rule } from "./expr.mjs";
 import { indexDefinition, refKey, toLiteral, humanize } from "./model.mjs";
+import { actionWrites, MAX_STEP_ROWS, STEP_FAILURES, STEPS_PROFILE, stepsHandlerId, stepsOf } from "./steps.mjs";
 
 export class OpError extends Error {
   constructor(code, message) {
@@ -303,14 +304,27 @@ export function addAccess(doc, { id, record, roles, when, description }) {
 
 const keySelector = (param) => ({ language: "umf.actions.keys", version: "1", expression: JSON.stringify({ entity: param }), references: [{ parameter: param }] });
 
-/* kind: create | update | delete.
+/* kind: create | update | delete | steps.
    inputs: field names the person (or a binding) supplies, as value parameters.
    set: {field: literal} fixed values. preconditions: [{id, when, message}] in
    umf.app.expr, with params.<id> (the target row for update/delete), user and
-   rows() in scope. roles: who may run it. */
-export function addAction(doc, { id, name, description, record, kind, target = "target", inputs = [], optional = [], set = {}, preconditions = [], roles, failures = [] }) {
+   rows() in scope. roles: who may run it.
+
+   A plain create, update or delete is a UMF graph-write recipe. `compute`
+   ({field: expression}: values the host works out, e.g. who approved and
+   when) and kind "steps" (several changes, or changes to every row a
+   condition keeps) need expressions a recipe can't hold, so the action is
+   bound to the umf.app handler profile and its steps go in umf.app
+   actionSteps (see steps.mjs). */
+export function addAction(doc, args) {
+  const { id, kind, compute } = args ?? {};
+  if (kind === "steps" || (compute && Object.keys(compute).length)) return addStepsAction(doc, args);
+  return addRecipeAction(doc, args);
+}
+
+function addRecipeAction(doc, { id, name, description, record, kind, target = "target", inputs = [], optional = [], set = {}, preconditions = [], roles, failures = [] }) {
   need(ID.test(id ?? ""), "OP_ID", `Action id ${id} must be lower-case letters, digits, dashes or underscores`);
-  need(["create", "update", "delete"].includes(kind), "OP_ACTION_KIND", `Action kind ${kind} must be create, update or delete`);
+  need(["create", "update", "delete"].includes(kind), "OP_ACTION_KIND", `Action kind ${kind} must be create, update, delete or steps`);
   need(list(roles).length > 0, "OP_ACTION_ROLES", `Action ${id} needs the roles that may run it`);
   const d = clone(doc);
   const rec = recordEl(d, record);
@@ -386,9 +400,173 @@ export function addAction(doc, { id, name, description, record, kind, target = "
   return d;
 }
 
+/* The parameters an expression tree reads as params.<id>, as UMF rule references. */
+function paramReferences(tree, paramIds) {
+  const out = new Set();
+  const walk = (n) => {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (!n || typeof n !== "object") return;
+    for (const [op, v] of Object.entries(n)) {
+      if (op === "var") {
+        const path = Array.isArray(v) ? v[0] : v;
+        const m = typeof path === "string" ? /^params?\.([^.]+)/.exec(path) : null;
+        if (m && paramIds.has(m[1])) out.add(m[1]);
+      }
+      walk(v);
+    }
+  };
+  walk(tree);
+  return [...out].map((parameter) => ({ parameter }));
+}
+
+/* An action carried out by umf.app steps: kind "steps" with `steps`, or a
+   create or update with `compute`. Its umf.actions declaration is complete
+   (parameters, conditions, failures, frames that bound every step, role
+   authorization) and its binding is the umf.app handler profile. */
+function addStepsAction(doc, { id, name, description, record, kind, target, inputs = [], optional = [], set = {}, compute = {}, steps, preconditions = [], roles, failures = [] }) {
+  need(ID.test(id ?? ""), "OP_ID", `Action id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(["create", "update", "steps"].includes(kind), "OP_ACTION_KIND", `compute works out values for a create or an update; a ${kind} has none (use kind steps)`);
+  need(list(roles).length > 0, "OP_ACTION_ROLES", `Action ${id} needs the roles that may run it`);
+  const d = clone(doc);
+  const rec = recordEl(d, record);
+  const acts = actionsOf(d).actions;
+  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists`);
+  const actionName = name ?? humanize(id);
+  need(!acts.some((a) => a.name === actionName), "OP_EXISTS", `Another action is already named "${actionName}"; action names are unique in the app (placements can still label the button differently)`);
+  const recByName = (n) => recordEl(d, n);
+  const fieldOf = (recEl, n) => {
+    need(recEl.members.some((m) => m.element === fieldId(recEl.id, n)), "OP_FIELD", `${recEl.id} has no field ${n}`);
+    return mod0(d).elements.find((e) => e.id === fieldId(recEl.id, n));
+  };
+
+  // Parameters: the row it acts on (update, or steps with a target), then its inputs.
+  const rowParam = kind === "update" ? (target ?? "target") : kind === "steps" ? target : undefined;
+  const params = [];
+  if (rowParam) params.push({ id: rowParam, kind: "entity", target: { ...ref(d, rec.id), key: "pk" }, required: true });
+  for (const input of inputs) {
+    const [r, f] = String(input).includes(".") ? String(input).split(".") : [rec.id, String(input)];
+    const recEl = recByName(r);
+    const fel = fieldOf(recEl, f);
+    need(!params.some((p) => p.id === f), "OP_PARAM", `Two inputs are named ${f}; inputs are named by their field`);
+    params.push({ id: f, kind: "value", field: ref(d, fel.id), required: !optional.includes(f) });
+  }
+  const paramIds = new Set(params.map((p) => p.id));
+  const toRule = (tree, what) => {
+    need(tree !== undefined, "OP_EXPR", `${what} needs an expression`);
+    return rule(tree, paramReferences(tree, paramIds));
+  };
+
+  // The steps, as given, or the one step a create or update with compute makes.
+  let given = list(steps);
+  if (kind !== "steps") {
+    need(!given.length, "OP_ACTION_STEPS", `steps are for kind steps; a ${kind} with compute makes its one step itself`);
+    const values = {};
+    for (const n of inputs) { const f = String(n).split(".").pop(); values[f] = { var: `params.${f}` }; }
+    for (const [f, v] of Object.entries(set ?? {})) values[f] = v;
+    for (const [f, v] of Object.entries(compute ?? {})) values[f] = v;
+    given = [{ id: kind, do: kind, record: rec.id, ...(kind === "update" ? { row: rowParam } : {}), values }];
+  }
+  need(given.length > 0 && given.length <= 16, "OP_ACTION_STEPS", `Action ${id} needs between 1 and 16 steps`);
+
+  const stepIds = new Set();
+  const creates = new Set();
+  const out = [];
+  const writes = [];
+  const reads = [];
+  for (const [i, s] of given.entries()) {
+    const sid = s.id ?? `step-${i + 1}`;
+    need(ID.test(sid), "OP_ID", `Step id ${sid} must be lower-case letters, digits, dashes or underscores`);
+    need(!stepIds.has(sid), "OP_ACTION_STEPS", `Two steps are called ${sid}`);
+    stepIds.add(sid);
+    const doKind = s.do ?? s.kind;
+    need(["create", "update", "delete"].includes(doKind), "OP_ACTION_STEPS", `Step ${sid} must do create, update or delete, not ${doKind}`);
+    const srec = recByName(s.record ?? rec.id);
+    const step = { id: sid, kind: doKind, record: ref(d, srec.id) };
+    let many = false;
+    if (doKind === "create") {
+      need(!s.row, "OP_ACTION_STEPS", `Step ${sid} creates rows; row is for an update or delete`);
+      if (s.from) {
+        const from = recByName(s.from);
+        step.from = ref(d, from.id);
+        step.where = toRule(s.where ?? true, `Step ${sid}'s where`);
+        many = true;
+        reads.push({ id: `${sid}-read`, record: ref(d, from.id), selector: step.where, maxEntities: MAX_STEP_ROWS, fields: [], relationships: [], create: false, delete: false });
+      } else need(s.where === undefined, "OP_ACTION_STEPS", `Step ${sid} has a where but no from: a create makes one row, or one for each row of from that where keeps`);
+      creates.add(sid);
+    } else {
+      need(!s.from, "OP_ACTION_STEPS", `Step ${sid}: from is for a create that copies rows`);
+      need(!!s.row !== (s.where !== undefined), "OP_ACTION_STEPS", `Step ${sid} ${doKind}s either one row (row: a row parameter, or an earlier create step) or every row its where keeps, not both or neither`);
+      if (s.row) {
+        if (paramIds.has(s.row)) {
+          const prm = params.find((p) => p.id === s.row);
+          need(prm.kind === "entity" && prm.target.element === srec.id, "OP_ACTION_STEPS", `Step ${sid}'s row ${s.row} is not a ${srec.id} row parameter`);
+          step.row = { parameter: s.row };
+        } else {
+          need(creates.has(s.row), "OP_ACTION_STEPS", `Step ${sid}'s row ${s.row} is neither a row parameter (${[...params].filter((p) => p.kind === "entity").map((p) => p.id).join(", ") || "none"}) nor an earlier create step`);
+          step.row = { created: s.row };
+        }
+      } else {
+        step.where = toRule(s.where, `Step ${sid}'s where`);
+        many = true;
+      }
+    }
+    const entries = Object.entries(s.values ?? {});
+    if (doKind === "delete") need(!entries.length, "OP_ACTION_STEPS", `Step ${sid} deletes rows; it sets no values`);
+    if (doKind === "update") need(entries.length > 0, "OP_ACTION_EMPTY", `Step ${sid} updates rows but sets nothing`);
+    if (entries.length) {
+      step.values = entries.map(([f, v]) => {
+        const fel = fieldOf(srec, f);
+        return { field: ref(d, fel.id), value: toRule(v, `${srec.id}.${f}`) };
+      });
+    }
+    out.push(step);
+    writes.push({
+      id: `${sid}-write`,
+      record: ref(d, srec.id),
+      // UMF's keys/1 selects one row by a parameter; any other bound is a umf.app.expr selector the
+      // studio's engine interprets (UMF keeps it as unchecked, which the app profile accepts).
+      selector: step.row?.parameter ? keySelector(step.row.parameter)
+        : step.where && doKind !== "create" ? step.where
+          : rule({ var: `created.${step.row?.created ?? sid}` }, []),
+      maxEntities: many ? MAX_STEP_ROWS : 1,
+      fields: doKind === "delete" ? [] : list(step.values).map((v) => v.field),
+      relationships: [],
+      create: doKind === "create",
+      delete: doKind === "delete",
+    });
+  }
+
+  const conditionFailures = preconditions.map((p) => ({ code: (p.code ?? p.id).toUpperCase().replace(/[^A-Z0-9]+/g, "_"), message: p.message, retryable: false }));
+  acts.push({
+    id,
+    name: actionName,
+    description: description ?? actionName,
+    parameters: params,
+    outputs: [],
+    preconditions: preconditions.map((p, i) => ({ id: p.id, rule: toRule(p.when, `Precondition ${p.id}`), failure: { code: conditionFailures[i].code, message: p.message } })),
+    postconditions: [],
+    failures: [...conditionFailures, ...STEP_FAILURES.map((f) => ({ ...f })), ...failures.map((f) => ({ code: f.code, message: f.message, retryable: !!f.retryable }))],
+    reads,
+    writes,
+    binding: { kind: "handler", profile: { ...STEPS_PROFILE }, handler: { id: stepsHandlerId(id), version: "1" } },
+    authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
+    attribution: { subject: "person-required" },
+    atomicity: "single-store",
+    idempotency: "caller-key-optional",
+    result: { identities: "created-and-changed", version: "store-opaque", receipt: "read-at-least" },
+  });
+  const all = (app(d).actionSteps = list(app(d).actionSteps).filter((x) => x.action !== id));
+  all.push({ action: id, steps: out });
+  return d;
+}
+
 export function removeAction(doc, { id }) {
   const d = clone(doc);
   actionsOf(d).actions = actionsOf(d).actions.filter((a) => a.id !== id);
+  if (app(d).actionSteps) {
+    app(d).actionSteps = app(d).actionSteps.filter((x) => x.action !== id);
+    if (!app(d).actionSteps.length) delete app(d).actionSteps;
+  }
   return d;
 }
 
@@ -780,7 +958,7 @@ export function summarize(doc) {
     roles: list(idx.app.roles).map((r) => r.id),
     records: [...idx.records.values()].map((r) => ({ id: r.id, title: r.title, fields: r.fields.map((f) => `${f.name}:${f.scalarType}${f.nullability === "required" ? "" : "?"}`), derived: list(idx.derived.get(refKey(r.ref))).map((x) => x.name) })),
     relationships: [...idx.relationships.values()].map((r) => `${r.source?.element}.${r.fieldName ?? "?"} -> ${r.target?.element}`),
-    actions: [...idx.actions.values()].map((a) => ({ id: a.id, name: a.name, roles: a.authorization?.roles ?? [] })),
+    actions: [...idx.actions.values()].map((a) => ({ id: a.id, name: a.name, roles: a.authorization?.roles ?? [], does: actionWrites(idx, a).map((w) => `${w.kind} ${w.record}${w.many ? " (each matching row)" : ""}`) })),
     screens: list(idx.ux.screens).map((s) => ({ id: s.id, pattern: s.pattern, roles: s.roles ?? [], regions: list(s.regions).map((r) => `${r.kind}:${r.id}`) })),
     navigation: list(idx.ux.shell?.navigation).map((n) => `${n.label} -> ${n.screen}${n.roles ? ` (${n.roles.join(",")})` : ""}`),
     samples: list(idx.app.samples?.records).map((s) => `${s.record.element}: ${s.rows.length}`),
@@ -788,4 +966,54 @@ export function summarize(doc) {
     sources: list(idx.app.sources).map((s) => ({ record: s.record.element, asset: s.asset, access: s.access })),
     roleGroups: Object.fromEntries(list(idx.app.roles).filter((r) => list(r.groups).length).map((r) => [r.id, r.groups])),
   };
+}
+
+/* One part of a definition in full, in the operations' own terms, so whoever
+   changes or explains it reads what is there rather than guessing from the
+   summary: a screen (its regions and placements as declared), an action
+   (parameters, conditions, and what it changes: its steps, or its recipe's
+   effects), a record (fields, derived values, access rules, relationships) or
+   a check. Expressions are shown as trees. */
+export function describePart(doc, { part, id }) {
+  const idx = indexDefinition(doc);
+  const tree = (r) => { try { return parseRule(r); } catch { return r; } };
+  const name = (ref) => idx.field(ref)?.name ?? idx.record(ref)?.id ?? ref?.element;
+  if (part === "screen") {
+    const s = idx.screens.get(id);
+    need(s, "OP_SCREEN", `There is no screen ${id}; screens: ${[...idx.screens.keys()].join(", ")}`);
+    return s;
+  }
+  if (part === "action") {
+    const a = idx.actions.get(id);
+    need(a, "OP_ACTION", `There is no action ${id}; actions: ${[...idx.actions.keys()].join(", ")}`);
+    const steps = stepsOf(idx, a);
+    return {
+      id: a.id, name: a.name, description: a.description, roles: a.authorization?.roles ?? [],
+      parameters: list(a.parameters).map((p) => p.kind === "entity" ? { id: p.id, row: p.target.element } : { id: p.id, field: name(p.field), required: p.required }),
+      preconditions: list(a.preconditions).map((c) => ({ id: c.id, when: tree(c.rule), code: c.failure?.code, message: c.failure?.message })),
+      ...(steps.length
+        ? { steps: steps.map((st) => ({ id: st.id, do: st.kind, record: name(st.record), ...(st.row ? { row: st.row.parameter ?? st.row.created } : {}), ...(st.from ? { from: name(st.from) } : {}), ...(st.where ? { where: tree(st.where) } : {}), ...(st.values ? { values: Object.fromEntries(st.values.map((v) => [name(v.field), tree(v.value)])) } : {}) })) }
+        : a.binding?.kind === "recipe"
+          ? { changes: list(a.binding.effects).map((e) => ({ kind: e.kind, ...(e.record ? { record: name(e.record) } : {}), ...(e.entity ? { row: e.entity.parameter ?? e.entity.created } : {}), ...(e.values ? { values: Object.fromEntries(e.values.map((v) => [name(v.field), v.value.parameter ? { var: `params.${v.value.parameter}` } : v.value.literal])) } : {}) })) }
+          : { runs: a.binding?.handler?.id }),
+    };
+  }
+  if (part === "record") {
+    const r = idx.recordById(id);
+    need(r, "OP_RECORD", `There is no record ${id}`);
+    return {
+      id: r.id, title: r.title, key: r.keyName,
+      fields: r.fields.map((f) => ({ name: f.name, type: f.type, required: f.nullability === "required", ...(f.allowedValues.length ? { values: f.allowedValues } : {}) })),
+      derived: list(idx.derived.get(refKey(r.ref))).map((d) => ({ id: d.id, name: d.name, expression: tree(d.expression) })),
+      access: list(idx.app.access).filter((x) => refKey(x.record) === refKey(r.ref)).map((x) => ({ id: x.id, roles: x.roles, ...(x.when ? { when: tree(x.when) } : {}) })),
+      relationships: [...idx.relationships.values()].filter((x) => refKey(x.source) === refKey(r.ref) || refKey(x.target) === refKey(r.ref)).map((x) => `${x.id}: ${x.source?.element}.${x.fieldName ?? "?"} -> ${x.target?.element}`),
+      source: idx.sources.get(r.id) ?? null,
+    };
+  }
+  if (part === "check") {
+    const c = list(idx.app.checks).find((x) => x.id === id);
+    need(c, "OP_CHECK", `There is no check ${id}`);
+    return { ...c, steps: c.steps.map((st) => ({ ...st, ...(st.assert ? { assert: tree(st.assert) } : {}), ...(st.bind ? { bind: Object.fromEntries(Object.entries(st.bind).map(([k, v]) => [k, tree(v)])) } : {}) })) };
+  }
+  throw new OpError("OP_PART", `part is screen, action, record or check, not ${part}`);
 }

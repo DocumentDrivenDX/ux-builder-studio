@@ -9,12 +9,13 @@
 import { join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-import { connectorHandlers, indexDefinition, readSnapshot, runAction, runChecks, summarize } from "@ux-builder/app-definition";
+import { connectorHandlers, indexDefinition, readSnapshot, runAction, runActionEach, runChecks, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
+import { noteGap, readGaps } from "./gaps.js";
 import { appStore, describeDatabase, liveSchemaFor, readAudit, schemaFor, type StoreContext } from "./db.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
@@ -246,7 +247,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const identity = identityOf(req, definition, req.body?.as);
     const action = String(req.params.action);
     const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action });
-    const result = await runAction(idx, store, identity, action, req.body?.params ?? {}, { now: clockOf(definition), handlers: sampleHandlers }).catch(actionRefused);
+    const opts = { now: clockOf(definition), handlers: sampleHandlers };
+    const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, store, identity, action, req.body.each, opts) : runAction(idx, store, identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
     if (result.ok) emitChange(definition.id, version, "data");
     res.status(result.ok ? 200 : 422).json(result);
   }));
@@ -329,7 +331,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps/:id/live/actions/:action", wrap(async (req, res) => {
     const action = String(req.params.action);
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
-    const result = await runAction(indexDefinition(c.doc), c.store, c.identity, action, req.body?.params ?? {}, { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id) }).catch(actionRefused);
+    const opts = { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id) };
+    const idx = indexDefinition(c.doc);
+    const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, c.store, c.identity, action, req.body.each, opts) : runAction(idx, c.store, c.identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
     if (result.ok) emitChange(c.doc.id, c.got.release, "live");
     res.status(result.ok ? 200 : 422).json(result);
   }));
@@ -404,6 +408,22 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.get("/api/services", (_req, res) => {
     res.json(serviceCatalog());
   });
+
+  /* What people needed that the studio can't build yet, as the App Expert noted it (newest first). */
+  app.get("/api/gaps", wrap(async (req, res) => {
+    const u = userOf(req);
+    if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only people who build apps here see what the studio can't build yet");
+    res.json({ gaps: readGaps().reverse().slice(0, 200) });
+  }));
+  app.post("/api/gaps", wrap(async (req, res) => {
+    const u = userOf(req);
+    const need = String(req.body?.need ?? "").trim();
+    const why = String(req.body?.why ?? "").trim();
+    if (!need || !why) throw new AppError(400, "GAP_INCOMPLETE", "Say what was needed and why the studio can't build it");
+    const appId = req.body?.appId ? String(req.body.appId) : undefined;
+    if (appId) mayUse(req, appId);
+    res.status(201).json(noteGap({ need, why, service: req.body?.service ? String(req.body.service) : undefined, appId, by: u.email }));
+  }));
 
   /* Remove an app that was never published (its owner only). */
   app.delete("/api/apps/:id", wrap(async (req, res) => {

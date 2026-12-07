@@ -1,5 +1,5 @@
 {
-  "buildId": "41bd85a44250ad2c",
+  "buildId": "80464c16960dfcb4",
   "surfaces": [
     {
       "actions": [
@@ -1859,6 +1859,81 @@
           ],
           "source": "room-action",
           "title": "Create variant"
+        },
+        {
+          "description": "Note what the studio can't build: Records, for the studio's builders, something the person needs that the studio truly cannot build yet: a platform service apps here can't use yet, or something no operation can express. Use it only after checking the operations and the services, and say plainly to the person that you noted it. Never for something you can build. (The Services page's list of what people needed)",
+          "effect": "edit",
+          "id": "app/action/note-studio-gap",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "need": {
+                "description": "What the person needs, in their words",
+                "type": "string"
+              },
+              "service": {
+                "description": "The platform service it needs, if one (e.g. scheduled-jobs, notifications)",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why the studio can't build it: the missing service, or what no operation can say",
+                "type": "string"
+              }
+            },
+            "required": [
+              "need",
+              "why"
+            ],
+            "type": "object"
+          },
+          "name": "app_note_studio_gap",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The Services page's list of what people needed"
+            }
+          ],
+          "source": "room-action",
+          "title": "Note what the studio can't build"
+        },
+        {
+          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships) or a check. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
+          "effect": "view",
+          "id": "app/action/read-definition",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "The screen, action, record or check id (see the definition observation)",
+                "type": "string"
+              },
+              "part": {
+                "enum": [
+                  "screen",
+                  "action",
+                  "record",
+                  "check"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "part",
+              "id"
+            ],
+            "type": "object"
+          },
+          "name": "app_read_definition",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The builder's Screens, Actions and Data panels"
+            }
+          ],
+          "source": "room-action",
+          "title": "Read part of the app"
         },
         {
           "description": "Reset a brand option: Puts one of the captured brand's options back as it was offered: its original engine settings and colours, undoing every adjustment to it (the person's slider moves and adjust-brand-option). Use it when the person says to go back to the original. (An option's Reset to the original button in the Brand and style panel)",

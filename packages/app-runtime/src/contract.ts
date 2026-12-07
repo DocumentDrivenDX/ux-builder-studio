@@ -56,6 +56,12 @@ export interface DataClient {
   snapshot(): Promise<Snapshot>;
   /** Run a umf.actions action with parameter values keyed by parameter id. Entity parameters take a row key. */
   run(action: string, params: Record<string, Json>): Promise<ActionResult>;
+  /**
+   * Run one action for each of several parameter sets (a selection of rows), all or
+   * nothing: the host runs them in one transaction and undoes every run if one is
+   * refused. Hosts without it get one run() per set.
+   */
+  runEach?(action: string, each: Array<Record<string, Json>>): Promise<ActionResult>;
   /** Called after data changes (actions, resets, definition changes); returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
 }

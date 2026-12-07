@@ -48,6 +48,7 @@ export type StudioService = {
   studio: { requirement: string; required: boolean } | null;
   provider: string | null;
 };
+export type StudioGap = { at: string; need: string; why: string; service?: string; appId?: string; by: string };
 export type ServiceCatalog = { host: { name: string; id: string; mode: string; identity: string }; source: { repository: string; branch: string }; services: StudioService[] };
 export type Needs = { application: { id: string; extensions: Record<string, any> }; requirements: Need[]; gaps: Array<{ what: string; why: string }>; host: { id: string; mode: string; identity: string }; ready: boolean; missing: string[] };
 
@@ -89,6 +90,8 @@ export const api = {
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
   checks: (id: string, only?: string[]) => call<CheckRun>("POST", `/api/apps/${encodeURIComponent(id)}/checks`, only ? { only } : {}),
   services: () => call<ServiceCatalog>("GET", "/api/services"),
+  gaps: () => call<{ gaps: StudioGap[] }>("GET", "/api/gaps"),
+  noteGap: (gap: { need: string; why: string; service?: string; appId?: string }) => call<StudioGap>("POST", "/api/gaps", gap),
   needs: (id: string) => call<Needs>("GET", `/api/apps/${encodeURIComponent(id)}/needs`),
   setSecret: (id: string, secret: string, value: string) => call<{ ok: true }>("PUT", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`, { value }),
   clearSecret: (id: string, secret: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`),
@@ -173,6 +176,10 @@ export function httpClient(appId: string, identity: Identity, { live = false }: 
     },
     async run(action, params): Promise<ActionResult> {
       const res = await fetch(`${base}/actions/${encodeURIComponent(action)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: identity.id, params }) });
+      return (await res.json()) as ActionResult;
+    },
+    async runEach(action, each): Promise<ActionResult> {
+      const res = await fetch(`${base}/actions/${encodeURIComponent(action)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: identity.id, each }) });
       return (await res.json()) as ActionResult;
     },
     subscribe(listener) {

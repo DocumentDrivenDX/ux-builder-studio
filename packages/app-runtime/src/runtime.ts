@@ -22,6 +22,8 @@ export type Scope = DataScope & {
   /** In a week grid: the cell (day, amount, its line's values) and the week shown. */
   cell?: Record<string, unknown>;
   week?: { start: string; end: string };
+  /** After an action that created a row: that row's record and key (e.g. to open it). */
+  created?: { record: string; key: string };
 };
 
 export interface Runtime {

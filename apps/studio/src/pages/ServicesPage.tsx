@@ -3,9 +3,9 @@
    (apps built here use it; the studio itself uses it; not in the studio yet),
    with which provider answers each on this host. */
 import { useEffect, useState } from "react";
-import { Notice, Skeleton } from "@ux-builder/ui";
+import { Card, Notice, Skeleton } from "@ux-builder/ui";
 import { Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
-import { type StudioService } from "../api";
+import { api, type StudioGap, type StudioService } from "../api";
 import { ServiceDetail, USE_LABEL, useServices } from "../components/Services";
 
 const GROUPS: StudioService["use"][] = ["apps", "studio", "not-yet"];
@@ -56,7 +56,30 @@ export function ServicesPage() {
             {catalog && service ? <ServiceDetail service={service} host={catalog.host} /> : <Skeleton lines={8} />}
           </div>
         </div>
+        <Gaps />
       </Stack>
     </Page>
+  );
+}
+
+/* What people asked the App Expert for that the studio can't build yet, as it
+   noted each one: what to add to the studio next. Shown to people who build. */
+function Gaps() {
+  const [gaps, setGaps] = useState<StudioGap[] | null>(null);
+  useEffect(() => { api.gaps().then((r) => setGaps(r.gaps), () => setGaps(null)); }, []);
+  if (!gaps) return null;
+  return (
+    <Card title="What people needed that the studio can't build yet">
+      {gaps.length ? (
+        <ul className="studio-list">
+          {gaps.map((g) => (
+            <li key={`${g.at}-${g.need}`}>
+              <strong>{g.need}</strong>: {g.why}
+              <span className="studio-meta"> {g.service ? `Needs ${g.service}. ` : ""}{g.appId ? `In ${g.appId}, ` : ""}{new Date(g.at).toLocaleDateString()}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="studio-meta">Nothing yet. When the App Expert can't build something someone asks for, it notes it here.</p>}
+    </Card>
   );
 }

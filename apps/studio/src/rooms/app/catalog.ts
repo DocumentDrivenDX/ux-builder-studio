@@ -22,6 +22,8 @@ export interface AppCtx {
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   applyBrandKit(input: { kit: string }): Promise<RoomResult>;
   stopBrandKit(): Promise<RoomResult>;
+  readDefinition(input: { part: "screen" | "action" | "record" | "check"; id: string }): RoomResult;
+  noteStudioGap(input: { need: string; why: string; service?: string }): Promise<RoomResult>;
 }
 
 export const appRoom: RoomCatalog<AppCtx> = {
@@ -212,6 +214,26 @@ export const appRoom: RoomCatalog<AppCtx> = {
       input: { type: "object", properties: {}, additionalProperties: false },
       effect: "edit",
       run: (ctx) => ctx.stopBrandKit(),
+    },
+    {
+      kind: "action",
+      id: "read-definition",
+      title: "Read part of the app",
+      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships) or a check. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
+      control: "The builder's Screens, Actions and Data panels",
+      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check"] }, id: { type: "string", description: "The screen, action, record or check id (see the definition observation)" } }, required: ["part", "id"], additionalProperties: false },
+      effect: "view",
+      run: (ctx, input) => ctx.readDefinition(input as never),
+    },
+    {
+      kind: "action",
+      id: "note-studio-gap",
+      title: "Note what the studio can't build",
+      description: "Records, for the studio's builders, something the person needs that the studio truly cannot build yet: a platform service apps here can't use yet, or something no operation can express. Use it only after checking the operations and the services, and say plainly to the person that you noted it. Never for something you can build.",
+      control: "The Services page's list of what people needed",
+      input: { type: "object", properties: { need: { type: "string", description: "What the person needs, in their words" }, why: { type: "string", description: "Why the studio can't build it: the missing service, or what no operation can say" }, service: { type: "string", description: "The platform service it needs, if one (e.g. scheduled-jobs, notifications)" } }, required: ["need", "why"], additionalProperties: false },
+      effect: "edit",
+      run: (ctx, input) => ctx.noteStudioGap(input as never),
     },
   ],
   fields: [],

@@ -16,6 +16,7 @@
    the browser and on the server alike. */
 
 import { indexDefinition } from "./model.mjs";
+import { isStepsAction } from "./steps.mjs";
 
 export const BATTEN_APPLICATION = "batten.application";
 export const BATTEN_HOST = "batten.host";
@@ -130,6 +131,10 @@ export function battenRequirements(doc) {
 
   if (sources.length || connections.length) {
     gap("Imports, calls and catalog reads", "the studio runs them declaratively; Batten's hosts reach these capabilities only from operator-supplied hooks until its declarative effects (CONTRACT-030, proposed) are built");
+  }
+  const stepped = [...idx.actions.values()].filter(isStepsAction);
+  if (stepped.length) {
+    gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they work out values or change every row a condition keeps (umf.app action steps); this studio runs them, but Batten's hosts run only single-change graph-write actions (the umf.app.local-postgres/1 program) until they run umf.app steps");
   }
   const grouped = [...idx.roles.values()].filter((r) => (r.groups ?? []).length);
   if (grouped.length) {

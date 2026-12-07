@@ -14,6 +14,7 @@
 
 import { evaluate, holds, parseRule } from "./expr.mjs";
 import { indexDefinition, literalValue, refKey } from "./model.mjs";
+import { isStepsAction, MAX_STEP_ROWS, stepsOf } from "./steps.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -193,13 +194,70 @@ const coerce = (f, v) => {
 let seq = 0;
 export const newKey = (prefix = "r") => `${prefix}-${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/* A refusal raised inside an action's transaction, so that everything the
+   action already changed is undone; runAction returns it as {ok:false}. */
+export class Refusal extends Error {
+  constructor(code, message, field) {
+    super(message);
+    this.code = code;
+    this.field = field;
+  }
+}
+const refused = (e) => ({ ok: false, code: e.code, message: e.message, ...(e.field ? { field: e.field } : {}) });
+
 /* Run an action. Returns {ok:true, created?, changed} or {ok:false, code, message, field}.
-   An action bound to a handler (umf.actions binding kind "handler", e.g. a
-   umf.connect import or call) runs through `handlers[profile id]`, after the
-   same authorization, parameter and precondition checks; a host that has no
-   handler for it refuses with CONNECTOR_UNBOUND. */
+   An action bound to a handler (umf.actions binding kind "handler") runs
+   after the same authorization, parameter and precondition checks: the
+   umf.app profile's steps run here (runSteps); any other profile (e.g. a
+   umf.connect import or call) runs through `handlers[profile id]`, and a host
+   that has no handler for it refuses with CONNECTOR_UNBOUND. Everything runs
+   in the store's transaction: a refusal part way undoes all of it. */
 export async function runAction(idx, store, identity, actionId, params = {}, { now, handlers } = {}) {
   const a = idx.actions.get(actionId);
+  if (!a) return { ok: false, code: "ACTION_UNKNOWN", message: `There is no action ${actionId}` };
+  const work = async () => {
+    const r = await performAction(idx, store, identity, a, params, { now, handlers });
+    if (!r.ok && isStepsAction(a)) throw new Refusal(r.code, r.message, r.field);
+    return r;
+  };
+  try {
+    return await (store.transaction ? store.transaction(work) : work());
+  } catch (e) {
+    if (e instanceof Refusal) return refused(e);
+    throw e;
+  }
+}
+
+/* Run one action for each of several parameter sets (a selection of rows),
+   all or nothing: in one transaction, stopping at the first refusal, which
+   undoes every run before it. At most MAX_STEP_ROWS runs. */
+export async function runActionEach(idx, store, identity, actionId, each = [], { now, handlers } = {}) {
+  const a = idx.actions.get(actionId);
+  if (!a) return { ok: false, code: "ACTION_UNKNOWN", message: `There is no action ${actionId}` };
+  if (!Array.isArray(each) || !each.length) return { ok: false, code: "REQUIRED", message: "Choose the rows to act on" };
+  if (each.length > MAX_STEP_ROWS) return { ok: false, code: "TOO_MANY_ROWS", message: `${a.name} can run on at most ${MAX_STEP_ROWS} rows at once; choose fewer` };
+  const work = async () => {
+    const changed = [];
+    let created;
+    for (let i = 0; i < each.length; i++) {
+      const r = await performAction(idx, store, identity, a, each[i] ?? {}, { now, handlers });
+      if (!r.ok) throw new Refusal(r.code, each.length > 1 ? `Nothing was changed: ${r.message} (row ${i + 1} of ${each.length})` : r.message, r.field);
+      changed.push(...list(r.changed));
+      created ??= r.created;
+    }
+    return { ok: true, ...(created ? { created } : {}), changed, runs: each.length };
+  };
+  try {
+    return await (store.transaction ? store.transaction(work) : work());
+  } catch (e) {
+    if (e instanceof Refusal) return refused(e);
+    throw e;
+  }
+}
+
+/* One run of an action, inside whatever transaction the caller holds. */
+async function performAction(idx, store, identity, a, params, { now, handlers }) {
+  const actionId = a.id;
   const p = { ...params };
   // Mint a create's key when nothing supplied it.
   for (const prm of list(a?.parameters)) {
@@ -207,9 +265,10 @@ export async function runAction(idx, store, identity, actionId, params = {}, { n
       p[prm.id] = newKey(idx.record(list(a.binding.effects).find((e) => e.kind === "create").record).id);
     }
   }
-  const work = async () => {
+  {
     const problem = await checkAction(idx, store, identity, actionId, p, { now });
     if (problem) return { ok: false, ...problem };
+    if (isStepsAction(a)) return runSteps(idx, store, identity, a, p, { now });
     if (a.binding?.kind === "handler") {
       const handler = handlers?.[a.binding.profile?.id];
       if (!handler) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${a.name} needs ${a.binding.profile?.id ?? "a handler"}, which is not available here` };
@@ -270,9 +329,105 @@ export async function runAction(idx, store, identity, actionId, params = {}, { n
       }
     }
     return { ok: true, ...(created ? { created } : {}), changed };
-  };
-  if (!a) return { ok: false, code: "ACTION_UNKNOWN", message: `There is no action ${actionId}` };
-  return store.transaction ? store.transaction(work) : work();
+  }
+}
+
+/* ---------- action steps (umf.app) ---------- */
+
+/* Carry out an action's umf.app steps, in order. Each step reads the data as
+   it stands after the steps before it, as the person (so `where` only ever
+   keeps rows they may see), and works out its values with umf.app.expr:
+   params (row parameters as their rows), user, today/now, rows(), row (the
+   row being worked on: the one updated or deleted, or the `from` row a create
+   copies), and created.<step id> (the first row an earlier step created).
+   A refusal throws, so the caller's transaction undoes every step. */
+async function runSteps(idx, store, identity, a, p, { now }) {
+  const steps = stepsOf(idx, a);
+  if (!steps.length) throw new Refusal("STEP_INVALID", `${a.name} has no steps to carry out`);
+  const createdRows = {};
+  const changed = [];
+  const optionalInputs = new Set(list(a.parameters).filter((x) => x.kind === "value" && x.required === false).map((x) => x.id));
+  let first;
+  for (const st of steps) {
+    const rec = idx.record(st.record);
+    if (!rec) throw new Refusal("STEP_INVALID", `${a.name}: step ${st.id} works on a record that does not exist`);
+    const snap = await readSnapshot(idx, store, identity, { now });
+    const params = {};
+    for (const prm of list(a.parameters)) {
+      if (prm.kind === "entity") params[prm.id] = list(snap.records[idx.record(prm.target)?.id]).find((r) => r.$key === String(p[prm.id])) ?? null;
+      else params[prm.id] = p[prm.id];
+    }
+    const scope = { ...makeScope(idx, snap.all, identity, snap.now), params, param: params, created: createdRows };
+    const where = st.where ? parseRule(st.where) : null;
+    const keep = (row) => !where || safeHolds(where, { ...scope, row });
+    const bound = (n) => {
+      if (n > MAX_STEP_ROWS) throw new Refusal("TOO_MANY_ROWS", `${a.name} would change ${n} ${rec.title.toLowerCase()} rows at once; an action changes at most ${MAX_STEP_ROWS}`);
+    };
+    const valuesFor = (row, creating) => {
+      const out = {};
+      for (const v of list(st.values)) {
+        const f = idx.field(v.field);
+        if (!f) throw new Refusal("STEP_INVALID", `${a.name}: step ${st.id} sets a field that does not exist`);
+        const tree = parseRule(v.value);
+        // An optional input the person left out leaves its field as it is (as graph-write 2 does).
+        const input = tree && typeof tree === "object" && typeof tree.var === "string" ? /^params?\.([^.]+)$/.exec(tree.var)?.[1] : null;
+        if (!creating && input && optionalInputs.has(input) && (p[input] === undefined)) continue;
+        let value;
+        try {
+          value = coerce(f, evaluate(tree, { ...scope, row }));
+        } catch (e) {
+          throw new Refusal("STEP_INVALID", `${a.name} could not work out ${f.title.toLowerCase()}: ${e.message}`);
+        }
+        if (value != null && typeof value === "number" && Number.isNaN(value)) throw new Refusal("STEP_INVALID", `${a.name} worked out ${f.title.toLowerCase()} as something that is not a number`);
+        const bad = value == null ? null : typeError(f, value);
+        if (bad) throw new Refusal("STEP_INVALID", `${a.name}: ${bad}`, f.name);
+        if (value == null && f.nullability === "required" && !(creating && f.name === rec.keyName)) throw new Refusal("REQUIRED", `${a.name} leaves ${f.title.toLowerCase()} empty`, f.name);
+        out[f.name] = value;
+      }
+      return out;
+    };
+
+    if (st.kind === "create") {
+      const from = st.from ? idx.record(st.from) : null;
+      const sources = from ? list(snap.records[from.id]).filter(keep) : [null];
+      bound(sources.length);
+      for (const src of sources) {
+        const row = valuesFor(src, true);
+        if (row[rec.keyName] == null || row[rec.keyName] === "") row[rec.keyName] = newKey(rec.id);
+        for (const f of rec.fields) {
+          if (!(f.name in row)) row[f.name] = null;
+          if (row[f.name] == null && f.nullability === "required") throw new Refusal("REQUIRED", `${a.name} leaves ${f.title.toLowerCase()} empty`, f.name);
+        }
+        await store.insert(rec.id, row);
+        const key = String(row[rec.keyName]);
+        createdRows[st.id] ??= { ...row, $key: key, $record: rec.id };
+        first ??= { record: rec.id, key };
+        changed.push({ record: rec.id, key });
+      }
+      continue;
+    }
+
+    let targets;
+    if (st.row?.parameter) {
+      const r = params[st.row.parameter];
+      if (!r) throw new Refusal("NOT_FOUND", `That ${rec.title.toLowerCase()} is not available`, st.row.parameter);
+      targets = [r];
+    } else if (st.row?.created) {
+      const c = createdRows[st.row.created];
+      const r = c ? list(snap.all?.[rec.id]).find((x) => x.$key === c.$key) : null;
+      targets = r ? [r] : [];
+    } else {
+      targets = list(snap.records[rec.id]).filter(keep);
+    }
+    bound(targets.length);
+    for (const t of targets) {
+      const key = t.$key ?? String(t[rec.keyName]);
+      if (st.kind === "delete") await store.remove(rec.id, key);
+      else await store.update(rec.id, key, valuesFor(t, false));
+      changed.push({ record: rec.id, key });
+    }
+  }
+  return { ok: true, ...(first ? { created: first } : {}), changed };
 }
 
 /* ---------- samples ---------- */
@@ -349,6 +504,11 @@ export function memoryHost(doc, { identity, now } = {}) {
     },
     async run(who, action, params) {
       const r = await runAction(idx, store, who, action, params, { now: clock });
+      if (r.ok) { revision++; listeners.forEach((l) => l()); }
+      return r;
+    },
+    async runEach(who, action, each) {
+      const r = await runActionEach(idx, store, who, action, each, { now: clock });
       if (r.ok) { revision++; listeners.forEach((l) => l()); }
       return r;
     },

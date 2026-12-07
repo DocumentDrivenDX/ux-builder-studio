@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Ajv from "ajv";
 import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
+import { describePart } from "@ux-builder/app-definition";
 import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
@@ -75,6 +76,22 @@ export function AppRoom() {
       }
       if (input.appearance) s.apply([{ op: "setLook", args: { appearance: input.appearance } }], `Preview in ${input.appearance} appearance`, "assistant");
       return { ok: true };
+    },
+    readDefinition(input) {
+      if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
+      try {
+        return { ok: true, data: describePart(s.view.definition, input) };
+      } catch (e: any) {
+        return { ok: false, code: e?.code ?? "UNKNOWN_PART", message: e?.message ?? String(e) };
+      }
+    },
+    async noteStudioGap(input) {
+      try {
+        await api.noteGap({ ...input, appId: s.view?.definition.id });
+        return { ok: true, message: "Noted for the studio's builders" };
+      } catch (e: any) {
+        return { ok: false, code: "GAP_NOT_NOTED", message: e?.body?.message ?? e?.message ?? String(e) };
+      }
     },
     showPanel(input) {
       if (!PANELS.some((p) => p.id === input.panel)) return { ok: false, code: "UNKNOWN_PANEL", message: `No panel ${input.panel}` };

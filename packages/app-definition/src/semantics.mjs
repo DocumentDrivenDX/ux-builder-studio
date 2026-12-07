@@ -7,9 +7,13 @@
 
 import { checkExpression, parseRule, ExprError } from "./expr.mjs";
 import { indexDefinition, refKey } from "./model.mjs";
+import { actionDeletes, actionWrites, isStepsAction, MAX_STEP_ROWS, stepsHandlerId } from "./steps.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
-const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app"];
+const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app", "created"];
+/* An action step's expressions read the rows earlier steps created as created.<step id>;
+   a placement's success navigation reads the row its action created as created.key. */
+const STEP_VARS = SCOPE_VARS;
 /* A week grid's cell and week placements also read the cell (day, amount, its line's values) and the week shown. */
 const GRID_VARS = [...SCOPE_VARS, "cell", "week"];
 const WEEK_VARS = [...SCOPE_VARS, "week"];
@@ -104,11 +108,8 @@ export function appSemantics(value, context) {
   });
   for (const a of idx.actions.values()) {
     const written = new Set();
-    for (const e of list(a.binding?.effects)) {
-      let recId = null;
-      if (e.kind === "create") recId = e.record?.element;
-      else if ((e.kind === "set" || e.kind === "delete") && e.entity?.parameter) recId = list(a.parameters).find((p) => p.id === e.entity.parameter)?.target?.element;
-      else if (e.kind === "link" || e.kind === "unlink") recId = idx.relationships.get(e.relationship?.relationship)?.source?.element;
+    for (const w of actionWrites(idx, a)) {
+      const recId = w.record;
       const src = recId ? sourceRecords.get(recId) : null;
       if (!src) continue;
       written.add(src.asset);
@@ -130,6 +131,63 @@ export function appSemantics(value, context) {
     }
   }
 
+  // Action steps: what each action bound to the umf.app handler profile changes, in order.
+  const stepEntries = list(value.actionSteps);
+  const stepped = new Set();
+  stepEntries.forEach((e, i) => {
+    const at = `/actionSteps/${i}`;
+    if (stepped.has(e.action)) add("APP_STEPS_DUPLICATE", `${at}/action`, `Action ${e.action} has its steps declared twice`);
+    stepped.add(e.action);
+    const a = idx.actions.get(e.action);
+    if (!a) return add("APP_STEPS_ACTION", `${at}/action`, `Action ${e.action} does not exist in umf.actions`);
+    if (!isStepsAction(a)) return add("APP_STEPS_BINDING", `${at}/action`, `Action ${a.id} is not bound to the umf.app handler profile, so steps would never run; bind it to handler ${stepsHandlerId(a.id)} or remove its steps`);
+    if (a.binding.handler?.id !== stepsHandlerId(a.id)) add("APP_STEPS_BINDING", `${at}/action`, `Action ${a.id}'s handler is ${a.binding.handler?.id}; its steps are handler ${stepsHandlerId(a.id)}`);
+    const params = new Map(list(a.parameters).map((p) => [p.id, p]));
+    const ids = new Set();
+    const creates = new Map();
+    list(e.steps).forEach((s, j) => {
+      const st = `${at}/steps/${j}`;
+      if (ids.has(s.id)) add("APP_STEPS_DUPLICATE", `${st}/id`, `Action ${a.id} has two steps called ${s.id}`);
+      ids.add(s.id);
+      const rec = idx.record(s.record);
+      if (!rec) return add("APP_REF", `${st}/record`, `Step ${s.id} of ${a.id} works on record ${refKey(s.record)}, which does not exist`);
+      if (s.from && !idx.record(s.from)) add("APP_REF", `${st}/from`, `Step ${s.id} of ${a.id} copies from record ${refKey(s.from)}, which does not exist`);
+      if (s.kind === "create") {
+        if (s.row) add("APP_STEP_SHAPE", `${st}/row`, `Step ${s.id} of ${a.id} creates rows; row is for an update or delete`);
+        if (s.where && !s.from) add("APP_STEP_SHAPE", `${st}/where`, `Step ${s.id} of ${a.id} has a where but no from: a create makes one row, or one for each row of from that where keeps`);
+        const given = new Set(list(s.values).map((v) => idx.field(v.field)?.name));
+        for (const f of rec.fields) {
+          if (f.name !== rec.keyName && f.nullability === "required" && !given.has(f.name)) add("APP_STEP_REQUIRED", `${st}/values`, `Step ${s.id} of ${a.id} creates ${rec.name} rows without ${f.name}, which every ${rec.name} needs`);
+        }
+        creates.set(s.id, rec.id);
+      } else {
+        if (s.from) add("APP_STEP_SHAPE", `${st}/from`, `Step ${s.id} of ${a.id}: from is for a create that copies rows`);
+        if (!!s.row === !!s.where) add("APP_STEP_SHAPE", st, `Step ${s.id} of ${a.id} ${s.kind}s either one row (row) or every row its where keeps, not both or neither`);
+        if (s.row?.parameter) {
+          const p = params.get(s.row.parameter);
+          if (!p || p.kind !== "entity") add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on row parameter ${s.row.parameter}, which ${a.id} does not have`);
+          else if (refKey({ module: p.target.module, element: p.target.element }) !== refKey(rec.ref)) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on ${rec.name} rows, but ${s.row.parameter} is a ${p.target.element}`);
+        }
+        if (s.row?.created && creates.get(s.row.created) !== rec.id) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${a.id} works on the row step ${s.row.created} created, which is not an earlier step creating a ${rec.name}`);
+        if (s.kind === "delete" && list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${a.id} deletes rows; it sets no values`);
+        if (s.kind === "update" && !list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${a.id} updates rows but sets nothing`);
+      }
+      list(s.values).forEach((v, k) => {
+        const f = idx.field(v.field);
+        if (!f) add("APP_REF", `${st}/values/${k}/field`, `Step ${s.id} of ${a.id} sets ${refKey(v.field)}, which is not a field`);
+        else if (refKey(f.record) !== refKey(rec.ref)) add("APP_STEP_FIELD", `${st}/values/${k}/field`, `Step ${s.id} of ${a.id} works on ${rec.name}, but ${f.name} belongs to ${f.record.element}`);
+        exprDiagnostics(v.value, `${st}/values/${k}/value`, add, STEP_VARS);
+      });
+      exprDiagnostics(s.where, `${st}/where`, add, STEP_VARS);
+      const many = s.kind === "create" ? !!s.from : !s.row;
+      const frame = list(a.writes).find((w) => refKey(w.record) === refKey(rec.ref) && !!w.create === (s.kind === "create") && !!w.delete === (s.kind === "delete") && (w.maxEntities ?? 1) >= (many ? MAX_STEP_ROWS : 1));
+      if (!frame) add("APP_STEPS_FRAME", st, `Step ${s.id} of ${a.id} ${s.kind}s ${many ? "many" : "one"} ${rec.name} row${many ? "s" : ""}, but the action declares no write frame that permits it`);
+    });
+  });
+  for (const a of idx.actions.values()) {
+    if (isStepsAction(a) && !stepped.has(a.id)) add("APP_STEPS_MISSING", "/actionSteps", `Action ${a.id} is carried out by umf.app steps, but it has none`);
+  }
+
   // Checks: scenarios on the samples, as sample people, running the app's own actions.
   const people = new Set(list(value.samples?.identities).map((p) => p.id));
   const checkIds = new Set();
@@ -148,7 +206,7 @@ export function appSemantics(value, context) {
       for (const k of [...Object.keys(s.params ?? {}), ...Object.keys(s.bind ?? {})]) if (!paramIds.has(k)) add("APP_CHECK_PARAM", `${st}`, `Action ${a.id} has no parameter ${k} (it has ${[...paramIds].join(", ")})`);
       for (const [k, r] of Object.entries(s.bind ?? {})) exprDiagnostics(r, `${st}/bind/${k}`, add);
       const code = s.outcome;
-      if (code && code !== "ok" && code !== "refused" && !["FORBIDDEN", "NOT_FOUND", "REQUIRED", "INVALID", "DUPLICATE_KEY", "CONNECTOR_FAILED", "CONNECTOR_UNBOUND"].includes(code) && !list(a.failures).some((f) => f.code === code)) {
+      if (code && code !== "ok" && code !== "refused" && !["FORBIDDEN", "NOT_FOUND", "REQUIRED", "INVALID", "DUPLICATE_KEY", "CONNECTOR_FAILED", "CONNECTOR_UNBOUND", "TOO_MANY_ROWS", "STEP_INVALID"].includes(code) && !list(a.failures).some((f) => f.code === code)) {
         add("APP_CHECK_OUTCOME", `${st}/outcome`, `Action ${a.id} never fails with ${code}; its failure codes are ${list(a.failures).map((f) => f.code).join(", ") || "none"} (and FORBIDDEN, NOT_FOUND, REQUIRED, INVALID)`);
       }
     });
@@ -223,7 +281,7 @@ export function uxSemantics(value, context) {
     for (const prm of params.values()) {
       if (prm.required && !bound.has(prm.id) && prm.kind === "entity") add("UX_PARAM_UNBOUND", at, `Required parameter ${prm.id} of ${a.id} is neither bound nor an input`);
     }
-    const destructive = p.emphasis === "destructive" || list(a.binding?.effects).some((e) => e.kind === "delete");
+    const destructive = p.emphasis === "destructive" || actionDeletes(idx, a);
     if (destructive && !p.confirm) add("UX_CONFIRM_MISSING", at, `${a.name ?? a.id} deletes or cannot be undone; ask for confirmation`, "error", "action.destructive-safeguard");
     // Role consistency: a placement shown to roles the action does not authorize.
     const authz = a.authorization?.kind === "roles" ? list(a.authorization.roles) : null;
@@ -265,8 +323,8 @@ export function uxSemantics(value, context) {
       if (!p) continue;
       checkPlacement(p, `${rat}/cell/${k}`, s, k === "create" ? null : rec, GRID_VARS);
       const a = idx.actions.get(p.action);
-      const kind = list(a?.binding?.effects).find((e) => ["create", "set", "delete"].includes(e.kind))?.kind;
-      const want = { create: "create", change: "set", remove: "delete" }[k];
+      const kind = actionWrites(idx, a).find((w) => w.record === idx.record(rec)?.id)?.kind;
+      const want = { create: "create", change: "update", remove: "delete" }[k];
       if (a && kind && kind !== want) add("UX_GRID_CELL", `${rat}/cell/${k}/action`, `The cell's ${k} placement runs ${a.id}, which does not ${k} a row`);
     }
     list(r.rowActions).forEach((p, k) => checkPlacement(p, `${rat}/rowActions/${k}`, s, rec, GRID_VARS));
