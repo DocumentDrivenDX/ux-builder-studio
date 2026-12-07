@@ -4,7 +4,7 @@ import Ajv from "ajv";
 import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
 import { catalogRoom, type CatalogCtx } from "./catalog";
-import { api, type BrandKit, type CatalogEntry, type CatalogTree } from "../../api";
+import { api, type BrandKit, type CatalogEntry, type CatalogTree, type ServiceCatalog } from "../../api";
 import { useSession } from "../../session";
 import { navigate } from "../../router";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
@@ -17,6 +17,8 @@ export function CatalogRoom({ apps }: { apps: CatalogEntry[] }) {
   const [kits, setKits] = useState<BrandKit[]>([]);
   const [tree, setTree] = useState<CatalogTree | null>(null);
   const [catalogOn, setCatalogOn] = useState(false);
+  const [services, setServices] = useState<ServiceCatalog | null>(null);
+  useEffect(() => { api.services().then(setServices, () => {}); }, []);
   const { me, catalog: canReadCatalog } = useSession();
   useEffect(() => { api.brandKits().then((r) => setKits(r.kits)).catch(() => {}); }, [apps]);
   useEffect(() => { api.catalog().then((c) => { setCatalogOn(c.available && canReadCatalog); if (c.available && canReadCatalog) api.catalogTree().then((r) => setTree(r.tree)).catch(() => {}); }).catch(() => {}); }, []);
@@ -51,6 +53,11 @@ export function CatalogRoom({ apps }: { apps: CatalogEntry[] }) {
     run,
     observations: {
       catalog: { count: apps.length, apps: apps.map((a) => `${a.id}: ${a.name} (v${a.version})`), kits: kits.map((k) => `${k.id}: ${k.name} (${k.option.title}, ${k.designSystem})`) },
+      services: {
+        host: services?.host.id ?? "",
+        appsCanUse: (services?.services ?? []).filter((x) => x.use === "apps").map((x) => `${x.title}: ${x.provider ?? "none"}`),
+        notYet: (services?.services ?? []).filter((x) => x.use !== "apps").map((x) => `${x.title} (${x.status} in the platform)`),
+      },
       dataCatalog: {
         available: catalogOn,
         person: me?.solo ? "working on their own: no organisation and no data catalog, so every app has its own data" : me ? `${me.name} (${me.groups.join(", ")}); ${me.builder ? "a studio builder" : "not a builder: may only use apps shared with them"}` : "nobody signed in",

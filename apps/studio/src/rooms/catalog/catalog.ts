@@ -84,5 +84,17 @@ export const catalogRoom: RoomCatalog<CatalogCtx> = {
         },
       },
     },
+    {
+      id: "services",
+      description: "The platform's services on the host the studio runs on and publishes to (the Services page): which provider answers each service apps built here can use, and which platform services apps built here can't use yet",
+      schema: {
+        type: "object",
+        properties: {
+          host: { type: "string" },
+          appsCanUse: { type: "array", items: { type: "string" }, description: "Each as \"<service>: <provider on this host, or none>\"" },
+          notYet: { type: "array", items: { type: "string" }, description: "Each as \"<service> (<shipped | designed | requested> in the platform)\"" },
+        },
+      },
+    },
   ],
 };

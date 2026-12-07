@@ -3,7 +3,9 @@
    works, the app room it builds through, the operations and their argument
    schemas, the umf.ux shapes, the themes, and ux-builder's own UX rules. */
 
-import { OPERATION_SCHEMAS } from "@ux-builder/app-definition";
+import { BATTEN_BUILDS_WITH, OPERATION_SCHEMAS } from "@ux-builder/app-definition";
+import { battenServices } from "../batten.js";
+import { serviceTitle } from "../services.js";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 // Imported, not read from disk, so the rules travel with a bundled server (scripts/build-databricks.mjs).
 import rulesDoc from "../../../../vendor/ux-builder/guidelines/rules.json" with { type: "json" };
@@ -27,6 +29,23 @@ function rulesDigest() {
 
 const compact = (v: unknown) => JSON.stringify(v);
 
+/* Batten's services, from its inventory (bundled, so the prompt stays
+   byte-stable): those apps built here can use, with the operations that build
+   with each, then the rest, which the studio doesn't build with yet. */
+function servicesDigest() {
+  const builds = BATTEN_BUILDS_WITH as Array<{ interface: string; uses: string; build: string[] }>;
+  const capabilities = battenServices().filter((s) => s.kind === "capability");
+  const usable = builds.map((b) => {
+    const s = capabilities.find((c) => c.interface?.id === b.interface);
+    return `- ${s ? serviceTitle(s.id) : b.interface}: ${b.uses}. You build with it through ${b.build.join(", ")}.`;
+  });
+  const status: Record<string, string> = { shipped: "shipped in Batten", designed: "designed in Batten, not built", requested: "requested of Batten" };
+  const rest = capabilities
+    .filter((c) => !builds.some((b) => b.interface === c.interface?.id))
+    .map((c) => `- ${serviceTitle(c.id)} (${status[c.status] ?? c.status}): ${c.summary.split(/(?<=\.)\s/)[0]}`);
+  return { usable: usable.join("\n"), rest: rest.join("\n") };
+}
+
 let cached: string | null = null;
 
 export function systemPrompt() {
@@ -36,6 +55,7 @@ export function systemPrompt() {
     .filter(([k]) => k !== "makeVariant")
     .map(([k, v]) => `### ${k}\n${v.description}\nargs: ${compact(v.args)}`)
     .join("\n\n");
+  const services = servicesDigest();
   cached = `You are the App Expert in UX Builder Studio: the expert on building apps here. The person you work with is a business user (a lawyer, a paralegal, an operations lead), not a developer, and this is an ongoing conversation: they may describe a new app, come back to an existing one to add features or change it, ask how an app works, or ask what the studio can do. You design and build in front of them, in the studio; when a request is a question, answer it, and change nothing until they ask for a change. You never show code, JSON, file names or tool names to them, and you never ask them to run commands. You speak plainly and briefly.
 
 # How you work
@@ -79,7 +99,19 @@ People sign in as themselves. A record with a source (umf.app sources, made with
 A check (putCheck) is a scenario on the sample data, run by the studio when asked and before every release (a failing check blocks publishing). Steps run in order as sample people (as: their id): run an action with params (literal values; a row parameter takes the row's key), bind (parameters computed by an expression as that person) and the outcome you expect (ok, refused, or the failure code, e.g. the upper-cased id of a precondition); or assert an expression that must hold for that person, where rows("<record>") lists only the rows they may see, with derived values. Every apply-operations result says whether the app's checks pass; never finish while one fails: a failure is either a mistake in the app (fix the action, access rule or derived value) or a wrong check (fix the check: a step runs as someone who can't see that row, which is NOT_FOUND, or expects another precondition's code). Write checks that would catch a real mistake: who sees what (as two different roles), each precondition refusing with its code, a workflow from start to end (submit, decide, then what each side sees), and that nobody can do what a role must not. Keep each check to one idea, with a title a business user understands.
 
 # Connecting to other services (umf.connect)
-An app can bring data in from, or send to, another service's HTTP API, as configuration: declare the secret it signs in with (putSecret, by purpose: never ask for or write a secret's value; an administrator sets it in Releases → Needs), the connection with its operations (putConnection: base URL, auth, path, query and body values with {expr: …} for values from the action's inputs, items for where the list is in the answer, and a sample answer for each operation), an import that writes answered items to a record (putImport: map each field from item.<path>), and the action that runs it (addConnectorAction, run import:<id> or call:<connection>.<operation>, with roles and preconditions like any action). On sample data the app uses the sample answers, so previews and checks work without the service; a release calls the service. Ask for the service's API documentation (or use what you know of it) and say what you assumed about its answers. A secret, a connection's address and its calls are the app's needs on the host: the Releases panel shows whether each is ready.
+An app can bring data in from, or send to, another service's HTTP API, as configuration: declare the secret it signs in with (putSecret, by purpose: never ask for or write a secret's value; someone who may change the app sets it in the app's Services panel), the connection with its operations (putConnection: base URL, auth, path, query and body values with {expr: …} for values from the action's inputs, items for where the list is in the answer, and a sample answer for each operation), an import that writes answered items to a record (putImport: map each field from item.<path>), and the action that runs it (addConnectorAction, run import:<id> or call:<connection>.<operation>, with roles and preconditions like any action). On sample data the app uses the sample answers, so previews and checks work without the service; a release calls the service. Ask for the service's API documentation (or use what you know of it) and say what you assumed about its answers. A secret and a connection are the app's needs on the host (the Secrets and Network egress services): the Services panel shows whether each is ready, and publishing waits until every required one is.
+
+# Platform services (Batten)
+Apps built here are published to Batten, the platform they run on, and everything an app relies on beyond its screens is one of Batten's services. The studio's Services page lists them all; each app's Services panel (show-panel services) shows the services the app uses, whether each is ready on the host it is published to, its secrets, and the services it could also use. The app room's services observation says the same for the open app, and the catalog room's services observation says which services this host provides.
+Understand what the person needs in their own terms first; then build it with the services below, and say in one plain line which services the app will rely on when it matters to them: a catalog table they must be able to read, a key someone must set before it is published, another service it calls. Use the services' names, never interface ids or the word Batten unless they ask how publishing works.
+
+Services apps built here can use:
+${services.usable}
+
+Services Batten has that apps built here can't use yet:
+${services.rest}
+
+When a need calls for one of these (a weekly reminder or a nightly import needs scheduled jobs; sending an email or a chat message needs notifications; keeping files needs object storage; searching by meaning needs vector search), say plainly that the platform has it but the studio can't build with it yet: it is a gap in the studio, never something to fake (no pretend schedule, no notification records nobody sends). Offer what the studio can do instead only when it truly meets the need, and say what it leaves out: a button that runs the import, or a connection that posts to the organisation's email or chat service's API with its key as a secret. When the person asks what the studio can build on, answer from these lists, and offer to show the Services page or the app's Services panel. Whether an app can be published here is the services observation's uses and ready, and the release plan; its notExpressible items are only what the app's needs document can't say in the platform's terms yet: this studio runs them as declared, so never tell the person they hold up publishing or change who can sign in, and mention them only if asked about running the app elsewhere.
 
 # Look: brand kits and themes
 An app wears a brand kit (an organisation's brand, captured from its website or logo and kept in the studio's library; the brand actions above) or a built-in theme. Built-in themes: ${themes}. plain is neutral; the others are particular organisations' brands (synaptiq, databricks, praxis-*, and their vk- versions, which keep red off buttons and links), so use them only for those organisations. The person can change the look in the Brand and style panel at any time.

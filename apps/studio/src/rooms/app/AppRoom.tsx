@@ -1,7 +1,7 @@
 /* The app room's host: the agent's actions here run through the same studio
    state and API as the person's own edits, after the same JSON Schema check
    the agent's input already passed. */
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Ajv from "ajv";
 import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
@@ -9,6 +9,7 @@ import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
+import { api, onChange, type Needs, type ServiceCatalog } from "../../api";
 
 const asRoom = (r: BrandResult): RoomResult => (r.ok ? { ok: true, ...(r.data ? { data: r.data } : {}) } : { ok: false, code: r.code, message: r.message });
 
@@ -16,10 +17,37 @@ const DATA = catalogData(appRoom);
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validators = Object.fromEntries(appRoom.actions.map((a) => [a.id, ajv.compile(a.input as object)]));
 
+const NEED_WORD = { ready: "ready", missing: "missing", unchecked: "declared (only a real call shows it)" } as const;
+
+/* The app's services, as its Services panel shows them, for the agent. */
+function useAppServices(appId: string, version: number | undefined) {
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const [catalog, setCatalog] = useState<ServiceCatalog | null>(null);
+  useEffect(() => { api.services().then(setCatalog, () => {}); }, []);
+  useEffect(() => {
+    const load = () => api.needs(appId).then(setNeeds, () => {});
+    void load();
+    return onChange((e) => { if (e.appId === appId && e.kind === "release") void load(); });
+  }, [appId, version]);
+  return useMemo(() => {
+    if (!needs || !catalog) return { host: "", ready: false, uses: [], couldUse: [], notExpressible: [] };
+    const title = (iface: string) => catalog.services.find((x) => x.interface?.id === iface)?.title ?? iface;
+    const used = new Set(needs.requirements.map((n) => n.interface.id));
+    return {
+      host: needs.host.id,
+      ready: needs.ready,
+      uses: needs.requirements.map((n) => `${title(n.interface.id)}: ${n.title}${n.required ? "" : " (optional)"} [${NEED_WORD[n.status]}]${n.provider ? `, from ${n.provider}` : ""}`),
+      couldUse: catalog.services.filter((x) => x.use === "apps" && !used.has(x.interface?.id ?? "")).map((x) => `${x.title}: ${x.apps?.uses ?? x.summary}`),
+      notExpressible: needs.gaps.map((g) => `${g.what}: ${g.why}`),
+    };
+  }, [needs, catalog]);
+}
+
 export function AppRoom() {
   const s = useStudio();
   const b = useBrand();
   const look = useStudioAppearance();
+  const services = useAppServices(s.appId, s.view?.version);
   const ctx: AppCtx = useMemo(() => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
     async applyOperations(input) {
@@ -137,6 +165,7 @@ export function AppRoom() {
         }) : "",
         kits: b.kits.map((k) => `${k.id}: ${k.name} (${k.option.title}, ${k.designSystem})`),
       },
+      services,
       preview: { tab: s.tab, person: s.person?.id ?? "", screen: s.location?.screen ?? "", people: s.people.map((p) => `${p.id}: ${p.name} (${p.roles.join(", ")})`), screens },
     },
     problems: [],

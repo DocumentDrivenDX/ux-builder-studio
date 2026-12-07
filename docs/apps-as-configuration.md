@@ -130,7 +130,9 @@ The app's **Services** panel shows each need under the Batten service it
 uses, with the provider that answers it on this host, the services the app
 could also use, and what Batten offers that the studio doesn't build with
 yet. The studio's **Services** page lists every capability in Batten's
-inventory the same way (`GET /api/services`).
+inventory the same way (`GET /api/services`). The App Expert works from the same lists: it
+builds with the services apps can use, and when a need calls for a service the
+studio can't build with yet, it says so rather than imitating it.
 
 Secrets are set in the app's **Services** panel and go straight to the
 host's secret store. The studio never shows them again, the definition never

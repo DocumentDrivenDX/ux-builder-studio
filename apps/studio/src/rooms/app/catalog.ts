@@ -237,5 +237,19 @@ export const appRoom: RoomCatalog<AppCtx> = {
       description: "The app's look and the brand step: the theme or brand kit it wears, the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), and the kits in the library",
       schema: { type: "object", properties: { look: { type: "string" }, busy: { type: "string" }, capture: { type: "string", description: "The capture as JSON, or empty" }, kits: { type: "array", items: { type: "string" } } } },
     },
+    {
+      id: "services",
+      description: "The platform services the app relies on, as its Services panel shows them: each need under its service, whether it is ready on this host and which provider answers it; the services it could also use; and what its needs document can't say in the platform's terms yet (which never holds up publishing here)",
+      schema: {
+        type: "object",
+        properties: {
+          host: { type: "string", description: "The host the studio runs on and publishes to" },
+          ready: { type: "boolean", description: "Every required need is ready, so publishing isn't held up by the host" },
+          uses: { type: "array", items: { type: "string" }, description: "Each need as \"<service>: <need> [ready | missing | declared (only a real call shows it)], from <provider>\"; secrets are set by people in the Services panel, never by you" },
+          couldUse: { type: "array", items: { type: "string" }, description: "Services apps built here can use that this app doesn't yet, each as \"<service>: <what it is for>\"" },
+          notExpressible: { type: "array", items: { type: "string" }, description: "What the app's needs document can't say in the platform's terms yet, each as \"<what>: <why>\". This studio runs all of it as the app declares it, so none of it holds up publishing here or changes who can sign in; it matters only for running the app on another platform host" },
+        },
+      },
+    },
   ],
 };

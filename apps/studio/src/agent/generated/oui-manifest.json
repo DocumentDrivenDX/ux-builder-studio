@@ -1,5 +1,5 @@
 {
-  "buildId": "4d5271dc1c0d7a44",
+  "buildId": "41bd85a44250ad2c",
   "surfaces": [
     {
       "actions": [
@@ -2244,6 +2244,44 @@
           }
         },
         {
+          "description": "The platform services the app relies on, as its Services panel shows them: each need under its service, whether it is ready on this host and which provider answers it; the services it could also use; and what its needs document can't say in the platform's terms yet (which never holds up publishing here)",
+          "id": "services",
+          "schema": {
+            "properties": {
+              "couldUse": {
+                "description": "Services apps built here can use that this app doesn't yet, each as \"<service>: <what it is for>\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "host": {
+                "description": "The host the studio runs on and publishes to",
+                "type": "string"
+              },
+              "notExpressible": {
+                "description": "What the app's needs document can't say in the platform's terms yet, each as \"<what>: <why>\". This studio runs all of it as the app declares it, so none of it holds up publishing here or changes who can sign in; it matters only for running the app on another platform host",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "ready": {
+                "description": "Every required need is ready, so publishing isn't held up by the host",
+                "type": "boolean"
+              },
+              "uses": {
+                "description": "Each need as \"<service>: <need> [ready | missing | declared (only a real call shows it)], from <provider>\"; secrets are set by people in the Services panel, never by you",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
           "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
           "id": "problems",
           "schema": {
@@ -2499,6 +2537,32 @@
               },
               "tables": {
                 "description": "Each table as \"<catalog.schema.table>: <comment> [read only | read and change]\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "The platform's services on the host the studio runs on and publishes to (the Services page): which provider answers each service apps built here can use, and which platform services apps built here can't use yet",
+          "id": "services",
+          "schema": {
+            "properties": {
+              "appsCanUse": {
+                "description": "Each as \"<service>: <provider on this host, or none>\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "host": {
+                "type": "string"
+              },
+              "notYet": {
+                "description": "Each as \"<service> (<shipped | designed | requested> in the platform)\"",
                 "items": {
                   "type": "string"
                 },

@@ -149,3 +149,22 @@ test("the services the studio offers are Batten's capabilities, and what apps bu
   assert.match(relational.links.contract ?? "", new RegExp(`^${BATTEN_SOURCE.repository}/blob/${branch}/docs/`));
   assert.equal(catalog.services.find((s) => s.id === "ai-model")?.title, "AI model");
 });
+
+test("the App Expert knows every Batten service: those it builds with, through which operations, and those the studio can't build with yet", async () => {
+  const { BATTEN_BUILDS_WITH, OPERATION_SCHEMAS } = await import("@ux-builder/app-definition");
+  const { systemPrompt } = await import("../server/agent/knowledge.ts");
+  const { serviceTitle } = await import("../server/services.ts");
+  const prompt = systemPrompt();
+  const section = prompt.split("# Platform services")[1].split("\n# ")[0];
+  const [usable, rest] = section.split("Services Batten has that apps built here can't use yet:");
+  const builds = BATTEN_BUILDS_WITH as Array<{ interface: string; build: string[] }>;
+  for (const c of battenServices().filter((s) => s.kind === "capability")) {
+    const line = `- ${serviceTitle(c.id)}`;
+    const b = builds.find((x) => x.interface === c.interface?.id);
+    assert.ok((b ? usable : rest).includes(line), `${c.id} is listed as ${b ? "usable" : "not yet"}`);
+    assert.ok(!(b ? rest : usable).includes(`${line}:`) && !(b ? rest : usable).includes(`${line} (`), `${c.id} is listed once`);
+    for (const op of b?.build ?? []) assert.ok(op in (OPERATION_SCHEMAS as object), `${c.id}: ${op} is an operation`);
+  }
+  assert.ok(!prompt.includes("Releases → Needs"), "secrets are set in the Services panel");
+  assert.equal(systemPrompt(), prompt, "byte-stable");
+});
