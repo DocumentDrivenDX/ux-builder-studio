@@ -9,6 +9,8 @@ apps/studio/.umf/
 apps/studio/.data/
 apps/studio/.env
 apps/studio/.env.databricks-like
+# Apps run on Batten's local host (scripts/batten-local.mjs): bundles and their stores.
+apps/studio/.batten/
 
 # Results of the user test and other scratch output.
 _scratch/

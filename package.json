@@ -18,7 +18,8 @@
     "test": "npm test --workspace @ux-builder/studio",
     "typecheck": "npm run typecheck --workspace @ux-builder/studio",
     "check": "npm run typecheck && npm test && npm run oui:check --workspace @ux-builder/studio",
-    "e2e": "npm run e2e --workspace @ux-builder/studio"
+    "e2e": "npm run e2e --workspace @ux-builder/studio",
+    "batten:local": "node scripts/batten-local.mjs"
   },
   "engines": {
     "node": ">=22"
