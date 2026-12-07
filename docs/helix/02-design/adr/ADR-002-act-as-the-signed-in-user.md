@@ -41,6 +41,7 @@ is missing: that call fails for the person.
 |----|------|-----------------------------------|-------------------------|
 | M1 | The studio's own state store (apps' definitions, conversations, releases) in Lakebase | It is the studio's own storage, read and written before and outside any one person's request; access to the contents is enforced in the studio by the signed-in person | `server/db.ts` connects as the service principal |
 | M2 | One-time provisioning at deploy: creating the connection secret scope and granting the app's principal access to it | A deploy step run by the deploy identity, not a person's request | `scripts/deploy-databricks.mjs` |
+| M3 | Keeping files people attach in the App Expert's conversations in the app's Unity Catalog volume (`files`) | Like M1, it is the studio's own storage; access is enforced in the studio (a person reaches only their own conversations' files). With the person's token, every builder would need write access to the whole volume and could read others' files directly ([ADR-004](ADR-004-conversation-files-in-object-storage.md)) | `server/objects.ts` (`volumeObjects`) |
 
 Open: whether M1 can instead use per-person Lakebase credentials, which needs
 an authorization scope for the Postgres endpoint; unverified.

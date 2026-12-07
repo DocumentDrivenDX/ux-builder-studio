@@ -31,6 +31,12 @@ ddx:
 | FEAT-009 | Brand capture and kits | A website or logo becomes a palette, a brand kit and design tokens an app can wear | unprioritised | operator to assign | `server/brand` | 2026-12-02 |
 | FEAT-010 | Databricks App deployment | The studio deploys from CI as a Databricks App with declared resources and scopes | P0 | operator to assign | PRD P0.6 | 2026-12-02 |
 | FEAT-011 | App lifecycle and administration | Directory, versions and variants, try as role, live view, delete | unprioritised | operator to assign | routes in `server/api.ts` | 2026-12-02 |
+| FEAT-012 | Data operations in steps | Actions that change several rows, all or nothing, with values the host works out | unprioritised | operator to assign | ADR-003; `engine.mjs` | — |
+| FEAT-013 | Release data steps | A release changes the rows already in live data, once, in its migration | unprioritised | operator to assign | `data-steps.ts` | — |
+| FEAT-014 | Files in conversations | Pictures, PDFs, Word, Excel and text files given to the App Expert | unprioritised | operator to assign | ADR-004; `attachments.ts` | — |
+| FEAT-015 | App use and activity | People, visits and changes; who, for the owner; data held | unprioritised | operator to assign | `usage.ts` | — |
+| FEAT-016 | App notices | Messages above an app, for a while, for some or all of its people | unprioritised | operator to assign | `notices.ts` | — |
+| FEAT-017 | Archive, restore and purge | Retire an app read-only, then remove everything it holds | unprioritised | operator to assign | `lifecycle.ts` | — |
 
 ## Dependencies
 
@@ -44,6 +50,12 @@ ddx:
 | FEAT-007 | FEAT-003, FEAT-006 | Required | The release plan refuses an app whose secrets are missing |
 | FEAT-010 | FEAT-001, FEAT-002, FEAT-004 | Required | Scopes and resources the others need |
 | FEAT-011 | FEAT-003, FEAT-005, FEAT-006 | Required | Versions, access and release state |
+| FEAT-012 | FEAT-003, FEAT-006 | Required | Steps are part of a validated definition and run on live data |
+| FEAT-013 | FEAT-006, FEAT-012 | Required | Data steps are steps, made when a release is published |
+| FEAT-014 | FEAT-002, FEAT-008 | Required | Files belong to a conversation with the App Expert |
+| FEAT-015 | FEAT-005, FEAT-006 | Required | Who may see the numbers; use is of a release |
+| FEAT-016 | FEAT-005 | Required | Who may post and who a notice is for |
+| FEAT-017 | FEAT-011, FEAT-015, FEAT-016 | Required | Idle time comes from use; archiving posts a notice |
 
 ## Diagram
 
@@ -62,10 +74,13 @@ ddx:
 - FEAT-001, FEAT-005
 
 ### Building
-- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011
+- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014
 
 ### Data and release
-- FEAT-004, FEAT-006, FEAT-007
+- FEAT-004, FEAT-006, FEAT-007, FEAT-013
+
+### Running apps
+- FEAT-015, FEAT-016, FEAT-017
 
 ### Platform
 - FEAT-010

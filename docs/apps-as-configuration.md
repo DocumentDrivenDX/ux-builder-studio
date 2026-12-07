@@ -13,7 +13,8 @@ use. It never goes into one app.
 |---|---|---|
 | Records, fields, relationships | UMF core | The data model; UMF deploys it as PostgreSQL tables |
 | Roles, derived values, access, samples, **checks** | `umf.app` 0.1 | Who does what, what the app works out, who sees which rows, fabricated data for previews, and how the app must behave |
-| Actions | `umf.actions` 0.1 | What people can do. Each action is a recipe that writes records, or a handler binding that runs a connection |
+| Actions | `umf.actions` 0.1 | What people can do. Each action is a recipe that writes records, a handler binding that runs a connection, or a handler binding (profile `umf.app`) whose steps, in `umf.app`, change several rows in one transaction |
+| Release data steps | `umf.app` 0.1 (`dataSteps`) | Changes to the rows already in live data that a release needs; the host makes each once, with the release's data model change |
 | Screens, navigation, look | `umf.ux` 0.1 | What people see, rendered with ux-builder only |
 | **Connections** | `umf.connect` 0.1 | Other services' HTTP APIs: how the app signs in (secrets are named by purpose, never stored as values), the operations it may call, sample answers, and imports into records |
 
@@ -107,6 +108,7 @@ which names the provider for each requirement of the studio's own
 | `connections` (`batten.network.egress`) | this machine | the app's egress |
 | `model` (`batten.model`) | Anthropic, OpenAI or scripted | model serving |
 | `browser` (`batten.browser`) | Playwright's Chromium | a Chromium build bundled with the app |
+| `storage` (`batten.storage.objects`) | a folder under the data folder | the Unity Catalog volume `dev.uxstudio.uxstudio_files` (the app's `files` resource) |
 
 Sign-in is the host's identity: the sample organisation locally, the
 workspace's forwarded identity and groups on Databricks.
@@ -145,3 +147,9 @@ A connection behaves differently on sample data and on live data:
 - **On live data** (a release), requests go only to the connection's own host,
   over https, signed in with the host's secret for the app. Each request has a
   timeout and a size limit, and one run imports at most 256 rows.
+
+## What is not configuration
+
+An app's notices, its use and its lifecycle (archived, restored, purged) are
+its host's operational state, kept beside its sharing and releases, never in
+its definition: they change without a release, and every release shows them.
