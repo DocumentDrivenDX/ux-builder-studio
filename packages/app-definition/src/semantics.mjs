@@ -226,6 +226,7 @@ export function appSemantics(value, context) {
   const items = list(value.backlog);
   const itemIds = new Set(items.map((x) => x.id));
   const seenItems = new Set();
+  const seenRefs = new Map();
   items.forEach((x, i) => {
     const at = `/backlog/${i}`;
     if (seenItems.has(x.id)) add("APP_BACKLOG_DUPLICATE", `${at}/id`, `Backlog item ${x.id} is declared twice`);
@@ -234,8 +235,11 @@ export function appSemantics(value, context) {
     if (x.status === "blocked" && !x.blocked?.why) add("APP_BACKLOG_BLOCKED", `${at}/blocked`, `Requirement ${x.id} is blocked; say why`);
     list(x.checks).forEach((c, j) => { if (!checkIds.has(c)) add("APP_BACKLOG_CHECK", `${at}/checks/${j}`, `Backlog item ${x.id} cites check ${c}, which this app doesn't have`); });
     list(x.relates).forEach((r, j) => { if (!itemIds.has(r)) add("APP_BACKLOG_REF", `${at}/relates/${j}`, `Backlog item ${x.id} relates to ${r}, which isn't in the backlog`); });
+    if (x.ref) { if (seenRefs.has(x.ref)) add("APP_BACKLOG_REF_DUPLICATE", `${at}/ref`, `${x.ref} is the ref of ${seenRefs.get(x.ref)} and ${x.id}; each requirement has its own`); else seenRefs.set(x.ref, x.id); }
     if (x.kind === "requirement" && x.status === "built" && !list(x.checks).length) add("APP_BACKLOG_UNPROVEN", `${at}/checks`, `Requirement ${x.id} is built, but no check proves it: write one (putCheck) and cite it`, "warning");
   });
+  // What the app is for: a persona's role must be one of the app's.
+  list(value.product?.personas).forEach((p, i) => { if (p.role && !roleIds.has(p.role)) add("APP_ROLE_UNKNOWN", `/product/personas/${i}/role`, `Persona ${p.name} has role ${p.role}, which is not declared`); });
   return out;
 }
 

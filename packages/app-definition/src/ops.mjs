@@ -965,7 +965,7 @@ export function putBacklogItem(doc, item) {
   const all = list(app(d).backlog);
   const at = all.findIndex((x) => x.id === id);
   const merged = { ...(at >= 0 ? all[at] : {}), ...Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined && v !== null)) };
-  for (const k of ["detail", "source", "answer", "assumed", "priority"]) if (merged[k] === "") delete merged[k];
+  for (const k of ["detail", "source", "answer", "assumed", "priority", "ref", "area"]) if (merged[k] === "") delete merged[k];
   for (const k of ["checks", "relates"]) if (Array.isArray(merged[k]) && !merged[k].length) delete merged[k];
   need(BACKLOG_STATUS[merged.kind], "OP_BACKLOG", `Backlog item ${id} needs a kind: ${BACKLOG_KINDS.join(", ")}`);
   need(typeof merged.title === "string" && merged.title.trim(), "OP_BACKLOG", `Backlog item ${id} needs a title`);
@@ -974,10 +974,35 @@ export function putBacklogItem(doc, item) {
   if (merged.status !== "blocked") delete merged.blocked;
   else need(merged.blocked?.why, "OP_BACKLOG", `Say why requirement ${id} is blocked (blocked.why)`);
   const entry = { id, kind: merged.kind, title: merged.title.trim(), status: merged.status };
-  for (const k of ["detail", "source", "priority", "answer", "assumed", "checks", "blocked", "relates"]) if (merged[k] !== undefined) entry[k] = merged[k];
+  if (merged.ref !== undefined) {
+    need(/^[A-Z][A-Z0-9]*-[0-9]+$/.test(merged.ref), "OP_BACKLOG", `A requirement's ref is like FR-13, not ${merged.ref}`);
+    const other = all.find((x, i) => i !== at && x.ref === merged.ref);
+    need(!other, "OP_BACKLOG", `${merged.ref} is already ${other?.id}'s ref; refs are never reused`);
+  }
+  for (const k of ["ref", "area", "detail", "source", "priority", "answer", "assumed", "checks", "blocked", "relates"]) if (merged[k] !== undefined) entry[k] = merged[k];
   if (at >= 0) all[at] = entry;
   else all.push(entry);
   app(d).backlog = all;
+  return d;
+}
+
+/* Set what the app is for, as its requirements document says it (umf.app product): the fields given replace those there; an empty string or list removes one. */
+export const PRODUCT_FIELDS = ["summary", "problem", "goals", "metrics", "nonGoals", "personas", "segments", "needs", "constraints", "dependencies", "risks", "successCriteria"];
+export function setProduct(doc, args) {
+  const given = Object.keys(args ?? {});
+  need(given.length, "OP_PRODUCT", `Give at least one of ${PRODUCT_FIELDS.join(", ")}`);
+  for (const k of given) need(PRODUCT_FIELDS.includes(k), "OP_PRODUCT", `The product has no ${k}; it has ${PRODUCT_FIELDS.join(", ")}`);
+  const d = clone(doc);
+  const product = { ...(app(d).product ?? {}) };
+  for (const k of given) {
+    const v = args[k];
+    if (v === "" || v === null || (Array.isArray(v) && !v.length)) delete product[k];
+    else product[k] = typeof v === "string" ? v.trim() : v;
+  }
+  const roles = new Set(list(app(d).roles).map((r) => r.id));
+  for (const p of list(product.personas)) need(!p.role || roles.has(p.role), "OP_PRODUCT", `Persona ${p.name} has role ${p.role}, which isn't one of the app's roles (${[...roles].join(", ") || "none yet"})`);
+  if (Object.keys(product).length) app(d).product = product;
+  else delete app(d).product;
   return d;
 }
 
@@ -1157,7 +1182,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, setProduct, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {
@@ -1187,9 +1212,19 @@ export function summarize(doc) {
     roleGroups: Object.fromEntries(list(idx.app.roles).filter((r) => list(r.groups).length).map((r) => [r.id, r.groups])),
     dataSteps: list(idx.app.dataSteps).map((x) => ({ id: x.id, name: x.name, does: list(x.steps).map((st) => `${st.kind} ${idx.record(st.record)?.id ?? st.record?.element}${st.row ? "" : " (each matching row)"}`) })),
     backlog: list(idx.app.backlog).map(backlogLine),
+    product: productLine(idx.app.product),
     schedules: list(idx.app.schedules).map((x) => `${x.id}: runs ${x.action} as ${x.role}, ${describeWhen(x.when, x.timezone)}${x.catch_up === "latest" ? " (catches up the latest missed run)" : ""}`),
     channels: list(idx.app.channels).map((c) => `${c.id} (${c.kind}): templates ${list(c.templates).map((t) => t.id).join(", ")}`),
   };
+}
+
+/* What the product section holds, in a line, so whoever changes the app knows what its requirements document can say and what it lacks. */
+export function productLine(p) {
+  if (!p) return "empty: no summary, problem, goals, metrics, non-goals, personas, needs or risks yet";
+  const has = (k) => (Array.isArray(p[k]) ? (p[k].length ? `${p[k].length} ${k}` : null) : p[k] ? k : null);
+  const kept = ["summary", "problem", "goals", "metrics", "nonGoals", "personas", "segments", "needs", "constraints", "dependencies", "risks", "successCriteria"].map(has).filter(Boolean);
+  const missing = ["summary", "problem", "goals", "metrics", "nonGoals", "personas", "risks"].filter((k) => !has(k));
+  return `${kept.join(", ")}${missing.length ? `; missing ${missing.join(", ")}` : ""}`;
 }
 
 /* A backlog item in a line: "fr-13 requirement now built: Leads approve their project's time [checks: a, b]". */
@@ -1197,7 +1232,7 @@ export function backlogLine(x) {
   const tail = x.kind === "question" ? (x.status === "open" ? (x.assumed ? ` (assumed meanwhile: ${x.assumed})` : "") : x.answer ? ` (answer: ${x.answer})` : "")
     : x.status === "blocked" ? ` (blocked: ${x.blocked?.why ?? ""}${x.blocked?.service ? `; waits for ${x.blocked.service}` : ""})`
     : x.answer ? ` (${x.answer})` : "";
-  return `${x.id} ${x.kind}${x.priority ? ` ${x.priority}` : ""} ${x.status}: ${x.title}${tail}${list(x.checks).length ? ` [checks: ${x.checks.join(", ")}]` : ""}${x.source ? ` <${x.source}>` : ""}`;
+  return `${x.id}${x.ref ? ` (${x.ref}${x.area ? `, ${x.area}` : ""})` : x.area ? ` (${x.area})` : ""} ${x.kind}${x.priority ? ` ${x.priority}` : ""} ${x.status}: ${x.title}${tail}${list(x.checks).length ? ` [checks: ${x.checks.join(", ")}]` : ""}${x.source ? ` <${x.source}>` : ""}`;
 }
 
 /* One part of a definition in full, in the operations' own terms, so whoever
@@ -1252,6 +1287,7 @@ export function describePart(doc, { part, id }) {
     need(c, "OP_CHECK", `There is no check ${id}`);
     return { ...c, steps: c.steps.map((st) => ({ ...st, ...(st.assert ? { assert: tree(st.assert) } : {}), ...(st.bind ? { bind: Object.fromEntries(Object.entries(st.bind).map(([k, v]) => [k, tree(v)])) } : {}) })) };
   }
+  if (part === "product") return idx.app.product ?? {};
   if (part === "backlog") {
     const items = list(idx.app.backlog);
     if (!id || id === "*") return items;
@@ -1273,5 +1309,5 @@ export function describePart(doc, { part, id }) {
     need(x, "OP_NOT_FOUND", `There is no channel ${id}; channels: ${all.map((b) => b.id).join(", ") || "none"}`);
     return x;
   }
-  throw new OpError("OP_PART", `part is screen, action, record, check, data-step, backlog, schedule or channel, not ${part}`);
+  throw new OpError("OP_PART", `part is screen, action, record, check, data-step, backlog, product, schedule or channel, not ${part}`);
 }
