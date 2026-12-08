@@ -30,7 +30,8 @@
           "theme": { "type": "string", "minLength": 1, "description": "A @ux-builder/tokens theme name, or a studio brand kit id." },
           "appearance": { "enum": ["system", "light", "dark"] },
           "designSystem": { "enum": ["databricks", "material", "fluent", "carbon", "own"] },
-          "brandKit": { "type": "string", "description": "The studio brand kit this look came from, if any." }
+          "brandKit": { "type": "string", "description": "The studio brand kit this look came from, if any: the app's own, or one from the studio's library." },
+          "brandKitVersion": { "type": "integer", "minimum": 1, "description": "The version of the brand kit the app wears; without it, the kit's latest." }
         },
         "additionalProperties": false
       },
