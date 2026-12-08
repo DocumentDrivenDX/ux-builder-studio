@@ -90,10 +90,17 @@ as evidence for `batten.databricks.volumes` qualification.
 ### 6. Move `umf.app` into UMF
 
 `umf.app` (roles, derived values, access rules, sample data, checks, action
-steps, data steps, catalog sources, the app's backlog) is a UMF extension package registered by
+steps, data steps, catalog sources, the app's backlog and its product section) is a UMF extension package registered by
 the studio, as umf-visual registers `umf.visual`. It is general to any app
 host. Proposal: UMF takes ownership of the package and its semantics, with the
 studio as its first host and its test suite as the conformance tests.
+
+The product section (`umf.app` `product`: summary, problem, goals, metrics,
+non-goals, personas, segments, needs, constraints, dependencies, risks and
+success criteria) and each backlog requirement's `ref` and `area` follow
+HELIX's PRD template, so any host can write an app's PRD from the app
+(`prdOf`, `prdMarkdown`; [FEAT-022](helix/01-frame/features/FEAT-022-requirements-document.md)).
+They move with the package.
 
 ## For ux-builder
 

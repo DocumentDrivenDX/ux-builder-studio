@@ -45,6 +45,7 @@ BKL-05. The App Expert writes the backlog when it starts an app (from a requirem
 BKL-06. When the App Expert notes a studio gap that blocks a requirement, the gap names the item.
 BKL-07. The Backlog panel shows the questions for the person first, then the requirements by priority with their status and whether their checks pass, then the decisions and assumptions. Changes go through the conversation, so the App Expert can act on them.
 BKL-08. The backlog changes nothing the app does: a draft that differs from its latest release only in its backlog has nothing to publish.
+BKL-09. A requirement may carry a reference of its own (`ref`, such as FR-13, unique in the app and never reused) and the area of the app it belongs to; the app's requirements document numbers and groups requirements by them (FEAT-022).
 
 ## Non-Functional Requirements
 
@@ -58,7 +59,7 @@ BKL-08. The backlog changes nothing the app does: a draft that differs from its 
 
 ## Dependencies
 
-- **Other features**: FEAT-002, FEAT-003, FEAT-006.
+- **Other features**: FEAT-002, FEAT-003, FEAT-006; FEAT-022 makes the app's requirements document from the backlog.
 - **Decision**: [ADR-005](../../02-design/adr/ADR-005-the-backlog-is-part-of-the-app.md).
 
 ## Out of Scope

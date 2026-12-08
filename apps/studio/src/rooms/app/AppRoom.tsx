@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Ajv from "ajv";
 import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
-import { describePart } from "@ux-builder/app-definition";
+import { describePart, prdOf } from "@ux-builder/app-definition";
 import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
@@ -246,6 +246,20 @@ export function AppRoom() {
   const def = s.view?.definition;
   const summary = s.view?.summary;
   const screens: string[] = (def?.extensions?.["umf.ux"]?.screens ?? []).map((x: any) => `${x.id}${x.param ? ` (param ${x.param.id})` : ""}`);
+  // The requirements document's gaps, from the definition alone (the panel adds the checks' results).
+  const requirements = useMemo(() => {
+    if (!def) return { gaps: [], sections: "{}" };
+    const m = prdOf(def, { version: s.view?.version ?? null });
+    return {
+      gaps: m.gaps.map((g: { section: string; what: string }) => `${g.section}: ${g.what}`),
+      sections: JSON.stringify({
+        summary: !!m.summary.text, problem: !!m.problem, goals: m.goals.length, metrics: m.metrics.length, nonGoals: m.nonGoals.length,
+        personas: m.personas.filter((x: { fromRoles: boolean }) => !x.fromRoles).length, needs: m.needs.length,
+        requirements: { P0: m.requirements.now.length, P1: m.requirements.next.length, P2: m.requirements.later.length, unprioritised: m.requirements.unprioritised.length },
+        subsystems: m.subsystems.map((x: { name: string }) => x.name), checks: m.acceptance.length, constraints: m.constraints.length, risks: m.risks.length, openQuestions: m.questions.length, successCriteria: m.successCriteria.items.length,
+      }),
+    };
+  }, [def, s.view?.version]);
   useRoomRegistration(DATA, {
     run,
     observations: {
@@ -273,6 +287,7 @@ export function AppRoom() {
       },
       services,
       activity,
+      "requirements-document": requirements,
       preview: { tab: s.tab, person: s.person?.id ?? "", screen: s.location?.screen ?? "", people: s.people.map((p) => `${p.id}: ${p.name} (${p.roles.join(", ")})`), screens },
     },
     problems: [],

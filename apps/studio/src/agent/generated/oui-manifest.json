@@ -1,5 +1,5 @@
 {
-  "buildId": "22937dc37fa5d9c8",
+  "buildId": "7961d5638ece7849",
   "surfaces": [
     {
       "actions": [],
@@ -881,6 +881,77 @@
           "title": "Tone"
         },
         {
+          "control": "button",
+          "declaredIn": "src/panels/PrdPanel.tsx",
+          "description": "Press \"Download Markdown\": Download the requirements document as Markdown, in HELIX's PRD template (docs/helix/01-frame/prd.md)",
+          "id": "prd.download-markdown",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "prd_download_markdown",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Download Markdown"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/PrdPanel.tsx",
+          "description": "Press \"Download PDF\": Download the requirements document as a PDF, in the app's look.",
+          "id": "prd.download-pdf",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "prd_download_pdf",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Download PDF"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/panels/PrdPanel.tsx",
+          "description": "Choose \"Document for\": Whose requirements document is shown and downloaded: the draft's or a release's.",
+          "id": "prd.version",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "prd_version",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Document for"
+        },
+        {
           "control": "choice",
           "declaredIn": "src/pages/AppPage.tsx",
           "description": "Choose \"Person\": Which sample person the live preview is signed in as.",
@@ -1174,7 +1245,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it).",
+          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it), prd.version (Document for).",
           "id": "state",
           "schema": {
             "properties": {
@@ -2242,6 +2313,7 @@
                         "putCheck",
                         "removeCheck",
                         "putBacklogItem",
+                        "setProduct",
                         "removeBacklogItem",
                         "putChannel",
                         "removeChannel",
@@ -2522,7 +2594,7 @@
             "additionalProperties": false,
             "properties": {
               "id": {
-                "description": "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them",
+                "description": "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them; any id (\"*\") with product, the app's product section",
                 "type": "string"
               },
               "part": {
@@ -2533,6 +2605,7 @@
                   "check",
                   "data-step",
                   "backlog",
+                  "product",
                   "schedule",
                   "channel"
                 ],
@@ -2875,7 +2948,7 @@
           "title": "Show a brand kit's sources"
         },
         {
-          "description": "Show panel: Shows the App configuration tab with one of its panels. (The App configuration tab and its panel tabs)",
+          "description": "Show panel: Shows the App configuration tab with one of its panels (prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown). (The App configuration tab and its panel tabs)",
           "effect": "edit",
           "id": "app/action/show-panel",
           "input": {
@@ -2885,6 +2958,7 @@
                 "enum": [
                   "overview",
                   "backlog",
+                  "prd",
                   "brand",
                   "data",
                   "screens",
@@ -3071,6 +3145,26 @@
                   "type": "string"
                 },
                 "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "The app's requirements document (a HELIX PRD), as its Requirements document panel shows it: made from the app's product section (setProduct), its backlog (requirements with their ref and area), its checks and the rest of the definition. What it doesn't say yet, section by section, and the requirements it numbers itself because the app keeps no ref for them",
+          "id": "requirements-document",
+          "schema": {
+            "properties": {
+              "gaps": {
+                "description": "What the document doesn't say yet, each as \"<section>: <what>\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sections": {
+                "description": "What each section is made from now, as JSON: counts of goals, metrics, personas, requirements by priority, subsystems, checks, risks and open questions",
+                "type": "string"
               }
             },
             "type": "object"

@@ -84,6 +84,43 @@ export type ChecksAfterChange = { ran: number; passed: number; failed: number; f
 export type CheckStep = { index: number; as: string; note?: string; kind: "assert" | "action"; action?: string; ok: boolean; expected?: string; got?: string; message?: string };
 export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
 export type Need = { id: string; requirement: string | null; interface: { id: string; version: string }; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity" | "schedule" | "messages"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
+/** The app's requirements document (a HELIX PRD) as data: @ux-builder/app-definition prdOf. */
+export type PrdRequirement = { id: string; ref: string; refGiven: boolean; title: string; detail: string | null; area: string | null; source: string | null; priority: "now" | "next" | "later" | null; status: string; statusLabel: string; blocked: { why: string; service: string | null } | null; checks: Array<{ id: string; title: string; ok: boolean | null }> };
+export type Prd = {
+  kind: "product";
+  title: string;
+  app: { id: string; name: string; version: string | null; revision: number | null; release: number | null };
+  subtitle: string | null;
+  summary: { text: string | null; facts: string[] };
+  problem: string | null;
+  goals: string[];
+  metrics: Array<{ metric: string; target: string | null; method: string | null; basis: "hypothesis" | "supported" }>;
+  nonGoals: string[];
+  personas: Array<{ name: string; primary: boolean; who: string | null; goals: string | null; painPoints: string | null; role: { id: string; name: string } | null; fromRoles: boolean }>;
+  segments: Array<{ user: string; context?: string; needs?: string[]; evidence?: string; confidence?: string; status?: string }>;
+  needs: Array<{ need: string; importance?: string; evidence?: string; confidence?: string; status?: string }>;
+  requirements: { now: PrdRequirement[]; next: PrdRequirement[]; later: PrdRequirement[]; unprioritised: PrdRequirement[]; dropped: PrdRequirement[] };
+  subsystems: Array<{ name: string; requirements: PrdRequirement[] }>;
+  acceptance: Array<{ id: string; title: string; requirements: Array<{ ref: string; title: string; priority: string | null }>; input: string; scenario: string[]; expected: string; ok: boolean | null }>;
+  technical: {
+    platform: string[];
+    roles: Array<{ name: string; description: string | null; groups: string[] }>;
+    data: Array<{ name: string; description: string | null; fields: string[] }>;
+    sources: Array<{ table: string; access: string; record?: string }>;
+    connections: Array<{ title: string; address: string; operations: number; description: string | null }>;
+    schedules: Array<{ title: string; when: string; action: string; role: string }>;
+    channels: Array<{ title: string; kind: string; templates: number }>;
+  };
+  constraints: Array<{ kind: "technical" | "business" | "legal" | null; text: string }>;
+  assumptions: Array<{ text: string; detail: string | null; status: string; source: string | null }>;
+  decisions: Array<{ title: string; answer: string | null; source: string | null }>;
+  dependencies: string[];
+  risks: Array<{ risk: string; probability: string | null; impact: string | null; mitigation: string | null }>;
+  questions: Array<{ title: string; detail: string | null; assumed: string | null; blocks: string[] }>;
+  successCriteria: { items: string[]; checks: { ran: number; passed: number; failed: number } | null; built: number; total: number };
+  gaps: Array<{ section: string; what: string }>;
+};
+
 /** What an app needs from its host: a Batten application document (batten.application), with a row per thing to set up. */
 /** A Batten capability as this studio offers it (GET /api/services; server/services.ts). */
 export type StudioService = {
@@ -110,6 +147,18 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   if (res.status === 401 && data?.code === "SIGNED_OUT" && typeof window !== "undefined") window.dispatchEvent(new Event("studio:signed-out"));
   if (!res.ok) throw Object.assign(new Error(data.message ?? res.statusText), { status: res.status, body: data as ApiError });
   return data as T;
+}
+
+/* A file the studio makes (a download), with its name; an error as call's. */
+async function file(path: string): Promise<{ name: string; blob: Blob }> {
+  const res = await fetch(path);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({ ok: false, code: "BAD_RESPONSE", message: `The studio answered ${res.status}` }));
+    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event("studio:signed-out"));
+    throw Object.assign(new Error(data.message ?? res.statusText), { status: res.status, body: data as ApiError });
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? path.split("/").pop()!.split("?")[0];
+  return { name, blob: await res.blob() };
 }
 
 export const api = {
@@ -168,6 +217,8 @@ export const api = {
   newLibraryVersion: (id: string, input: { content?: unknown; from?: { asset: string; version?: number }; note?: string }) => call<LibraryItem>("POST", `/api/library/${encodeURIComponent(id)}/versions`, input),
   changeLibraryItem: (id: string, input: { name?: string; description?: string; scope?: ScopeInput }) => call<LibraryItem>("PUT", `/api/library/${encodeURIComponent(id)}`, input),
   removeLibraryItem: (id: string) => call<{ ok: true }>("DELETE", `/api/library/${encodeURIComponent(id)}`),
+  prd: (id: string, release?: number | null) => call<{ prd: Prd; releases: Array<{ release: number; version: number; note: string }> }>("GET", `/api/apps/${encodeURIComponent(id)}/prd${release != null ? `?release=${release}` : ""}`),
+  prdFile: (id: string, format: "pdf" | "md", release?: number | null) => file(`/api/apps/${encodeURIComponent(id)}/prd.${format}${release != null ? `?release=${release}` : ""}`),
   activity: (id: string) => call<Activity>("GET", `/api/apps/${encodeURIComponent(id)}/activity`),
   archive: (id: string, input: { at?: string | null; reason?: string }) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/archive`, input),
   unarchive: (id: string) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/restore`, {}),

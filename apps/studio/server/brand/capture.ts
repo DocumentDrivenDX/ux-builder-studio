@@ -110,6 +110,21 @@ async function browserKit(): Promise<typeof Chromium> {
   }
 }
 
+/* A browser for the studio's own pages (a logo drawn as an image, a document
+   printed to PDF): the bundled Chromium where there is one, else Playwright's
+   own, else the Chrome installed on this machine. Nothing here opens another
+   site, so it needs none of the care taken with one. */
+export async function launchBrowser() {
+  const chromium = await browserKit();
+  const bundled = bundledChromium();
+  let last = "";
+  for (const attempt of bundled ? [bundled] : [{ name: "Chromium", launch: { headless: true } }, ...ATTEMPTS]) {
+    const browser = await chromium.launch(attempt.launch).catch((e: Error) => { last = e.message.split("\n")[0]; return null; });
+    if (browser) return browser;
+  }
+  throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${last}). Run npm run setup once.`);
+}
+
 export async function capture(input: string, { timeoutMs = 30000 } = {}): Promise<Capture> {
   const url = normaliseUrl(input);
   const chromium = await browserKit();
@@ -195,10 +210,7 @@ async function readPage(browser: Awaited<ReturnType<typeof Chromium.launch>>, ur
    returned as a PNG, so its colours are measured by the area they cover, as
    ux-builder's theme builder does, not by how often the markup names them. */
 export async function rasteriseSvg(svg: Buffer, size = 480): Promise<Buffer> {
-  const chromium = await browserKit();
-  const browser = await chromium.launch({ headless: true }).catch((e: Error) => {
-    throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${e.message.split("\n")[0]}). Run npm run setup once.`);
-  });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     await page.setContent(`<html><body style="margin:0;background:transparent"><img id="logo" style="max-width:${size}px;max-height:${size}px;width:${size}px;height:auto" src="data:image/svg+xml;base64,${svg.toString("base64")}"></body></html>`);

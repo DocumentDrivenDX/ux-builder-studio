@@ -19,6 +19,7 @@ import { BrandPanel } from "../panels/BrandPanel";
 import { ActivityPanel } from "../panels/ActivityPanel";
 import { NoticesPanel } from "../panels/NoticesPanel";
 import { BacklogPanel } from "../panels/BacklogPanel";
+import { PrdPanel } from "../panels/PrdPanel";
 import { SchedulesPanel } from "../panels/SchedulesPanel";
 import { Inbox } from "../components/Inbox";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
@@ -60,7 +61,7 @@ function StartFromLink() {
 }
 
 registerIcons(iconCalendarClock, iconListTodo, iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
-const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", schedules: "calendar-clock", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
+const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", prd: "file-text", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", schedules: "calendar-clock", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
 
 const APPEARANCES = [
   { value: "system", label: "Auto" },
@@ -108,6 +109,7 @@ function Builder() {
   const panels: Record<Panel, ReactElement> = {
     overview: <OverviewPanel />,
     backlog: <BacklogPanel />,
+    prd: <PrdPanel />,
     brand: <BrandPanel />,
     data: <DataPanel />,
     screens: <ScreensPanel />,

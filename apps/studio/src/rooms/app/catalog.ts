@@ -25,7 +25,7 @@ export interface AppCtx {
   stopBrandKit(): Promise<RoomResult>;
   saveBrandToLibrary(input: { name?: string; keepFor?: string; versionOf?: string; note?: string }): Promise<RoomResult>;
   updateBrandKit(): Promise<RoomResult>;
-  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog" | "schedule" | "channel"; id: string }): RoomResult;
+  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog" | "product" | "schedule" | "channel"; id: string }): RoomResult;
   runSchedule(input: { schedule: string }): Promise<RoomResult>;
   noteStudioGap(input: { need: string; why: string; service?: string; item?: string }): Promise<RoomResult>;
   draftNotice(input: { tone?: "info" | "warning" | "success" | "error"; title?: string; message: string; startsAt?: string; endsAt?: string; roles?: string[]; groups?: string[]; dismissible?: boolean }): RoomResult;
@@ -107,9 +107,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "show-panel",
       title: "Show panel",
-      description: "Shows the App configuration tab with one of its panels.",
+      description: "Shows the App configuration tab with one of its panels (prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown).",
       control: "The App configuration tab and its panel tabs",
-      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "brand", "data", "screens", "actions", "schedules", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
+      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "prd", "brand", "data", "screens", "actions", "schedules", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.showPanel(input as never),
     },
@@ -274,7 +274,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       title: "Read part of the app",
       description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the backlog's items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
       control: "The builder's Screens, Actions and Data panels",
-      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog", "schedule", "channel"] }, id: { type: "string", description: "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them" } }, required: ["part", "id"], additionalProperties: false },
+      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog", "product", "schedule", "channel"] }, id: { type: "string", description: "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them; any id (\"*\") with product, the app's product section" } }, required: ["part", "id"], additionalProperties: false },
       effect: "view",
       run: (ctx, input) => ctx.readDefinition(input as never),
     },
@@ -335,6 +335,17 @@ export const appRoom: RoomCatalog<AppCtx> = {
       id: "brand",
       description: "The app's look and the brand step: the theme or brand kit it wears (its own brand, or a library kit at a version), the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), the library kits this person may use, and where they may keep a kit",
       schema: { type: "object", properties: { look: { type: "string" }, busy: { type: "string" }, capture: { type: "string", description: "The capture as JSON, or empty" }, kits: { type: "array", items: { type: "string" }, description: "Library kits as \"<id>: <name> (kept for <who>, version <n>[, you may change it])\"" }, places: { type: "array", items: { type: "string" }, description: "Where this person may keep a kit, as \"<keepFor>: <label>\"" } } },
+    },
+    {
+      id: "requirements-document",
+      description: "The app's requirements document (a HELIX PRD), as its Requirements document panel shows it: made from the app's product section (setProduct), its backlog (requirements with their ref and area), its checks and the rest of the definition. What it doesn't say yet, section by section, and the requirements it numbers itself because the app keeps no ref for them",
+      schema: {
+        type: "object",
+        properties: {
+          gaps: { type: "array", items: { type: "string" }, description: "What the document doesn't say yet, each as \"<section>: <what>\"" },
+          sections: { type: "string", description: "What each section is made from now, as JSON: counts of goals, metrics, personas, requirements by priority, subsystems, checks, risks and open questions" },
+        },
+      },
     },
     {
       id: "activity",
