@@ -77,7 +77,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-preview",
       title: "Read the preview",
-      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees there, as text: the screen's title, its lists with their rows, its forms, its notices and the buttons offered. Use it to try the app as each role the way a tester would: open each main screen as each person and check that they see what they should (and nothing they shouldn't), with the buttons they need. Checks prove the rules; this shows the screens.",
+      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees there, as text: the screen's title, its lists with their rows, its forms, its notices, the buttons offered, and what each row's actions menu offers that person. Use it to try the app as each role the way a tester would: open each main screen as each person and check that they see what they should (and nothing they shouldn't), with the buttons they need. Checks prove the rules; this shows the screens.",
       control: "The App preview tab: Signed in as, and the screen shown",
       input: {
         type: "object",

@@ -118,7 +118,21 @@ export function AppRoom() {
         same = now && now === last && !/Loading|Opening/.test(now) ? same + 1 : 0;
         last = now;
       }
-      const text = last.replace(/\n{3,}/g, "\n\n").trim();
+      // A row's actions sit in its "Actions for …" menu, which the text doesn't show: open each, read what it offers, close it.
+      const visible = (el: Element) => el.getClientRects().length > 0;
+      const menus = [...(frame()?.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? [])].filter(visible);
+      const offered: string[] = [];
+      for (const b of menus.slice(0, 20)) {
+        b.click();
+        await new Promise((r) => setTimeout(r, 120));
+        const items = [...new Set([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter(visible).map((m) => m.innerText.trim()).filter(Boolean))];
+        offered.push(`- ${b.getAttribute("aria-label") ?? "Menu"}: ${items.join(", ") || "(nothing offered)"}`);
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        await new Promise((r) => setTimeout(r, 60));
+        if ([...document.querySelectorAll('[role="menu"]')].some(visible)) { b.click(); await new Promise((r) => setTimeout(r, 60)); }
+      }
+      if (menus.length > 20) offered.push(`- (${menus.length - 20} more menus not opened)`);
+      const text = (last.replace(/\n{3,}/g, "\n\n").trim() + (offered.length ? `\n\nRow menus (what each row's actions menu offers this person):\n${offered.join("\n")}` : "")).trim();
       const MAX = 12000;
       return { ok: true, data: { person: input.person ?? s.person?.id ?? "", screen: input.screen ?? s.location?.screen ?? "", text: text.slice(0, MAX), ...(text.length > MAX ? { truncated: true } : {}) } };
     },
