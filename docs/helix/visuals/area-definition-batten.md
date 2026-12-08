@@ -12,4 +12,4 @@ Steps:
 8. Batten host → Studio's tables: insert the version row
 9. Batten host → Studio UI: outcome
 
-Not shown: Gaps: Batten has no UMF validation a hook can call yet (batten.umf is proposed), and it applies table deployments only as an operator's planned step, never on every change to a draft.
+Not shown: Gaps: batten.umf, Batten's UMF validation module, is designed in Batten's architecture.md and ADR-003 but not built, and it is planned for the host's own checks, not as a capability a hook can call. Batten also applies table deployments only as an operator's planned step, never on every change to a draft.

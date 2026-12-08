@@ -170,8 +170,12 @@ each diagram lists its gaps below it.
 
 *How would saving a change work with the studio as a Batten application?* [Text version](../visuals/area-definition-batten.md) · [Source](../visuals/src/area-definition-batten.json)
 
-**Gaps:** Batten has no UMF validation a hook can call yet (`batten.umf` is proposed).
-It also applies table deployments only as an operator's planned step, never on every
+**Gaps:** Batten has no UMF validation a hook can call. `batten.umf`, its UMF validation
+module, is designed but not built: it appears in the module table of Batten's
+`docs/helix/02-design/architecture.md`, as the `novirhyza-batten-umf` package in ADR-003,
+in ADR-008, and as `umf-validation` ("designed", "not built") in `docs/services.json`.
+It is planned for the host's own validation of an app it admits, using UMF's public
+validator, and not as a capability on a hook's context. Batten also applies table deployments only as an operator's planned step, never on every
 change to a draft.
 
 ### Running an app's checks
