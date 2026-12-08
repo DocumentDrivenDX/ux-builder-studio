@@ -16,8 +16,11 @@ const deny = { kind: "deny" };
 /* The physical side of an app: a copy of the definition with umf.tables
    declarations for every record (columns, primary key, foreign keys and a
    row-level policy), which UMF compiles to PostgreSQL 18 SQL. The definition
-   itself stays logical; this is derived per deployment. */
-export function withTables(doc) {
+   itself stays logical; this is derived per deployment. `deferred` makes every foreign key DEFERRABLE INITIALLY
+   DEFERRED, which umf.app.local-postgres/2 needs: an action's effects may
+   touch parents and children in any order, and the host checks the keys once,
+   after the last effect. */
+export function withTables(doc, { deferred = false } = {}) {
   const d = structuredClone(doc);
   const m = d.modules[0];
   // Records whose rows live in the data catalog get no table here, and links to them no database foreign key.
@@ -54,7 +57,7 @@ export function withTables(doc) {
             target: { record: { module: m.id, element: rel.target[0].element }, key: rel.target[0].key ?? "pk" },
             onUpdate: "noAction",
             onDelete: "restrict",
-            deferrable: false,
+            deferrable: deferred ? "deferred" : false,
           };
         }),
       // The studio runtime enforces umf.app access rules per person; the database

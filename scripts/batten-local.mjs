@@ -12,7 +12,7 @@
    It packages the app as Batten packages a studio app (vendor/batten
    examples/time-tracker README, "Package the entire Studio app"; bundle format
    CONTRACT-015, batten.bundle/2): the app's exact UMF bytes, the
-   umf.app.local-postgres/1 preparation (prepareLocalApp), the app engine
+   umf.app.local-postgres/1 (or /2, when an action changes several rows or sends messages) preparation (prepareLocalApp), the app engine
    bundled as Batten's worker, and the studio's renderer. Then it runs
    `batten run` on loopback, with Batten's own PostgreSQL and its sample people.
 
@@ -29,8 +29,7 @@
    Batten's local runtime is built once (--setup, or automatically when it is
    missing): Batten's own prepare script, run with a uv-managed Python 3.11.
 
-   What Batten can't run yet (its local host applies one row change per action
-   and has no migration phases) is refused before anything starts, with the
+   What Batten can't run yet (release data steps: it has no migration phases) is refused before anything starts, with the
    same gaps the app's Batten needs document lists. */
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";

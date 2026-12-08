@@ -213,10 +213,13 @@ npm run batten:local -- --file app.umf.json       # an app exported from another
 
 It packages the app the way Batten's time-tracker example describes (a
 `batten.bundle/2` archive: the app's exact UMF bytes, its
-`umf.app.local-postgres/1` preparation, the app engine as Batten's worker and
+`umf.app.local-postgres/1` preparation (`/2` when an action changes several rows or sends messages), the app engine as Batten's worker and
 the studio's renderer). Then it runs `batten run` on `http://127.0.0.1:8820/`
 (change the port with `--port`), with Batten's own PostgreSQL and the app's
 sample people.
+
+A `/2` app's operations are invoked with an `issued_at` (UTC RFC 3339, `Z`) beside each
+idempotency key; Batten's own renderer does this, and so must any other caller.
 
 - **Stores.** Each build gets its own store under `apps/studio/.batten/<app>/`.
   A changed app starts fresh; an unchanged one reuses its store.
