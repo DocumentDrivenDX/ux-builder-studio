@@ -512,11 +512,13 @@ await step("Bring in the firm's brand from its website: three options, one chose
   await big.waitFor({ state: "hidden", timeout: 5000 });
   check(await opener.evaluate((el) => el === document.activeElement), "Escape closes the larger view and focus returns to its button");
   await second.getByRole("button", { name: "Use this option" }).click();
-  await panels().locator(".studio-brand__kit", { hasText: "In use" }).waitFor({ timeout: 60000 });
-  check((await panels().locator(".studio-brand__kits").innerText()).includes("Evergreen Legal"), "the choice is kept as a brand kit in the library");
+  const now = panels().locator(".studio-brand__now", { hasText: "This app's own brand" });
+  await now.waitFor({ timeout: 60000 });
+  check((await now.innerText()).includes("Evergreen Legal"), "the choice becomes the app's own brand");
+  check(!(await apiJson(`/api/library?kind=brand-kit`)).items.length, "nothing is put in the library without asking");
   await shot("brand-kit-chosen");
   // Every kit keeps where it came from: its Sources show the capture again, read-only.
-  const row = panels().locator(".studio-brand__kit", { hasText: "In use" }).first();
+  const row = now;
   await row.getByRole("button", { name: /^Sources of / }).click();
   const sources = page.getByRole("dialog").filter({ has: page.locator(".studio-brand__sources-grid") });
   await sources.waitFor({ timeout: 15000 });
@@ -641,13 +643,16 @@ await step("Start a new app with its look decided up front: a red brand's websit
   check((await panels().getByLabel("Style (design system)").inputValue()) === "fluent", "slightly rounded buttons suggest Fluent");
   await shot("new-app-brand-options");
   await options.nth(0).getByRole("button", { name: "Use this option" }).click();
-  await panels().locator(".studio-brand__kit", { hasText: "In use" }).waitFor({ timeout: 60000 });
-  // Nothing is built yet (no screens or sample people), but the app already wears its brand.
+  await panels().locator(".studio-brand__now", { hasText: "This app's own brand" }).waitFor({ timeout: 60000 });
+  // Nothing is built yet (no screens or sample people), but the app already wears its brand: its own, not shared with any other app.
   const def = await apiJson(`/api/apps/app.advisory-matters`);
-  check(def.definition.extensions["umf.ux"].look.brandKit === "crimson-co", "the new app wears the Crimson & Co. kit before anything else is built");
+  const look = def.definition.extensions["umf.ux"].look;
+  check(!!look.brandKit && look.brandKitVersion === 1, "the new app wears its own brand, version 1, before anything else is built");
+  const shelf = await apiJson(`/api/library?kind=brand-kit`);
+  check(!shelf.items.some((k) => k.id === look.brandKit), "the app's own brand is not in the library until someone saves it there");
   await showTab("App preview");
   check((await page.locator(".builder__kit").innerText()).includes("Crimson & Co."), "the preview toolbar names the kit");
-  const tokens = await apiJson(`/api/brand/kits/crimson-co/tokens`);
+  const tokens = await apiJson(`/api/library/${encodeURIComponent(look.brandKit)}/tokens?version=1`);
   const structure = tokens.light["piq-color-structure"];
   const { h, C } = await page.evaluate((hex) => {
     const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -659,6 +664,26 @@ await step("Start a new app with its look decided up front: a red brand's websit
   check(!(C >= 0.1 && (h < 45 || h > 340)), `its primary buttons are not red (${structure})`);
   await settle();
   await shot("new-app-preview");
+});
+
+await step("Keep the brand in the library, and see it there for the next app", async ({ check, shot }) => {
+  await page.goto(`${WEB}/apps/app.advisory-matters?panel=brand`, { waitUntil: "networkidle" });
+  await panels().getByRole("button", { name: "Save to library", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save this brand to the library" });
+  await dialog.getByLabel("Name").fill("Crimson & Co.");
+  await shot("save-brand-to-library");
+  await dialog.getByRole("button", { name: "Save to library" }).click();
+  await panels().getByText(/Latest version/).waitFor({ timeout: 30000 });
+  const def = await apiJson(`/api/apps/app.advisory-matters`);
+  const look = def.definition.extensions["umf.ux"].look;
+  const shelf = await apiJson(`/api/library?kind=brand-kit`);
+  const kept = shelf.items.find((k) => k.id === look.brandKit);
+  check(!!kept && kept.latestVersion === 1, "the app now wears the library's kit, version 1");
+  check(kept?.brandKit?.usedBy.some((u) => u.id === "app.advisory-matters"), "the library says which apps wear it");
+  await page.getByRole("navigation", { name: "Studio" }).getByRole("link", { name: "Library" }).click();
+  await page.getByRole("heading", { name: "Crimson & Co." }).first().waitFor({ timeout: 30000 });
+  check((await page.innerText("main")).includes("Worn by Advisory matters"), "the Library page lists it with the app that wears it");
+  await shot("library-page");
 });
 }
 

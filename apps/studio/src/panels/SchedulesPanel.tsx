@@ -9,9 +9,10 @@
 import { useEffect, useState } from "react";
 import { Card, Notice, StatusPill } from "@ux-builder/ui";
 import { Button } from "../agent/generated/bound/ux-builder-ui";
-import { Stack } from "@ux-builder/ui/patterns";
+import { Cluster, Stack } from "@ux-builder/ui/patterns";
 import { describeWhen } from "@ux-builder/app-definition";
 import { api, onChange, type ScheduleState } from "../api";
+import { AddFromLibrary, KeepInLibrary } from "../components/Library";
 import { useStudio } from "../studio";
 
 const list = <T,>(v: T[] | undefined | null): T[] => (Array.isArray(v) ? v : []);
@@ -53,9 +54,12 @@ export function SchedulesPanel() {
   const editable = !!view.access?.edit;
   if (!list(app.schedules).length && !channels.length && !state?.schedules.length) {
     return (
-      <Notice tone="info" title="No schedules or messages yet">
-        Ask the App Expert for reminders, digests or anything that should happen on a clock, or for messages to people when something happens (a timesheet approved, an entry needing review). It builds them here, tries them on the sample data, and they run once the app is published.
-      </Notice>
+      <Stack gap={4}>
+        <Notice tone="info" title="No schedules or messages yet">
+          Ask the App Expert for reminders, digests or anything that should happen on a clock, or for messages to people when something happens (a timesheet approved, an entry needing review). It builds them here, tries them on the sample data, and they run once the app is published.
+        </Notice>
+        {editable ? <AddFromLibrary kind="channel" appId={appId} have={[]} /> : null}
+      </Stack>
     );
   }
   const run = async (id: string, verb: "run" | "pause" | "resume") => {
@@ -111,6 +115,17 @@ export function SchedulesPanel() {
               </li>
             )))}
           </ul>
+          {editable ? (
+            <Stack gap={2}>
+              {channels.map((c: any) => (
+                <Cluster key={c.id} gap={2} align="center">
+                  <span className="studio-meta">{c.title ?? c.id}</span>
+                  <KeepInLibrary kind="channel" name={c.title ?? c.id} content={{ channel: c }} app={{ id: appId, name: view.summary?.name ?? appId }} />
+                </Cluster>
+              ))}
+              <AddFromLibrary kind="channel" appId={appId} have={channels.map((c: any) => c.id)} />
+            </Stack>
+          ) : null}
         </Card>
       ) : null}
     </Stack>

@@ -13,18 +13,21 @@ import { apply, createApp, makeVariant, OpError, OPERATION_SCHEMAS, putScreen, s
 import Ajv from "ajv";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
-import { kitExists } from "./brand/store.js";
+import { assetExists } from "./library.js";
 import { deployApp, schemaExists } from "./db.js";
 import { validateDefinition, type Verdict } from "./umf.js";
 
-/* An app's look must name a theme ux-builder ships and, if it uses one, a
-   brand kit in the studio's library; otherwise it would render unstyled. */
+/* An app's look must name a theme ux-builder ships and, if it wears one, a
+   brand kit (its own, or the library's) at a version it has; otherwise it
+   would render unstyled. Whether the person may use that kit is the
+   operations route's question (api.ts). */
 const THEMES: string[] = (manifest as any).themes.map((t: any) => t.name);
 function checkLook(doc: AppDefinition, previous?: AppDefinition) {
   const look = doc.extensions?.["umf.ux"]?.look ?? {};
   if (previous && JSON.stringify(previous.extensions?.["umf.ux"]?.look ?? {}) === JSON.stringify(look)) return;
   if (look.theme && !THEMES.includes(look.theme)) throw new AppError(422, "THEME_UNKNOWN", `There is no theme ${look.theme}; choose one of ${THEMES.join(", ")}; nothing was saved`);
-  if (look.brandKit && !kitExists(look.brandKit)) throw new AppError(422, "BRAND_KIT_UNKNOWN", `There is no brand kit ${look.brandKit} in the studio's library; nothing was saved`);
+  if (look.brandKit && !assetExists(look.brandKit)) throw new AppError(422, "BRAND_KIT_UNKNOWN", `There is no brand kit ${look.brandKit}; nothing was saved`);
+  if (look.brandKit && look.brandKitVersion != null && !assetExists(look.brandKit, look.brandKitVersion)) throw new AppError(422, "BRAND_KIT_VERSION_UNKNOWN", `Brand kit ${look.brandKit} has no version ${look.brandKitVersion}; nothing was saved`);
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -99,7 +102,7 @@ export function listApps() {
       const doc = read<AppDefinition>(join(ROOT, d.name, "definition.json"));
       const history = read<VersionMeta[]>(join(ROOT, d.name, "history.json"));
       const app = doc.extensions?.["umf.app"] ?? {};
-      return { id: doc.id, name: app.name, description: app.description, useCase: app.useCase, version: app.version, revision: history.at(-1)?.version ?? 0, updatedAt: history.at(-1)?.at, variantOf: app.variantOf ?? null, visibility: app.visibility, theme: doc.extensions?.["umf.ux"]?.look?.theme, brandKit: doc.extensions?.["umf.ux"]?.look?.brandKit ?? null };
+      return { id: doc.id, name: app.name, description: app.description, useCase: app.useCase, version: app.version, revision: history.at(-1)?.version ?? 0, updatedAt: history.at(-1)?.at, variantOf: app.variantOf ?? null, visibility: app.visibility, theme: doc.extensions?.["umf.ux"]?.look?.theme, brandKit: doc.extensions?.["umf.ux"]?.look?.brandKit ?? null, brandKitVersion: doc.extensions?.["umf.ux"]?.look?.brandKitVersion ?? null };
     })
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
@@ -133,13 +136,13 @@ async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at"
 }
 
 /* A new app's look can be decided before it is built: a theme, or a brand kit from the library (on its design system), and a default appearance. */
-export type StartingLook = { theme?: string; brandKit?: string; designSystem?: string; appearance?: "system" | "light" | "dark" };
+export type StartingLook = { theme?: string; brandKit?: string; brandKitVersion?: number; designSystem?: string; appearance?: "system" | "light" | "dark" };
 
-export async function createAppRecord({ id, name, description, useCase, theme, brandKit, designSystem, appearance, definition, by = "person", operations = [], kind }: { id?: string; name: string; description?: string; useCase?: string; definition?: AppDefinition; by?: string; operations?: Operation[]; kind?: "own-data" } & StartingLook) {
+export async function createAppRecord({ id, name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, definition, by = "person", operations = [], kind }: { id?: string; name: string; description?: string; useCase?: string; definition?: AppDefinition; by?: string; operations?: Operation[]; kind?: "own-data" } & StartingLook) {
   const appId = definition?.id ?? id ?? `app.${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
   if (existsSync(join(dirOf(appId), "definition.json"))) throw new AppError(409, "APP_EXISTS", `An app ${appId} already exists`);
   let doc = definition ?? starterDefinition({ id: appId, name, description, useCase, theme });
-  if (!definition && (brandKit || appearance)) doc = setLook(doc, { ...(brandKit ? { brandKit, designSystem } : {}), ...(appearance ? { appearance } : {}) }) as AppDefinition;
+  if (!definition && (brandKit || appearance)) doc = setLook(doc, { ...(brandKit ? { brandKit, designSystem, ...(brandKitVersion ? { brandKitVersion } : {}) } : {}), ...(appearance ? { appearance } : {}) }) as AppDefinition;
   if (!definition && kind) doc = apply(doc, "setIdentity", { kind }) as AppDefinition;
   // A first version made from what was chosen at the start (an app on catalog data), applied like any other change.
   for (const [i, o] of operations.entries()) {

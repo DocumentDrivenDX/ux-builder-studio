@@ -10,6 +10,7 @@ import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
+import { placesFor, useAccount } from "../../account";
 import { api, onChange, type Activity, type AppNotice, type Needs, type ServiceCatalog } from "../../api";
 
 const asRoom = (r: BrandResult): RoomResult => (r.ok ? { ok: true, ...(r.data ? { data: r.data } : {}) } : { ok: false, code: r.code, message: r.message });
@@ -76,6 +77,8 @@ export function AppRoom() {
   const s = useStudio();
   const b = useBrand();
   const look = useStudioAppearance();
+  const account = useAccount();
+  const places = useMemo(() => placesFor(account), [account]);
   const services = useAppServices(s.appId, s.view?.version);
   const activity = useAppActivity(s.appId, !!s.view?.access?.edit);
   const ctx: AppCtx = useMemo((): AppCtx => ({
@@ -202,7 +205,7 @@ export function AppRoom() {
     },
     showBrandSources(input) {
       s.setPanel("brand");
-      return asRoom(b.showSources(input.kit));
+      return asRoom(b.showSources(input.kit, input.version ?? null));
     },
     captureBrandLogo() {
       s.setPanel("brand");
@@ -214,13 +217,23 @@ export function AppRoom() {
     async stopBrandKit() {
       return asRoom(await b.stopUsingKit("assistant"));
     },
+    async saveBrandToLibrary(input) {
+      s.setPanel("brand");
+      if (input.versionOf) return asRoom(await b.saveToLibrary({ versionOf: input.versionOf, ...(input.note ? { note: input.note } : {}) }, "assistant"));
+      const place = input.keepFor ? places.find((p) => p.value === input.keepFor) : places[0];
+      if (!place) return { ok: false, code: "UNKNOWN_PLACE", message: `Can't keep it for ${input.keepFor ?? "anyone"}; places: ${places.map((p) => p.value).join(", ") || "none (only builders keep brand kits)"}` };
+      return asRoom(await b.saveToLibrary({ name: input.name?.trim() || b.current?.name || "Brand", scope: place.scope }, "assistant"));
+    },
+    async updateBrandKit() {
+      return asRoom(await b.updateKit("assistant"));
+    },
     draftNotice({ roles, groups, ...rest }) {
       if (!s.view?.access?.edit) return { ok: false, code: "READ_ONLY", message: "Only those who may change the app post its notices" };
       s.setNoticeDraft({ ...rest, ...(roles?.length || groups?.length ? { audience: { ...(roles?.length ? { roles } : {}), ...(groups?.length ? { groups } : {}) } } : {}) });
       s.setPanel("notices");
       return { ok: true, data: { shown: "The draft is in the Notices panel; the person checks it and posts it (you don't)" } };
     },
-  }), [s, b, look]);
+  }), [s, b, look, places]);
 
   const run = (actionId: string, input: Record<string, unknown>): RoomResult | Promise<RoomResult> => {
     const action = appRoom.actions.find((a) => a.id === actionId);
@@ -243,7 +256,7 @@ export function AppRoom() {
         warnings: (s.view?.verdict.warnings ?? []).map(describeProblem),
       },
       brand: {
-        look: b.current ? `brand kit ${b.current.id} (${b.current.name}: ${b.current.option.title}, ${b.current.designSystem} style)` : `theme ${def?.extensions?.["umf.ux"]?.look?.theme ?? "plain"}`,
+        look: b.current ? `${b.current.scope.kind === "app" ? "its own brand" : `library kit, version ${b.current.version}${b.current.latestVersion > b.current.version ? ` (version ${b.current.latestVersion} is newer)` : ""}, kept for ${b.current.kept}`}: ${b.current.id} (${b.current.name}: ${b.current.option.title}, ${b.current.designSystem} style)` : `theme ${def?.extensions?.["umf.ux"]?.look?.theme ?? "plain"}`,
         busy: b.busy ?? "",
         capture: b.capture ? JSON.stringify({
           site: b.capture.finalUrl, name: b.capture.name,
@@ -255,7 +268,8 @@ export function AppRoom() {
           options: b.options.map((o) => ({ id: o.id, title: o.title, description: o.description, buttons: o.swatches.light.structure, links: o.swatches.light.accent, page: o.swatches.light.ground, settings: o.settings, adjusted: o.adjusted ?? null, adjusting: b.live[o.id]?.problem ? `the person's last slider setting cannot meet the contrast rules: ${b.live[o.id]!.problem}` : null, review: o.findings.map((f) => `${f.rule} (${f.appearance}): ${f.message}`) })),
           notes: b.capture.notes,
         }) : "",
-        kits: b.kits.map((k) => `${k.id}: ${k.name} (${k.option.title}, ${k.designSystem})`),
+        kits: b.kits.map((k) => `${k.id}: ${k.name} (kept for ${k.kept}, version ${k.latestVersion}${k.mayChange ? ", you may change it" : ""})`),
+        places: places.map((p) => `${p.value}: ${p.label}`),
       },
       services,
       activity,

@@ -19,10 +19,12 @@ export interface AppCtx {
   adjustBrandOption(input: { option: string; hueShift?: number; chromaScale?: number; neutralTint?: number; stateHarmony?: number; groundLight?: number; groundDark?: number }): Promise<RoomResult>;
   resetBrandOption(input: { option: string }): RoomResult;
   captureBrandLogo(): RoomResult;
-  showBrandSources(input: { kit: string }): RoomResult;
+  showBrandSources(input: { kit: string; version?: number }): RoomResult;
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   applyBrandKit(input: { kit: string }): Promise<RoomResult>;
   stopBrandKit(): Promise<RoomResult>;
+  saveBrandToLibrary(input: { name?: string; keepFor?: string; versionOf?: string; note?: string }): Promise<RoomResult>;
+  updateBrandKit(): Promise<RoomResult>;
   readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog" | "schedule" | "channel"; id: string }): RoomResult;
   runSchedule(input: { schedule: string }): Promise<RoomResult>;
   noteStudioGap(input: { need: string; why: string; service?: string; item?: string }): Promise<RoomResult>;
@@ -167,9 +169,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "choose-brand-option",
       title: "Use a brand option",
-      description: "Keeps one of the captured brand's options as a brand kit in the studio's library (under the name given, else the site's name) and dresses the app in it. Choose for the person only when they ask you to.",
+      description: "Dresses the app in one of the captured brand's options: it becomes this app's own brand (named as given, else after the site). It is not put in the library: other apps don't see it until someone saves it there (save-brand-to-library). Choose for the person only when they ask you to.",
       control: "An option's Use this option button in the Brand and style panel",
-      input: { type: "object", properties: { option: { type: "string", description: "An option id from the brand observation" }, name: { type: "string", description: "The kit's name" }, appearance: { type: "string", enum: ["system", "light", "dark"], description: "The app's default appearance (default: automatic, or dark for a dark site)" } }, required: ["option"], additionalProperties: false },
+      input: { type: "object", properties: { option: { type: "string", description: "An option id from the brand observation" }, name: { type: "string", description: "The brand's name" }, appearance: { type: "string", enum: ["system", "light", "dark"], description: "The app's default appearance (default: automatic, or dark for a dark site)" } }, required: ["option"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.chooseBrandOption(input as never),
     },
@@ -210,9 +212,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "show-brand-sources",
       title: "Show a brand kit's sources",
-      description: "Shows where a brand kit came from, read-only: the website (or logo file) it was read from and when, the screenshot, the colours with where each was seen, fonts, the suggested style, and the option, design system and engine settings chosen. Use it when the person asks where a brand came from or wants to review it.",
+      description: "Shows where a brand kit (the app's own brand, or a library kit at a version) came from, read-only: the website (or logo file) it was read from and when, the screenshot, the colours with where each was seen, fonts, the suggested style, and the option, design system and engine settings chosen. Use it when the person asks where a brand came from or wants to review it.",
       control: "A kit's Sources button in the Brand and style panel",
-      input: { type: "object", properties: { kit: { type: "string", description: "A kit id from the brand observation" } }, required: ["kit"], additionalProperties: false },
+      input: { type: "object", properties: { kit: { type: "string", description: "A kit id from the brand observation" }, version: { type: "integer", minimum: 1, description: "Which version (default: the one the app wears, else the latest)" } }, required: ["kit"], additionalProperties: false },
       effect: "view",
       run: (ctx, input) => ctx.showBrandSources(input as never),
     },
@@ -230,8 +232,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "apply-brand-kit",
       title: "Use a brand kit",
-      description: "Dresses the app in a brand kit already in the studio's library (see the brand observation's kits).",
-      control: "A kit's Use button in the Brand and style panel's library",
+      description: "Dresses the app in a brand kit from the library, at its latest version (see the brand observation's kits: only kits kept for this person, their teams or the organisation). The app keeps that version until someone updates it (update-brand-kit).",
+      control: "The Brand and style panel's Wear it button, under its library kits",
       input: { type: "object", properties: { kit: { type: "string", description: "A kit id" } }, required: ["kit"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.applyBrandKit(input as never),
@@ -240,11 +242,31 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "stop-brand-kit",
       title: "Stop using the brand kit",
-      description: "The app stops wearing its brand kit and shows its built-in theme again. The kit stays in the library.",
+      description: "The app stops wearing its brand kit and shows its built-in theme again. A library kit stays in the library.",
       control: "The Brand and style panel's Use the theme instead button",
       input: { type: "object", properties: {}, additionalProperties: false },
       effect: "edit",
       run: (ctx) => ctx.stopBrandKit(),
+    },
+    {
+      kind: "action",
+      id: "save-brand-to-library",
+      title: "Save the brand to the library",
+      description: "Keeps the app's own brand in the library, so other apps can wear it: as a new library kit (a name, and who it is kept for: keepFor \"personal\", \"team:<id>\" or \"organisation\", from the brand observation's places), or as a new version of a library kit the person may change (versionOf, with an optional note). The app then wears the library kit. Only when the person asks: sharing is their decision.",
+      control: "The Brand and style panel's Save to library button and dialog",
+      input: { type: "object", properties: { name: { type: "string", maxLength: 80, description: "The library kit's name (default: the brand's)" }, keepFor: { type: "string", description: "Who it is kept for, one of the brand observation's places (default: the first)" }, versionOf: { type: "string", description: "Instead, a library kit id this is a new version of" }, note: { type: "string", maxLength: 300, description: "What changed, for a new version" } }, additionalProperties: false },
+      effect: "edit",
+      run: (ctx, input) => ctx.saveBrandToLibrary(input as never),
+    },
+    {
+      kind: "action",
+      id: "update-brand-kit",
+      title: "Use the latest version of the brand kit",
+      description: "The app wears the latest version of the library kit it wears now (the brand observation says when a newer one exists).",
+      control: "The Brand and style panel's Use version N button",
+      input: { type: "object", properties: {}, additionalProperties: false },
+      effect: "edit",
+      run: (ctx) => ctx.updateBrandKit(),
     },
     {
       kind: "action",
@@ -311,8 +333,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
     },
     {
       id: "brand",
-      description: "The app's look and the brand step: the theme or brand kit it wears, the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), and the kits in the library",
-      schema: { type: "object", properties: { look: { type: "string" }, busy: { type: "string" }, capture: { type: "string", description: "The capture as JSON, or empty" }, kits: { type: "array", items: { type: "string" } } } },
+      description: "The app's look and the brand step: the theme or brand kit it wears (its own brand, or a library kit at a version), the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), the library kits this person may use, and where they may keep a kit",
+      schema: { type: "object", properties: { look: { type: "string" }, busy: { type: "string" }, capture: { type: "string", description: "The capture as JSON, or empty" }, kits: { type: "array", items: { type: "string" }, description: "Library kits as \"<id>: <name> (kept for <who>, version <n>[, you may change it])\"" }, places: { type: "array", items: { type: "string" }, description: "Where this person may keep a kit, as \"<keepFor>: <label>\"" } } },
     },
     {
       id: "activity",

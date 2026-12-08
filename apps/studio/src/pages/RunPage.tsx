@@ -51,7 +51,7 @@ function LiveRun({ appId }: { appId: string }) {
     return onChange((e) => { if (e.appId === appId && e.kind === "release") load(); });
   }, [appId, as]);
   const client = useMemo(() => (view ? httpClient(appId, view.identity, { live: true }) : null), [appId, view?.identity.id, view?.release.release, view?.identity.key, view?.identity.roles.join(",")]);
-  const kitTokens = useKitTokens(view?.definition.extensions?.["umf.ux"]?.look?.brandKit);
+  const kitTokens = useKitTokens(view?.definition.extensions?.["umf.ux"]?.look);
   if (error) return <Page><Notice tone="error" title="Could not open this app">{error}</Notice></Page>;
   if (!view || !client) return <Page><p className="studio-meta">Opening…</p></Page>;
   if (!view.identity.roles.length) return <Page><Notice tone="info" title="You have no role in this app">Ask its owner to give you a role, or one of your groups.</Notice></Page>;
@@ -85,7 +85,7 @@ function DraftRun({ appId }: { appId: string }) {
   const people: Identity[] = useMemo(() => previewPeople(view, me), [view, me]);
   const person = people.find((p) => p.id === personId) ?? people[0];
   const client = useMemo(() => (person ? httpClient(appId, person) : null), [appId, person]);
-  const kitTokens = useKitTokens(view?.definition.extensions?.["umf.ux"]?.look?.brandKit);
+  const kitTokens = useKitTokens(view?.definition.extensions?.["umf.ux"]?.look);
   if (error) return <Page><Notice tone="error" title="Could not open this app">{error}</Notice></Page>;
   if (view && (!client || (live && !person?.roles.length))) return <Page><Notice tone="info" title={live ? "You have no role in this app" : "This app has no people to sign in as yet"}>{live ? "Ask its owner to give one of your groups a role." : "The App Expert adds sample people as it builds the app."}</Notice></Page>;
   if (!view || !client) return <Page><p className="studio-meta">Opening…</p></Page>;

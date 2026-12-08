@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Card, Notice, StatusPill } from "@ux-builder/ui";
 import { Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { Button, ChoicePicker, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
-import { api, onChange, type AppKind, type BrandKit, type CatalogEntry, type CatalogInfo, type CatalogTree } from "../api";
+import { api, onChange, type AppKind, type CatalogEntry, type CatalogInfo, type CatalogTree, type LibraryItem } from "../api";
+import { buildTeams, useAccount } from "../account";
 import { navigate } from "../router";
 import { CatalogRoom } from "../rooms/catalog/CatalogRoom";
 import { useSession } from "../session";
@@ -32,15 +33,19 @@ export function HomePage() {
   // How it should look, decided before anything is built.
   const [lookFrom, setLookFrom] = useState<"website" | "logo" | "kit" | "theme">("website");
   const [website, setWebsite] = useState("");
-  const [kits, setKits] = useState<BrandKit[]>([]);
+  const [kits, setKits] = useState<LibraryItem[]>([]);
   const [kit, setKit] = useState("");
   const [themes, setThemes] = useState<Array<{ value: string; label: string }>>([]);
   const [theme, setTheme] = useState("plain");
+  // Where the app lives: the builder's own space, or a team they build in.
+  const account = useAccount();
+  const teams = buildTeams(account);
+  const [space, setSpace] = useState("");
 
   useEffect(() => {
     const load = () => api.apps().then((r) => setApps(r.apps), (e) => setError(String(e?.message ?? e)));
     load();
-    api.brandKits().then((r) => { setKits(r.kits); setKit((k) => k || r.kits[0]?.id || ""); }).catch(() => {});
+    api.library("brand-kit").then((r) => { setKits(r.items); setKit((k) => k || r.items[0]?.id || ""); }).catch(() => {});
     api.themes().then((r) => setThemes(r.themes.map((t) => ({ value: t.name, label: t.title })))).catch(() => {});
     api.catalog().then((c) => { setCatalog(c); if (c.available && canReadCatalog) api.catalogTree().then((r) => setTree(r.tree)).catch(() => setTree([])); }).catch(() => {});
     if (query.get("kind")) window.history.replaceState(null, "", "/");
@@ -69,7 +74,8 @@ export function HomePage() {
       const v = await api.createApp({
         name: name.trim(), useCase: useCase.trim(), kind,
         ...(onData ? { sources } : {}),
-        ...(lookFrom === "kit" && chosenKit ? { brandKit: chosenKit.id, designSystem: chosenKit.designSystem } : {}),
+        ...(lookFrom === "kit" && chosenKit ? { brandKit: chosenKit.id, brandKitVersion: chosenKit.latestVersion, ...(chosenKit.brandKit ? { designSystem: chosenKit.brandKit.designSystem } : {}) } : {}),
+        ...(space ? { team: space } : {}),
         ...(lookFrom === "theme" ? { theme } : {}),
       });
       const at = `/apps/${encodeURIComponent(v.definition.id)}`;
@@ -136,14 +142,20 @@ export function HomePage() {
                 <p className="studio-meta">The app opens on its Brand and style section, where you add the logo file.</p>
               ) : lookFrom === "kit" ? (
                 kits.length ? (
-                  <Select label="Brand kit" value={kit} options={kits.map((k) => ({ value: k.id, label: `${k.name} (${k.option.title}, ${k.designSystem})` }))} onChange={(e: any) => setKit(e.target.value)}
+                  <Select label="Brand kit" value={kit} options={kits.map((k) => ({ value: k.id, label: `${k.name} (${k.kept}, version ${k.latestVersion})` }))} onChange={(e: any) => setKit(e.target.value)}
                     agent={{ id: "new-app.kit", description: "The brand kit from the library the new app wears" }} />
-                ) : <p className="studio-meta">No brand kits yet: one is kept when you choose a brand option for an app.</p>
+                ) : <p className="studio-meta">Your library has no brand kits yet. Save an app's brand to the library from its Brand and style section to use it here.</p>
               ) : (
                 <Select label="Theme" value={theme} options={themes.length ? themes : [{ value: "plain", label: "Plain" }]} onChange={(e: any) => setTheme(e.target.value)}
                   agent={{ id: "new-app.theme", description: "The built-in theme the new app starts with" }} />
               )}
             </div>
+            {teams.length ? (
+              <Select label="Where it lives" hint="A team's builders can change its apps and everyone in the team can use them"
+                value={space} options={[{ value: "", label: "Just me (personal)" }, ...teams.map((t) => ({ value: t.id, label: `Team: ${t.name}` }))]}
+                onChange={(e: any) => setSpace(e.target.value)}
+                agent={{ id: "new-app.space", description: "Where the new app lives: the builder's own space, or one of the teams they build in" }} />
+            ) : null}
             {error ? <Notice tone="error" title={error} role="alert" /> : null}
             <div>
               <Button busy={busy} onClick={create} agent={{ id: "new-app.create", description: "Create the new app from the name, use case and look, and open it (on its Brand and style section when the look comes from a website or logo)" }}>Create app</Button>
@@ -154,29 +166,58 @@ export function HomePage() {
         {apps === null ? null : apps.length === 0 ? (
           <Notice tone="info" title="No apps yet">Create one above, or tell the assistant what you need.</Notice>
         ) : (
-          <Grid columns={{ compact: 1, medium: 2, expanded: 3 }} gap={4}>
-            {apps.map((a) => (
-              <Card key={a.id} title={a.name} actions={a.access && !a.access.edit
-                ? <Button variant="secondary" onClick={() => navigate(`/run/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "using an app is the person's own; the App Expert opens apps to change them" }}>Use</Button>
-                : <Button variant="secondary" onClick={() => navigate(`/apps/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "opening an app is the catalog room's open-app action" }}>Open</Button>}>
-                <Stack gap={2}>
-                  <p>{a.description || a.useCase || "No description yet."}</p>
-                  <p className="studio-meta">
-                    v{a.version} · revision {a.revision}
-                    {a.variantOf ? <> · variant of {a.variantOf.id}</> : null}
-                    {a.brandKit ? <> · brand kit {a.brandKit}</> : a.theme ? <> · {a.theme}</> : null}
-                  </p>
-                  {a.access && !a.access.mine && a.access.owner ? <p className="studio-meta">Shared with you by {a.access.owner}{a.access.edit ? ", to change" : ", to use"}</p> : null}
-                  <p className="studio-meta">{a.peopleThisMonth ? `${a.peopleThisMonth} ${a.peopleThisMonth === 1 ? "person" : "people"} this month` : "Nobody has used it this month"}</p>
-                  {a.lifecycle?.state === "archived" ? <StatusPill state="closed">Archived: only you and its editors see it</StatusPill>
-                    : a.lifecycle?.state === "archiving" ? <StatusPill state="limited">{`To be archived ${new Date(a.lifecycle.archiveAt!).toLocaleDateString()}`}</StatusPill> : null}
-                  {a.variantOf ? <StatusPill state="evaluation">Variant</StatusPill> : null}
-                </Stack>
-              </Card>
+          <Stack gap={6}>
+            {groupApps(apps).map((g) => (
+              <section key={g.key} aria-labelledby={`apps-${g.key}`}>
+                <h2 id={`apps-${g.key}`} className="studio-group-title">{g.title}</h2>
+                <Grid columns={{ compact: 1, medium: 2, expanded: 3 }} gap={4}>
+                  {g.apps.map((a) => (
+                    <Card key={a.id} title={a.name} actions={a.access && !a.access.edit
+                      ? <Button variant="secondary" onClick={() => navigate(`/run/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "using an app is the person's own; the App Expert opens apps to change them" }}>Use</Button>
+                      : <Button variant="secondary" onClick={() => navigate(`/apps/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "opening an app is the catalog room's open-app action" }}>Open</Button>}>
+                      <Stack gap={2}>
+                        <p>{a.description || a.useCase || "No description yet."}</p>
+                        <p className="studio-meta">
+                          v{a.version} · revision {a.revision}
+                          {a.variantOf ? <> · variant of {a.variantOf.id}</> : null}
+                          {a.brandKit ? <> · a library brand kit{a.brandKitVersion ? ` (version ${a.brandKitVersion})` : ""}</> : a.theme ? <> · {a.theme}</> : null}
+                        </p>
+                        {a.access && !a.access.mine && a.access.owner ? <p className="studio-meta">Shared with you by {a.access.owner}{a.access.edit ? ", to change" : ", to use"}</p> : null}
+                        <p className="studio-meta">{a.peopleThisMonth ? `${a.peopleThisMonth} ${a.peopleThisMonth === 1 ? "person" : "people"} this month` : "Nobody has used it this month"}</p>
+                        {a.lifecycle?.state === "archived" ? <StatusPill state="closed">Archived: only you and its editors see it</StatusPill>
+                          : a.lifecycle?.state === "archiving" ? <StatusPill state="limited">{`To be archived ${new Date(a.lifecycle.archiveAt!).toLocaleDateString()}`}</StatusPill> : null}
+                        {a.variantOf ? <StatusPill state="evaluation">Variant</StatusPill> : null}
+                      </Stack>
+                    </Card>
+                  ))}
+                </Grid>
+              </section>
             ))}
-          </Grid>
+          </Stack>
         )}
       </Stack>
     </Page>
   );
+}
+
+/* Apps grouped by where they live: the person's own, each team's, then the
+   ones others shared with them. With no teams it is one group. */
+function groupApps(apps: CatalogEntry[]) {
+  const mine: CatalogEntry[] = [];
+  const shared: CatalogEntry[] = [];
+  const teams = new Map<string, { title: string; apps: CatalogEntry[] }>();
+  for (const a of apps) {
+    const team = a.access?.team;
+    if (team) {
+      if (!teams.has(team.id)) teams.set(team.id, { title: `Team: ${team.name}`, apps: [] });
+      teams.get(team.id)!.apps.push(a);
+    } else if (!a.access || a.access.mine || !a.access.owner) mine.push(a);
+    else shared.push(a);
+  }
+  const groups = [
+    ...(mine.length ? [{ key: "mine", title: teams.size || shared.length ? "Yours" : "Apps", apps: mine }] : []),
+    ...[...teams.entries()].map(([id, t]) => ({ key: `team-${id}`, title: t.title, apps: t.apps })),
+    ...(shared.length ? [{ key: "shared", title: "Shared with you", apps: shared }] : []),
+  ];
+  return groups;
 }

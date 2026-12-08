@@ -1,4 +1,5 @@
-/* Sharing an app: who may use it, and who may change it. People and groups
+/* Sharing an app: where it belongs (its owner's own space or a team), who
+   may use it, and who may change it. People and groups
    come from the organisation's sign-in. Sharing an app never shares data:
    each person still sees only what the data catalog lets them see. */
 import { useEffect, useState } from "react";
@@ -6,6 +7,7 @@ import { Dialog, Notice } from "@ux-builder/ui";
 import { Stack } from "@ux-builder/ui/patterns";
 import { Button, Select } from "../agent/generated/bound/ux-builder-ui";
 import { api, type AppAccess } from "../api";
+import { buildTeams, refreshAccount, useAccount } from "../account";
 
 type Directory = Awaited<ReturnType<typeof api.directory>>;
 
@@ -16,6 +18,8 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
   const [as, setAs] = useState<"users" | "editors">("users");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const account = useAccount();
+  const teams = buildTeams(account);
 
   useEffect(() => {
     if (!open) return;
@@ -53,6 +57,20 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
     void save({ ...access, [as]: [...new Set([...access[as], who])], [other]: access[other].filter((p) => p !== who) });
     setWho("");
   };
+  const belongTo = async (team: string) => {
+    try {
+      const r = await api.share(appId, { team: team || null });
+      setAccess(r.access);
+      setSaved(true);
+      setError(null);
+      refreshAccount();
+    } catch (e: any) {
+      setError(e?.body?.message ?? String(e?.message ?? e));
+    }
+  };
+  // The team it is in now, even one the person doesn't build in (they see it, and may take it out if they may share it).
+  const teamOptions = [{ value: "", label: access?.owner ? `${name(`user:${access.owner}`)}'s own` : "Nobody's in particular" }, ...teams.map((t) => ({ value: t.id, label: `Team: ${t.name}` })),
+    ...(access?.team && !teams.some((t) => t.id === access.team) ? [{ value: access.team, label: `Team: ${account?.teams.find((t) => t.id === access.team)?.name ?? access.team}` }] : [])];
   const remove = (p: string) => access && void save({ ...access, users: access.users.filter((x) => x !== p), editors: access.editors.filter((x) => x !== p) });
   const rows = access ? [...access.editors.map((p) => ({ p, role: "Can change" })), ...access.users.map((p) => ({ p, role: "Can use" }))] : [];
 
@@ -63,6 +81,11 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
       <Stack gap={4}>
         {error ? <Notice tone="error" title={error} role="alert" /> : saved ? <Notice tone="success" title="Saved" /> : null}
         <p className="studio-meta">Owner: {access?.owner ? name(`user:${access.owner}`) : "nobody (an app from before sign-in)"}</p>
+        {access && (teams.length || access.team) && !account?.organisation.solo ? (
+          <Select label="Belongs to" hint="In a team, its builders may change the app and everyone in the team may use it"
+            value={access.team ?? ""} options={teamOptions} onChange={(e: any) => void belongTo(e.target.value)}
+            agent={{ id: "share.team", description: "Where the app belongs: its owner's own space, or a team the person builds in" }} />
+        ) : null}
         {rows.length ? (
           <ul className="studio-share__list">
             {rows.map(({ p, role }) => (
@@ -72,7 +95,7 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
               </li>
             ))}
           </ul>
-        ) : <p className="studio-meta">Only you can see this app.</p>}
+        ) : <p className="studio-meta">{access?.team ? "Shared with its team only." : "Only you can see this app."}</p>}
         <div className="studio-share__add">
           <Select label="Share with" value={who} options={options} onChange={(e: any) => setWho(e.target.value)} agent={{ id: "share.who", description: "A person, group or everyone to share the app with" }} />
           <Select label="They can" value={as} options={[{ value: "users", label: "Use it" }, { value: "editors", label: "Change it (builders only)" }]} onChange={(e: any) => setAs(e.target.value)} agent={{ id: "share.as", description: "Whether they may use the app or also change it" }} />

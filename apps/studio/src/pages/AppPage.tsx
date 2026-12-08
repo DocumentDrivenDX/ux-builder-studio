@@ -88,7 +88,7 @@ function Builder() {
   useEffect(() => { if (readOnly) navigate(`/run/${encodeURIComponent(s.appId)}`); }, [readOnly, s.appId]);
 
   const client = useMemo(() => (s.person ? httpClient(s.appId, s.person) : null), [s.appId, s.person?.id]);
-  const kitTokens = useKitTokens(s.view?.definition.extensions?.["umf.ux"]?.look?.brandKit);
+  const kitTokens = useKitTokens(s.view?.definition.extensions?.["umf.ux"]?.look);
 
   if (s.error) return <Page><Notice tone="error" title="Could not open this app">{s.error}</Notice></Page>;
   if (!s.view) return <Page><p className="studio-meta">Opening…</p></Page>;
@@ -204,7 +204,10 @@ function Builder() {
         <PageHeader
           title={app.name}
           status={problems ? <StatusPill state="closed">{`${problems} problem${problems === 1 ? "" : "s"}`}</StatusPill> : warnings ? <StatusPill state="limited">{`${warnings} to review`}</StatusPill> : <StatusPill state="live">Valid</StatusPill>}
-          description={app.description || app.useCase || "Tell the App Expert what this app is for to start building it."}
+          description={<>
+            {app.description || app.useCase || "Tell the App Expert what this app is for to start building it."}
+            {s.view.access?.team ? <span className="studio-meta"> · Team: {s.view.access.team.name}</span> : null}
+          </>}
           actions={<Cluster gap={2}>
             {s.view.access?.share ? <Button variant="secondary" onClick={() => setShareOpen(true)} agent={{ id: "builder.share", description: "Open the sharing dialog: who may use or change this app" }}>Share</Button> : null}
             <Button variant="secondary" onClick={() => { setVariantName(`${app.name} variant`); setVariantOpen(true); }} agent={{ id: "builder.variant", description: "Start creating a variant of this app (asks for its name)" }}>Create variant</Button>

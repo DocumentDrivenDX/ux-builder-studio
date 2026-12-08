@@ -62,7 +62,8 @@ function Me() {
 }
 
 function Nav({ path }: { path: string }) {
-  const { catalog } = useSession();
+  const { catalog, me } = useSession();
+  const solo = !!me?.solo;
   const link = (to: string, label: string, current: boolean) => (
     <a className="studio__nav-link" href={to} aria-current={current ? "page" : undefined} onClick={(e) => { e.preventDefault(); navigate(to); }}>{label}</a>
   );
@@ -70,7 +71,9 @@ function Nav({ path }: { path: string }) {
     <nav className="studio__nav" aria-label="Studio">
       {link("/", "Apps", path === "/" || path.startsWith("/apps/"))}
       {catalog ? link("/catalog", "Data catalog", path.startsWith("/catalog")) : null}
+      {link("/library", "Library", path.startsWith("/library"))}
       {link("/services", "Services", path.startsWith("/services"))}
+      {link("/account", solo ? "Your studio" : "Organisation", path.startsWith("/account"))}
     </nav>
   );
 }

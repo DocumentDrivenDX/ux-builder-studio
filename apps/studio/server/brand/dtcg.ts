@@ -6,7 +6,7 @@
    and engine settings chosen) travels with it, under $extensions
    "studio.provenance". */
 
-import type { BrandKit } from "./store.js";
+import type { KitContent } from "./store.js";
 
 const colour = (hex: string, description?: string) => {
   const h = hex.replace("#", "").toLowerCase();
@@ -14,7 +14,7 @@ const colour = (hex: string, description?: string) => {
   return { $type: "color", $value: { colorSpace: "srgb", components, hex: `#${h}` }, ...(description ? { $description: description } : {}) };
 };
 
-export function toDtcg(kit: BrandKit, provenance?: Record<string, unknown>) {
+export function toDtcg(kit: KitContent & { name: string }, provenance?: Record<string, unknown>) {
   const out: Record<string, any> = {
     ...(provenance ? { $extensions: { "studio.provenance": provenance } } : {}),
     $description: `${kit.name}: a UX Builder Studio brand kit (${kit.option.title}, on the ${kit.designSystem} design system)${kit.source ? `, from ${kit.source.url}` : ""}.`,

@@ -1,9 +1,12 @@
 /* The brand step for the open app: read a website's brand (or a logo's),
    see three palette options on a design system, adjust one if it is not
-   quite right, keep it as a brand kit and dress the app in it, or use a kit
-   already in the studio's library. The Brand and style panel and the app
-   room (so the App Expert) share this state, so either can act and the
-   other sees it.
+   quite right, and dress the app in it (the app's own brand kit: nothing
+   goes to the library), or use a kit from the library the person may use.
+   The app's own brand reaches the library only when someone saves it there
+   (as a new item, or a new version of one they may change); an app wearing
+   a library kit is offered its newer versions. The Brand and style panel
+   and the app room (so the App Expert) share this state, so either can act
+   and the other sees it.
 
    Adjusting is live: moving a slider re-makes that option with the
    engine (at most every LIVE_MS while dragging, the last position always
@@ -11,7 +14,7 @@
    setting the engine cannot fit to the contrast rules leaves the last good
    option showing, with the reason beside the sliders. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, type BrandCapture, type BrandKit, type DesignSystemInfo, type KitTokens, type PaletteOption } from "../api";
+import { api, type BrandCapture, type BrandKit, type DesignSystemInfo, type KitTokens, type PaletteOption, type ScopeInput } from "../api";
 import { useStudio } from "../studio";
 
 export type BrandResult = { ok: true; data?: Record<string, unknown> } | { ok: false; code: string; message: string };
@@ -33,8 +36,9 @@ type Brand = {
   busy: "capturing" | "options" | "adjusting" | "saving" | null;
   error: string | null;
   designSystems: DesignSystemInfo[];
+  /** The library's brand kits the person may use (never other apps' own). */
   kits: BrandKit[];
-  /** The kit the app wears, if any. */
+  /** The kit the app wears, at the version it wears, if any: its own, or the library's. */
   current: BrandKit | null;
   /** The default appearance the chosen option gives the app. */
   appearance: Appearance;
@@ -52,12 +56,16 @@ type Brand = {
   /** Whether an option differs from the one offered (adjusted, or a slider moved). */
   isChanged(optionId: string): boolean;
   chooseOption(optionId: string, name?: string, by?: string): Promise<BrandResult>;
+  /** Wear a library kit, at its latest version. */
   applyKit(id: string, by?: string): Promise<BrandResult>;
+  /** Wear the latest version of the library kit the app wears. */
+  updateKit(by?: string): Promise<BrandResult>;
   stopUsingKit(by?: string): Promise<BrandResult>;
-  removeKit(id: string): Promise<BrandResult>;
-  /** The kit whose sources (the capture behind it) are open, if any. */
-  sourcesOf: string | null;
-  showSources(kitId: string | null): BrandResult;
+  /** Keep the app's own brand in the library (a new item there, which the app then wears), or as a new version of a library kit the person may change. */
+  saveToLibrary(input: { name: string; scope: ScopeInput } | { versionOf: string; note?: string }, by?: string): Promise<BrandResult>;
+  /** The kit (and version) whose sources (the capture behind it) are open, if any. */
+  sourcesOf: { id: string; version: number | null } | null;
+  showSources(kitId: string | null, version?: number | null): BrandResult;
 };
 
 const BrandContext = createContext<Brand | null>(null);
@@ -100,7 +108,8 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   const [kits, setKits] = useState<BrandKit[]>([]);
   const [appearance, setAppearance] = useState<Appearance>("system");
   const [live, setLive] = useState<Record<string, LiveAdjust>>({});
-  const [sourcesOf, setSourcesOf] = useState<string | null>(null);
+  const [sourcesOf, setSourcesOf] = useState<{ id: string; version: number | null } | null>(null);
+  const [current, setCurrent] = useState<BrandKit | null>(null);
   // For the live adjust timers, which outlive a render: the latest capture, the sliders' values, and which reply is current.
   const captureRef = useRef<BrandCapture | null>(null);
   const drafts = useRef<Record<string, Record<string, number>>>({});
@@ -122,7 +131,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     setLive((l) => { if (!optionId) return {}; const { [optionId]: _, ...rest } = l; return rest; });
   }, []);
 
-  const refreshKits = useCallback(async () => { setKits((await api.brandKits()).kits); }, []);
+  const refreshKits = useCallback(async () => { setKits((await api.library("brand-kit")).items.filter((i) => i.brandKit).map((i) => ({ ...i.brandKit!, mayChange: i.rights.change }))); }, []);
   useEffect(() => {
     api.designSystems().then((r) => setDesignSystems(r.designSystems)).catch(() => {});
     refreshKits().catch(() => {});
@@ -163,11 +172,20 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t); }, []);
 
-  const kitId = s.view?.definition.extensions?.["umf.ux"]?.look?.brandKit ?? null;
-  const current = kits.find((k) => k.id === kitId) ?? null;
+  const look = s.view?.definition.extensions?.["umf.ux"]?.look;
+  const kitId: string | null = look?.brandKit ?? null;
+  const kitVersion: number | null = look?.brandKitVersion ?? null;
+  const appId = s.view?.definition.id ?? null;
+  // The kit the app wears, as it wears it (its own kit is not in the library list).
+  useEffect(() => {
+    if (!kitId) { setCurrent(null); return; }
+    let live = true;
+    api.libraryItem(kitId, kitVersion).then((i) => { if (live) setCurrent(i.brandKit ?? null); }, () => { if (live) setCurrent(null); });
+    return () => { live = false; };
+  }, [kitId, kitVersion, kits]);
   const options = useMemo(() => (capture ? capture.options.map((o) => adjusted[o.id] ?? o) : []), [capture, adjusted]);
 
-  const setLook = useCallback(async (args: Record<string, string>, summary: string, by: string): Promise<BrandResult> => {
+  const setLook = useCallback(async (args: Record<string, string | number>, summary: string, by: string): Promise<BrandResult> => {
     const r = await s.apply([{ op: "setLook", args }], summary, by);
     if (!r.ok) return { ok: false, code: r.code, message: r.message };
     await refreshKits().catch(() => {});
@@ -176,10 +194,10 @@ export function BrandProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Brand>(() => ({
     url, setUrl, capture, options, busy, error, designSystems, kits, current, appearance, setAppearance, live, sourcesOf,
-    showSources(kitId) {
-      if (kitId && !kits.some((k) => k.id === kitId)) return { ok: false, code: "UNKNOWN_KIT", message: `No brand kit ${kitId}; kits: ${kits.map((k) => k.id).join(", ") || "none"}` };
-      setSourcesOf(kitId);
-      return { ok: true, data: kitId ? { shown: `The sources of ${kitId}: the website or logo it was read from, its screenshot, colours and where each was seen, and what was chosen` } : { shown: "closed" } };
+    showSources(id, version = null) {
+      if (id && !kits.some((k) => k.id === id) && current?.id !== id) return { ok: false, code: "UNKNOWN_KIT", message: `No brand kit ${id}; the app wears ${current?.id ?? "none"}, and the library has ${kits.map((k) => k.id).join(", ") || "none"}` };
+      setSourcesOf(id ? { id, version: version ?? (current?.id === id ? current.version : null) } : null);
+      return { ok: true, data: id ? { shown: `The sources of ${id}: the website or logo it was read from, its screenshot, colours and where each was seen, and what was chosen` } : { shown: "closed" } };
     },
     setSetting(optionId, name, v) {
       const base = capture?.options.find((o) => o.id === optionId);
@@ -267,44 +285,61 @@ export function BrandProvider({ children }: { children: ReactNode }) {
       const base = capture.options.find((o) => o.id === optionId)!;
       const draft = drafts.current[optionId];
       const adjust = draft && !live[optionId]?.problem ? diffOf(draft, base) : option.adjusted ?? {};
+      if (!appId) return { ok: false, code: "NO_APP", message: "No app is open" };
       setBusy("saving"); setError(null);
       try {
-        const kit = await api.saveBrandKit({ captureId: capture.id, optionId, designSystem: capture.designSystem, name: name || capture.name, ...(Object.keys(adjust).length ? { adjust } : {}) });
-        const r = await setLook({ brandKit: kit.id, designSystem: kit.designSystem, appearance }, `Brand: ${kit.name} (${option.title}${Object.keys(adjust).length ? ", adjusted" : ""})`, by);
+        // The app's own brand: a new version of its own kit. The library is not touched.
+        const kit = await api.saveAppBrand(appId, { captureId: capture.id, optionId, designSystem: capture.designSystem, name: name || capture.name, ...(Object.keys(adjust).length ? { adjust } : {}) });
+        const r = await setLook({ brandKit: kit.id, brandKitVersion: kit.version, designSystem: kit.designSystem, appearance }, `Brand: ${kit.name} (${option.title}${Object.keys(adjust).length ? ", adjusted" : ""})`, by);
         if (!r.ok) { setError(r.message); return r; }
-        return { ok: true, data: { kit: kit.id, name: kit.name } };
+        return { ok: true, data: { kit: kit.id, version: kit.version, name: kit.name, kept: "the app's own brand; save it to the library to use it in other apps" } };
       } catch (e) { setError(message(e)); return fail(e); } finally { setBusy(null); }
     },
     async applyKit(id, by = "person") {
       const kit = kits.find((k) => k.id === id);
-      if (!kit) return { ok: false, code: "UNKNOWN_KIT", message: `No brand kit ${id}; kits: ${kits.map((k) => k.id).join(", ") || "none"}` };
-      return setLook({ brandKit: kit.id, designSystem: kit.designSystem }, `Brand: ${kit.name}`, by);
+      if (!kit) return { ok: false, code: "UNKNOWN_KIT", message: `No brand kit ${id} in the library you may use; kits: ${kits.map((k) => `${k.id} (${k.kept})`).join(", ") || "none"}` };
+      return setLook({ brandKit: kit.id, brandKitVersion: kit.latestVersion, designSystem: kit.designSystem }, `Brand: ${kit.name} (version ${kit.latestVersion}, ${kit.kept})`, by);
+    },
+    async updateKit(by = "person") {
+      if (!current || current.scope.kind === "app") return { ok: false, code: "NOT_LIBRARY_KIT", message: "The app doesn't wear a library kit" };
+      if (current.version === current.latestVersion) return { ok: true, data: { already: `version ${current.version} is the latest` } };
+      return setLook({ brandKit: current.id, brandKitVersion: current.latestVersion, designSystem: current.designSystem }, `Brand: ${current.name} version ${current.latestVersion}`, by);
+    },
+    async saveToLibrary(input, by = "person") {
+      if (!current || current.scope.kind !== "app") return { ok: false, code: "NOT_OWN_KIT", message: "Only the app's own brand is saved to the library; choose an option in the brand step first" };
+      try {
+        const item = "versionOf" in input
+          ? await api.newLibraryVersion(input.versionOf, { from: { asset: current.id, version: current.version }, ...(input.note ? { note: input.note } : {}) })
+          : await api.keepInLibrary({ name: input.name, scope: input.scope, from: { asset: current.id, version: current.version }, ...(appId ? { madeIn: { app: appId, name: s.view?.definition.extensions?.["umf.app"]?.name ?? appId } } : {}) });
+        await refreshKits().catch(() => {});
+        // The app now wears the library's kit, so it is offered that kit's later versions.
+        const r = await setLook({ brandKit: item.id, brandKitVersion: item.version, designSystem: current.designSystem }, `Brand: ${item.name} from the library (version ${item.version})`, by);
+        if (!r.ok) return r;
+        return { ok: true, data: { item: item.id, version: item.version, kept: item.kept, ...(item.existing ? { note: "the library already had exactly this" } : {}) } };
+      } catch (e) { return fail(e); }
     },
     async stopUsingKit(by = "person") {
       return setLook({ brandKit: "" }, "Stopped using the brand kit", by);
     },
-    async removeKit(id) {
-      try {
-        await api.removeBrandKit(id);
-        await refreshKits();
-        return { ok: true };
-      } catch (e) { return fail(e); }
-    },
-  }), [url, capture, options, adjusted, busy, error, designSystems, kits, current, appearance, live, sourcesOf, setLook, refreshKits, setCapture, settle, remake]);
+  }), [url, capture, options, adjusted, busy, error, designSystems, kits, current, appearance, live, sourcesOf, setLook, refreshKits, setCapture, settle, remake, appId, s]);
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>;
 }
 
-/* A kit's tokens for both appearances, fetched once per kit. */
+/* A kit's tokens for both appearances, at the version worn (the latest when none is named), fetched once per version. */
 const tokenCache = new Map<string, Promise<KitTokens>>();
-export function useKitTokens(id: string | null | undefined) {
-  const [tokens, setTokens] = useState<{ id: string; tokens: KitTokens } | null>(null);
+export function useKitTokens(look: { brandKit?: string; brandKitVersion?: number } | null | undefined) {
+  const id = look?.brandKit ?? null;
+  const version = look?.brandKitVersion ?? null;
+  const key = id ? `${id}@${version ?? "latest"}` : null;
+  const [tokens, setTokens] = useState<{ key: string; tokens: KitTokens } | null>(null);
   useEffect(() => {
-    if (!id) return;
+    if (!id || !key) return;
     let live = true;
-    if (!tokenCache.has(id)) tokenCache.set(id, api.brandKitTokens(id).catch((e) => { tokenCache.delete(id); throw e; }));
-    tokenCache.get(id)!.then((t) => { if (live) setTokens({ id, tokens: t }); }, () => {});
+    // The latest moves on; a numbered version never changes.
+    if (!tokenCache.has(key) || version == null) tokenCache.set(key, api.brandKitTokens(id, version).catch((e) => { tokenCache.delete(key); throw e; }));
+    tokenCache.get(key)!.then((t) => { if (live) setTokens({ key, tokens: t }); }, () => {});
     return () => { live = false; };
-  }, [id]);
-  return id && tokens?.id === id ? tokens.tokens : null;
+  }, [id, version, key]);
+  return key && tokens?.key === key ? tokens.tokens : null;
 }

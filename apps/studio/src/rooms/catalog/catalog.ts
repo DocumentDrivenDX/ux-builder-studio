@@ -3,7 +3,7 @@
 import type { RoomCatalog, RoomResult } from "@ouispec/bindings";
 
 export interface CatalogCtx {
-  createApp(input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; appearance?: "system" | "light" | "dark"; kind?: "reporting" | "data-management" | "own-data"; sources?: Array<{ asset: string; access?: "read" | "change" }> }): Promise<RoomResult>;
+  createApp(input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; team?: string; appearance?: "system" | "light" | "dark"; kind?: "reporting" | "data-management" | "own-data"; sources?: Array<{ asset: string; access?: "read" | "change" }> }): Promise<RoomResult>;
   openApp(input: { appId: string }): RoomResult;
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
 }
@@ -36,7 +36,8 @@ export const catalogRoom: RoomCatalog<CatalogCtx> = {
           useCase: { type: "string", maxLength: 2000, description: "What the person asked for, in their words" },
           description: { type: "string", maxLength: 300, description: "One sentence on what the app does" },
           theme: { type: "string", description: "Optional starting built-in theme (default plain)" },
-          brandKit: { type: "string", description: "Optional brand kit from the library the app wears from the start (see the catalog observation's kits)" },
+          brandKit: { type: "string", description: "Optional brand kit from the library the app wears from the start, at its latest version (see the catalog observation's kits). Only kits the person may see are listed" },
+          team: { type: "string", description: "Optional team the app belongs to (see the catalog observation's teams: only teams the person builds in). Leave it out for the person's own space" },
           appearance: { type: "string", enum: ["system", "light", "dark"], description: "Optional default appearance" },
           kind: { type: "string", enum: ["reporting", "data-management", "own-data"], description: "What the app is for (default own-data)" },
           sources: {
@@ -70,7 +71,7 @@ export const catalogRoom: RoomCatalog<CatalogCtx> = {
     {
       id: "catalog",
       description: "The apps in the catalog",
-      schema: { type: "object", properties: { count: { type: "integer" }, apps: { type: "array", items: { type: "string" }, description: "Each app as \"<id>: <name> (v<version>)\"" }, kits: { type: "array", items: { type: "string" }, description: "The brand kits in the library, each as \"<id>: <name> (<option>, <design system>)\"" } } },
+      schema: { type: "object", properties: { count: { type: "integer" }, apps: { type: "array", items: { type: "string" }, description: "Each app as \"<id>: <name> (v<version>, <where it lives>)\"" }, teams: { type: "array", items: { type: "string" }, description: "The teams the person may make apps in, each as \"<id>: <name>\"; empty when the studio has no teams or the person builds in none" }, kits: { type: "array", items: { type: "string" }, description: "The brand kits in the library the person may use, each as \"<id>: <name> (kept for <who>, version <n>)\"" } } },
     },
     {
       id: "dataCatalog",

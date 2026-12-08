@@ -4,9 +4,9 @@ import type { ActionResult, AppDefinition, DataClient, Identity, Snapshot } from
 export type Diagnostic = { code: string; path: string; message: string; severity: "error" | "warning" };
 export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[]; warnings: Diagnostic[] };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Array<{ op: string }> };
-export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean };
+export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null };
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
-export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
+export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; brandKitVersion?: number | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
 
 /* An app's lifecycle, use and notices (server/lifecycle.ts, usage.ts, notices.ts). */
 export type Lifecycle = { state: "active" | "archiving" | "archived"; archiveAt: string | null; archivedBy: string | null; reason: string | null };
@@ -30,7 +30,34 @@ export type NoticeAudience = { everyone: true } | { roles?: string[]; groups?: s
 export type AppNotice = { id: string; tone: NoticeTone; title?: string; message: string; startsAt?: string; endsAt?: string; audience: NoticeAudience; dismissible: boolean; source?: "archive"; by: string; at: string; current?: boolean };
 export type NoticeInput = { tone?: NoticeTone; title?: string; message?: string; startsAt?: string | null; endsAt?: string | null; audience?: NoticeAudience; dismissible?: boolean };
 export type AppKind = "reporting" | "data-management" | "own-data";
-export type AppAccess = { owner: string | null; editors: string[]; users: string[]; roles?: Record<string, string[]> };
+export type AppAccess = { owner: string | null; editors: string[]; users: string[]; roles?: Record<string, string[]>; team?: string | null };
+
+/* The account (server/account.ts): the organisation, studio roles and teams. */
+export type TeamRole = "admin" | "builder" | "member";
+export type Team = { id: string; name: string; description: string; members: Array<{ principal: string; role: TeamRole }>; createdAt: string; createdBy: string; myRole: TeamRole | null; mayManage: boolean; apps: number; library: number };
+export type Account = {
+  organisation: { name: string; signIn: string; mode: string; solo: boolean };
+  me: { name: string; email: string; groups: string[]; roles: { admin: boolean; builder: boolean } };
+  teams: Team[];
+  teamRoles: TeamRole[];
+  admins?: string[];
+};
+
+/* The library (server/library.ts): things kept once and used in many apps. */
+export type AssetKind = "brand-kit" | "connection" | "channel";
+export type Scope = { kind: "personal"; owner: string } | { kind: "team"; team: string } | { kind: "organisation" } | { kind: "app"; app: string };
+export type LibraryItem = {
+  id: string; kind: AssetKind; name: string; description: string; scope: Scope; kept: string; madeIn: { app: string; name: string } | null;
+  createdAt: string; createdBy: string; updatedAt: string; version: number; latestVersion: number;
+  versions: Array<{ version: number; at: string; by: string; note: string | null }>;
+  rights: { change: boolean };
+  brandKit?: BrandKit;
+  connection?: { title: string; baseUrl: string; auth: string; operations: Array<{ id: string; title: string; method: string; path: string }>; secrets: Array<{ id: string; title: string }> };
+  channel?: { title: string; kind: string; templates: Array<{ id: string; subject: string | null; text: string }> };
+  content?: any;
+  existing?: boolean;
+};
+export type ScopeInput = { kind: "personal" } | { kind: "team"; team: string } | { kind: "organisation" };
 
 /* Releases: what the app's people use, on its live data. */
 export type Channel = "alpha" | "beta" | "ga";
@@ -89,9 +116,9 @@ export const api = {
   health: () => call<{ ok: boolean; umf: string; database: string; agent: boolean }>("GET", "/api/health"),
   themes: () => call<{ themes: Array<{ name: string; title: string; designSystem: string; default: string }> }>("GET", "/api/themes"),
   apps: () => call<{ apps: CatalogEntry[] }>("GET", "/api/apps"),
-  createApp: (input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; designSystem?: string; appearance?: string; by?: string; kind?: AppKind; sources?: Array<{ asset: string; access?: "read" | "change" }> }) => call<AppView>("POST", "/api/apps", input),
+  createApp: (input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; brandKitVersion?: number; team?: string; designSystem?: string; appearance?: string; by?: string; kind?: AppKind; sources?: Array<{ asset: string; access?: "read" | "change" }> }) => call<AppView>("POST", "/api/apps", input),
   access: (id: string) => call<{ access: AppAccess; rights: AppRights }>("GET", `/api/apps/${encodeURIComponent(id)}/access`),
-  share: (id: string, input: { editors?: string[]; users?: string[]; roles?: Record<string, string[]> }) => call<{ access: AppAccess; rights: AppRights }>("PUT", `/api/apps/${encodeURIComponent(id)}/access`, input),
+  share: (id: string, input: { editors?: string[]; users?: string[]; roles?: Record<string, string[]>; team?: string | null; owner?: string }) => call<{ access: AppAccess; rights: AppRights }>("PUT", `/api/apps/${encodeURIComponent(id)}/access`, input),
   directory: () => call<{ groups: Array<{ id: string; name: string; description: string }>; people: Array<{ email: string; name: string; title: string }> }>("GET", "/api/directory"),
   catalog: () => call<CatalogInfo>("GET", "/api/catalog"),
   catalogTree: () => call<{ catalog: CatalogInfo; tree: CatalogTree }>("GET", "/api/catalog/tree"),
@@ -124,11 +151,23 @@ export const api = {
   brandCapture: (id: string, designSystem?: string) => call<BrandCapture>("GET", `/api/brand/captures/${encodeURIComponent(id)}${designSystem ? `?designSystem=${encodeURIComponent(designSystem)}` : ""}`),
   brandFromLogo: (filename: string, data: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures/logo", { filename, data, designSystem }),
   adjustBrandOption: (captureId: string, input: { optionId: string; designSystem: string; adjust: Record<string, number> }) => call<PaletteOption>("POST", `/api/brand/captures/${encodeURIComponent(captureId)}/adjust`, input),
-  brandKits: () => call<{ kits: BrandKit[] }>("GET", "/api/brand/kits"),
-  saveBrandKit: (input: { captureId: string; optionId: string; designSystem: string; name?: string; adjust?: Record<string, number> }) => call<BrandKit>("POST", "/api/brand/kits", input),
-  removeBrandKit: (id: string) => call<{ ok: true }>("DELETE", `/api/brand/kits/${encodeURIComponent(id)}`),
-  brandKitSources: (id: string) => call<KitSources>("GET", `/api/brand/kits/${encodeURIComponent(id)}/sources`),
-  brandKitTokens: (id: string) => call<KitTokens>("GET", `/api/brand/kits/${encodeURIComponent(id)}/tokens`),
+  /** The option chosen in an app's brand step, as the app's own kit (a new version when it has one). */
+  saveAppBrand: (appId: string, input: { captureId: string; optionId: string; designSystem: string; name?: string; adjust?: Record<string, number> }) => call<BrandKit>("POST", `/api/apps/${encodeURIComponent(appId)}/brand`, input),
+  brandKitSources: (id: string, version?: number | null) => call<KitSources>("GET", `/api/library/${encodeURIComponent(id)}/sources${version ? `?version=${version}` : ""}`),
+  brandKitTokens: (id: string, version?: number | null) => call<KitTokens>("GET", `/api/library/${encodeURIComponent(id)}/tokens${version ? `?version=${version}` : ""}`),
+  brandKitDownload: (id: string, version?: number | null) => `/api/library/${encodeURIComponent(id)}/tokens.json${version ? `?version=${version}` : ""}`,
+  account: () => call<Account>("GET", "/api/account"),
+  setAdmins: (admins: string[]) => call<{ admins: string[] }>("PUT", "/api/account/admins", { admins }),
+  accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
+  createTeam: (input: { name: string; description?: string; members?: Team["members"] }) => call<Team>("POST", "/api/teams", input),
+  changeTeam: (id: string, input: { name?: string; description?: string; members?: Team["members"] }) => call<Team>("PUT", `/api/teams/${encodeURIComponent(id)}`, input),
+  removeTeam: (id: string) => call<{ ok: true }>("DELETE", `/api/teams/${encodeURIComponent(id)}`),
+  library: (kind?: AssetKind) => call<{ items: LibraryItem[] }>("GET", `/api/library${kind ? `?kind=${kind}` : ""}`),
+  libraryItem: (id: string, version?: number | null) => call<LibraryItem>("GET", `/api/library/${encodeURIComponent(id)}${version ? `?version=${version}` : ""}`),
+  keepInLibrary: (input: { kind?: AssetKind; name: string; description?: string; scope: ScopeInput; content?: unknown; from?: { asset: string; version?: number }; madeIn?: { app: string; name: string } }) => call<LibraryItem>("POST", "/api/library", input),
+  newLibraryVersion: (id: string, input: { content?: unknown; from?: { asset: string; version?: number }; note?: string }) => call<LibraryItem>("POST", `/api/library/${encodeURIComponent(id)}/versions`, input),
+  changeLibraryItem: (id: string, input: { name?: string; description?: string; scope?: ScopeInput }) => call<LibraryItem>("PUT", `/api/library/${encodeURIComponent(id)}`, input),
+  removeLibraryItem: (id: string) => call<{ ok: true }>("DELETE", `/api/library/${encodeURIComponent(id)}`),
   activity: (id: string) => call<Activity>("GET", `/api/apps/${encodeURIComponent(id)}/activity`),
   archive: (id: string, input: { at?: string | null; reason?: string }) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/archive`, input),
   unarchive: (id: string) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/restore`, {}),
@@ -182,10 +221,15 @@ export type BrandCapture = {
   designSystem: string; options: PaletteOption[]; notes: string[];
 };
 export type BrandKit = {
-  id: string; name: string; createdAt: string; source: { url: string; title: string; captureId: string } | null; designSystem: string;
+  id: string; name: string; description: string; version: number; latestVersion: number;
+  versions: Array<{ version: number; at: string; by: string; note: string | null }>;
+  scope: Scope; kept: string; madeIn: { app: string; name: string } | null; createdAt: string; createdBy: string;
+  source: { url: string; title: string; captureId: string } | null; designSystem: string;
   option: { id: string; title: string; description: string; strategy: string; adjusted?: Record<string, number> };
   swatches: { structure?: string; accent?: string; ground?: string; surface?: string };
-  colours: Array<{ hex: string; sources: string[] }>; findings: ColourFinding[]; usedBy: Array<{ id: string; name: string }>;
+  colours: Array<{ hex: string; sources: string[] }>; findings: ColourFinding[]; usedBy: Array<{ id: string; name: string; version: number | null; release?: number }>;
+  /** Set on library listings: whether this person may add versions, rename, move or remove it. */
+  mayChange?: boolean;
 };
 /* Where a kit came from (its capture, read-only) and what was chosen from it. */
 export type KitSources = {

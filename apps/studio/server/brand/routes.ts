@@ -1,17 +1,20 @@
 /* The brand API: capture a website's brand, see the palette options for a
-   design system, keep one as a brand kit, and use kits (their tokens, and a
-   DTCG export). Everything runs locally; the only network request is the
-   browser opening the website. */
+   design system, and make a brand kit's content from the option chosen.
+   Kits themselves are versioned items (../library.ts): an app's own, or the
+   library's; this module also says what one is (its summary, sources, tokens
+   and DTCG export) at a version. Everything runs locally; the only network
+   request is the browser opening the website. */
 
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { type NextFunction, type Request, type Response } from "express";
-import { AppError, listApps } from "../apps.js";
+import { AppError } from "../apps.js";
+import { scopeLabel, versionOf, type Asset } from "../library.js";
 import { analyseCapture, analyseLogo } from "./analyse.js";
 import { capture, CaptureError, rasteriseSvg } from "./capture.js";
 import { toDtcg } from "./dtcg.js";
 import { adjustOption, adjustRanges, paletteOptions, type Adjustment } from "./options.js";
-import { captureFile, getCapture, getKit, listKits, newId, removeKit, saveCapture, saveKit, type BrandKit, type CaptureRecord } from "./store.js";
+import { captureFile, getCapture, newId, saveCapture, type CaptureRecord, type KitContent } from "./store.js";
 import { DESIGN_SYSTEMS, resolveBoth, type Resolved } from "./tokens.js";
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown> | unknown) => (req: Request, res: Response, next: NextFunction) => Promise.resolve().then(() => fn(req, res)).catch(next);
@@ -62,20 +65,52 @@ export async function logoBrand(filename: string, bytes: Buffer, designSystem?: 
   return captureView(r, designSystem);
 }
 
-const kitSummary = (k: BrandKit) => {
-  const light = (k.brand.appearances as any).light?.color ?? {};
+/* A brand kit at one version, as the studio shows it: what it looks like, where it is kept, its versions and the apps wearing it. */
+export type UsedBy = Array<{ id: string; name: string; version: number | null; release?: number }>;
+export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = []) {
+  const v = versionOf(a, version);
+  const k = v.content as KitContent;
+  const light = (k.brand?.appearances as any)?.light?.color ?? {};
   return {
-    id: k.id, name: k.name, createdAt: k.createdAt, source: k.source, designSystem: k.designSystem, option: k.option,
+    id: a.id, name: a.name, description: a.description, version: v.version, latestVersion: a.versions[a.versions.length - 1].version,
+    versions: a.versions.map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
+    scope: a.scope, kept: scopeLabel(a.scope), madeIn: a.madeIn ?? null, createdAt: a.createdAt, createdBy: a.createdBy,
+    source: k.source, designSystem: k.designSystem, option: k.option,
     swatches: { structure: light.structure?.$value, accent: light.accent?.$value, ground: light.ground?.$value, surface: light.surface?.$value },
-    colours: k.colours, findings: k.findings,
-    usedBy: listApps().filter((a: any) => a.brandKit === k.id).map((a: any) => ({ id: a.id, name: a.name })),
+    colours: k.colours, findings: k.findings, usedBy,
   };
-};
+}
+
+/* A brand kit's content from a capture's option (adjusted, if asked). */
+export function kitContent({ captureId, optionId, designSystem, adjust }: { captureId: unknown; optionId: unknown; designSystem: unknown; adjust?: unknown }): { content: KitContent; name: string } {
+  const rec = getCapture(String(captureId ?? ""));
+  if (!rec) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${captureId}`);
+  if (!isDesignSystem(designSystem)) throw new AppError(400, "DESIGN_SYSTEM_UNKNOWN", `Choose a design system: ${DESIGN_SYSTEMS.map((d) => d.name).join(", ")}`);
+  const { options } = paletteOptions(rec.analysis, designSystem);
+  let option = options.find((o) => o.id === optionId);
+  if (!option) throw new AppError(404, "OPTION_NOT_FOUND", `There is no option ${optionId}; options: ${options.map((o) => o.id).join(", ")}`);
+  if (adjust && typeof adjust === "object" && Object.keys(adjust).length) {
+    try { option = adjustOption(rec.analysis, designSystem, option.id, adjust as Adjustment); }
+    catch (e: any) { throw new AppError(422, "ADJUST_FAILED", String(e?.message ?? e)); }
+  }
+  return {
+    name: nameOf(rec),
+    content: {
+      source: { url: rec.finalUrl, title: rec.title, captureId: rec.id },
+      designSystem,
+      option: { id: option.id, title: option.title, description: option.description, strategy: option.strategy, settings: option.settings, ...(option.adjusted ? { adjusted: option.adjusted } : {}) },
+      brand: option.brand,
+      colours: rec.analysis.colours.map((c) => ({ hex: c.hex, sources: c.sources.map((s) => s.label) })),
+      findings: option.findings,
+    },
+  };
+}
 
 /* Where a kit came from and what was chosen from it: the capture (read-only),
    the option, design system and engine settings. The capture is the record
    of the brand's origin; it is kept even when its kit is removed. */
-export function kitSources(kit: BrandKit) {
+export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = []) {
+  const kit = versionOf(a, version).content as KitContent;
   const rec = kit.source ? getCapture(kit.source.captureId) : null;
   let settings = kit.option.settings ?? null;
   let notes: string[] = [];
@@ -95,7 +130,7 @@ export function kitSources(kit: BrandKit) {
     : !rec ? `The capture this kit was made from (${kit.source.captureId}) is no longer in the studio's data folder, so its screenshot and findings can't be shown. The kit's own colours are unaffected.`
     : rec.source !== "logo" && !screenshot ? "The capture's screenshot file is missing from the studio's data folder." : null;
   return {
-    kit: kitSummary(kit),
+    kit: kitSummary(a, version, usedBy),
     chosen: { option: { id: kit.option.id, title: kit.option.title, description: kit.option.description, strategy: kit.option.strategy }, designSystem: kit.designSystem, settings, adjusted: kit.option.adjusted ?? null, findings: kit.findings },
     capture: rec ? {
       id: rec.id, source: rec.source ?? "website", url: rec.url, finalUrl: rec.finalUrl, title: rec.title, name: nameOf(rec), capturedAt: rec.capturedAt,
@@ -107,8 +142,10 @@ export function kitSources(kit: BrandKit) {
 }
 
 /* A kit's provenance, as it travels in its DTCG file. */
-export function kitProvenance(kit: BrandKit) {
-  const s = kitSources(kit);
+export function kitProvenance(a: Asset, version?: number | null) {
+  const v = versionOf(a, version);
+  const kit = v.content as KitContent;
+  const s = kitSources(a, v.version);
   return {
     source: s.capture ? (s.capture.source === "logo" ? { logoFile: s.capture.url.replace(/^file:/, "") } : { url: s.capture.url, finalUrl: s.capture.finalUrl }) : kit.source ? { url: kit.source.url } : null,
     title: s.capture?.title ?? kit.source?.title ?? null,
@@ -118,17 +155,24 @@ export function kitProvenance(kit: BrandKit) {
     designSystem: kit.designSystem,
     settings: s.chosen.settings,
     adjusted: kit.option.adjusted ?? null,
-    kit: { id: kit.id, createdAt: kit.createdAt },
+    kit: { id: a.id, name: a.name, version: v.version, at: v.at },
   };
 }
 
+/* A kit's tokens for both appearances, at a version (versions never change, so they are kept once made). */
 const tokenCache = new Map<string, Resolved>();
-export function kitTokens(id: string) {
-  const kit = getKit(id);
-  if (!kit) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${id}`);
-  const key = `${kit.id}:${kit.createdAt}`;
+export function kitTokens(a: Asset, version?: number | null) {
+  const v = versionOf(a, version);
+  const kit = v.content as KitContent;
+  const key = `${a.id}:${v.version}:${v.hash}`;
   if (!tokenCache.has(key)) tokenCache.set(key, resolveBoth(kit.brand, kit.designSystem));
   return tokenCache.get(key)!;
+}
+
+/* The kit as a DTCG design tokens file, with where it came from. */
+export function kitDtcg(a: Asset, version?: number | null) {
+  const v = versionOf(a, version);
+  return toDtcg({ ...(v.content as KitContent), name: a.name }, kitProvenance(a, v.version));
 }
 
 export function mountBrand(app: express.Express) {
@@ -173,54 +217,5 @@ export function mountBrand(app: express.Express) {
     } catch (e: any) {
       throw new AppError(422, "ADJUST_FAILED", String(e?.message ?? e));
     }
-  }));
-
-  app.get("/api/brand/kits", (_req, res) => { res.json({ kits: listKits().map(kitSummary) }); });
-  app.post("/api/brand/kits", wrap((req, res) => {
-    const { captureId, optionId, designSystem, name, adjust } = req.body ?? {};
-    const rec = getCapture(String(captureId ?? ""));
-    if (!rec) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${captureId}`);
-    if (!isDesignSystem(designSystem)) throw new AppError(400, "DESIGN_SYSTEM_UNKNOWN", `Choose a design system: ${DESIGN_SYSTEMS.map((d) => d.name).join(", ")}`);
-    const { options } = paletteOptions(rec.analysis, designSystem);
-    let option = options.find((o) => o.id === optionId);
-    if (!option) throw new AppError(404, "OPTION_NOT_FOUND", `There is no option ${optionId}; options: ${options.map((o) => o.id).join(", ")}`);
-    if (adjust && Object.keys(adjust).length) {
-      try { option = adjustOption(rec.analysis, designSystem, option.id, adjust as Adjustment); }
-      catch (e: any) { throw new AppError(422, "ADJUST_FAILED", String(e?.message ?? e)); }
-    }
-    const kit = saveKit({
-      name: String(name ?? "").trim() || nameOf(rec),
-      source: { url: rec.finalUrl, title: rec.title, captureId: rec.id },
-      designSystem,
-      option: { id: option.id, title: option.title, description: option.description, strategy: option.strategy, settings: option.settings, ...(option.adjusted ? { adjusted: option.adjusted } : {}) },
-      brand: option.brand,
-      colours: rec.analysis.colours.map((c) => ({ hex: c.hex, sources: c.sources.map((s) => s.label) })),
-      findings: option.findings,
-    });
-    res.status(201).json(kitSummary(kit));
-  }));
-  app.get("/api/brand/kits/:id", wrap((req, res) => {
-    const kit = getKit(String(req.params.id));
-    if (!kit) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${req.params.id}`);
-    res.json(kitSummary(kit));
-  }));
-  app.get("/api/brand/kits/:id/sources", wrap((req, res) => {
-    const kit = getKit(String(req.params.id));
-    if (!kit) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${req.params.id}`);
-    res.json(kitSources(kit));
-  }));
-  app.get("/api/brand/kits/:id/tokens", wrap((req, res) => { res.json(kitTokens(String(req.params.id))); }));
-  app.get("/api/brand/kits/:id/tokens.json", wrap((req, res) => {
-    const kit = getKit(String(req.params.id));
-    if (!kit) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${req.params.id}`);
-    res.set("content-disposition", `attachment; filename="${kit.id}.tokens.json"`).type("application/json").send(JSON.stringify(toDtcg(kit, kitProvenance(kit)), null, 2));
-  }));
-  app.delete("/api/brand/kits/:id", wrap((req, res) => {
-    const kit = getKit(String(req.params.id));
-    if (!kit) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${req.params.id}`);
-    const usedBy = kitSummary(kit).usedBy;
-    if (usedBy.length) throw new AppError(409, "BRAND_KIT_IN_USE", `${kit.name} is used by ${usedBy.map((a) => a.name).join(", ")}; choose another look for ${usedBy.length === 1 ? "it" : "them"} first`);
-    removeKit(kit.id);
-    res.json({ ok: true });
   }));
 }

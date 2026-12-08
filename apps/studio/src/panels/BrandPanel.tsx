@@ -15,21 +15,27 @@
       lightness), never by picking colours by hand, so it still passes the
       rules; Reset puts it back as offered. Open larger shows one option big,
       light and dark side by side, with the same sliders.
-   6. Keep: the chosen option becomes a brand kit in the studio's library,
-      shared by every app; the app wears it at once. Every kit keeps the
-      capture it came from: Sources shows it again, read-only (the site,
-      when it was read, the screenshot, what was found and what was chosen).
+   6. Keep: the chosen option becomes the app's own brand kit (a new
+      version of it each time), and the app wears it at once. Nothing goes
+      to the library: Save to library is a step of its own, as a new item
+      (personal, a team's or the organisation's) or a new version of one the
+      person may change. Every kit keeps the capture it came from: Sources
+      shows it again, read-only (the site, when it was read, the screenshot,
+      what was found and what was chosen).
+   7. Or wear a brand kit from the library (the Library page keeps them):
+      the app wears it at a version, and is offered the later ones.
  */
 import { useEffect, useState } from "react";
+import { placesFor, useAccount } from "../account";
+import { navigate } from "../router";
 import { Card, Dialog, Notice, StatusPill, ThemeProvider } from "@ux-builder/ui";
-import { Cluster, ConfirmDialog, Stack } from "@ux-builder/ui/patterns";
+import { Cluster, Stack } from "@ux-builder/ui/patterns";
 import { Button, ChoicePicker, Select, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { useBrand, type Appearance } from "../brand/brand";
 import { api, type AdjustRange, type BrandKit, type ColourFinding, type KitSources, type PaletteOption } from "../api";
 import { useStudio } from "../studio";
 
 const APPEARANCES = [{ value: "system", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
-const sourceOf = (kit: BrandKit) => !kit.source ? "" : kit.source.url.startsWith("file:") ? " · from a logo" : ` · ${new URL(kit.source.url).hostname}`;
 
 function Swatch({ hex, label }: { hex?: string; label: string }) {
   if (!hex) return null;
@@ -261,27 +267,26 @@ const SETTING_LABELS: Record<string, string> = {
   stateHarmony: "Status colours lean to the brand", groundLight: "Page lightness (light)", groundDark: "Page lightness (dark)",
 };
 
-/* Where a kit came from, read-only: the capture behind it, and what was chosen from it. */
-function SourcesDialog() {
-  const b = useBrand();
-  const id = b.sourcesOf;
+/* Where a kit came from, read-only: the capture behind it, and what was chosen from it (at the version shown). */
+export function SourcesDialog({ target, onClose }: { target: { id: string; version: number | null } | null; onClose(): void }) {
+  const id = target ? `${target.id}@${target.version ?? "latest"}` : null;
   const [data, setData] = useState<{ id: string; sources: KitSources } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    if (!id) return;
+    if (!target || !id) return;
     let live = true;
     setProblem(null);
-    api.brandKitSources(id).then((r) => { if (live) setData({ id, sources: r }); }, (e) => { if (live) setProblem(String(e?.body?.message ?? e?.message ?? e)); });
+    api.brandKitSources(target.id, target.version).then((r) => { if (live) setData({ id, sources: r }); }, (e) => { if (live) setProblem(String(e?.body?.message ?? e?.message ?? e)); });
     return () => { live = false; };
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const src = id && data?.id === id ? data.sources : null;
   const c = src?.capture;
   return (
-    <Dialog open={!!id} onClose={() => b.showSources(null)} className="studio-brand__sources" closeLabel="Close the sources"
+    <Dialog open={!!id} onClose={onClose} className="studio-brand__sources" closeLabel="Close the sources"
       title={src ? `Sources of ${src.kit.name}` : "Sources"}
       description={src ? "Where this brand kit came from and what was chosen from it, as it was read. Nothing here can be changed." : undefined}
       data-non-agent="a kit's sources, read-only; the App Expert opens it with show-brand-sources"
-      actions={<Button variant="secondary" onClick={() => b.showSources(null)} agent={{ nonAgent: "closes the sources" }}>Close</Button>}>
+      actions={<Button variant="secondary" onClick={onClose} agent={{ nonAgent: "closes the sources" }}>Close</Button>}>
       {!id ? null : problem ? <Notice tone="error" title={problem} /> : !src ? <p className="studio-meta">Loading…</p> : (
         <div className="studio-brand__sources-grid" data-kit-id={src.kit.id}>
           {src.missing ? <Notice tone="warning" title={src.missing} /> : null}
@@ -324,7 +329,7 @@ function SourcesDialog() {
               <dt>Option</dt><dd>{`${src.chosen.option.title} (${src.chosen.option.strategy})`}</dd>
               <dt>Style</dt><dd>{src.chosen.designSystem}</dd>
               <dt>Adjusted</dt><dd>{src.chosen.adjusted && Object.keys(src.chosen.adjusted).length ? Object.entries(src.chosen.adjusted).map(([k, v]) => `${SETTING_LABELS[k] ?? k} ${v}`).join("; ") : "No: as offered"}</dd>
-              <dt>Kept</dt><dd>{when(src.kit.createdAt)}</dd>
+              <dt>Kept</dt><dd>{`${src.kit.kept}, version ${src.kit.version} of ${src.kit.latestVersion}, ${when(src.kit.versions.find((v) => v.version === src.kit.version)?.at ?? src.kit.createdAt)}`}</dd>
             </dl>
             {src.chosen.settings ? (
               <table className="studio-brand__settings">
@@ -339,23 +344,51 @@ function SourcesDialog() {
   );
 }
 
-function KitRow({ kit, inUse, onApply, onRemove, onSources }: { kit: BrandKit; inUse: boolean; onApply(): void; onRemove(): void; onSources(): void }) {
+/* Keep the app's own brand in the library: as a new item where the person may keep things, or as a new version of a library kit they may change. */
+function SaveToLibraryDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+  const b = useBrand();
+  const account = useAccount();
+  const places = placesFor(account);
+  const changeable = b.kits.filter((k) => k.mayChange);
+  const [how, setHow] = useState<"new" | "version">("new");
+  const [name, setName] = useState("");
+  const [where, setWhere] = useState("personal");
+  const [of, setOf] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setName(b.current?.name ?? ""); setProblem(null); setWhere(places[0]?.value ?? "personal"); setOf(""); setHow("new"); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    setBusy(true);
+    const scope = places.find((p) => p.value === where)?.scope;
+    const r = how === "version"
+      ? (of ? await b.saveToLibrary({ versionOf: of }) : { ok: false as const, code: "CHOOSE", message: "Choose the library kit this is a new version of" })
+      : scope ? await b.saveToLibrary({ name: name.trim() || (b.current?.name ?? "Brand"), scope }) : { ok: false as const, code: "CHOOSE", message: "Choose where to keep it" };
+    setBusy(false);
+    if (r.ok) onClose(); else setProblem((r as any).message);
+  };
   return (
-    <li className="studio-brand__kit" data-kit-id={kit.id}>
-      <span className="studio-brand__kit-chips" aria-hidden="true">
-        {[kit.swatches.structure, kit.swatches.accent, kit.swatches.ground].filter(Boolean).map((h, i) => <span key={i} style={{ background: h }} />)}
-      </span>
-      <span className="studio-brand__kit-text">
-        <strong>{kit.name}</strong>
-        <span className="studio-meta">{`${kit.option.title}${kit.option.adjusted ? " (adjusted)" : ""} · ${kit.designSystem}${sourceOf(kit)}${kit.usedBy.length ? ` · used by ${kit.usedBy.map((a) => a.name).join(", ")}` : ""}`}</span>
-      </span>
-      <Cluster gap={2}>
-        {inUse ? <StatusPill state="live">In use</StatusPill> : <Button size="sm" variant="secondary" onClick={onApply} agent={{ nonAgent: "using a kit is the app room's apply-brand-kit action" }}>Use</Button>}
-        <Button size="sm" variant="secondary" onClick={onSources} aria-label={`Sources of ${kit.name}`} agent={{ nonAgent: "a kit's sources are the app room's show-brand-sources action" }}>Sources</Button>
-        <a className="studio-link" href={`/api/brand/kits/${encodeURIComponent(kit.id)}/tokens.json`} download data-non-agent="downloads the kit as a file for the person">Download tokens</a>
-        {!kit.usedBy.length ? <Button size="sm" variant="text" onClick={onRemove} agent={{ nonAgent: "removing a kit from the library is a person's decision" }}>Remove</Button> : null}
-      </Cluster>
-    </li>
+    <Dialog open={open} onClose={onClose} title="Save this brand to the library"
+      description="Kept in the library, it can dress other apps: yours, or your team's or organisation's if you keep it there. This app then wears the library's kit, and is offered its later versions."
+      data-non-agent="saving to the library is the app room's save-brand-to-library action"
+      actions={<Cluster gap={2}><Button variant="secondary" onClick={onClose} agent={{ nonAgent: "closes the dialog" }}>Cancel</Button><Button busy={busy} onClick={save} agent={{ nonAgent: "the app room's save-brand-to-library action" }}>Save to library</Button></Cluster>}>
+      <Stack gap={4}>
+        {changeable.length ? (
+          <ChoicePicker label="Save as" value={how} onChange={(v: string) => setHow(v as "new" | "version")}
+            options={[{ value: "new", label: "A new library item" }, { value: "version", label: "A new version of a library kit" }]}
+            agent={{ nonAgent: "part of the save-brand-to-library action" }} />
+        ) : null}
+        {how === "new" ? (
+          <>
+            <TextField label="Name" value={name} onChange={(e: any) => setName(e.target.value)} agent={{ nonAgent: "part of the save-brand-to-library action" }} />
+            <Select label="Who can use it" value={where} options={places.map((p) => ({ value: p.value, label: p.label }))} onChange={(e: any) => setWhere(e.target.value)} agent={{ nonAgent: "part of the save-brand-to-library action" }} />
+          </>
+        ) : (
+          <Select label="A new version of" value={of} options={[{ value: "", label: "Choose a kit" }, ...changeable.map((k) => ({ value: k.id, label: `${k.name} (${k.kept}, now version ${k.latestVersion})` }))]} onChange={(e: any) => setOf(e.target.value)}
+            hint="Apps wearing it keep the version they wear until someone updates them" agent={{ nonAgent: "part of the save-brand-to-library action" }} />
+        )}
+        {problem ? <Notice tone="error" title={problem} /> : null}
+      </Stack>
+    </Dialog>
   );
 }
 
@@ -364,7 +397,8 @@ export function BrandPanel() {
   const b = useBrand();
   const [shownIn, setShownIn] = useState<"light" | "dark">("light");
   const [name, setName] = useState("");
-  const [removing, setRemoving] = useState<BrandKit | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [popped, setPopped] = useState<string | null>(null);
   const look = s.view?.definition.extensions?.["umf.ux"]?.look ?? { theme: "plain" };
@@ -381,13 +415,24 @@ export function BrandPanel() {
       <section aria-labelledby="brand-now" className="studio-brand__now">
         <h3 id="brand-now">The app's look now</h3>
         {b.current ? (
-          <Cluster gap={3} align="center">
-            <span>{`Brand kit ${b.current.name} (${b.current.option.title}, ${b.current.designSystem} style)${b.current.source && !b.current.source.url.startsWith("file:") ? `, from ${new URL(b.current.source.url).hostname}` : ""}`}</span>
-            <Button size="sm" variant="secondary" onClick={() => b.showSources(b.current!.id)} aria-label={`Sources of ${b.current.name}`} agent={{ nonAgent: "a kit's sources are the app room's show-brand-sources action" }}>Sources</Button>
-            <Button size="sm" variant="secondary" onClick={async () => report(await b.stopUsingKit())} agent={{ id: "brand.stop-kit", description: "Stop using the brand kit; the app shows its theme again" }}>Use the theme instead</Button>
-          </Cluster>
+          <Stack gap={2}>
+            <Cluster gap={3} align="center">
+              <span>{b.current.scope.kind === "app"
+                ? `This app's own brand: ${b.current.name} (${b.current.option.title}, ${b.current.designSystem} style)${b.current.source && !b.current.source.url.startsWith("file:") ? `, from ${new URL(b.current.source.url).hostname}` : ""}`
+                : `${b.current.name} from the library (${b.current.kept}), version ${b.current.version}`}</span>
+              {b.current.scope.kind === "app"
+                ? <Button size="sm" onClick={() => setSaving(true)} agent={{ id: "brand.save-to-library", description: "Save the app's own brand to the library so other apps can wear it" }}>Save to library</Button>
+                : b.current.version < b.current.latestVersion
+                  ? <Button size="sm" onClick={async () => report(await b.updateKit())} agent={{ id: "brand.update-kit", description: "Wear the library kit's latest version" }}>{`Use version ${b.current.latestVersion}`}</Button>
+                  : <StatusPill state="live">Latest version</StatusPill>}
+              <Button size="sm" variant="secondary" onClick={() => b.showSources(b.current!.id, b.current!.version)} aria-label={`Sources of ${b.current.name}`} agent={{ nonAgent: "a kit's sources are the app room's show-brand-sources action" }}>Sources</Button>
+              <a className="studio-link" href={api.brandKitDownload(b.current.id, b.current.version)} download data-non-agent="downloads the kit as a file for the person">Download tokens</a>
+              <Button size="sm" variant="secondary" onClick={async () => report(await b.stopUsingKit())} agent={{ id: "brand.stop-kit", description: "Stop using the brand kit; the app shows its theme again" }}>Use the theme instead</Button>
+            </Cluster>
+            {b.current.scope.kind === "app" ? <p className="studio-meta">Only this app wears it. Save it to the library to use it in your other apps, or to share it with a team.</p> : null}
+          </Stack>
         ) : (
-          <p>{`The built-in theme ${look.theme}. Bring in the organisation's brand from its website or its logo below, or use a kit from the library.`}</p>
+          <p>{`The built-in theme ${look.theme}. Bring in the organisation's brand from its website or its logo below, or wear a brand kit from the library.`}</p>
         )}
       </section>
 
@@ -466,25 +511,19 @@ export function BrandPanel() {
       {problem ? <Notice tone="error" title={problem} /> : null}
 
       <section aria-labelledby="brand-kits">
-        <h3 id="brand-kits">Brand kit library</h3>
+        <h3 id="brand-kits">Or wear a brand kit from the library</h3>
         {b.kits.length ? (
-          <ul className="studio-brand__kits">
-            {b.kits.map((k) => <KitRow key={k.id} kit={k} inUse={b.current?.id === k.id} onApply={async () => report(await b.applyKit(k.id))} onRemove={() => setRemoving(k)} onSources={() => b.showSources(k.id)} />)}
-          </ul>
-        ) : <p className="studio-meta">No kits yet. A kit is kept here when you choose an option, and any app in the studio can use it.</p>}
+          <Cluster gap={3} align="end">
+            <Select label="Brand kit" value={picked} options={[{ value: "", label: "Choose a kit" }, ...b.kits.map((k) => ({ value: k.id, label: `${k.name} (${k.kept}, version ${k.latestVersion})` }))]}
+              onChange={(e: any) => setPicked(e.target.value)} agent={{ nonAgent: "the App Expert uses the app room's apply-brand-kit action" }} />
+            <Button variant="secondary" disabled={!picked || picked === b.current?.id} onClick={async () => report(await b.applyKit(picked))} agent={{ nonAgent: "the app room's apply-brand-kit action" }}>Wear it</Button>
+            <Button variant="text" onClick={() => navigate("/library")} agent={{ nonAgent: "opens the Library page" }}>Open the library</Button>
+          </Cluster>
+        ) : <p className="studio-meta">Your library has no brand kits yet. Save this app's brand there to use it in other apps; the Library page keeps them.</p>}
       </section>
 
-      <SourcesDialog />
-      <ConfirmDialog
-        open={!!removing}
-        title="Remove this brand kit?"
-        objectName={removing?.name ?? ""}
-        consequence="It is removed from the library. No app uses it, so no app changes."
-        confirmLabel="Remove"
-        onCancel={() => setRemoving(null)}
-        onConfirm={async () => { const k = removing; setRemoving(null); if (k) report(await b.removeKit(k.id)); }}
-        data-non-agent="removing a kit is a person's decision"
-      />
+      <SourcesDialog target={b.sourcesOf} onClose={() => b.showSources(null)} />
+      <SaveToLibraryDialog open={saving} onClose={() => setSaving(false)} />
     </Stack>
   );
 }

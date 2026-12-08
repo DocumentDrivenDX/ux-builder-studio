@@ -1,6 +1,103 @@
 {
-  "buildId": "2a27a6da5d3d06f2",
+  "buildId": "22937dc37fa5d9c8",
   "surfaces": [
+    {
+      "actions": [],
+      "description": "The Account page (/account).",
+      "id": "page:AccountPage",
+      "kind": "page",
+      "observations": [
+        {
+          "description": "What the page shows now.",
+          "id": "state",
+          "schema": {
+            "properties": {
+              "lists": {
+                "description": "The rows each list-row control is showing, by binding id: their ids (keys) and titles",
+                "type": "object"
+              },
+              "shown": {
+                "description": "What the page shows that is not a control, by display: its binding id, heading and facts, each as text by its label; facts that describe one row of a list (a card each) carry the row as item, and a long list of them keeps an index of its rows",
+                "items": {
+                  "type": "object"
+                },
+                "type": "array",
+                "x-rows": {
+                  "index": [
+                    "id"
+                  ],
+                  "ref": "item.key",
+                  "title": "item.title"
+                }
+              },
+              "unavailable": {
+                "description": "Controls that cannot be used right now",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "values": {
+                "description": "Each field's current value, by binding id",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+          "id": "problems",
+          "schema": {
+            "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "object"
+                },
+                "hides": {
+                  "description": "Ids of what is not shown because of it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "kind": {
+                  "description": "What kind of problem it is, in the page’s own vocabulary",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "The words the page shows for it",
+                  "type": "string"
+                },
+                "resolve": {
+                  "description": "The action that resolves it, and the choices it offers",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "choices": {
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ],
+      "routes": [
+        "/account"
+      ],
+      "title": "Account"
+    },
     {
       "actions": [
         {
@@ -172,6 +269,27 @@
         {
           "control": "button",
           "declaredIn": "src/panels/BrandPanel.tsx",
+          "description": "Press \"Save to library\": Save the app's own brand to the library so other apps can wear it.",
+          "id": "brand.save-to-library",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "brand_save_to_library",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Save to library"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/BrandPanel.tsx",
           "description": "Press \"Use the theme instead\": Stop using the brand kit; the app shows its theme again.",
           "id": "brand.stop-kit",
           "input": {
@@ -189,6 +307,27 @@
           ],
           "source": "control",
           "title": "Use the theme instead"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/BrandPanel.tsx",
+          "description": "Press \"Update kit\": Wear the library kit's latest version.",
+          "id": "brand.update-kit",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "brand_update_kit",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Update kit"
         },
         {
           "control": "text",
@@ -869,6 +1008,40 @@
         {
           "control": "choice",
           "declaredIn": "src/components/ShareDialog.tsx",
+          "description": "Choose \"Belongs to\": Where the app belongs: its owner's own space, or a team the person builds in. The field's hint: In a team, its builders may change the app and everyone in the team may use it. It is in the Select.",
+          "id": "share.team",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "share_team",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Select"
+            }
+          ],
+          "source": "control",
+          "title": "Belongs to"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/components/ShareDialog.tsx",
           "description": "Choose \"Share with\": A person, group or everyone to share the app with.",
           "id": "share.who",
           "input": {
@@ -1001,7 +1174,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it).",
+          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1363,6 +1536,35 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
+          "description": "Choose \"Where it lives\": Where the new app lives: the builder's own space, or one of the teams they build in. The field's hint: A team's builders can change its apps and everyone in the team can use them.",
+          "id": "new-app.space",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "new_app_space",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/",
+              "title": "Home"
+            }
+          ],
+          "source": "control",
+          "title": "Where it lives"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/pages/HomePage.tsx",
           "description": "Choose \"Theme\": The built-in theme the new app starts with.",
           "id": "new-app.theme",
           "input": {
@@ -1453,7 +1655,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: new-app.kit (Brand kit), new-app.theme (Theme), new-app.name (App name), new-app.use-case (What should it do?), new-app.kind (What kind of app?), new-app.look-from (How should it look?), new-app.website (Website).",
+          "description": "What the page shows now. values: new-app.website (Website), new-app.kit (Brand kit), new-app.theme (Theme), new-app.space (Where it lives), new-app.name (App name), new-app.use-case (What should it do?), new-app.kind (What kind of app?), new-app.look-from (How should it look?).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1542,6 +1744,103 @@
         "/"
       ],
       "title": "Home"
+    },
+    {
+      "actions": [],
+      "description": "The Library page (/library).",
+      "id": "page:LibraryPage",
+      "kind": "page",
+      "observations": [
+        {
+          "description": "What the page shows now.",
+          "id": "state",
+          "schema": {
+            "properties": {
+              "lists": {
+                "description": "The rows each list-row control is showing, by binding id: their ids (keys) and titles",
+                "type": "object"
+              },
+              "shown": {
+                "description": "What the page shows that is not a control, by display: its binding id, heading and facts, each as text by its label; facts that describe one row of a list (a card each) carry the row as item, and a long list of them keeps an index of its rows",
+                "items": {
+                  "type": "object"
+                },
+                "type": "array",
+                "x-rows": {
+                  "index": [
+                    "id"
+                  ],
+                  "ref": "item.key",
+                  "title": "item.title"
+                }
+              },
+              "unavailable": {
+                "description": "Controls that cannot be used right now",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "values": {
+                "description": "Each field's current value, by binding id",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+          "id": "problems",
+          "schema": {
+            "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "object"
+                },
+                "hides": {
+                  "description": "Ids of what is not shown because of it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "kind": {
+                  "description": "What kind of problem it is, in the page’s own vocabulary",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "The words the page shows for it",
+                  "type": "string"
+                },
+                "resolve": {
+                  "description": "The action that resolves it, and the choices it offers",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "choices": {
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ],
+      "routes": [
+        "/library"
+      ],
+      "title": "Library"
     },
     {
       "actions": [
@@ -1863,7 +2162,7 @@
           "title": "Adjust a brand option"
         },
         {
-          "description": "Use a brand kit: Dresses the app in a brand kit already in the studio's library (see the brand observation's kits). (A kit's Use button in the Brand and style panel's library)",
+          "description": "Use a brand kit: Dresses the app in a brand kit from the library, at its latest version (see the brand observation's kits: only kits kept for this person, their teams or the organisation). The app keeps that version until someone updates it (update-brand-kit). (The Brand and style panel's Wear it button, under its library kits)",
           "effect": "edit",
           "id": "app/action/apply-brand-kit",
           "input": {
@@ -1884,7 +2183,7 @@
             {
               "kind": "room",
               "room": "app",
-              "where": "A kit's Use button in the Brand and style panel's library"
+              "where": "The Brand and style panel's Wear it button, under its library kits"
             }
           ],
           "source": "room-action",
@@ -2034,7 +2333,7 @@
           "title": "Get brand from a website"
         },
         {
-          "description": "Use a brand option: Keeps one of the captured brand's options as a brand kit in the studio's library (under the name given, else the site's name) and dresses the app in it. Choose for the person only when they ask you to. (An option's Use this option button in the Brand and style panel)",
+          "description": "Use a brand option: Dresses the app in one of the captured brand's options: it becomes this app's own brand (named as given, else after the site). It is not put in the library: other apps don't see it until someone saves it there (save-brand-to-library). Choose for the person only when they ask you to. (An option's Use this option button in the Brand and style panel)",
           "effect": "edit",
           "id": "app/action/choose-brand-option",
           "input": {
@@ -2050,7 +2349,7 @@
                 "type": "string"
               },
               "name": {
-                "description": "The kit's name",
+                "description": "The brand's name",
                 "type": "string"
               },
               "option": {
@@ -2397,6 +2696,45 @@
           "title": "Run a schedule now on the sample data"
         },
         {
+          "description": "Save the brand to the library: Keeps the app's own brand in the library, so other apps can wear it: as a new library kit (a name, and who it is kept for: keepFor \"personal\", \"team:<id>\" or \"organisation\", from the brand observation's places), or as a new version of a library kit the person may change (versionOf, with an optional note). The app then wears the library kit. Only when the person asks: sharing is their decision. (The Brand and style panel's Save to library button and dialog)",
+          "effect": "edit",
+          "id": "app/action/save-brand-to-library",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "keepFor": {
+                "description": "Who it is kept for, one of the brand observation's places (default: the first)",
+                "type": "string"
+              },
+              "name": {
+                "description": "The library kit's name (default: the brand's)",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "note": {
+                "description": "What changed, for a new version",
+                "maxLength": 300,
+                "type": "string"
+              },
+              "versionOf": {
+                "description": "Instead, a library kit id this is a new version of",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "name": "app_save_brand_to_library",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The Brand and style panel's Save to library button and dialog"
+            }
+          ],
+          "source": "room-action",
+          "title": "Save the brand to the library"
+        },
+        {
           "description": "Show brand options on a design system: Shows the captured brand's three options on another design system (control shapes, density and fonts). Needs a brand captured first. (The Brand and style panel's Style (design system) picker)",
           "effect": "edit",
           "id": "app/action/set-brand-design-system",
@@ -2504,7 +2842,7 @@
           "title": "Set the studio's appearance"
         },
         {
-          "description": "Show a brand kit's sources: Shows where a brand kit came from, read-only: the website (or logo file) it was read from and when, the screenshot, the colours with where each was seen, fonts, the suggested style, and the option, design system and engine settings chosen. Use it when the person asks where a brand came from or wants to review it. (A kit's Sources button in the Brand and style panel)",
+          "description": "Show a brand kit's sources: Shows where a brand kit (the app's own brand, or a library kit at a version) came from, read-only: the website (or logo file) it was read from and when, the screenshot, the colours with where each was seen, fonts, the suggested style, and the option, design system and engine settings chosen. Use it when the person asks where a brand came from or wants to review it. (A kit's Sources button in the Brand and style panel)",
           "effect": "view",
           "id": "app/action/show-brand-sources",
           "input": {
@@ -2513,6 +2851,11 @@
               "kit": {
                 "description": "A kit id from the brand observation",
                 "type": "string"
+              },
+              "version": {
+                "description": "Which version (default: the one the app wears, else the latest)",
+                "minimum": 1,
+                "type": "integer"
               }
             },
             "required": [
@@ -2576,7 +2919,7 @@
           "title": "Show panel"
         },
         {
-          "description": "Stop using the brand kit: The app stops wearing its brand kit and shows its built-in theme again. The kit stays in the library. (The Brand and style panel's Use the theme instead button)",
+          "description": "Stop using the brand kit: The app stops wearing its brand kit and shows its built-in theme again. A library kit stays in the library. (The Brand and style panel's Use the theme instead button)",
           "effect": "edit",
           "id": "app/action/stop-brand-kit",
           "input": {
@@ -2594,6 +2937,26 @@
           ],
           "source": "room-action",
           "title": "Stop using the brand kit"
+        },
+        {
+          "description": "Use the latest version of the brand kit: The app wears the latest version of the library kit it wears now (the brand observation says when a newer one exists). (The Brand and style panel's Use version N button)",
+          "effect": "edit",
+          "id": "app/action/update-brand-kit",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "app_update_brand_kit",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The Brand and style panel's Use version N button"
+            }
+          ],
+          "source": "room-action",
+          "title": "Use the latest version of the brand kit"
         }
       ],
       "description": "The app open in the builder: its definition (data, roles, actions, screens, navigation, sample data), its validation, and its live preview.",
@@ -2681,7 +3044,7 @@
           }
         },
         {
-          "description": "The app's look and the brand step: the theme or brand kit it wears, the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), and the kits in the library",
+          "description": "The app's look and the brand step: the theme or brand kit it wears (its own brand, or a library kit at a version), the brand captured from a website or logo (colours and where each was seen, fonts, the suggested design system and what each design system settles of the style rules, the three options with their settings, any adjustments, and any colour rules to review), the library kits this person may use, and where they may keep a kit",
           "id": "brand",
           "schema": {
             "properties": {
@@ -2693,6 +3056,7 @@
                 "type": "string"
               },
               "kits": {
+                "description": "Library kits as \"<id>: <name> (kept for <who>, version <n>[, you may change it])\"",
                 "items": {
                   "type": "string"
                 },
@@ -2700,6 +3064,13 @@
               },
               "look": {
                 "type": "string"
+              },
+              "places": {
+                "description": "Where this person may keep a kit, as \"<keepFor>: <label>\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "type": "object"
@@ -2828,7 +3199,7 @@
                 "type": "string"
               },
               "brandKit": {
-                "description": "Optional brand kit from the library the app wears from the start (see the catalog observation's kits)",
+                "description": "Optional brand kit from the library the app wears from the start, at its latest version (see the catalog observation's kits). Only kits the person may see are listed",
                 "type": "string"
               },
               "description": {
@@ -2878,6 +3249,10 @@
                 "maxItems": 12,
                 "minItems": 1,
                 "type": "array"
+              },
+              "team": {
+                "description": "Optional team the app belongs to (see the catalog observation's teams: only teams the person builds in). Leave it out for the person's own space",
+                "type": "string"
               },
               "theme": {
                 "description": "Optional starting built-in theme (default plain)",
@@ -2978,7 +3353,7 @@
           "schema": {
             "properties": {
               "apps": {
-                "description": "Each app as \"<id>: <name> (v<version>)\"",
+                "description": "Each app as \"<id>: <name> (v<version>, <where it lives>)\"",
                 "items": {
                   "type": "string"
                 },
@@ -2988,7 +3363,14 @@
                 "type": "integer"
               },
               "kits": {
-                "description": "The brand kits in the library, each as \"<id>: <name> (<option>, <design system>)\"",
+                "description": "The brand kits in the library the person may use, each as \"<id>: <name> (kept for <who>, version <n>)\"",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "teams": {
+                "description": "The teams the person may make apps in, each as \"<id>: <name>\"; empty when the studio has no teams or the person builds in none",
                 "items": {
                   "type": "string"
                 },
@@ -3116,7 +3498,7 @@
                 "type": "object"
               },
               "path": {
-                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /apps/:appId (App), /catalog (Catalog), /run/:appId (Run), /services (Services).",
+                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /account (Account), /apps/:appId (App), /catalog (Catalog), /library (Library), /run/:appId (Run), /services (Services).",
                 "type": "string"
               }
             },
@@ -3197,8 +3579,10 @@
       ],
       "routes": [
         "/",
+        "/account",
         "/apps/:appId",
         "/catalog",
+        "/library",
         "/run/:appId",
         "/services"
       ],

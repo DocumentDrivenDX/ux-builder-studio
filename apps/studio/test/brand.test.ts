@@ -1,8 +1,8 @@
 /* Brand from a website: the studio reads two made-up firms' sites (served
    here), finds their brand colours from the CSS, screenshot and logo, offers
    three options that meet ux-builder's colour rules on the design system the
-   site's buttons suggest, keeps the chosen one as a brand kit, exports it as
-   DTCG tokens, and dresses an app in it. A red brand never puts red on
+   site's buttons suggest, makes the chosen one the app's own brand kit, exports it
+   as DTCG tokens, and keeps it in the library only when asked. A red brand never puts red on
    buttons, links or focus. */
 process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
@@ -154,16 +154,23 @@ test("a red site: red stays the brand's, not the buttons', links' or focus's", a
 });
 
 let kit: any;
-test("the chosen option is kept as a brand kit, with its tokens and a DTCG export", async () => {
+let matters: string;
+test("the chosen option becomes the app's own brand kit, with its tokens, sources and a DTCG export; not the library's", async () => {
+  const created = await call("POST", "/api/apps", { name: "Matters" });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  matters = created.body.definition.id;
   const option = green.options[1];
-  const r = await call("POST", "/api/brand/kits", { captureId: green.id, optionId: option.id, designSystem: "material" });
+  const r = await call("POST", `/api/apps/${matters}/brand`, { captureId: green.id, optionId: option.id, designSystem: "material" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   kit = r.body;
   assert.equal(kit.id, "evergreen-legal");
+  assert.equal(kit.version, 1);
+  assert.deepEqual(kit.scope, { kind: "app", app: matters });
   assert.equal(kit.option.id, option.id);
-  const tokens = await call("GET", `/api/brand/kits/${kit.id}/tokens`);
+  assert.deepEqual((await call("GET", "/api/library?kind=brand-kit")).body.items, [], "an app's own brand is not in the library");
+  const tokens = await call("GET", `/api/library/${kit.id}/tokens?version=1`);
   assert.deepEqual(tokens.body.light["piq-color-structure"], option.tokens.light["piq-color-structure"]);
-  const dtcg = await call("GET", `/api/brand/kits/${kit.id}/tokens.json`);
+  const dtcg = await call("GET", `/api/library/${kit.id}/tokens.json?version=1`);
   assert.equal(dtcg.body.primitive.brand["1"].$type, "color");
   assert.equal(dtcg.body.primitive.brand["1"].$value.hex, "#0b6e4f");
   assert.equal(dtcg.body.light.color.structure.$value.colorSpace, "srgb");
@@ -178,7 +185,7 @@ test("the chosen option is kept as a brand kit, with its tokens and a DTCG expor
   assert.equal(provenance.designSystem, "material");
   assert.deepEqual(provenance.settings, option.settings, "the engine settings travel with the tokens");
   // Its sources: the capture behind it, read-only, and what was chosen from it.
-  const src = await call("GET", `/api/brand/kits/${kit.id}/sources`);
+  const src = await call("GET", `/api/library/${kit.id}/sources`);
   assert.equal(src.status, 200, JSON.stringify(src.body));
   assert.equal(src.body.missing, null);
   assert.equal(src.body.capture.id, green.id);
@@ -191,37 +198,72 @@ test("the chosen option is kept as a brand kit, with its tokens and a DTCG expor
   assert.deepEqual(src.body.chosen.option.id, option.id);
   assert.deepEqual(src.body.chosen.settings, option.settings);
   assert.equal(src.body.chosen.designSystem, "material");
-  const again = await call("POST", "/api/brand/kits", { captureId: green.id, optionId: green.options[0].id, designSystem: "material", adjust: { chromaScale: 0.6 } });
-  assert.equal(again.body.id, "evergreen-legal-2", "a second kit of the same name gets its own id");
+  // Choosing again is a new version of the same app's kit; the first stays as it was.
+  const again = await call("POST", `/api/apps/${matters}/brand`, { captureId: green.id, optionId: green.options[0].id, designSystem: "material", adjust: { chromaScale: 0.6 } });
+  assert.equal(again.body.id, kit.id, "an app has one brand kit of its own");
+  assert.equal(again.body.version, 2);
   assert.deepEqual(again.body.option.adjusted, { chromaScale: 0.6 }, "an adjusted option is kept as adjusted");
   const adjusted = await call("POST", `/api/brand/captures/${green.id}/adjust`, { optionId: green.options[0].id, designSystem: "material", adjust: { chromaScale: 0.6 } });
-  assert.equal((await call("GET", `/api/brand/kits/${again.body.id}/tokens`)).body.light["piq-color-structure"], adjusted.body.tokens.light["piq-color-structure"]);
+  assert.equal((await call("GET", `/api/library/${kit.id}/tokens?version=2`)).body.light["piq-color-structure"], adjusted.body.tokens.light["piq-color-structure"]);
+  assert.equal((await call("GET", `/api/library/${kit.id}/tokens?version=1`)).body.light["piq-color-structure"], option.tokens.light["piq-color-structure"], "version 1 is unchanged");
+  // Another app's brand of the same name is its own.
+  const other = await call("POST", "/api/apps", { name: "Other" });
+  const theirs = await call("POST", `/api/apps/${other.body.definition.id}/brand`, { captureId: green.id, optionId: option.id, designSystem: "material" });
+  assert.equal(theirs.body.id, "evergreen-legal-2", "a second kit of the same name gets its own id");
+  const borrow = await call("POST", `/api/apps/${matters}/operations`, { operations: [{ op: "setLook", args: { brandKit: theirs.body.id } }], summary: "look" });
+  assert.equal(borrow.body.code, "BRAND_KIT_DENIED", "an app can't wear another app's own brand");
 });
 
-test("an app wears a kit; unknown themes and kits are refused; a kit in use cannot be removed", async () => {
-  const created = await call("POST", "/api/apps", { name: "Matters" });
-  assert.equal(created.status, 201, JSON.stringify(created.body));
-  const id = created.body.definition.id;
-  const ops = (args: Record<string, string>) => call("POST", `/api/apps/${id}/operations`, { operations: [{ op: "setLook", args }], summary: "look" });
-  assert.equal((await ops({ theme: "no-such-theme" })).body.code, "THEME_UNKNOWN");
-  assert.equal((await ops({ brandKit: "no-such-kit" })).body.code, "BRAND_KIT_UNKNOWN");
-  const worn = await ops({ brandKit: kit.id, designSystem: "material" });
+test("the library: an app's brand saved there, worn by other apps at a version, offered newer ones, and kept while worn", async () => {
+  const ops = (app: string, args: Record<string, unknown>) => call("POST", `/api/apps/${app}/operations`, { operations: [{ op: "setLook", args }], summary: "look" });
+  assert.equal((await ops(matters, { theme: "no-such-theme" })).body.code, "THEME_UNKNOWN");
+  assert.equal((await ops(matters, { brandKit: "no-such-kit" })).body.code, "BRAND_KIT_UNKNOWN");
+  assert.equal((await ops(matters, { brandKit: kit.id, brandKitVersion: 9 })).body.code, "BRAND_KIT_VERSION_UNKNOWN");
+  const worn = await ops(matters, { brandKit: kit.id, brandKitVersion: 2, designSystem: "material" });
   assert.equal(worn.status, 200, JSON.stringify(worn.body));
-  assert.equal(worn.body.definition.extensions["umf.ux"].look.brandKit, kit.id);
-  assert.equal((await call("DELETE", `/api/brand/kits/${kit.id}`)).body.code, "BRAND_KIT_IN_USE");
-  const listed = await call("GET", "/api/brand/kits");
-  assert.deepEqual(listed.body.kits.find((k: any) => k.id === kit.id).usedBy.map((a: any) => a.id), [id]);
-  const started = await call("POST", "/api/apps", { name: "Intake", brandKit: kit.id, designSystem: "material", appearance: "dark" });
+  assert.equal(worn.body.definition.extensions["umf.ux"].look.brandKitVersion, 2);
+
+  const saved = await call("POST", "/api/library", { name: "Evergreen", scope: { kind: "personal" }, from: { asset: kit.id, version: 1 }, madeIn: { app: matters, name: "Matters" } });
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  const lib = saved.body;
+  assert.equal(lib.kind, "brand-kit");
+  assert.equal(lib.latestVersion, 1);
+  assert.deepEqual(lib.madeIn, { app: matters, name: "Matters" });
+  const twice = await call("POST", "/api/library", { name: "Evergreen", scope: { kind: "personal" }, from: { asset: kit.id, version: 1 } });
+  assert.equal(twice.status, 200);
+  assert.equal(twice.body.id, lib.id, "the same brand saved again is the item already there");
+  assert.deepEqual((await call("GET", "/api/library?kind=brand-kit")).body.items.map((i: any) => i.id), [lib.id]);
+
+  const started = await call("POST", "/api/apps", { name: "Intake", brandKit: lib.id, brandKitVersion: 1, designSystem: "material", appearance: "dark" });
   assert.equal(started.status, 201, JSON.stringify(started.body));
-  assert.deepEqual(started.body.definition.extensions["umf.ux"].look, { theme: "plain", appearance: "dark", brandKit: kit.id, designSystem: "material" }, "a new app can wear a kit from the start");
+  const intake = started.body.definition.id;
+  assert.deepEqual(started.body.definition.extensions["umf.ux"].look, { theme: "plain", appearance: "dark", brandKit: lib.id, brandKitVersion: 1, designSystem: "material" }, "a new app can wear a library kit from the start");
   assert.equal((await call("POST", "/api/apps", { name: "Nope", brandKit: "no-such-kit" })).body.code, "BRAND_KIT_UNKNOWN");
-  await call("POST", `/api/apps/${started.body.definition.id}/operations`, { operations: [{ op: "setLook", args: { brandKit: "" } }], summary: "look" });
-  const off = await ops({ brandKit: "" });
+
+  const next = await call("POST", `/api/library/${lib.id}/versions`, { from: { asset: kit.id, version: 2 }, note: "less vivid" });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.equal(next.body.latestVersion, 2);
+  assert.equal(next.body.versions[1].note, "less vivid");
+  assert.equal((await call("GET", `/api/apps/${intake}`)).body.definition.extensions["umf.ux"].look.brandKitVersion, 1, "an app keeps the version it wears");
+  const item = await call("GET", `/api/library/${lib.id}`);
+  assert.deepEqual(item.body.brandKit.usedBy.map((u: any) => [u.id, u.version]), [[intake, 1]]);
+  assert.notEqual((await call("GET", `/api/library/${lib.id}/tokens?version=2`)).body.light["piq-color-structure"], (await call("GET", `/api/library/${lib.id}/tokens?version=1`)).body.light["piq-color-structure"]);
+
+  assert.equal((await call("DELETE", `/api/library/${lib.id}`)).body.code, "ASSET_IN_USE");
+  const renamed = await call("PUT", `/api/library/${lib.id}`, { name: "Evergreen Legal", description: "The firm's brand" });
+  assert.equal(renamed.body.name, "Evergreen Legal");
+  assert.equal((await call("PUT", `/api/library/${lib.id}`, { scope: { kind: "app", app: intake } })).body.code, "SCOPE_APP");
+  const off = await ops(intake, { brandKit: "" });
   assert.equal(off.body.definition.extensions["umf.ux"].look.brandKit, undefined);
-  assert.equal((await call("DELETE", `/api/brand/kits/${kit.id}`)).status, 200);
+  assert.equal(off.body.definition.extensions["umf.ux"].look.brandKitVersion, undefined);
+  assert.equal((await call("DELETE", `/api/library/${lib.id}`)).status, 200);
   const capture = await call("GET", `/api/brand/captures/${kit.source.captureId}`);
   assert.equal(capture.status, 200, "removing a kit keeps the capture it was made from");
   assert.equal((await call("GET", capture.body.screenshot)).status, 200);
+
+  // Deleting an app removes its own brand with it.
+  assert.equal((await call("DELETE", `/api/apps/${matters}`)).status, 204);
+  assert.equal((await call("GET", `/api/library/${kit.id}`)).status, 404);
 });
 
 test("a site that turns away headless browsers is still read; one that refuses every browser is reported, not analysed", async () => {

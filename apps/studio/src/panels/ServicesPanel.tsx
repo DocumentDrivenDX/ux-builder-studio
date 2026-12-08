@@ -12,6 +12,7 @@ import { Cluster, Stack } from "@ux-builder/ui/patterns";
 import { Button, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, onChange, type Need, type Needs, type StudioService } from "../api";
 import { BATTEN_STATUS, interfaceLabel, useServices } from "../components/Services";
+import { AddFromLibrary, connectionContent, KeepInLibrary } from "../components/Library";
 import { navigate } from "../router";
 import { useStudio } from "../studio";
 
@@ -65,6 +66,8 @@ export function ServicesPanel() {
   const used = [...byInterface.keys()];
   const available = catalog.services.filter((s) => s.use === "apps" && !used.includes(s.interface?.id ?? ""));
   const notYet = catalog.services.filter((s) => s.use !== "apps");
+  const connect = view.definition.extensions?.["umf.connect"] ?? {};
+  const appName = view.summary?.name ?? appId;
   const applicationHref = `/api/apps/${encodeURIComponent(appId)}/batten-application?download`;
 
   return (
@@ -116,6 +119,26 @@ export function ServicesPanel() {
           ) : null}
         </Stack>
       </Card>
+
+      {connect.connections?.length || canSet ? (
+        <Card title="Connections to other services">
+          <Stack gap={3}>
+            {connect.connections?.length ? (
+              <ul className="studio-list">
+                {connect.connections.map((c: any) => (
+                  <li key={c.id}>
+                    <Cluster gap={2} align="center">
+                      <span><strong>{c.title ?? c.id}</strong> <span className="studio-meta">{typeof c.baseUrl === "string" ? c.baseUrl : "address kept as a secret"} · {c.operations?.length ?? 0} operation{c.operations?.length === 1 ? "" : "s"}</span></span>
+                      {canSet ? <KeepInLibrary kind="connection" name={c.title ?? c.id} content={connectionContent(connect, c)} app={{ id: appId, name: appName }} /> : null}
+                    </Cluster>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="studio-meta">None yet. Ask the App Expert to connect the app to another service's API, or add one kept in the library.</p>}
+            {canSet ? <AddFromLibrary kind="connection" appId={appId} have={(connect.connections ?? []).map((c: any) => c.id)} /> : null}
+          </Stack>
+        </Card>
+      ) : null}
 
       {available.length ? (
         <Card title="It could also use">

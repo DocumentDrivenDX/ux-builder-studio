@@ -1,0 +1,176 @@
+/* The studio's account: the organisation, its teams, and who may run it.
+
+   - The organisation is this studio and its sign-in (one studio, one
+     organisation). Everyone who signs in is a member.
+   - Studio roles, separate from the roles inside each app:
+     - admin: runs the organisation: its admins, every team, the
+       organisation's library, and the sharing of any app (to recover one
+       whose owner has left);
+     - builder: makes and changes apps (the builder groups, auth.ts);
+     - member: uses the apps shared with them.
+   - A team is people and groups working together: its apps and its library
+     belong to it. Each member is a team admin (manages the team), a builder
+     (changes the team's apps, if they are a studio builder too) or a member
+     (uses them). Members are people ("user:<email>") or the organisation's
+     groups ("group:<id>"), so a team can follow a group the sign-in already
+     keeps, or list people by hand.
+   - Everyone also has their own space: the apps and library items they own.
+
+   On your own (no sign-in, or the studio on this machine as you) you are the
+   admin and a builder, and teams never get in the way: there is only you.
+
+   Kept in the studio's data folder (account.json). STUDIO_ADMIN_GROUPS (comma
+   separated) always grants admin, so whoever runs the studio can't be locked
+   out; otherwise the admins are the ones listed here, first the builder
+   groups. */
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { dataDir, mkdirSync, renameSync, writeFileSync } from "./files.js";
+import { matches, validPrincipal, type Principal } from "./access.js";
+import { AppError } from "./apps.js";
+import type { User } from "./auth.js";
+
+export type TeamRole = "admin" | "builder" | "member";
+export type TeamMember = { principal: Principal; role: TeamRole };
+export type Team = { id: string; name: string; description: string; members: TeamMember[]; createdAt: string; createdBy: string };
+type Account = { admins: Principal[]; teams: Team[] };
+
+const RANK: Record<TeamRole, number> = { member: 1, builder: 2, admin: 3 };
+export const TEAM_ROLES: TeamRole[] = ["admin", "builder", "member"];
+const fileOf = () => join(dataDir(), "account.json");
+
+/* What the studio was started with: whether it is one person's, and the builder groups (which seed the admins). */
+let setup: { solo: boolean; builderGroups: string[]; name: string } = { solo: true, builderGroups: ["studio-builders"], name: "This studio" };
+export function configureAccount(s: { solo: boolean; builderGroups: string[]; name: string }) { setup = s; }
+export const organisationName = () => setup.name;
+export const isSolo = () => setup.solo;
+
+const seedAdmins = (): Principal[] => setup.builderGroups.includes("*") ? ["everyone"] : setup.builderGroups.map((g) => `group:${g}`);
+
+function read(): Account {
+  const f = fileOf();
+  if (!existsSync(f)) return { admins: seedAdmins(), teams: [] };
+  try {
+    const a = JSON.parse(readFileSync(f, "utf8"));
+    return { admins: Array.isArray(a.admins) ? a.admins : seedAdmins(), teams: Array.isArray(a.teams) ? a.teams : [] };
+  } catch { return { admins: seedAdmins(), teams: [] }; }
+}
+function write(a: Account) {
+  const f = fileOf();
+  mkdirSync(dataDir(), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(a, null, 2));
+  renameSync(tmp, f);
+}
+
+const envAdmins = () => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+/* ---------- studio roles ---------- */
+
+export function isAdmin(u: User): boolean {
+  if (u.solo) return true;
+  if (envAdmins().some((g) => u.groups.includes(g))) return true;
+  return read().admins.some((p) => matches(u, p));
+}
+export const studioRoles = (u: User) => ({ admin: isAdmin(u), builder: u.builder });
+export const admins = () => read().admins;
+
+export function setAdmins(u: User, next: unknown) {
+  if (!isAdmin(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins may change who its admins are");
+  const list = [...new Set((Array.isArray(next) ? next : []).map(String).filter(validPrincipal))];
+  if (!list.length) throw new AppError(422, "ADMINS_REQUIRED", "The organisation needs at least one admin");
+  // Whoever changes the list stays able to change it, unless the studio's own setting already makes them an admin.
+  if (!list.some((p) => matches(u, p)) && !envAdmins().some((g) => u.groups.includes(g))) throw new AppError(422, "ADMIN_SELF", "You would no longer be an admin: keep yourself, or a group you are in, on the list");
+  const a = read();
+  write({ ...a, admins: list });
+  return list;
+}
+
+/* ---------- teams ---------- */
+
+export const listTeams = () => read().teams;
+export const getTeam = (id: string) => read().teams.find((t) => t.id === id) ?? null;
+
+/* A person's role in a team: the highest any of their principals has there. */
+export function teamRole(u: User, team: Team | string | null | undefined): TeamRole | null {
+  const t = typeof team === "string" ? getTeam(team) : team;
+  if (!t) return null;
+  let best: TeamRole | null = null;
+  for (const m of t.members) if (matches(u, m.principal) && (!best || RANK[m.role] > RANK[best])) best = m.role;
+  return best;
+}
+export const atLeast = (role: TeamRole | null, need: TeamRole) => !!role && RANK[role] >= RANK[need];
+
+/* The teams a person is in, with their role (an admin sees every team, as admin of none it isn't in). */
+export function teamsOf(u: User) {
+  return read().teams.map((t) => ({ team: t, role: teamRole(u, t) })).filter((x) => x.role);
+}
+export const mayManageTeam = (u: User, t: Team) => isAdmin(u) || atLeast(teamRole(u, t), "admin");
+/** May they make and change the team's apps and library items? */
+export const mayBuildIn = (u: User, t: Team | string | null | undefined) => u.builder && atLeast(teamRole(u, t), "builder");
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "team";
+const cleanMembers = (v: unknown): TeamMember[] => {
+  const out = new Map<string, TeamMember>();
+  for (const m of Array.isArray(v) ? v : []) {
+    const principal = String((m as any)?.principal ?? "");
+    const role = String((m as any)?.role ?? "member") as TeamRole;
+    if (!validPrincipal(principal) || principal === "everyone" || !TEAM_ROLES.includes(role)) continue;
+    const prev = out.get(principal);
+    if (!prev || RANK[role] > RANK[prev.role]) out.set(principal, { principal, role });
+  }
+  return [...out.values()];
+};
+
+export function createTeam(u: User, { name, description, members }: { name?: unknown; description?: unknown; members?: unknown }): Team {
+  if (isSolo()) throw new AppError(409, "SOLO", "Teams are for working with others; this studio is yours alone. Sign in with your organisation to make teams");
+  if (!u.builder && !isAdmin(u)) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders and admins may make teams");
+  const n = String(name ?? "").trim();
+  if (!n) throw new AppError(400, "NAME_REQUIRED", "Give the team a name");
+  const a = read();
+  if (a.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) throw new AppError(409, "TEAM_EXISTS", `There is already a team called ${n}`);
+  let id = slug(n);
+  for (let i = 2; a.teams.some((t) => t.id === id); i++) id = `${slug(n)}-${i}`;
+  const me = `user:${u.email}`;
+  // Whoever makes the team runs it.
+  const team: Team = { id, name: n, description: String(description ?? "").trim(), members: cleanMembers([{ principal: me, role: "admin" }, ...(Array.isArray(members) ? members : [])]), createdAt: new Date().toISOString(), createdBy: u.email };
+  write({ ...a, teams: [...a.teams, team] });
+  return team;
+}
+
+export function changeTeam(u: User, id: string, change: { name?: unknown; description?: unknown; members?: unknown }): Team {
+  const a = read();
+  const t = a.teams.find((x) => x.id === id);
+  if (!t) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${id}`);
+  if (!mayManageTeam(u, t)) throw new AppError(403, "NOT_TEAM_ADMIN", `Only ${t.name}'s admins (or the organisation's) may change the team`);
+  const next: Team = { ...t };
+  if (change.name !== undefined) {
+    const n = String(change.name).trim();
+    if (!n) throw new AppError(400, "NAME_REQUIRED", "Give the team a name");
+    if (a.teams.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) throw new AppError(409, "TEAM_EXISTS", `There is already a team called ${n}`);
+    next.name = n;
+  }
+  if (change.description !== undefined) next.description = String(change.description).trim();
+  if (change.members !== undefined) {
+    next.members = cleanMembers(change.members);
+    if (!next.members.some((m) => m.role === "admin")) throw new AppError(422, "TEAM_ADMIN_REQUIRED", "A team needs at least one admin");
+    // A team admin can't remove their own way to run it (an organisation admin always can).
+    if (!isAdmin(u) && !atLeast(teamRole(u, next), "admin")) throw new AppError(422, "ADMIN_SELF", "You would no longer be this team's admin: keep yourself, or a group you are in, as an admin");
+  }
+  write({ ...a, teams: a.teams.map((x) => (x.id === id ? next : x)) });
+  return next;
+}
+
+/* A team is removed only when nothing belongs to it: its apps and library items move first. */
+export function removeTeam(u: User, id: string, inUse: { apps: string[]; assets: string[] }) {
+  const a = read();
+  const t = a.teams.find((x) => x.id === id);
+  if (!t) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${id}`);
+  if (!mayManageTeam(u, t)) throw new AppError(403, "NOT_TEAM_ADMIN", `Only ${t.name}'s admins (or the organisation's) may remove the team`);
+  if (inUse.apps.length || inUse.assets.length) {
+    const what = [inUse.apps.length ? `${inUse.apps.length} app${inUse.apps.length === 1 ? "" : "s"} (${inUse.apps.join(", ")})` : "", inUse.assets.length ? `${inUse.assets.length} library item${inUse.assets.length === 1 ? "" : "s"} (${inUse.assets.join(", ")})` : ""].filter(Boolean).join(" and ");
+    throw new AppError(409, "TEAM_IN_USE", `${t.name} still has ${what}; move them to someone or another team first`);
+  }
+  write({ ...a, teams: a.teams.filter((x) => x.id !== id) });
+}

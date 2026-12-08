@@ -25,13 +25,16 @@ import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNot
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
+import { configureAccount, getTeam, isAdmin, mayBuildIn, teamRole } from "./account.js";
+import { copyOwnKit, mountAccount } from "./account-routes.js";
+import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, userOf, type User } from "./auth.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, writeAccess, type AppAccess } from "./access.js";
 import { catalogFor, catalogInfo, describeTable, mountCatalog } from "./catalog/service.js";
 import { accessProblem, scaffoldOperations, sourceArgs, type Kind } from "./catalog/scaffold.js";
 import { liveStore } from "./catalog/store.js";
 import { CatalogError } from "./catalog/unity.js";
-import { GROUPS, PEOPLE } from "./org/sample-org.js";
+import { GROUPS, ORG, PEOPLE } from "./org/sample-org.js";
 
 type AgentRoutes = { mount(app: express.Express): void } | null;
 
@@ -43,6 +46,12 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   const app = express();
   app.disable("x-powered-by");
   setSignIn(auth.config.mode !== "none");
+  // The organisation is this studio and its sign-in; with no sign-in it is one person's.
+  configureAccount({
+    solo: auth.config.mode === "none",
+    builderGroups: auth.config.builderGroups,
+    name: process.env.STUDIO_ORG_NAME ?? (auth.config.mode === "local" ? ORG.name : auth.config.mode === "none" ? "Your studio" : auth.config.label),
+  });
   /* Connections (umf.connect): on sample data an operation answers with its
      sample and never calls out; a release calls the service with this host's
      secrets for the app. */
@@ -88,7 +97,22 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!canEdit(u, a)) throw new AppError(403, "READ_ONLY", u.builder ? "You may use this app, but not change it; ask its owner to make you an editor" : "Only studio builders may change apps");
     return a;
   };
-  const rights = (u: User, a: AppAccess) => ({ owner: a.owner, edit: canEdit(u, a), share: canShare(u, a), mine: isOwner(u, a) });
+  const rights = (u: User, a: AppAccess) => ({ owner: a.owner, edit: canEdit(u, a), share: canShare(u, a), mine: isOwner(u, a), ...spaceOf(a) });
+  /* What the library asks about apps: who may use one, and who may change it. */
+  const appRights: AppRights = {
+    canUseApp: (u, id) => listApps().some((x) => x.id === id) && audience(u, id),
+    canEditApp: (u, id) => listApps().some((x) => x.id === id) && canEdit(u, accessOf(id)),
+  };
+  /* May the person dress an app in this kit? Their own app's kit, or one from the library they may see. */
+  const mayWear = (u: User, appId: string | null, ops: unknown) => {
+    for (const o of Array.isArray(ops) ? ops : []) {
+      const kit = o?.op === "setLook" ? o.args?.brandKit : undefined;
+      if (!kit) continue;
+      const a = getAsset(String(kit));
+      if (!a) continue; // the look check says there is no such kit
+      if (a.scope.kind === "app" ? a.scope.app !== appId : !mayRead(u, a, appRights)) throw new AppError(403, "BRAND_KIT_DENIED", a.scope.kind === "app" ? `${a.name} is another app's own brand; save it to the library to use it in other apps` : `You may not use the brand kit ${a.name}`);
+    }
+  };
 
   /* The apps this person may use. An archived app is hidden, except from those who may change it (who see it marked, to restore or purge it). */
   app.get("/api/apps", wrap(async (req, res) => {
@@ -105,8 +129,12 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps", wrap(async (req, res) => {
     const u = userOf(req);
     if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may make apps");
-    const { name, description, useCase, theme, brandKit, designSystem, appearance, id, definition, kind, sources } = req.body ?? {};
+    const { name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, id, definition, kind, sources, team } = req.body ?? {};
     if (!name && !definition) throw new AppError(400, "NAME_REQUIRED", "Give the app a name");
+    // A new app starts in its maker's own space, or in a team they build in; it may wear a library kit they may use.
+    if (team && !getTeam(String(team))) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${team}`);
+    if (team && !mayBuildIn(u, String(team)) && !isAdmin(u)) throw new AppError(403, "NOT_TEAM_BUILDER", `Only ${getTeam(String(team))!.name}'s builders may make apps in it`);
+    if (brandKit) mayWear(u, null, [{ op: "setLook", args: { brandKit } }]);
     let operations: Operation[] = [];
     if (kind === "reporting" || kind === "data-management") {
       // An app on the organisation's data starts from the tables chosen, read as the person.
@@ -124,8 +152,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       if (kind === "data-management" && !chosen.some((c) => c.access === "change")) throw new AppError(400, "NOTHING_TO_CHANGE", "A data management app changes at least one table; choose one you may change");
       operations = scaffoldOperations({ kind: kind as Kind, chosen, appName: name, user: u }) as Operation[];
     }
-    const rec = await createAppRecord({ id, name: name ?? definition.extensions["umf.app"].name, description, useCase, theme, brandKit, designSystem, appearance, definition, by: req.body?.by ?? "person", operations, kind: kind === "own-data" ? "own-data" : undefined });
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [] });
+    const rec = await createAppRecord({ id, name: name ?? definition.extensions["umf.app"].name, description, useCase, theme, brandKit, brandKitVersion: brandKitVersion == null ? undefined : Number(brandKitVersion), designSystem, appearance, definition, by: req.body?.by ?? "person", operations, kind: kind === "own-data" ? "own-data" : undefined });
+    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(team ? { team: String(team) } : {}) });
     res.status(201).json(view(rec, u));
   }));
 
@@ -134,22 +162,44 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json(view(await getApp(String(req.params.id)), userOf(req)));
   }));
 
+  /* An admin may see and change any app's sharing (to recover one whose owner has left), without being able to use it. */
+  const sharingOf = (req: Request, id: string) => {
+    const u = userOf(req);
+    if (isAdmin(u) && listApps().some((x) => x.id === id)) return accessOf(id);
+    return mayUse(req, id);
+  };
   app.get("/api/apps/:id/access", wrap(async (req, res) => {
-    const a = mayUse(req, String(req.params.id));
+    const a = sharingOf(req, String(req.params.id));
     res.json({ access: a, rights: rights(userOf(req), a) });
   }));
   app.put("/api/apps/:id/access", wrap(async (req, res) => {
     const id = String(req.params.id);
-    const a = mayUse(req, id);
+    const a = sharingOf(req, id);
     const u = userOf(req);
-    if (!canShare(u, a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may share it");
+    if (!canShare(u, a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner, its team's admins or the organisation's admins may share it");
     const clean = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(validPrincipal))];
     const { definition } = await getApp(id);
     const roleIds = new Set<string>((definition.extensions?.["umf.app"]?.roles ?? []).map((r: any) => r.id));
     const roles = req.body?.roles && typeof req.body.roles === "object"
       ? Object.fromEntries(Object.entries(req.body.roles as Record<string, unknown>).filter(([r]) => roleIds.has(r)).map(([r, v]) => [r, clean(v)]).filter(([, v]) => (v as string[]).length))
       : a.roles ?? {};
-    const next: AppAccess = { owner: a.owner ?? u.email, editors: clean(req.body?.editors ?? a.editors), users: clean(req.body?.users ?? a.users), roles };
+    // Where it belongs: a team (its builders may change it), or back to its owner's own space.
+    let team = a.team ?? null;
+    if (req.body?.team !== undefined && (req.body.team ?? null) !== team) {
+      const to = req.body.team === null || req.body.team === "" ? null : String(req.body.team);
+      if (to && !getTeam(to)) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${to}`);
+      if (to && !mayBuildIn(u, to) && !isAdmin(u)) throw new AppError(403, "NOT_TEAM_BUILDER", `Only ${getTeam(to)!.name}'s builders and admins may move an app into it`);
+      team = to;
+    }
+    // A new owner: the owner giving it away, or an admin recovering it.
+    let owner = a.owner ?? u.email;
+    if (req.body?.owner !== undefined && String(req.body.owner) !== owner) {
+      if (!isOwner(u, a) && !isAdmin(u)) throw new AppError(403, "NOT_OWNER", "Only the app's owner or the organisation's admins may give it a new owner");
+      const o = String(req.body.owner).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+$/.test(o)) throw new AppError(400, "OWNER_INVALID", "The new owner is a person, by email");
+      owner = o;
+    }
+    const next: AppAccess = { owner, editors: clean(req.body?.editors ?? a.editors), users: clean(req.body?.users ?? a.users), roles, ...(team ? { team } : {}) };
     writeAccess(id, next);
     res.json({ access: next, rights: rights(u, next) });
   }));
@@ -159,6 +209,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     mayEdit(req, id);
     refuseIfArchived(id);
     const { operations, summary, by } = req.body ?? {};
+    mayWear(userOf(req), id, operations);
     const resolved = await resolveSources(req, operations);
     const rec = await applyOperations(id, resolved, { summary, by: by ?? "person" });
     // An app with checks: say at once whether they still pass, so whoever changed it (a person or the App Expert) sees what broke.
@@ -182,11 +233,16 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
 
   app.post("/api/apps/:id/variants", wrap(async (req, res) => {
     const u = userOf(req);
-    mayUse(req, String(req.params.id));
+    const from = mayUse(req, String(req.params.id));
     if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may make apps");
     const { id: newId, name, note, by } = req.body ?? {};
-    const rec = await createVariant(String(req.params.id), { newId, name, note, by });
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [] });
+    let rec: any = await createVariant(String(req.params.id), { newId, name, note, by });
+    // It stays in the team the app is in, when its maker builds there; otherwise it is the maker's own.
+    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(from.team && mayBuildIn(u, from.team) ? { team: from.team } : {}) });
+    // The variant gets its own copy of the app's own brand (a library kit is worn as it is).
+    const look = rec.definition.extensions?.["umf.ux"]?.look ?? {};
+    const copied = copyOwnKit(u, appRights, String(req.params.id), rec.definition.id, look.brandKit, look.brandKitVersion);
+    if (copied) rec = await applyOperations(rec.definition.id, [{ op: "setLook", args: copied }], { summary: "Its own copy of the brand", by: by ?? "person" });
     res.status(201).json(view(rec, u));
   }));
 
@@ -530,6 +586,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     // Its draft data goes too: the draft schema and the roles UMF made for it, named exactly.
     const roles = await compileDeployment(definition, schemaFor(id)).then((d) => d.roles, () => [] as string[]);
     await dropAppData([schemaFor(id)], roles);
+    forgetAppAssets(id);
     res.status(204).end();
   }));
 
@@ -670,6 +727,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
 
   mountCatalog(app);
   mountBrand(app);
+  mountAccount(app, { rights: appRights, auth: { mode: auth.config.mode, label: auth.config.label } });
   agent?.mount(app);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -723,6 +781,12 @@ async function resolveSources(req: Request, operations: Operation[]): Promise<Op
   return out;
 }
 
+/* Where an app belongs: its owner's own space, or a team's. */
+function spaceOf(a: AppAccess) {
+  const team = a.team ? getTeam(a.team) : null;
+  return { team: team ? { id: team.id, name: team.name } : null };
+}
+
 function view(rec: { definition: any; verdict: any; version: number; history: any[] }, user?: User) {
   const a = readAccess(rec.definition.id);
   return {
@@ -731,6 +795,6 @@ function view(rec: { definition: any; verdict: any; version: number; history: an
     verdict: { valid: rec.verdict.valid, renderable: rec.verdict.renderable, errors: rec.verdict.errors, warnings: rec.verdict.unaccepted },
     version: rec.version,
     history: rec.history,
-    ...(user ? { access: { owner: a.owner, edit: canEdit(user, a), share: canShare(user, a), mine: isOwner(user, a) } } : {}),
+    ...(user ? { access: { owner: a.owner, edit: canEdit(user, a), share: canShare(user, a), mine: isOwner(user, a), ...spaceOf(a) } } : {}),
   };
 }
