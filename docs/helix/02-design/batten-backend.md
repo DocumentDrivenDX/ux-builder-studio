@@ -267,15 +267,23 @@ document's PDF. The colour analysis is JavaScript, and hooks are Python.
 ## Why a draft PR to Batten for TypeScript hooks
 
 Four of the seven parts need studio code to run in a hook: saving, checks, publishing
-and brand capture. That code is JavaScript today. The app engine and the typed edits
-live in `packages/app-definition`, and the studio's browser imports the same engine to
-preview checks. So the question is which language the studio's hooks are written in.
+and brand capture. That code is JavaScript today, in one library,
+`packages/app-definition`. A hook runs only on the Batten host, never in the browser.
+But this library is used on both sides:
+
+- **The server** runs apps with it: `runChecks`, `runAction`, `runDataStep`,
+  `connectorHandlers`, `renderMessage`.
+- **The browser** reads and describes apps with it: `indexDefinition` (how a definition
+  is read), `parseRule` (what a rule means), `appDiagrams`, `prdOf`, `describeWhen`.
+
+The running half is built on the reading half. So the question is which language the
+studio's hooks are written in.
 
 **Option A: write the studio's hooks in Python.** This works with Batten as it is,
-once the local host opens a scope on HTTP calls. But the engine would then exist twice,
-once in Python for the server and once in JavaScript for the browser, and the two copies
-would have to agree on every check. That is the same duplication as rebuilding Batten in
-Node, moved one layer up.
+once the local host opens a scope on HTTP calls. The running half moves to Python, and
+it needs its own Python copy of the reading half. The browser keeps the JavaScript
+reading half. Two copies of "how a definition is read and what a rule means" must then
+agree. If they drift, the rules panel shows one thing and the checks enforce another.
 
 **Option B: let Batten run TypeScript hooks.** Batten's own design already allows
 this. CONTRACT-003 says *"Local Python/TypeScript hooks and controls MAY add detailed
