@@ -18,6 +18,27 @@ ddx:
 Every diagram here is a `umf.visual` document in [`../visuals/src`](../visuals/src).
 Each has a text version beside it.
 
+## Who's who
+
+| Role | Who it is | What they decide |
+|---|---|---|
+| **Builder** | The person making the app in the studio | What the app is: its records, screens, actions, rules |
+| **App owner** | The person responsible for a released app | Who may use it, which release they get |
+| **App user** | Anyone using the released app | Nothing about how it runs; they just use it |
+| **Operator** | Whoever runs the Batten host the app lives on: on a laptop, the person who started it; on Databricks, the workspace's platform administrators | What the app is allowed to touch in the real world |
+
+The operator answers for the machine, not for any one app. Batten makes them approve
+everything an app can reach outside its own tables:
+
+- which provider answers each need (this PostgreSQL, that secret scope);
+- which outside hosts an app may call, and which secret it may send there;
+- which model, notification channel or job identity it may use;
+- any hook code, which they install and review;
+- each deployment plan before it changes live tables.
+
+An app's release can ask for these things but can't grant them to itself. That split is
+what makes it safe to run an app someone else built.
+
 ## The short version
 
 - **An app gives Batten declarations, not a server.** The app's UMF document says what
