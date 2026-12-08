@@ -34,10 +34,10 @@ export function localProfile(idx) {
 }
 
 /* The channels a /2 command may emit to, as Batten's messaging requirements:
-   one queue for each channel the app declares, named for it, with one consumer. */
+   one queue for each channel the app declares, named for it, with the single `work` subscription Batten allows a queue. */
 function channelsOf(idx) {
   return Object.fromEntries(list(idx.app.channels).map(({ id }) => [id, {
-    resource: battenId(id), mode: "queue", subscriptions: ["delivery"], profile: "json",
+    resource: battenId(id), mode: "queue", subscriptions: ["work"], profile: "json",
   }]));
 }
 
