@@ -38,6 +38,7 @@ ddx:
 | FEAT-016 | App notices | Messages above an app, for a while, for some or all of its people | unprioritised | operator to assign | `notices.ts` | — |
 | FEAT-017 | Archive, restore and purge | Retire an app read-only, then remove everything it holds | unprioritised | operator to assign | `lifecycle.ts` | — |
 | FEAT-018 | The app's backlog | Requirements, questions, decisions and assumptions, kept with the app | unprioritised | operator to assign | ADR-005; `umf.app` backlog | — |
+| FEAT-019 | Schedules and messages to people | Actions run on a clock, and messages to a person's Inbox | unprioritised | operator to assign | ADR-006; `schedules.ts`, `notifications.ts` | — |
 
 ## Dependencies
 
@@ -58,6 +59,7 @@ ddx:
 | FEAT-016 | FEAT-005 | Required | Who may post and who a notice is for |
 | FEAT-017 | FEAT-011, FEAT-015, FEAT-016 | Required | Idle time comes from use; archiving posts a notice |
 | FEAT-018 | FEAT-002, FEAT-003, FEAT-006 | Required | The App Expert keeps it through operations; checks prove requirements; releases ignore it |
+| FEAT-019 | FEAT-003, FEAT-006, FEAT-012 | Required | Schedules run steps actions on a release's live data; notify is a step |
 
 ## Diagram
 
@@ -79,7 +81,7 @@ ddx:
 - FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014, FEAT-018
 
 ### Data and release
-- FEAT-004, FEAT-006, FEAT-007, FEAT-013
+- FEAT-004, FEAT-006, FEAT-007, FEAT-013, FEAT-019
 
 ### Running apps
 - FEAT-015, FEAT-016, FEAT-017

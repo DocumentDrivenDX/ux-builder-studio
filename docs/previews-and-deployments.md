@@ -69,7 +69,7 @@ Publish page.
 | Catalog tables | A SQL warehouse resource (CAN USE) | The app's catalog need |
 | Secrets | A secret scope resource (READ), one key per purpose | The app's declared secrets |
 | A model | A serving endpoint resource (CAN QUERY) and the user scope `serving.serving-endpoints`; called as the signed-in person | Only for apps with agents |
-| Schedules | Databricks Jobs | Once scheduled jobs exist |
+| Schedules | Databricks Jobs, run as a service principal with the schedule's role (Batten `batten.jobs.databricks`) | The app's schedules. The studio fires them itself today |
 | How it is deployed | A Databricks Asset Bundle, applied by a deploy service principal after the plan is reviewed | Batten's Databricks platform provider |
 
 Two choices per environment, with a cost trade-off:

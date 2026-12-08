@@ -43,6 +43,11 @@ is missing: that call fails for the person.
 | M2 | One-time provisioning at deploy: creating the connection secret scope and granting the app's principal access to it | A deploy step run by the deploy identity, not a person's request | `scripts/deploy-databricks.mjs` |
 | M3 | Keeping files people attach in the App Expert's conversations in the app's Unity Catalog volume (`files`) | Like M1, it is the studio's own storage; access is enforced in the studio (a person reaches only their own conversations' files). With the person's token, every builder would need write access to the whole volume and could read others' files directly ([ADR-004](ADR-004-conversation-files-in-object-storage.md)) | `server/objects.ts` (`volumeObjects`) |
 
+Scheduled runs are not on this list: they act as the app, with the one role
+each schedule declares, on the app's own data only, never with a person's or
+the service principal's wider authority ([ADR-006](ADR-006-scheduled-runs-act-as-the-app.md)).
+They reach the app's data through M1's connection, as every release does.
+
 Open: whether M1 can instead use per-person Lakebase credentials, which needs
 an authorization scope for the Postgres endpoint; unverified.
 
@@ -83,7 +88,7 @@ person. Local development with `databricks-cli` already behaves this way.
 
 **Trade-offs**: The app must declare more user authorization scopes (for the
 model endpoint at least). Work that has no person present, such as a scheduled
-run, has no identity until a task is added to the list. App Expert model calls use
+run, acts as the app with a declared role (ADR-006). App Expert model calls use
 the person's token: OUI's agent worker builds the model for each turn
 (`modelFactory`, agent SDK 0.57), from the token on the turn.
 
