@@ -1,0 +1,243 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:studio-server-modules",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "studio-server-modules",
+      "kind": "flow",
+      "form": "network",
+      "title": "Inside the studio server",
+      "question": "What does the studio's own server do, and where does it keep it?",
+      "source": {
+        "path": "docs/helix/02-design/architecture.md",
+        "view": "Module Boundaries"
+      },
+      "takeaway": "One Express process holds every route and every service, and keeps its state in its own database, data folder, object store and secret store.",
+      "groups": [
+        {
+          "id": "routes",
+          "label": "HTTP routes (Express, api.ts)",
+          "role": "tier",
+          "tier": 1
+        },
+        {
+          "id": "domain",
+          "label": "What the server does",
+          "role": "tier",
+          "tier": 2
+        },
+        {
+          "id": "stores",
+          "label": "Where it keeps things",
+          "role": "tier",
+          "tier": 3
+        }
+      ],
+      "nodes": [
+        {
+          "id": "http",
+          "label": "api.ts, account-routes, brand/routes",
+          "detail": "over 100 routes",
+          "role": "own",
+          "group": "routes"
+        },
+        {
+          "id": "apps",
+          "label": "Apps and versions",
+          "detail": "apps.ts, umf.ts",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "access",
+          "label": "Sharing, teams, library",
+          "detail": "access, account, library",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "brand",
+          "label": "Brand capture and kits",
+          "detail": "brand/*",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "prd",
+          "label": "Requirements document",
+          "detail": "prd.ts",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "releases",
+          "label": "Releases and migrations",
+          "detail": "releases, migrate, data-steps",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "jobs",
+          "label": "Schedules and messages",
+          "detail": "schedules, notifications",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "ops",
+          "label": "Usage, notices, lifecycle",
+          "detail": "usage, notices, lifecycle",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "catalogm",
+          "label": "Catalog access",
+          "detail": "catalog/*",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "needs",
+          "label": "Needs and services",
+          "detail": "needs, services, host, batten",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "agentm",
+          "label": "App Expert support",
+          "detail": "agent/*, attachments",
+          "role": "own",
+          "group": "domain"
+        },
+        {
+          "id": "files",
+          "label": "files.ts",
+          "detail": "data folder, copied to the db",
+          "role": "store",
+          "group": "stores"
+        },
+        {
+          "id": "db",
+          "label": "db.ts",
+          "detail": "app schemas, studio tables",
+          "role": "store",
+          "group": "stores"
+        },
+        {
+          "id": "secretstore",
+          "label": "Secret store",
+          "detail": "host.ts",
+          "role": "store",
+          "group": "stores"
+        },
+        {
+          "id": "objects",
+          "label": "objects.ts",
+          "detail": "conversation files",
+          "role": "store",
+          "group": "stores"
+        }
+      ],
+      "edges": [
+        {
+          "id": "http--apps",
+          "from": "http",
+          "to": "apps"
+        },
+        {
+          "id": "http--access",
+          "from": "http",
+          "to": "access"
+        },
+        {
+          "id": "http--brand",
+          "from": "http",
+          "to": "brand"
+        },
+        {
+          "id": "http--prd",
+          "from": "http",
+          "to": "prd"
+        },
+        {
+          "id": "http--releases",
+          "from": "http",
+          "to": "releases"
+        },
+        {
+          "id": "http--jobs",
+          "from": "http",
+          "to": "jobs"
+        },
+        {
+          "id": "http--ops",
+          "from": "http",
+          "to": "ops"
+        },
+        {
+          "id": "http--catalogm",
+          "from": "http",
+          "to": "catalogm"
+        },
+        {
+          "id": "http--needs",
+          "from": "http",
+          "to": "needs"
+        },
+        {
+          "id": "http--agentm",
+          "from": "http",
+          "to": "agentm"
+        },
+        {
+          "id": "apps--files",
+          "from": "apps",
+          "to": "files"
+        },
+        {
+          "id": "access--files",
+          "from": "access",
+          "to": "files"
+        },
+        {
+          "id": "brand--files",
+          "from": "brand",
+          "to": "files"
+        },
+        {
+          "id": "releases--db",
+          "from": "releases",
+          "to": "db"
+        },
+        {
+          "id": "jobs--db",
+          "from": "jobs",
+          "to": "db"
+        },
+        {
+          "id": "ops--db",
+          "from": "ops",
+          "to": "db"
+        },
+        {
+          "id": "needs--secretstore",
+          "from": "needs",
+          "to": "secretstore"
+        },
+        {
+          "id": "agentm--objects",
+          "from": "agentm",
+          "to": "objects"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

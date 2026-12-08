@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2450 260" width="2450" height="260" role="img" aria-labelledby="batten-boundary-title" aria-describedby="batten-boundary-desc" class="uxb-visual uxb-visual--comparison-matrix" data-visual="batten-boundary" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="batten-boundary-title">Who answers each backend need today</title>
+<desc id="batten-boundary-desc">The studio writes its needs in Batten's documents, but its own Node code answers every one of them. Batten's runtime is used only to try one app locally.</desc>
+<rect x="0" y="0" width="2450" height="260" style="fill:#FFFFFF"/>
+<g id="batten-boundary--matrix" class="uxb-matrix">
+<rect x="0" y="0" width="2450" height="92" style="fill:#F0EEFF"/>
+<text x="212" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">App tables, drafts</text>
+<text x="212" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">and live data</text>
+<text x="362" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Sign-in and groups</text>
+<text x="512" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Catalog data, as</text>
+<text x="512" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">the person</text>
+<text x="662" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Connection</text>
+<text x="662" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">secrets</text>
+<text x="812" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Calls to other</text>
+<text x="812" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">services</text>
+<text x="962" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Schedules</text>
+<text x="1112" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Messages to</text>
+<text x="1112" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">people</text>
+<text x="1262" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Files in</text>
+<text x="1262" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">conversations</text>
+<text x="1412" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Live updates</text>
+<text x="1562" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">App Expert model</text>
+<text x="1712" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Brand capture, PRD</text>
+<text x="1712" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">PDF</text>
+<text x="1862" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Live data</text>
+<text x="1862" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">migrations, data</text>
+<text x="1862" y="61" style="fill:#180F2E;font-size:13px;font-weight:600">steps</text>
+<text x="2012" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Releases, sharing,</text>
+<text x="2012" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">teams, library,</text>
+<text x="2012" y="61" style="fill:#180F2E;font-size:13px;font-weight:600">usage, notices,</text>
+<text x="2012" y="78" style="fill:#180F2E;font-size:13px;font-weight:600">purge</text>
+<text x="2162" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Declaring needs</text>
+<text x="2162" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">and hosts</text>
+<text x="2312" y="27" style="fill:#180F2E;font-size:13px;font-weight:600">Running one app</text>
+<text x="2312" y="44" style="fill:#180F2E;font-size:13px;font-weight:600">locally</text>
+<path d="M0 92 L2450 92" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="115" style="fill:#180F2E;font-size:12px;font-weight:600">Batten capability</text>
+<text x="212" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">relational-data</text>
+<text x="362" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">identity</text>
+<text x="512" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">governed-data</text>
+<text x="662" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">secrets</text>
+<text x="812" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">network-egress</text>
+<text x="962" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">scheduled-jobs</text>
+<text x="1112" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">notifications</text>
+<text x="1262" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">object-storage</text>
+<text x="1412" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">realtime</text>
+<text x="1562" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">ai-model</text>
+<text x="1712" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">headless-browser</text>
+<text x="1862" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">none yet</text>
+<text x="2012" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">none</text>
+<text x="2162" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">batten.application,</text>
+<text x="2162" y="131" style="fill:#261D3E;font-size:12px;font-weight:400">batten.host</text>
+<text x="2312" y="115" style="fill:#261D3E;font-size:12px;font-weight:400">local host</text>
+<path d="M0 148 L2450 148" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="171" style="fill:#180F2E;font-size:12px;font-weight:600">Answered today by</text>
+<text x="212" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">db.ts on PGlite,</text>
+<text x="212" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">Postgres or Lakebase</text>
+<text x="362" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">auth.ts: OIDC,</text>
+<text x="362" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">forwarded headers,</text>
+<text x="362" y="203" style="fill:#261D3E;font-size:12px;font-weight:400">SCIM</text>
+<text x="512" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">catalog/unity.ts, SQL</text>
+<text x="512" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">warehouse</text>
+<text x="662" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">host.ts: files, or a</text>
+<text x="662" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">secret scope</text>
+<text x="812" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">connectors, called</text>
+<text x="812" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">from the server</text>
+<text x="962" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">schedules.ts fires</text>
+<text x="962" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">each release</text>
+<text x="1112" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">notifications.ts, the</text>
+<text x="1112" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">Inbox</text>
+<text x="1262" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">objects.ts: Node</text>
+<text x="1262" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">copies of the</text>
+<text x="1262" y="203" style="fill:#261D3E;font-size:12px;font-weight:400">contract</text>
+<text x="1412" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">OUI realtime; SSE in</text>
+<text x="1412" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">api.ts</text>
+<text x="1562" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">OUI agent worker</text>
+<text x="1712" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">Playwright Chromium</text>
+<text x="1712" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">in the server</text>
+<text x="1862" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">migrate.ts,</text>
+<text x="1862" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">data-steps.ts</text>
+<text x="2012" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">the studio's files and</text>
+<text x="2012" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">tables</text>
+<text x="2162" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">needs.ts, host</text>
+<text x="2162" y="187" style="fill:#261D3E;font-size:12px;font-weight:400">profiles</text>
+<text x="2312" y="171" style="fill:#261D3E;font-size:12px;font-weight:400">npm run batten:local</text>
+<path d="M0 220 L2450 220" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+<text x="12" y="243" style="fill:#180F2E;font-size:12px;font-weight:600">Batten runtime</text>
+<path d="M212 234 L222 244 M222 234 L212 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="230" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M362 234 L372 244 M372 234 L362 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="380" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M512 234 L522 244 M522 234 L512 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="530" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M662 234 L672 244 M672 234 L662 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="680" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M812 234 L822 244 M822 234 L812 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="830" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M962 234 L972 244 M972 234 L962 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="980" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1112 234 L1122 244 M1122 234 L1112 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1130" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1262 234 L1272 244 M1272 234 L1262 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1280" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1412 234 L1422 244 M1422 234 L1412 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1430" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1562 234 L1572 244 M1572 234 L1562 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1580" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1712 234 L1722 244 M1722 234 L1712 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1730" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M1862 234 L1872 244 M1872 234 L1862 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="1880" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M2012 234 L2022 244 M2022 234 L2012 244" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="2030" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">No</text>
+<path d="M2162 239 L2166 243 L2173 234" style="fill:none;stroke:#180F2E;stroke-width:2px"/>
+<text x="2180" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">Yes</text>
+<circle cx="2317" cy="239" r="5.5" style="fill:none;stroke:#180F2E;stroke-width:1.5px"/>
+<path d="M2317 233.5 A5.5 5.5 0 0 0 2317 244.5 Z" style="fill:#180F2E"/>
+<text x="2330" y="243" style="fill:#261D3E;font-size:12px;font-weight:400">Partly</text>
+<path d="M0 260 L2450 260" style="fill:none;stroke:#655D83;stroke-width:1px"/>
+</g>
+</svg>

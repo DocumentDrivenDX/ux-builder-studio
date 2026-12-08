@@ -9,6 +9,14 @@ Diagrams and charts the specs embed, drawn from `umf.visual` documents by
 - `time-tracker-*` are generated from the Time tracker example app's recorded
   build, exactly as the studio's Diagrams section shows them. They have no source here.
 
+The architecture diagrams, all in [architecture.md](../02-design/architecture.md):
+
+- `studio-context`: what the studio runs, what it calls, and where Batten is
+- `studio-server-modules`: inside the studio server
+- `batten-boundary`: who answers each backend need today, Batten or the studio's own code
+- `identity-per-call`, `sign-in`, `secrets-flow`, `catalog-as-person`, `model-as-person`: identity and credentials
+- `release-pipeline`, `deploy-pipeline`, `brand-pipeline`: how a release, a deploy and a brand are made
+
 Regenerate and check (each drawing is checked for text in its box, crossings and contrast):
 
 ```sh

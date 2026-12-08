@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1058 910" width="1058" height="910" role="img" aria-labelledby="studio-server-modules-title" aria-describedby="studio-server-modules-desc" class="uxb-visual uxb-visual--flow-network" data-visual="studio-server-modules" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="studio-server-modules-title">Inside the studio server</title>
+<desc id="studio-server-modules-desc">One Express process holds every route and every service, and keeps its state in its own database, data folder, object store and secret store.</desc>
+<rect x="0" y="0" width="1058" height="910" style="fill:#FAF9FF"/>
+<g id="studio-server-modules--routes" class="uxb-group" data-role="tier">
+<rect x="24" y="263" width="245" height="434" rx="6" style="fill:#F4F2F9"/>
+<text x="36" y="283" style="fill:#261D3E;font-size:12px;font-weight:600">HTTP routes (Express, api.ts)</text>
+</g>
+<g id="studio-server-modules--domain" class="uxb-group" data-role="tier">
+<rect x="419" y="24" width="237" height="862" rx="6" style="fill:#F4F2F9"/>
+<text x="431" y="44" style="fill:#261D3E;font-size:12px;font-weight:600">What the server does</text>
+</g>
+<g id="studio-server-modules--stores" class="uxb-group" data-role="tier">
+<rect x="784" y="360" width="250" height="358" rx="6" style="fill:#F4F2F9"/>
+<text x="796" y="380" style="fill:#261D3E;font-size:12px;font-weight:600">Where it keeps things</text>
+</g>
+<g id="studio-server-modules--http--apps" class="uxb-edge">
+<path d="M229 331.91 L292 331.91 Q300 331.91 300 323.91 L300 94 Q300 86 308 86 L449.5 86" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M449.5 89.78 L458.5 86 L449.5 82.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--access" class="uxb-edge">
+<path d="M229 366.82 L314 366.82 Q322 366.82 322 358.82 L322 178 Q322 170 330 170 L436.5 170" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M436.5 173.78 L445.5 170 L436.5 166.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--brand" class="uxb-edge">
+<path d="M229 401.73 L336 401.73 Q344 401.73 344 393.73 L344 262 Q344 254 352 254 L434.5 254" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M434.5 257.78 L443.5 254 L434.5 250.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--prd" class="uxb-edge">
+<path d="M229 436.64 L358 436.64 Q366 436.64 366 428.64 L366 346 Q366 338 374 338 L426 338" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M426 341.78 L435 338 L426 334.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--releases" class="uxb-edge">
+<path d="M229 471.55 L380 471.55 Q388 471.55 388 463.55 L388 430 Q388 422 396 422 L429 422" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M429 425.78 L438 422 L429 418.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--jobs" class="uxb-edge">
+<path d="M229 506.45 L426 506.45" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M426 510.23 L435 506.45 L426 502.67 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--ops" class="uxb-edge">
+<path d="M229 541.36 L358 541.36 Q366 541.36 366 549.36 L366 582 Q366 590 374 590 L430.5 590" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M430.5 593.78 L439.5 590 L430.5 586.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--catalogm" class="uxb-edge">
+<path d="M229 576.27 L336 576.27 Q344 576.27 344 584.27 L344 666 Q344 674 352 674 L426 674" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M426 677.78 L435 674 L426 670.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--needs" class="uxb-edge">
+<path d="M229 611.18 L314 611.18 Q322 611.18 322 619.18 L322 750 Q322 758 330 758 L432 758" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M432 761.78 L441 758 L432 754.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http--agentm" class="uxb-edge">
+<path d="M229 646.09 L292 646.09 Q300 646.09 300 654.09 L300 834 Q300 842 308 842 L445 842" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M445 845.78 L454 842 L445 838.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--apps--files" class="uxb-edge">
+<path d="M616.5 86 L745 86 Q753 86 753 94 L753 400 Q753 408 761 408 L791 408" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 411.78 L800 408 L791 404.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--access--files" class="uxb-edge">
+<path d="M629.5 170 L723 170 Q731 170 731 178 L731 414 Q731 422 739 422 L791 422" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 425.78 L800 422 L791 418.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--brand--files" class="uxb-edge">
+<path d="M631.5 254 L701 254 Q709 254 709 262 L709 428 Q709 436 717 436 L791 436" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 439.78 L800 436 L791 432.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--releases--db" class="uxb-edge">
+<path d="M637 422 L679 422 Q687 422 687 430 L687 484 Q687 492 695 492 L791 492" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 495.78 L800 492 L791 488.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--jobs--db" class="uxb-edge">
+<path d="M640 506 L791 506" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 509.78 L800 506 L791 502.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--ops--db" class="uxb-edge">
+<path d="M635.5 590 L679 590 Q687 590 687 582 L687 528 Q687 520 695 520 L791 520" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 523.78 L800 520 L791 516.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--needs--secretstore" class="uxb-edge">
+<path d="M634 758 L701 758 Q709 758 709 750 L709 598 Q709 590 717 590 L791 590" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 593.78 L800 590 L791 586.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--agentm--objects" class="uxb-edge">
+<path d="M621 842 L723 842 Q731 842 731 834 L731 682 Q731 674 739 674 L791 674" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M791 677.78 L800 674 L791 670.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-server-modules--http" class="uxb-node" data-role="own">
+<rect x="40" y="297" width="189" height="384" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="54" y="476" style="fill:#180F2E;font-size:14px;font-weight:600">api.ts, account-routes,</text>
+<text x="54" y="494" style="fill:#180F2E;font-size:14px;font-weight:600">brand/routes</text>
+<text x="54" y="508" style="fill:#4E476B;font-size:12px;font-weight:400">over 100 routes</text>
+</g>
+<g id="studio-server-modules--apps" class="uxb-node" data-role="own">
+<rect x="458.5" y="58" width="158" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="472.5" y="82" style="fill:#180F2E;font-size:14px;font-weight:600">Apps and versions</text>
+<text x="472.5" y="96" style="fill:#4E476B;font-size:12px;font-weight:400">apps.ts, umf.ts</text>
+</g>
+<g id="studio-server-modules--access" class="uxb-node" data-role="own">
+<rect x="445.5" y="142" width="184" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="459.5" y="166" style="fill:#180F2E;font-size:14px;font-weight:600">Sharing, teams, library</text>
+<text x="459.5" y="180" style="fill:#4E476B;font-size:12px;font-weight:400">access, account, library</text>
+</g>
+<g id="studio-server-modules--brand" class="uxb-node" data-role="own">
+<rect x="443.5" y="226" width="188" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="457.5" y="250" style="fill:#180F2E;font-size:14px;font-weight:600">Brand capture and kits</text>
+<text x="457.5" y="264" style="fill:#4E476B;font-size:12px;font-weight:400">brand/*</text>
+</g>
+<g id="studio-server-modules--prd" class="uxb-node" data-role="own">
+<rect x="435" y="310" width="203" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="449" y="334" style="fill:#180F2E;font-size:14px;font-weight:600">Requirements document</text>
+<text x="449" y="348" style="fill:#4E476B;font-size:12px;font-weight:400">prd.ts</text>
+</g>
+<g id="studio-server-modules--releases" class="uxb-node" data-role="own">
+<rect x="438" y="394" width="199" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="452" y="418" style="fill:#180F2E;font-size:14px;font-weight:600">Releases and migrations</text>
+<text x="452" y="432" style="fill:#4E476B;font-size:12px;font-weight:400">releases, migrate, data-steps</text>
+</g>
+<g id="studio-server-modules--jobs" class="uxb-node" data-role="own">
+<rect x="435" y="478" width="205" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="449" y="502" style="fill:#180F2E;font-size:14px;font-weight:600">Schedules and messages</text>
+<text x="449" y="516" style="fill:#4E476B;font-size:12px;font-weight:400">schedules, notifications</text>
+</g>
+<g id="studio-server-modules--ops" class="uxb-node" data-role="own">
+<rect x="439.5" y="562" width="196" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="453.5" y="586" style="fill:#180F2E;font-size:14px;font-weight:600">Usage, notices, lifecycle</text>
+<text x="453.5" y="600" style="fill:#4E476B;font-size:12px;font-weight:400">usage, notices, lifecycle</text>
+</g>
+<g id="studio-server-modules--catalogm" class="uxb-node" data-role="own">
+<rect x="435" y="646" width="136" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="449" y="670" style="fill:#180F2E;font-size:14px;font-weight:600">Catalog access</text>
+<text x="449" y="684" style="fill:#4E476B;font-size:12px;font-weight:400">catalog/*</text>
+</g>
+<g id="studio-server-modules--needs" class="uxb-node" data-role="own">
+<rect x="441" y="730" width="193" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="455" y="754" style="fill:#180F2E;font-size:14px;font-weight:600">Needs and services</text>
+<text x="455" y="768" style="fill:#4E476B;font-size:12px;font-weight:400">needs, services, host, batten</text>
+</g>
+<g id="studio-server-modules--agentm" class="uxb-node" data-role="own">
+<rect x="454" y="814" width="167" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="468" y="838" style="fill:#180F2E;font-size:14px;font-weight:600">App Expert support</text>
+<text x="468" y="852" style="fill:#4E476B;font-size:12px;font-weight:400">agent/*, attachments</text>
+</g>
+<g id="studio-server-modules--files" class="uxb-node" data-role="store">
+<rect x="800" y="394" width="218" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M814 408 L814 420 C814 424 832 424 832 420 L832 408" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="823" cy="408" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="838" y="418" style="fill:#180F2E;font-size:14px;font-weight:600">files.ts</text>
+<text x="838" y="432" style="fill:#4E476B;font-size:12px;font-weight:400">data folder, copied to the db</text>
+</g>
+<g id="studio-server-modules--db" class="uxb-node" data-role="store">
+<rect x="800" y="478" width="211" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M814 492 L814 504 C814 508 832 508 832 504 L832 492" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="823" cy="492" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="838" y="502" style="fill:#180F2E;font-size:14px;font-weight:600">db.ts</text>
+<text x="838" y="516" style="fill:#4E476B;font-size:12px;font-weight:400">app schemas, studio tables</text>
+</g>
+<g id="studio-server-modules--secretstore" class="uxb-node" data-role="store">
+<rect x="800" y="562" width="139" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M814 576 L814 588 C814 592 832 592 832 588 L832 576" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="823" cy="576" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="838" y="586" style="fill:#180F2E;font-size:14px;font-weight:600">Secret store</text>
+<text x="838" y="600" style="fill:#4E476B;font-size:12px;font-weight:400">host.ts</text>
+</g>
+<g id="studio-server-modules--objects" class="uxb-node" data-role="store">
+<rect x="800" y="646" width="154" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M814 660 L814 672 C814 676 832 676 832 672 L832 660" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="823" cy="660" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="838" y="670" style="fill:#180F2E;font-size:14px;font-weight:600">objects.ts</text>
+<text x="838" y="684" style="fill:#4E476B;font-size:12px;font-weight:400">conversation files</text>
+</g>
+</svg>

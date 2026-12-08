@@ -7,10 +7,15 @@ ddx:
 
 # Architecture
 
-> Backfilled 2026-12-02 from `README.md`, `docs/`, `apps/studio/deploy/databricks/app.yaml`,
-> `apps/studio/scripts/*-databricks.mjs` and `apps/studio/server/*`. It describes the
-> system as it is, including where it departs from ADR-002. It is not a design for
-> changes.
+> Written from `README.md`, `docs/`, `apps/studio/deploy/` (the host profiles and
+> `studio.application.umf.json`), `apps/studio/scripts/*-databricks.mjs` and
+> `apps/studio/server/*`. It describes the system as it is, including where it departs
+> from ADR-002 and from the rule that every backend need is met by Batten (see
+> [Batten boundary](#batten-boundary)). It is not a design for changes.
+
+Every diagram here is a `umf.visual` document in [`../visuals/src`](../visuals/src),
+drawn by `@ux-builder/visuals` (see [the visuals README](../visuals/README.md)).
+Change the source JSON, never the SVG.
 
 ## Scope
 
@@ -28,44 +33,28 @@ projects this one builds on), and the Databricks workspace itself.
 | Model serving endpoint | External | The App Expert's model (`STUDIO_MODEL=databricks:<endpoint>`) | HTTPS, OpenAI-compatible API |
 | Other services | External | Targets of an app's `umf.connect` connections | HTTP |
 
-```mermaid
-graph TB
-    B[Builder / app user] -->|HTTPS| S[UX Builder Studio]
-    S -->|sign-in, SCIM, catalog, SQL as the person| W[Databricks workspace]
-    S -->|Postgres| L[(Lakebase)]
-    S -->|OpenAI-compatible| M[Model serving endpoint]
-    S -->|HTTP| X[Other services]
-```
 
 ## Level 2: Container Diagram
 
 | Container | Technology | Responsibilities | Communication |
 |-----------|------------|------------------|---------------|
 | Studio UI | Vite build of `apps/studio/src`, ux-builder widgets | Studio screens; renders apps with `packages/app-runtime` | HTTPS to the API, WebSocket to the realtime server |
-| API server | Node 22, `server/main.mjs` | Sign-in, session and catalog access, apps, releases, brand capture | HTTP |
+| Studio server | Node 22, Express (`server/main.ts`, `server/api.ts`) | Every route and service: sign-in, apps, releases and migrations, sharing, teams and library, catalog access, schedules and messages, brand capture, the requirements document, usage, notices, lifecycle | HTTP, server-sent events |
+| Headless Chromium | Playwright (local), a bundled Chromium (Databricks App) | Brand capture; the requirements document's PDF | child process |
+| Object storage | A folder (local), a Unity Catalog volume (Databricks) | Files people give the App Expert | in-process, Files API |
 | Realtime server | `@ouispec` realtime, Valkey/Redis | Rooms between tabs and the agent | WebSocket, Redis |
-| Agent worker | `@ouispec/agent-worker` 0.25.2 | The App Expert's turns and tool calls | HTTP (loopback), model API |
+| Agent worker | `@ouispec/agent-worker` 0.58.0 | The App Expert's turns and tool calls | HTTP (loopback), model API |
 | UMF worker and SDK | `umf-worker.mjs`, UMF Linux SDK `0.10.10` | Validates every change; deploys app tables | process |
 | State and app data | PostgreSQL 18 (Lakebase when deployed; embedded or `DATABASE_URL` locally) | The studio's records and each app's tables | Postgres |
+| Batten local host | `batten run` (Python), started by `npm run batten:local` | Runs one published app as a trial before Databricks; nothing else | process |
 | Catalog | Unity Catalog through a SQL warehouse (or a stand-in under `STUDIO_AUTH=local`) | Tables a reporting or data-management app reads and changes | HTTPS, SQL |
 
-```mermaid
-graph TB
-    UI[Studio UI] --> API[API server]
-    UI --> RT[Realtime server]
-    API --> UMF[UMF worker]
-    API --> PG[(PostgreSQL / Lakebase)]
-    API --> CAT[Unity Catalog via SQL warehouse]
-    RT --- REDIS[(Valkey)]
-    RT --> AGENT[Agent worker]
-    AGENT --> MODEL[Model serving endpoint]
-```
 
 ## Diagram: the parts and what they call
 
-![The studio and what it talks to](../visuals/studio-context.svg)
+![What the studio runs, and where Batten is](../visuals/studio-context.svg)
 
-*What is the studio made of, and what does it depend on? The studio calls four of the organisation's own services: sign-in, catalog, model and database.* [Text version](../visuals/studio-context.md) · [Source](../visuals/src/studio-context.json)
+*Which processes make up the studio, what do they call, and which of them is Batten? Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.* [Text version](../visuals/studio-context.md) · [Source](../visuals/src/studio-context.json)
 
 ## Module Boundaries
 
@@ -78,11 +67,69 @@ graph TB
 | `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only | Package exports | `packages/app-definition`, ux-builder | Not stated |
 | `apps/studio/deploy/hosts` | Batten host profiles: where data, catalog, secrets, model, calls out and sign-in come from | JSON profiles | Batten CONTRACT-004 | Not stated |
 
+![Inside the studio server](../visuals/studio-server-modules.svg)
+
+*What does the studio's own server do, and where does it keep it? One Express process holds every route and every service, and keeps its state in its own database, data folder, object store and secret store.* [Text version](../visuals/studio-server-modules.md) · [Source](../visuals/src/studio-server-modules.json)
+
 **Integration Owners**: Databricks calls are in `server/auth.ts`, `server/catalog/unity.ts`, `server/host.ts`, `server/db.ts`, `server/agent/model.ts`; credentials come from `server/databricks.ts`.
 
 **Construction Policy**: not stated in the sources; the agent's model is built once at start-up by `pickModel()` in `server/agent/model.ts`.
 
 **Boundary Check**: `npm run check` (typecheck, tests, OUI manifest) is the shared command. It has no rule on which module may call the workspace or use `serviceToken()`; ADR-002 asks for one.
+
+## Batten boundary
+
+**Rule**: every backend and service need is met by Batten. The studio's own server code
+is allowed only where Batten has no service for the need yet, and each such gap has a
+draft pull request to Batten to create or extend the service or contract.
+
+**Today**: the studio declares its needs and each app's needs in Batten's documents
+(`batten.application`, `batten.host`), but none of its host profiles binds a Batten
+provider. Every binding is the studio's own adapter (`uxbs.*`, `playwright.chromium`) or
+a direct platform service (`databricks.*`):
+
+| Requirement (`deploy/studio.application.umf.json`) | Local profile | Databricks profile |
+|---|---|---|
+| app-data | `uxbs.postgres` | `databricks.lakebase` |
+| governed_data | `uxbs.local-catalog` | `databricks.unity-catalog` |
+| secrets | `uxbs.file-secrets` | `databricks.secret-scope` |
+| storage | `uxbs.objects.local` | `uxbs.objects.volumes` |
+| model | `uxbs.model-provider` | `databricks.model-serving` |
+| connections | `uxbs.machine-network` | `databricks.apps.egress` |
+| browser | `playwright.chromium` | `sparticuz.chromium` |
+
+Batten's providers are Python and run in Batten's host; the studio is a Node process, so it
+carries its own copies of the contracts it uses (`server/objects.ts` says so). Batten's
+runtime is used only by `npm run batten:local`, to try one app.
+
+![Who answers each backend need today](../visuals/batten-boundary.svg)
+
+*For each thing the studio's backend does, which Batten capability covers it, and does Batten's runtime answer it today? The studio writes its needs in Batten's documents, but its own Node code answers every one of them.* [Text version](../visuals/batten-boundary.md) · [Source](../visuals/src/batten-boundary.json)
+
+**Needs Batten already has a service for** (the studio's own code here breaks the rule and
+is to be replaced, with no Batten change needed for the capability itself):
+relational data, identity, governed data, secrets, network egress, scheduled jobs and
+background runs, notifications and messaging, object storage, realtime. The studio's own
+records (releases and channels, sharing, teams, the library, notices, conversations) are
+data, kept through relational data and object storage, not services of their own.
+
+**Gaps: no Batten service or contract covers the need yet** (each needs a draft pull
+request to Batten; the status column says which exist):
+
+| Gap | What the studio does meanwhile | Batten pull request |
+|---|---|---|
+| A Node host using Batten's services (or the studio's server running as a Batten application) | Its own Node adapters of each contract | To open |
+| One host for many apps: a binding per app, written when an app is published | The studio's own profile binds its needs, and each app's are met through it | To open |
+| `batten.browser`: render a document the application supplies (out of CONTRACT-025 version 1), and a public address a person types | Playwright Chromium in the studio server: the requirements document's PDF, brand capture | To open |
+| `batten.model`: streaming and tool use (version 1 is text only) | OUI's agent worker calls the model | To open |
+| Live data migrations with data steps | `migrate.ts`, `data-steps.ts` | To open ([proposal 1](../../upstream-proposals.md)) |
+| Several row changes in one action | The studio's engine | [#35](https://github.com/DocumentDrivenDX/batten/pull/35) design, [#36](https://github.com/DocumentDrivenDX/batten/pull/36) slice 1 |
+| Destroying an app's assets | `lifecycle.ts` purge | To open ([proposal 3](../../upstream-proposals.md)) |
+| Usage records for an app's host | `usage.ts` | To open ([proposal 4](../../upstream-proposals.md)) |
+| Groups as principals on the Databricks host | `auth.ts` reads groups from SCIM | To open |
+
+The vendored Batten (`vendor/batten`) is pinned behind the tip of its integration branch
+(pull request #11's branch); the inventory above is read from that branch.
 
 ## Level 3: Identity and credentials (the part ADR-002 governs)
 
@@ -134,7 +181,7 @@ created outside this repository.
 | Security | No model key leaves the workspace | `README.md` |
 | Size | Every deployed file under the Apps 10 MB limit | `build-databricks.mjs` |
 | Verifiability | An app's checks run before each release | `README.md` |
-| Observability | Not specified. App stdout and HTTP access lines are captured by the platform; server errors for the model are only surfaced as a banner; no frontend error capture. | observed 2026-12-02 |
+| Observability | Not specified. App stdout and HTTP access lines are captured by the platform; server errors for the model are only surfaced as a banner; no frontend error capture. | observed |
 
 ## Decisions and Tradeoffs
 

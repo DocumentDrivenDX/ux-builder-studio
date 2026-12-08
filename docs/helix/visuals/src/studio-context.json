@@ -11,13 +11,30 @@
       "id": "studio-context",
       "kind": "flow",
       "form": "network",
-      "title": "The studio and what it talks to",
-      "question": "What is the studio made of, and what does it depend on?",
+      "title": "What the studio runs, and where Batten is",
+      "question": "Which processes make up the studio, what do they call, and which of them is Batten?",
       "source": {
         "path": "docs/helix/02-design/architecture.md",
         "view": "Level 2: Container Diagram"
       },
-      "takeaway": "The studio calls four of the organisation's own services: sign-in, catalog, model and database.",
+      "takeaway": "Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.",
+      "groups": [
+        {
+          "id": "uxbs",
+          "label": "UX Builder Studio (Node, this repository)",
+          "role": "boundary"
+        },
+        {
+          "id": "batten",
+          "label": "Batten (Python)",
+          "role": "boundary"
+        },
+        {
+          "id": "workspace",
+          "label": "Databricks workspace (or local stand-ins)",
+          "role": "zone"
+        }
+      ],
       "nodes": [
         {
           "id": "person",
@@ -27,55 +44,97 @@
         {
           "id": "ui",
           "label": "Studio UI",
-          "detail": "Vite build, ux-builder widgets",
-          "role": "own"
+          "detail": "React, ux-builder widgets",
+          "role": "own",
+          "group": "uxbs"
         },
         {
           "id": "api",
-          "label": "API server",
-          "detail": "Node 22, server/main",
-          "role": "own"
+          "label": "Studio server",
+          "detail": "Express: every route and service",
+          "role": "own",
+          "group": "uxbs"
         },
         {
           "id": "realtime",
           "label": "Realtime server",
-          "detail": "rooms, Valkey/Redis",
-          "role": "own"
+          "detail": "OUI rooms, Redis",
+          "role": "own",
+          "group": "uxbs"
         },
         {
           "id": "worker",
           "label": "Agent worker",
-          "detail": "the App Expert's turns",
-          "role": "own"
+          "detail": "OUI: the App Expert's turns",
+          "role": "own",
+          "group": "uxbs"
         },
         {
           "id": "umf",
           "label": "UMF worker",
-          "detail": "validates, deploys app tables",
-          "role": "own"
+          "detail": "UMF SDK: validate, deploy tables",
+          "role": "own",
+          "group": "uxbs"
+        },
+        {
+          "id": "chromium",
+          "label": "Headless Chromium",
+          "detail": "Playwright: brand capture, PDF",
+          "role": "own",
+          "group": "uxbs"
         },
         {
           "id": "state",
-          "label": "PostgreSQL / Lakebase",
-          "detail": "studio state, app data",
-          "role": "store"
+          "label": "PostgreSQL",
+          "detail": "PGlite, Postgres or Lakebase",
+          "role": "store",
+          "group": "uxbs"
+        },
+        {
+          "id": "objects",
+          "label": "Object storage",
+          "detail": "folder, or a UC volume",
+          "role": "store",
+          "group": "uxbs"
+        },
+        {
+          "id": "battenlocal",
+          "label": "Batten local host",
+          "detail": "batten run: trial of one app",
+          "role": "platform",
+          "group": "batten",
+          "status": "placeholder"
+        },
+        {
+          "id": "signin",
+          "label": "Sign-in and groups",
+          "role": "platform",
+          "group": "workspace"
         },
         {
           "id": "catalog",
           "label": "Unity Catalog",
-          "detail": "through a SQL warehouse",
-          "role": "platform"
+          "detail": "SQL warehouse, as the person",
+          "role": "platform",
+          "group": "workspace"
         },
         {
           "id": "model",
-          "label": "Model serving endpoint",
-          "role": "platform"
+          "label": "Model serving",
+          "role": "platform",
+          "group": "workspace"
         },
         {
-          "id": "signin",
-          "label": "Workspace sign-in",
-          "detail": "or the organisation's identity provider",
-          "role": "platform"
+          "id": "secrets",
+          "label": "Secret scope",
+          "role": "platform",
+          "group": "workspace"
+        },
+        {
+          "id": "other",
+          "label": "Other services",
+          "detail": "an app's connections",
+          "role": "external"
         }
       ],
       "edges": [
@@ -89,7 +148,7 @@
           "id": "ui--api",
           "from": "ui",
           "to": "api",
-          "label": "HTTPS"
+          "label": "HTTP + SSE"
         },
         {
           "id": "ui--realtime",
@@ -101,18 +160,23 @@
           "id": "realtime--worker",
           "from": "realtime",
           "to": "worker",
-          "label": "turns, tool calls"
+          "label": "turns, tools"
         },
         {
           "id": "worker--model",
           "from": "worker",
           "to": "model",
-          "label": "OpenAI-compatible API"
+          "label": "model API"
         },
         {
           "id": "api--umf",
           "from": "api",
           "to": "umf"
+        },
+        {
+          "id": "api--chromium",
+          "from": "api",
+          "to": "chromium"
         },
         {
           "id": "api--state",
@@ -121,16 +185,39 @@
           "label": "Postgres"
         },
         {
-          "id": "api--catalog",
+          "id": "api--objects",
           "from": "api",
-          "to": "catalog",
-          "label": "SQL, as the person"
+          "to": "objects"
         },
         {
           "id": "api--signin",
           "from": "api",
           "to": "signin",
-          "label": "who is this person"
+          "label": "who is this"
+        },
+        {
+          "id": "api--catalog",
+          "from": "api",
+          "to": "catalog",
+          "label": "SQL"
+        },
+        {
+          "id": "api--secrets",
+          "from": "api",
+          "to": "secrets"
+        },
+        {
+          "id": "api--other",
+          "from": "api",
+          "to": "other",
+          "label": "HTTPS"
+        },
+        {
+          "id": "person--battenlocal",
+          "from": "person",
+          "to": "battenlocal",
+          "label": "npm run batten:local",
+          "status": "placeholder"
         }
       ]
     }

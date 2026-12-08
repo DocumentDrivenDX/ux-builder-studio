@@ -1,110 +1,170 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1965 372" width="1965" height="372" role="img" aria-labelledby="studio-context-title" aria-describedby="studio-context-desc" class="uxb-visual uxb-visual--flow-network" data-visual="studio-context" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
-<title id="studio-context-title">The studio and what it talks to</title>
-<desc id="studio-context-desc">The studio calls four of the organisation's own services: sign-in, catalog, model and database.</desc>
-<rect x="0" y="0" width="1965" height="372" style="fill:#FAF9FF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2294 676" width="2294" height="676" role="img" aria-labelledby="studio-context-title" aria-describedby="studio-context-desc" class="uxb-visual uxb-visual--flow-network" data-visual="studio-context" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="studio-context-title">What the studio runs, and where Batten is</title>
+<desc id="studio-context-desc">Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.</desc>
+<rect x="0" y="0" width="2294" height="676" style="fill:#FAF9FF"/>
+<g id="studio-context--uxbs" class="uxb-group" data-role="boundary">
+<rect x="471" y="158" width="1251" height="493.67" rx="6" style="fill:#F4F2F9"/>
+<text x="483" y="178" style="fill:#261D3E;font-size:12px;font-weight:600">UX Builder Studio (Node, this repository)</text>
+</g>
+<g id="studio-context--batten" class="uxb-group" data-role="boundary">
+<rect x="471" y="24" width="215" height="106" rx="6" style="fill:#F4F2F9"/>
+<text x="483" y="44" style="fill:#261D3E;font-size:12px;font-weight:600">Batten (Python)</text>
+</g>
+<g id="studio-context--workspace" class="uxb-group" data-role="zone">
+<rect x="1946" y="147" width="324" height="304" rx="6" style="fill:#F4F2F9"/>
+<text x="1958" y="167" style="fill:#261D3E;font-size:12px;font-weight:600">Databricks workspace (or local stand-ins)</text>
+</g>
 <g id="studio-context--person--ui" class="uxb-edge">
-<path d="M200 311 L368 311" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M368 314.78 L377 311 L368 307.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="264" y="302" width="49" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="288.5" y="315.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS</text>
+<path d="M200 98 L212 98 Q220 98 220 106 L220 462 Q220 470 228 470 L478 470" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M478 473.78 L487 470 L478 466.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="196" y="275" width="49" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="220.5" y="288.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS</text>
 </g>
 <g id="studio-context--ui--api" class="uxb-edge">
-<path d="M575 302 L587 302 Q595 302 595 294 L595 173 Q595 165 603 165 L772 165" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M772 168.78 L781 165 L772 161.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="664" y="156" width="49" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="688.5" y="169.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS</text>
+<path d="M663 479.67 L860 479.67" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M860 483.45 L869 479.67 L860 475.89 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="728" y="471" width="77" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="766.5" y="484.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">HTTP + SSE</text>
 </g>
 <g id="studio-context--ui--realtime" class="uxb-edge">
-<path d="M575 320 L775.5 320" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M775.5 323.78 L784.5 320 L775.5 316.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="641" y="311" width="78" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="680" y="324.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">WebSocket</text>
+<path d="M663 461 L675 461 Q683 461 683 453 L683 228 Q683 220 691 220 L898.5 220" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M898.5 223.78 L907.5 220 L898.5 216.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="644" y="331" width="78" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="683" y="344.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">WebSocket</text>
 </g>
 <g id="studio-context--realtime--worker" class="uxb-edge">
-<path d="M928.5 320 L1274 320" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M1274 323.78 L1283 320 L1274 316.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="1056" y="311" width="100" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="1106" y="324.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">turns, tool calls</text>
+<path d="M1045.5 220 L1497.5 220" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1497.5 223.78 L1506.5 220 L1497.5 216.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1238" y="211" width="77" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1276.5" y="224.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">turns, tools</text>
 </g>
 <g id="studio-context--worker--model" class="uxb-edge">
-<path d="M1441 320 L1738 320" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M1738 323.78 L1747 320 L1738 316.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="1519" y="311" width="150" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="1594" y="324.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">OpenAI-compatible API</text>
+<path d="M1690.5 220 L1745 220 Q1753 220 1753 212 L1753 208 Q1753 200 1761 200 L1953 200" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1953 203.78 L1962 200 L1953 196.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1823" y="191" width="70" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1858" y="204.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">model API</text>
 </g>
 <g id="studio-context--api--umf" class="uxb-edge">
-<path d="M932 115 L944 115 Q952 115 952 107 L952 88 Q952 80 960 80 L987 80" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M987 83.78 L996 80 L987 76.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1084 601 L1203 601" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1203 604.78 L1212 601 L1203 597.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-context--api--chromium" class="uxb-edge">
+<path d="M1084 427.67 L1140 427.67 Q1148 427.67 1148 419.67 L1148 344 Q1148 336 1156 336 L1203 336" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1203 339.78 L1212 336 L1203 332.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
 </g>
 <g id="studio-context--api--state" class="uxb-edge">
-<path d="M932 148 L946 148 Q952 148 952 142 L952 142 Q952 136 958 136 L1203 136 Q1211 136 1211 128 L1211 60 Q1211 52 1219 52 L1246 52" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M1246 55.78 L1255 52 L1246 48.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="1051" y="127" width="62" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="1082" y="140.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Postgres</text>
+<path d="M1084 531.67 L1096 531.67 Q1104 531.67 1104 523.67 L1104 516 Q1104 508 1112 508 L1482 508" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1482 511.78 L1491 508 L1482 504.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1267" y="499" width="62" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1298" y="512.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">Postgres</text>
 </g>
-<g id="studio-context--api--catalog" class="uxb-edge">
-<path d="M932 182 L1225 182 Q1233 182 1233 174 L1233 142.5 Q1233 136 1239.5 136 L1246 136" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M1246 139.78 L1255 136 L1246 132.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="1022" y="173" width="121" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="1082.5" y="186.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">SQL, as the person</text>
+<g id="studio-context--api--objects" class="uxb-edge">
+<path d="M1084 497 L1184 497 Q1192 497 1192 489 L1192 434.5 Q1192 429 1197.5 429 L1203 429" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1203 432.78 L1212 429 L1203 425.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
 </g>
 <g id="studio-context--api--signin" class="uxb-edge">
-<path d="M932 215 L945.5 215 Q952 215 952 221.5 L952 221.5 Q952 228 958.5 228 L1246 228" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
-<path d="M1246 231.78 L1255 228 L1246 224.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
-<rect x="1045" y="219" width="117" height="18" rx="4" style="fill:#FAF9FF"/>
-<text x="1103.5" y="232.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">who is this person</text>
+<path d="M1084 393 L1118 393 Q1126 393 1126 385 L1126 297 Q1126 289 1134 289 L1883 289 Q1891 289 1891 297 L1891 324 Q1891 332 1899 332 L1953 332" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1953 335.78 L1962 332 L1953 328.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1854" y="289" width="74" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1891" y="302.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">who is this</text>
+</g>
+<g id="studio-context--api--catalog" class="uxb-edge">
+<path d="M1084 462.33 L1162 462.33 Q1170 462.33 1170 454.33 L1170 390 Q1170 382 1178 382 L1883 382 Q1891 382 1891 390 L1891 399 Q1891 407 1899 407 L1953 407" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1953 410.78 L1962 407 L1953 403.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1513" y="373" width="36" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1531" y="386.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">SQL</text>
+</g>
+<g id="studio-context--api--secrets" class="uxb-edge">
+<path d="M1084 358.33 L1096 358.33 Q1104 358.33 1104 350.33 L1104 274 Q1104 266 1112 266 L1953 266" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1953 269.78 L1962 266 L1953 262.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="studio-context--api--other" class="uxb-edge">
+<path d="M1084 566.33 L1097.83 566.33 Q1104 566.33 1104 560.17 L1104 560.17 Q1104 554 1110.17 554 L1937 554" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1937 557.78 L1946 554 L1937 550.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="1753" y="545" width="49" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1777.5" y="558.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS</text>
+</g>
+<g id="studio-context--person--battenlocal" class="uxb-edge" data-status="placeholder">
+<path d="M200 86 L478 86" style="fill:none;stroke:#4E476B;stroke-width:1.5px;stroke-dasharray:6 4"/>
+<path d="M478 89.78 L487 86 L478 82.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="278" y="77" width="132" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="344" y="90.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">npm run batten:local</text>
 </g>
 <g id="studio-context--person" class="uxb-node" data-role="actor">
-<rect x="24" y="292" width="176" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
-<circle cx="47" cy="308.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
-<path d="M40.16 321 C40.16 314.16 53.84 314.16 53.84 321" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
-<text x="62" y="316" style="fill:#180F2E;font-size:14px;font-weight:600">Builder / app user</text>
+<rect x="24" y="73" width="176" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="89.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 102 C40.16 95.16 53.84 95.16 53.84 102" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="97" style="fill:#180F2E;font-size:14px;font-weight:600">Builder / app user</text>
 </g>
 <g id="studio-context--ui" class="uxb-node" data-role="own">
-<rect x="377" y="283" width="198" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
-<text x="391" y="307" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
-<text x="391" y="321" style="fill:#4E476B;font-size:12px;font-weight:400">Vite build, ux-builder widgets</text>
+<rect x="487" y="442.33" width="176" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="501" y="466.33" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+<text x="501" y="480.33" style="fill:#4E476B;font-size:12px;font-weight:400">React, ux-builder widgets</text>
 </g>
 <g id="studio-context--api" class="uxb-node" data-role="own">
-<rect x="781" y="81" width="151" height="168" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
-<text x="795" y="161" style="fill:#180F2E;font-size:14px;font-weight:600">API server</text>
-<text x="795" y="175" style="fill:#4E476B;font-size:12px;font-weight:400">Node 22, server/main</text>
+<rect x="869" y="323.67" width="215" height="312" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="883" y="475.67" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+<text x="883" y="489.67" style="fill:#4E476B;font-size:12px;font-weight:400">Express: every route and service</text>
 </g>
 <g id="studio-context--realtime" class="uxb-node" data-role="own">
-<rect x="784.5" y="292" width="144" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
-<text x="798.5" y="316" style="fill:#180F2E;font-size:14px;font-weight:600">Realtime server</text>
-<text x="798.5" y="330" style="fill:#4E476B;font-size:12px;font-weight:400">rooms, Valkey/Redis</text>
+<rect x="907.5" y="192" width="138" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="921.5" y="216" style="fill:#180F2E;font-size:14px;font-weight:600">Realtime server</text>
+<text x="921.5" y="230" style="fill:#4E476B;font-size:12px;font-weight:400">OUI rooms, Redis</text>
 </g>
 <g id="studio-context--worker" class="uxb-node" data-role="own">
-<rect x="1283" y="292" width="158" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
-<text x="1297" y="316" style="fill:#180F2E;font-size:14px;font-weight:600">Agent worker</text>
-<text x="1297" y="330" style="fill:#4E476B;font-size:12px;font-weight:400">the App Expert's turns</text>
+<rect x="1506.5" y="192" width="184" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="1520.5" y="216" style="fill:#180F2E;font-size:14px;font-weight:600">Agent worker</text>
+<text x="1520.5" y="230" style="fill:#4E476B;font-size:12px;font-weight:400">OUI: the App Expert's turns</text>
 </g>
 <g id="studio-context--umf" class="uxb-node" data-role="own">
-<rect x="996" y="52" width="195" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
-<text x="1010" y="76" style="fill:#180F2E;font-size:14px;font-weight:600">UMF worker</text>
-<text x="1010" y="90" style="fill:#4E476B;font-size:12px;font-weight:400">validates, deploys app tables</text>
+<rect x="1212" y="573" width="215" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="1226" y="597" style="fill:#180F2E;font-size:14px;font-weight:600">UMF worker</text>
+<text x="1226" y="611" style="fill:#4E476B;font-size:12px;font-weight:400">UMF SDK: validate, deploy tables</text>
+</g>
+<g id="studio-context--chromium" class="uxb-node" data-role="own">
+<rect x="1212" y="308" width="205" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="1226" y="332" style="fill:#180F2E;font-size:14px;font-weight:600">Headless Chromium</text>
+<text x="1226" y="346" style="fill:#4E476B;font-size:12px;font-weight:400">Playwright: brand capture, PDF</text>
 </g>
 <g id="studio-context--state" class="uxb-node" data-role="store">
-<rect x="1255" y="24" width="214" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
-<path d="M1269 38 L1269 50 C1269 54 1287 54 1287 50 L1287 38" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
-<ellipse cx="1278" cy="38" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
-<text x="1293" y="48" style="fill:#180F2E;font-size:14px;font-weight:600">PostgreSQL / Lakebase</text>
-<text x="1293" y="62" style="fill:#4E476B;font-size:12px;font-weight:400">studio state, app data</text>
+<rect x="1491" y="480" width="215" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M1505 494 L1505 506 C1505 510 1523 510 1523 506 L1523 494" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="1514" cy="494" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1529" y="504" style="fill:#180F2E;font-size:14px;font-weight:600">PostgreSQL</text>
+<text x="1529" y="518" style="fill:#4E476B;font-size:12px;font-weight:400">PGlite, Postgres or Lakebase</text>
 </g>
-<g id="studio-context--catalog" class="uxb-node" data-role="platform">
-<rect x="1255" y="108" width="177" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
-<text x="1269" y="132" style="fill:#180F2E;font-size:14px;font-weight:600">Unity Catalog</text>
-<text x="1269" y="146" style="fill:#261D3E;font-size:12px;font-weight:400">through a SQL warehouse</text>
+<g id="studio-context--objects" class="uxb-node" data-role="store">
+<rect x="1212" y="401" width="179" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M1226 415 L1226 427 C1226 431 1244 431 1244 427 L1244 415" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="1235" cy="415" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1250" y="425" style="fill:#180F2E;font-size:14px;font-weight:600">Object storage</text>
+<text x="1250" y="439" style="fill:#4E476B;font-size:12px;font-weight:400">folder, or a UC volume</text>
 </g>
-<g id="studio-context--model" class="uxb-node" data-role="platform">
-<rect x="1747" y="301" width="194" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
-<text x="1761" y="325" style="fill:#180F2E;font-size:14px;font-weight:600">Model serving endpoint</text>
+<g id="studio-context--battenlocal" class="uxb-node" data-role="platform" data-status="placeholder">
+<rect x="487" y="58" width="183" height="56" rx="8" style="fill:#F1E6FC;stroke:#655D83;stroke-width:1.5px"/>
+<text x="501" y="82" style="fill:#180F2E;font-size:14px;font-weight:600">Batten local host</text>
+<text x="501" y="96" style="fill:#261D3E;font-size:12px;font-weight:400">batten run: trial of one app</text>
 </g>
 <g id="studio-context--signin" class="uxb-node" data-role="platform">
-<rect x="1255" y="192" width="193" height="72" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
-<text x="1269" y="216" style="fill:#180F2E;font-size:14px;font-weight:600">Workspace sign-in</text>
-<text x="1269" y="230" style="fill:#261D3E;font-size:12px;font-weight:400">or the organisation's identity</text>
-<text x="1269" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">provider</text>
+<rect x="1962" y="313" width="162" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1976" y="337" style="fill:#180F2E;font-size:14px;font-weight:600">Sign-in and groups</text>
+</g>
+<g id="studio-context--catalog" class="uxb-node" data-role="platform">
+<rect x="1962" y="379" width="203" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1976" y="403" style="fill:#180F2E;font-size:14px;font-weight:600">Unity Catalog</text>
+<text x="1976" y="417" style="fill:#261D3E;font-size:12px;font-weight:400">SQL warehouse, as the person</text>
+</g>
+<g id="studio-context--model" class="uxb-node" data-role="platform">
+<rect x="1962" y="181" width="127" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1976" y="205" style="fill:#180F2E;font-size:14px;font-weight:600">Model serving</text>
+</g>
+<g id="studio-context--secrets" class="uxb-node" data-role="platform">
+<rect x="1962" y="247" width="121" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1976" y="271" style="fill:#180F2E;font-size:14px;font-weight:600">Secret scope</text>
+</g>
+<g id="studio-context--other" class="uxb-node" data-role="external">
+<rect x="1946" y="526" width="151" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1960" y="550" style="fill:#180F2E;font-size:14px;font-weight:600">Other services</text>
+<text x="1960" y="564" style="fill:#261D3E;font-size:12px;font-weight:400">an app's connections</text>
 </g>
 </svg>

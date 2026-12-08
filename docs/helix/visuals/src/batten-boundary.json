@@ -1,0 +1,332 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:batten-boundary",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "batten-boundary",
+      "kind": "comparison",
+      "form": "matrix",
+      "title": "Who answers each backend need today",
+      "question": "For each thing the studio's backend does, which Batten capability covers it, and does Batten's runtime answer it today?",
+      "source": {
+        "path": "docs/helix/02-design/architecture.md",
+        "view": "Batten boundary"
+      },
+      "takeaway": "The studio writes its needs in Batten's documents, but its own Node code answers every one of them. Batten's runtime is used only to try one app locally.",
+      "comparison": {
+        "items": [
+          {
+            "id": "app-data",
+            "label": "App tables, drafts and live data"
+          },
+          {
+            "id": "identity",
+            "label": "Sign-in and groups"
+          },
+          {
+            "id": "catalog",
+            "label": "Catalog data, as the person"
+          },
+          {
+            "id": "secrets",
+            "label": "Connection secrets"
+          },
+          {
+            "id": "egress",
+            "label": "Calls to other services"
+          },
+          {
+            "id": "schedules",
+            "label": "Schedules"
+          },
+          {
+            "id": "notify",
+            "label": "Messages to people"
+          },
+          {
+            "id": "files",
+            "label": "Files in conversations"
+          },
+          {
+            "id": "live",
+            "label": "Live updates"
+          },
+          {
+            "id": "model",
+            "label": "App Expert model"
+          },
+          {
+            "id": "browser",
+            "label": "Brand capture, PRD PDF"
+          },
+          {
+            "id": "migrate",
+            "label": "Live data migrations, data steps"
+          },
+          {
+            "id": "own",
+            "label": "Releases, sharing, teams, library, usage, notices, purge"
+          },
+          {
+            "id": "needs",
+            "label": "Declaring needs and hosts"
+          },
+          {
+            "id": "trial",
+            "label": "Running one app locally"
+          }
+        ],
+        "criteria": [
+          {
+            "id": "capability",
+            "label": "Batten capability",
+            "measure": "text"
+          },
+          {
+            "id": "today",
+            "label": "Answered today by",
+            "measure": "text"
+          },
+          {
+            "id": "batten",
+            "label": "Batten runtime",
+            "measure": "support"
+          }
+        ],
+        "values": [
+          {
+            "item": "app-data",
+            "criterion": "capability",
+            "text": "relational-data"
+          },
+          {
+            "item": "app-data",
+            "criterion": "today",
+            "text": "db.ts on PGlite, Postgres or Lakebase"
+          },
+          {
+            "item": "app-data",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "identity",
+            "criterion": "capability",
+            "text": "identity"
+          },
+          {
+            "item": "identity",
+            "criterion": "today",
+            "text": "auth.ts: OIDC, forwarded headers, SCIM"
+          },
+          {
+            "item": "identity",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "catalog",
+            "criterion": "capability",
+            "text": "governed-data"
+          },
+          {
+            "item": "catalog",
+            "criterion": "today",
+            "text": "catalog/unity.ts, SQL warehouse"
+          },
+          {
+            "item": "catalog",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "secrets",
+            "criterion": "capability",
+            "text": "secrets"
+          },
+          {
+            "item": "secrets",
+            "criterion": "today",
+            "text": "host.ts: files, or a secret scope"
+          },
+          {
+            "item": "secrets",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "egress",
+            "criterion": "capability",
+            "text": "network-egress"
+          },
+          {
+            "item": "egress",
+            "criterion": "today",
+            "text": "connectors, called from the server"
+          },
+          {
+            "item": "egress",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "schedules",
+            "criterion": "capability",
+            "text": "scheduled-jobs"
+          },
+          {
+            "item": "schedules",
+            "criterion": "today",
+            "text": "schedules.ts fires each release"
+          },
+          {
+            "item": "schedules",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "notify",
+            "criterion": "capability",
+            "text": "notifications"
+          },
+          {
+            "item": "notify",
+            "criterion": "today",
+            "text": "notifications.ts, the Inbox"
+          },
+          {
+            "item": "notify",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "files",
+            "criterion": "capability",
+            "text": "object-storage"
+          },
+          {
+            "item": "files",
+            "criterion": "today",
+            "text": "objects.ts: Node copies of the contract"
+          },
+          {
+            "item": "files",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "live",
+            "criterion": "capability",
+            "text": "realtime"
+          },
+          {
+            "item": "live",
+            "criterion": "today",
+            "text": "OUI realtime; SSE in api.ts"
+          },
+          {
+            "item": "live",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "model",
+            "criterion": "capability",
+            "text": "ai-model"
+          },
+          {
+            "item": "model",
+            "criterion": "today",
+            "text": "OUI agent worker"
+          },
+          {
+            "item": "model",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "browser",
+            "criterion": "capability",
+            "text": "headless-browser"
+          },
+          {
+            "item": "browser",
+            "criterion": "today",
+            "text": "Playwright Chromium in the server"
+          },
+          {
+            "item": "browser",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "migrate",
+            "criterion": "capability",
+            "text": "none yet"
+          },
+          {
+            "item": "migrate",
+            "criterion": "today",
+            "text": "migrate.ts, data-steps.ts"
+          },
+          {
+            "item": "migrate",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "own",
+            "criterion": "capability",
+            "text": "none"
+          },
+          {
+            "item": "own",
+            "criterion": "today",
+            "text": "the studio's files and tables"
+          },
+          {
+            "item": "own",
+            "criterion": "batten",
+            "support": "no"
+          },
+          {
+            "item": "needs",
+            "criterion": "capability",
+            "text": "batten.application, batten.host"
+          },
+          {
+            "item": "needs",
+            "criterion": "today",
+            "text": "needs.ts, host profiles"
+          },
+          {
+            "item": "needs",
+            "criterion": "batten",
+            "support": "yes"
+          },
+          {
+            "item": "trial",
+            "criterion": "capability",
+            "text": "local host"
+          },
+          {
+            "item": "trial",
+            "criterion": "today",
+            "text": "npm run batten:local"
+          },
+          {
+            "item": "trial",
+            "criterion": "batten",
+            "support": "partial"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}
