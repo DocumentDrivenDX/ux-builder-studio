@@ -72,8 +72,17 @@ credentials.* [Text version](../visuals/batten-app-parts.md) · [Source](../visu
 The release is the portable half. A `.bab` bundle (CONTRACT-015) is a ZIP of the exact
 UMF bytes and a manifest. Its second version adds a digest-pinned `prepared.json`, a
 Node `worker.mjs`, and the app's browser files (`app.js`, `app.css`). That worker is
-the app's own data logic, compiled from UMF. It is a pure function: it gets a snapshot
-of the rows and returns a read result or a typed row change. It has no capabilities.
+the app's own action logic. It is a pure function: it gets a snapshot of the rows and
+returns a read result or a typed row change. It has no capabilities.
+
+Batten is Python, and its table compiler, Weft, is Rust built into a Python package. It
+starts Node only for this worker. A studio app's actions mean what the studio's engine
+says they mean, and that engine is JavaScript. The studio builds `worker.mjs` from
+`packages/app-definition` (`local-postgres-worker.mjs` calls its `indexDefinition` and
+`execute`). Batten keeps the parts that must be trusted: who the caller is, the
+PostgreSQL connection, the SQL, the transaction and the receipt. The worker only
+decides which rows change. Batten runs it only on the local host, only after the
+operator admits that exact worker by its digest.
 
 The operator's half is per host:
 
