@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { checkProfile } from "./profile.mjs";
 import { indexDefinition } from "./model.mjs";
 import { battenId } from "./batten.mjs";
+import { indexedFields } from "./local-postgres-selectors.mjs";
 import { sampleRows } from "./engine.mjs";
 import { withTables } from "./postgres-tables.mjs";
 import { isStepsAction, singleChange } from "./steps.mjs";
@@ -54,13 +55,16 @@ export function prepareLocalApp(source) {
   const actions = [...idx.actions.values()];
   const multi = localProfile(idx) === "2";
   const channels = multi ? channelsOf(idx) : {};
+  // Fields set-wide steps look rows up by: the host trusts this list, so the tables carry an index for each.
+  const indexed = multi ? indexedFields(idx) : new Map();
   return {
     format: multi ? "umf.app.local-postgres/2" : "umf.app.local-postgres/1",
     sourceSha256: createHash("sha256").update(source).digest("hex"),
-    physical: withTables(document, { deferred: multi }),
+    physical: withTables(document, { deferred: multi, indexed }),
     seed: sampleRows(idx).map(({ record, rows }) => ({ record: { element: record }, rows })),
     records: [...idx.records.values()].map(({ id, keyName, fields }) => ({
       id, key: keyName, fields: fields.map(({ name }) => name),
+      ...(indexed.get(id)?.size ? { indexed: [...indexed.get(id)].sort() } : {}),
     })),
     actors: idx.app.samples.identities,
     operations: actions.map(({ id }) => id),

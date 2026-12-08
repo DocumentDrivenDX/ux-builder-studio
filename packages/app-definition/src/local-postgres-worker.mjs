@@ -15,7 +15,7 @@ async function invoke(request) {
     const reply = { outcome: { ok: false, code: "FORBIDDEN", message: "Unknown actor" }, effects: [] };
     return multi ? { ...reply, messages: [] } : reply;
   }
-  const result = await execute(idx, identity, request);
+  const result = await execute(idx, identity, request, undefined, { selectors: multi });
   return multi ? multiReply(idx, result) : result;
 }
 

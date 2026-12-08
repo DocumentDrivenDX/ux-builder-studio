@@ -113,3 +113,83 @@ test("effects fold to one per row, and the limits refuse whole", () => {
   const notifications = [{ step: "s", channel: "reminders", template: "t", to: Array.from({ length: 257 }, (_, i) => `p${i}`) }];
   assert.equal(multiReply(idx, { outcome: { ok: true, notifications }, effects: [] }).outcome.code, "TOO_MANY_ROWS");
 });
+
+/* Set-selecting effects (CONTRACT-912). */
+const setOps: [string, any][] = [
+  ["addRole", { id: "admin", name: "Administrator" }],
+  ["addRecord", { id: "person", fields: [{ name: "name" }] }],
+  ["addRecord", { id: "entry", fields: [{ name: "person_id" }, { name: "day", type: "date" }, { name: "hours", type: "hours" }] }],
+  ["addAction", { id: "move-sam", name: "Move Sam's days", record: "person", kind: "steps", roles: ["admin"], steps: [
+    { id: "move", do: "update", record: "entry", where: { "==": [{ var: "row.person_id" }, "p-sam"] }, values: { day: "2026-12-14" } },
+  ] }],
+  ["addAction", { id: "clear-short", name: "Clear short days", record: "person", kind: "steps", roles: ["admin"], steps: [
+    { id: "clear", do: "delete", record: "entry", where: { "<": [{ var: "row.hours" }, 5] } },
+  ] }],
+  ["addAction", { id: "drop-sam", name: "Drop Sam's days", record: "person", kind: "steps", roles: ["admin"], steps: [
+    { id: "drop", do: "delete", record: "entry", where: { and: [{ "==": [{ var: "row.person_id" }, "p-sam"] }, { ">=": [{ var: "row.hours" }, 1] }] } },
+  ] }],
+  ["setSamples", { record: "person", rows: [{ id: "p-lee", name: "Lee" }, { id: "p-sam", name: "Sam" }] }],
+  ["setSamples", { record: "entry", rows: [{ id: "e1", person_id: "p-lee", day: "2026-12-07", hours: 40 }, { id: "e2", person_id: "p-sam", day: "2026-12-07", hours: 8 }, { id: "e3", person_id: "p-sam", day: "2026-12-08", hours: 3 }] }],
+  ["setIdentities", { record: "person", clock: "2026-12-11T15:00:00Z", identities: [{ id: "ada", name: "Ada", email: "ada@example.com", roles: ["admin"] }] }],
+];
+let sets: any = starterDefinition({ id: "app.sets-local", name: "Sets" });
+for (const [op, args] of setOps) sets = apply(sets, op, args);
+const setsSource = JSON.stringify(sets);
+const call = (operation: string, records = rows(setsSource)) => run(setsSource, { actor: "ada", operation, inputs: {}, records });
+
+test("a step on every row a condition keeps becomes one selector effect, with the index declared", () => {
+  const prepared: any = prepareLocalApp(setsSource);
+  assert.equal(prepared.format, "umf.app.local-postgres/2");
+  assert.deepEqual(prepared.records.find((r: any) => r.id === "entry").indexed, ["person_id"]);
+  assert.equal(prepared.records.find((r: any) => r.id === "person").indexed, undefined);
+  const table = prepared.physical.modules[0].extensions["umf.tables"].tables.find((t: any) => t.id === "entry");
+  assert.equal(table.indexes.length, 1);
+  assert.equal(table.indexes[0].unique, false);
+
+  const moved = call("move-sam");
+  assert.equal(moved.outcome.ok, true, JSON.stringify(moved.outcome));
+  assert.deepEqual(moved.effects, [{
+    record: "entry", kind: "set", id: "move", limit: 256,
+    where: { eq: ["person_id", "p-sam"] }, values: { day: "2026-12-14" },
+  }]);
+
+  const dropped = call("drop-sam");
+  assert.deepEqual(dropped.effects, [{
+    record: "entry", kind: "delete", id: "drop", limit: 256,
+    where: { and: [{ eq: ["person_id", "p-sam"] }, { gte: ["hours", 1] }] },
+  }]);
+});
+
+test("a condition the host could not use an index for keeps one exact-key effect per row", () => {
+  const cleared = call("clear-short");
+  assert.equal(cleared.outcome.ok, true);
+  assert.deepEqual(cleared.effects, [{ record: "entry", kind: "delete", key: "e3" }]);
+});
+
+test("a selector reply passes Batten's own checks", () => {
+  // The rules Batten's host applies (CONTRACT-912): bounded predicate, index term, limit, declared fields.
+  const prepared: any = prepareLocalApp(setsSource);
+  const records = Object.fromEntries(prepared.records.map((r: any) => [r.id, r]));
+  for (const operation of ["move-sam", "drop-sam"]) {
+    for (const effect of call(operation).effects) {
+      const record = records[effect.record];
+      const [[op, args]] = Object.entries(effect.where) as any;
+      const terms = op === "and" ? args : [effect.where];
+      const indexed = new Set([record.key, ...(record.indexed ?? [])]);
+      assert.ok(terms.some((t: any) => ["eq", "in"].includes(Object.keys(t)[0]) && indexed.has(Object.values(t)[0]![0])));
+      assert.ok(Number.isInteger(effect.limit) && effect.limit >= 1 && effect.limit <= 1000);
+      assert.ok(Object.keys(effect.values ?? {}).every((f) => record.fields.includes(f) && f !== record.key));
+      assert.equal("message_id" in effect, false);
+    }
+  }
+});
+
+test("more rows than a step may change is refused whole, before any effect", () => {
+  const many = rows(setsSource).map((r: any) => r.record === "entry"
+    ? { ...r, rows: Array.from({ length: 257 }, (_, i) => ({ id: `x${i}`, person_id: "p-sam", day: "2026-12-07", hours: 8 })) }
+    : r);
+  const refused = call("move-sam", many);
+  assert.equal(refused.outcome.ok, false);
+  assert.equal(refused.outcome.code, "TOO_MANY_ROWS");
+  assert.deepEqual([refused.effects, refused.messages], [[], []]);
+});

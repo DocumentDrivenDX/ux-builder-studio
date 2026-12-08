@@ -18,6 +18,13 @@ export function foldEffects(idx, changes) {
   const slots = new Map();
   const order = [];
   for (const change of changes) {
+    // A selector effect (local-postgres-selectors.mjs) stands as it is, at its place in the order.
+    if (change.where) {
+      const id = `selector:${order.length}`;
+      slots.set(id, { selector: change });
+      order.push(id);
+      continue;
+    }
     const keyName = idx.recordById(change.record).keyName;
     const key = String(change.kind === "insert" ? change.values[keyName] : change.key);
     const id = JSON.stringify([change.record, key]);
@@ -39,7 +46,8 @@ export function foldEffects(idx, changes) {
   }
   const effects = [];
   for (const id of order) {
-    const { record, key, state } = slots.get(id);
+    const { record, key, state, selector } = slots.get(id);
+    if (selector) { effects.push(selector); continue; }
     if (state.kind === "none") continue;
     if (state.kind === "delete") effects.push({ record, kind: "delete", key });
     else {
