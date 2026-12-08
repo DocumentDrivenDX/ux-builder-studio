@@ -1,0 +1,122 @@
+---
+ddx:
+  id: studio-on-batten-plan
+  authoring:
+    home: repo
+---
+
+# Moving the studio's backend onto Batten
+
+The goal for local work: run the studio's Vite app, and have every API call, database
+interaction and service answered by a running Batten host. The studio's own Express
+server goes away. Where Batten can't answer a need yet, the studio keeps the smallest
+piece of server code that can, and that need gets a draft PR to Batten.
+[How Batten is an app's backend](batten-backend.md) explains the terms used here.
+
+## What the studio's server does today
+
+An inventory of `apps/studio/server` found **101 routes**: `api.ts` (56),
+`account-routes.ts` (16), `auth.ts` (5), `catalog/service.ts` (4), `brand/routes.ts` (8)
+and `agent/index.ts` (12). Each route falls into one of three kinds on Batten:
+
+| Kind | On Batten | Routes |
+|---|---|---|
+| **Host** | Batten's host already does it: sign-in and session, realtime events, static files | 12 |
+| **Plain** | A declared UMF operation over records, with row rules and no code | 29 |
+| **Hook** | An operation that has to run code | 60 |
+
+The server also runs work with no route of its own:
+
+- a 30-second schedule tick;
+- inline inbox delivery;
+- the App Expert's worker and its realtime server, which uses Redis;
+- a socket.io proxy;
+- a model health probe;
+- copying the data folder into the database;
+- the UMF worker thread;
+- the sample organisation's sign-in and catalog servers.
+
+It keeps its state in four places:
+
+- **PostgreSQL**: `studio.*` tables for schedules, inbox, usage and notice dismissals,
+  plus a draft schema and a live schema per app;
+- **the data folder**: definitions, versions, sharing, releases, lifecycle, notices,
+  account, library, brand captures, conversations, sessions and gaps;
+- **object storage**: conversation files;
+- **a secret store**: the apps' secrets.
+
+### By area
+
+| Area | Kind on Batten | Batten service the code needs | Gap |
+|---|---|---|---|
+| Sign-in, session, health, themes, directory, events, design systems, assistant session and limits | Host | — | Databricks sign-in is the host's (`DatabricksIdentities`) |
+| Notices, gaps, inbox, schedule pause/resume, audits, versions and sharing reads, release channels and groups, conversation create/list/rename/archive | Plain | — | none |
+| Account, teams, library reads and renames | Plain, with three invariants as hooks (last admin, team in use, kit in use) | — | none |
+| Saving a change, restoring a version, variants, deployment SQL, reset | Hook | compute (engine, UMF) | TypeScript hooks (#38); UMF validation a hook can call |
+| Running the draft and live app: snapshot, actions, checks | Hook, then each app becomes its own Batten app | compute, egress, secrets, notify | One host serving many apps; actions that change several rows (#35, #36) |
+| Publishing: plan, publish, migrations, data steps | Hook calling platform assets | compute | Migrations with data steps |
+| Archive, restore, purge, delete | Hook | compute, secrets | Destroy/purge in platform assets |
+| Activity and usage | Hook (aggregation) | compute | Usage records |
+| Needs, batten-application, host, services | Hook, or static files | compute | none |
+| Secrets set/clear | Operator action | secrets | A person setting a secret's value |
+| Requirements document | Browser (undecided) | browser for the PDF | Browser rendering an app-supplied document |
+| Catalog browsing | Hook | governed data (`batten.data.catalog`) | none known; to check against the governed provider |
+| Brand capture and logo | Hook | browser, storage | Browser rendering a URL a person types |
+| App Expert: conversations, files, turns | Hook, plus a declared conversation later | model, storage, realtime, jobs | Model streaming and tools; declared conversations (SD-003) |
+| Schedule tick and inbox delivery | Batten jobs and notify | jobs, notify | Sending from a declared action (CONTRACT-030); in-app inbox |
+
+## How the dev setup will look
+
+```
+npm run dev
+ ├─ Batten host (studio)       serves the studio's own records and operations
+ │    /api/session, /api/local-session, /api/logout, /api/operations/{op}
+ ├─ Batten host (apps)         each studio app, draft and live, as a Batten app
+ └─ Vite                       /api → Batten; until a route moves, it goes to the old server
+```
+
+The studio's own records (apps, versions, sharing, releases, notices, library, teams,
+conversations, inbox, schedule state, usage, gaps) become a UMF application. The studio
+already compiles apps for Batten (`scripts/batten-local.mjs`: `prepareLocalApp`, the
+bundled worker, `batten run`). So the first version writes the studio's records as a
+studio app and runs them the way it already runs the school manager. The studio would
+then be built with its own tools.
+
+## Order of work
+
+1. **Done:**
+   - `vendor/batten` moved to the integration branch tip; Batten's local runtime rebuilt
+     and checked by serving a studio app;
+   - draft PR #37 (hooks run on HTTP calls to the local host);
+   - draft PR #38 (TypeScript hooks design, SD-007).
+2. **The studio's records as a Batten app.**
+   - Write the definition and serve it from a Batten host in `npm run dev`.
+   - Proxy Batten's session and operation paths from Vite.
+   - Sign in through Batten's local session.
+3. **Plain routes move** (29): notices, gaps, inbox, schedule state, audits, release
+   channels and groups, library, teams, conversation metadata. Each moved route is
+   deleted from the old server in the same change.
+4. **Hook routes move** once #37 is merged and SD-007's first slice is built: saving,
+   checks, needs, catalog, then the rest.
+5. **Each app on its own Batten host** (draft and live), once one host can serve many
+   apps and actions can change several rows (#35, #36).
+6. **The App Expert and brand capture**, as their Batten gaps close.
+7. **The old server is deleted.**
+
+## Gaps that need draft PRs to Batten
+
+| Gap | PR |
+|---|---|
+| Hooks on HTTP calls to the local host | #37 |
+| TypeScript hooks | #38 (design) |
+| Actions that change several rows | #35, #36 (open) |
+| One host serving many apps | to open |
+| Migrations with data steps | to open |
+| Destroy/purge in platform assets | to open |
+| Usage records | to open |
+| A person setting a secret's value | to open |
+| Browser rendering a URL a person types, and an app-supplied document | to open |
+| Model streaming and tools | to open |
+| UMF validation a hook can call (`batten.umf` is designed, not built) | to open |
+
+Each "to open" row gets its draft PR when the stage that needs it starts.

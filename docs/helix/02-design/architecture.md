@@ -85,6 +85,8 @@ draft pull request to Batten to create or extend the service or contract.
 
 [How Batten is an app's backend](batten-backend.md) explains what the host does on
 each call, what a hook is, and each part of the studio today and on Batten.
+[Moving the studio's backend onto Batten](studio-on-batten-plan.md) maps all 101 server
+routes to Batten and sets the order of work.
 
 **Today**: the studio declares its needs and each app's needs in Batten's documents
 (`batten.application`, `batten.host`), but none of its host profiles binds a Batten
