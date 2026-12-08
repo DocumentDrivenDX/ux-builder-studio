@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1332 524" width="1332" height="524" role="img" aria-labelledby="area-publish-batten-title" aria-describedby="area-publish-batten-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-publish-batten" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-publish-batten-title">On Batten: publishing a release</title>
+<desc id="area-publish-batten-desc">How would publishing work, with Batten hosting each released app?</desc>
+<rect x="0" y="0" width="1332" height="524" style="fill:#FAF9FF"/>
+<g id="area-publish-batten--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-publish-batten--host" class="uxb-participant" data-role="platform">
+<path d="M293.0408 88 L293.0408 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="209.04" y="50" width="168" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="223.04" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Batten host (studio)</text>
+</g>
+<g id="area-publish-batten--hook" class="uxb-participant" data-role="own">
+<path d="M496.4696 88 L496.4696 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="432.47" y="32" width="128" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="446.47" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">publish hook</text>
+<text x="446.47" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">the studio's code</text>
+</g>
+<g id="area-publish-batten--assets" class="uxb-participant" data-role="platform">
+<path d="M728.67728 88 L728.67728 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="656.68" y="32" width="144" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="670.68" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Platform assets</text>
+<text x="670.68" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">plan, approve, apply</text>
+</g>
+<g id="area-publish-batten--op" class="uxb-participant" data-role="actor">
+<path d="M984.04784 88 L984.04784 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="887.55" y="50" width="193" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="910.55" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M903.7078399999999 79 C903.7078399999999 72.16 917.38784 72.16 917.38784 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="925.55" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Operator / approver</text>
+</g>
+<g id="area-publish-batten--apphost" class="uxb-participant" data-role="platform">
+<path d="M1218.04784 88 L1218.04784 500" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1128.55" y="32" width="179" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1142.55" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Batten host (the app)</text>
+<text x="1142.55" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">serves the release</text>
+</g>
+<g id="area-publish-batten--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L284.04 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M284.04 127.78 L293.04 124 L284.04 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="100" width="177.54" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">POST /api/operations/publish</text>
+<circle cx="94.5" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-publish-batten--m2" class="uxb-message" data-kind="call">
+<path d="M293.04 168 L487.47 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M487.47 171.78 L496.47 168 L487.47 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="321.04" y="144" width="169.43" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="325.04" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">hook(call, context, proceed)</text>
+<circle cx="306.04" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="306.04" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-publish-batten--m3" class="uxb-message" data-kind="note">
+<rect x="396.47" y="198" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="406.47" y="214" style="fill:#261D3E;font-size:12px;font-weight:400">build the bundle: exact UMF</text>
+<text x="406.47" y="230" style="fill:#261D3E;font-size:12px;font-weight:400">bytes, prepared engine</text>
+<circle cx="381.47" cy="210" r="11" style="fill:#6F00E0"/>
+<text x="381.47" y="214.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-publish-batten--m4" class="uxb-message" data-kind="call">
+<path d="M496.47 272 L719.68 272" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M719.68 275.78 L728.68 272 L719.68 268.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="524.47" y="248" width="198.21" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="528.47" y="262" style="fill:#261D3E;font-size:12px;font-weight:400">plan the deployment of release n</text>
+<circle cx="509.47" cy="257" r="11" style="fill:#6F00E0"/>
+<text x="509.47" y="261.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-publish-batten--m5" class="uxb-message" data-kind="call">
+<path d="M728.68 316 L975.05 316" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M975.05 319.78 L984.05 316 L975.05 312.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="756.68" y="292" width="221.37" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="760.68" y="306" style="fill:#261D3E;font-size:12px;font-weight:400">approve the plan (permission ledger)</text>
+<circle cx="741.68" cy="301" r="11" style="fill:#6F00E0"/>
+<text x="741.68" y="305.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-publish-batten--m6" class="uxb-message" data-status="placeholder" data-kind="call">
+<path d="M728.68 360 L1209.05 360" style="fill:none;stroke:#261D3E;stroke-width:2px;stroke-dasharray:6 4"/>
+<path d="M1209.05 363.78 L1218.05 360 L1209.05 356.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="862.35" y="336" width="244.03" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="866.35" y="350" style="fill:#261D3E;font-size:12px;font-weight:400">apply: migrate live tables with data steps</text>
+<circle cx="847.35" cy="345" r="11" style="fill:#6F00E0"/>
+<text x="847.35" y="349.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-publish-batten--m7" class="uxb-message" data-status="placeholder" data-kind="call">
+<path d="M728.68 404 L1209.05 404" style="fill:none;stroke:#261D3E;stroke-width:2px;stroke-dasharray:6 4"/>
+<path d="M1209.05 407.78 L1218.05 404 L1209.05 400.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="882.33" y="380" width="204.06" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="886.33" y="394" style="fill:#261D3E;font-size:12px;font-weight:400">put release n on alpha, beta or GA</text>
+<circle cx="867.33" cy="389" r="11" style="fill:#6F00E0"/>
+<text x="867.33" y="393.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+<g id="area-publish-batten--m8" class="uxb-message" data-kind="async">
+<path d="M1218.05 448 L81.5 448" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M90.5 444.22 L81.5 448 L90.5 451.78" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="567.62" y="424" width="186.3" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="571.62" y="438" style="fill:#261D3E;font-size:12px;font-weight:400">people use release n on Batten</text>
+<circle cx="552.62" cy="433" r="11" style="fill:#6F00E0"/>
+<text x="552.62" y="437.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">8</text>
+</g>
+</svg>

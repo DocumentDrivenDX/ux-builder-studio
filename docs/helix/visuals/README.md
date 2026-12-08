@@ -17,6 +17,14 @@ The architecture diagrams, all in [architecture.md](../02-design/architecture.md
 - `identity-per-call`, `sign-in`, `secrets-flow`, `catalog-as-person`, `model-as-person`: identity and credentials
 - `release-pipeline`, `deploy-pipeline`, `brand-pipeline`: how a release, a deploy and a brand are made
 
+How Batten is an app's backend, all in [batten-backend.md](../02-design/batten-backend.md):
+
+- `batten-app-parts`: what an app hands Batten and what the operator adds
+- `batten-request-path`: one operation call, step by step, including a hook
+- `area-*-today` and `area-*-batten`: seven parts of the studio (definition, checks,
+  publish, expert, connect, schedules, brand), as they run today and as they would run
+  on Batten, with Batten's gaps marked
+
 Regenerate and check (each drawing is checked for text in its box, crossings and contrast):
 
 ```sh

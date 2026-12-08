@@ -1,0 +1,93 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-checks-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-checks-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: running an app's checks",
+      "question": "What happens today when the app's checks run?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Running checks"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own"
+          },
+          {
+            "id": "engine",
+            "label": "App engine",
+            "role": "own",
+            "detail": "app-definition, JavaScript"
+          },
+          {
+            "id": "conn",
+            "label": "Sample answers",
+            "role": "document",
+            "detail": "connections answer from samples"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "api",
+            "label": "POST /api/apps/:id/checks",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "engine",
+            "label": "runChecks(definition)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "engine",
+            "to": "engine",
+            "label": "each step as a sample person, on sample data, in memory",
+            "kind": "note"
+          },
+          {
+            "id": "m4",
+            "from": "engine",
+            "to": "conn",
+            "label": "a connection call answers with its sample",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "engine",
+            "to": "api",
+            "label": "which checks pass, step by step",
+            "kind": "return"
+          },
+          {
+            "id": "m6",
+            "from": "api",
+            "to": "ui",
+            "label": "results",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

@@ -1,0 +1,134 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-expert-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-expert-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: the App Expert",
+      "question": "What would the App Expert need from Batten?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "The App Expert and its files"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "conv",
+            "label": "Conversation",
+            "role": "platform",
+            "detail": "declared assistant (SD-003)",
+            "status": "placeholder"
+          },
+          {
+            "id": "model",
+            "label": "Model capability",
+            "role": "platform",
+            "detail": "batten.model"
+          },
+          {
+            "id": "obj",
+            "label": "Object storage",
+            "role": "platform",
+            "detail": "batten.storage.objects"
+          },
+          {
+            "id": "rt",
+            "label": "Realtime",
+            "role": "platform",
+            "detail": "batten.realtime"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "attach a file (operation)",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "obj",
+            "label": "write it, scoped to the conversation",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "ui",
+            "to": "host",
+            "label": "send a message (operation)",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "host",
+            "to": "conv",
+            "label": "the assistant takes the turn",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m5",
+            "from": "conv",
+            "to": "model",
+            "label": "stream, with the operations it may call as tools",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m6",
+            "from": "model",
+            "to": "conv",
+            "label": "tool call: a declared operation",
+            "kind": "return",
+            "status": "placeholder"
+          },
+          {
+            "id": "m7",
+            "from": "conv",
+            "to": "host",
+            "label": "run it as the person (writes need their confirmation)",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m8",
+            "from": "conv",
+            "to": "rt",
+            "label": "stream the reply to the browser",
+            "kind": "call"
+          },
+          {
+            "id": "m9",
+            "from": "rt",
+            "to": "ui",
+            "label": "the reply",
+            "kind": "async"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: batten.model version 1 is text only (no streaming, no tools), and the declared conversation in Batten's SD-003 is not designed. OUI's agent worker and rooms have no Batten equivalent yet."
+      ]
+    }
+  },
+  "modules": []
+}

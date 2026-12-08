@@ -83,6 +83,9 @@ projects this one builds on), and the Databricks workspace itself.
 is allowed only where Batten has no service for the need yet, and each such gap has a
 draft pull request to Batten to create or extend the service or contract.
 
+[How Batten is an app's backend](batten-backend.md) explains what the host does on
+each call, what a hook is, and each part of the studio today and on Batten.
+
 **Today**: the studio declares its needs and each app's needs in Batten's documents
 (`batten.application`, `batten.host`), but none of its host profiles binds a Batten
 provider. Every binding is the studio's own adapter (`uxbs.*`, `playwright.chromium`) or

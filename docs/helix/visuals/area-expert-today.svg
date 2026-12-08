@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1329 552" width="1329" height="552" role="img" aria-labelledby="area-expert-today-title" aria-describedby="area-expert-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-expert-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-expert-today-title">Today: the App Expert</title>
+<desc id="area-expert-today-desc">How does the App Expert work today?</desc>
+<rect x="0" y="0" width="1329" height="552" style="fill:#FAF9FF"/>
+<g id="area-expert-today--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="32" width="115" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="48.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 61 C40.16 54.16 53.84 54.16 53.84 61" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+<text x="62" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">OUI rooms</text>
+</g>
+<g id="area-expert-today--rt" class="uxb-participant" data-role="own">
+<path d="M374.87216 88 L374.87216 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="305.87" y="32" width="138" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="319.87" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Realtime server</text>
+<text x="319.87" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">OUI, Redis</text>
+</g>
+<g id="area-expert-today--agent" class="uxb-participant" data-role="own">
+<path d="M623.6033600000001 88 L623.6033600000001 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="562.6" y="32" width="122" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="576.6" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Agent worker</text>
+<text x="576.6" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">OUI</text>
+</g>
+<g id="area-expert-today--model" class="uxb-participant" data-role="platform">
+<path d="M836.5793600000001 88 L836.5793600000001 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="753.58" y="32" width="166" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="767.58" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Model</text>
+<text x="767.58" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">Databricks or Anthropic</text>
+</g>
+<g id="area-expert-today--api" class="uxb-participant" data-role="own">
+<path d="M1028.5793600000002 88 L1028.5793600000002 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="967.58" y="50" width="122" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="981.58" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+</g>
+<g id="area-expert-today--obj" class="uxb-participant" data-role="store">
+<path d="M1221.0793599999997 88 L1221.0793599999997 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1137.58" y="32" width="167" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M1151.5793599999997 46 L1151.5793599999997 58 C1151.5793599999997 62 1169.5793599999997 62 1169.5793599999997 58 L1169.5793599999997 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="1160.58" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1175.58" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Object storage</text>
+<text x="1175.58" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">folder or UC volume</text>
+</g>
+<g id="area-expert-today--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L1019.58 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1019.58 127.78 L1028.58 124 L1019.58 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="504.81" y="100" width="122.45" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="508.81" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">attach a file: store it</text>
+<circle cx="489.81" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="489.81" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-expert-today--m2" class="uxb-message" data-kind="call">
+<path d="M1028.58 168 L1212.08 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1212.08 171.78 L1221.08 168 L1212.08 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="1061.77" y="144" width="148.13" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1065.77" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">write the file and its text</text>
+<circle cx="1046.77" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="1046.77" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-expert-today--m3" class="uxb-message" data-kind="call">
+<path d="M81.5 212 L365.87 212" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M365.87 215.78 L374.87 212 L365.87 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="182.45" y="188" width="113.47" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="186.45" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">send the message</text>
+<circle cx="167.45" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="167.45" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-expert-today--m4" class="uxb-message" data-kind="call">
+<path d="M374.87 256 L614.6 256" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M614.6 259.78 L623.6 256 L614.6 252.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="489.27" y="232" width="41.93" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="493.27" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">a turn</text>
+<circle cx="474.27" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="474.27" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-expert-today--m5" class="uxb-message" data-kind="call">
+<path d="M623.6 300 L827.58 300" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M827.58 303.78 L836.58 300 L827.58 296.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="685.93" y="276" width="110.32" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="689.93" y="290" style="fill:#261D3E;font-size:12px;font-weight:400">stream, with tools</text>
+<circle cx="670.93" cy="285" r="11" style="fill:#6F00E0"/>
+<text x="670.93" y="289.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-expert-today--m6" class="uxb-message" data-kind="return">
+<path d="M836.58 344 L632.6 344" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M632.6 340.22 L623.6 344 L632.6 347.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="651.6" y="320" width="178.98" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="655.6" y="334" style="fill:#261D3E;font-size:12px;font-weight:400">tool call: e.g. apply operations</text>
+<circle cx="636.6" cy="329" r="11" style="fill:#6F00E0"/>
+<text x="636.6" y="333.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-expert-today--m7" class="uxb-message" data-kind="call">
+<path d="M623.6 388 L383.87 388" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M383.87 384.22 L374.87 388 L383.87 391.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="402.87" y="364" width="214.73" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="406.87" y="378" style="fill:#261D3E;font-size:12px;font-weight:400">run that tool in the person's UI room</text>
+<circle cx="387.87" cy="373" r="11" style="fill:#6F00E0"/>
+<text x="387.87" y="377.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+<g id="area-expert-today--m8" class="uxb-message" data-kind="call">
+<path d="M374.87 432 L90.5 432" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M90.5 428.22 L81.5 432 L90.5 435.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="408" width="259.37" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="422" style="fill:#261D3E;font-size:12px;font-weight:400">the room runs it (through the studio server)</text>
+<circle cx="94.5" cy="417" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="421.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">8</text>
+</g>
+<g id="area-expert-today--m9" class="uxb-message" data-kind="call">
+<path d="M623.6 476 L1019.58 476" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1019.58 479.78 L1028.58 476 L1019.58 472.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="768.84" y="452" width="136.51" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="772.84" y="466" style="fill:#261D3E;font-size:12px;font-weight:400">keep the conversation</text>
+<circle cx="753.84" cy="461" r="11" style="fill:#6F00E0"/>
+<text x="753.84" y="465.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">9</text>
+</g>
+</svg>

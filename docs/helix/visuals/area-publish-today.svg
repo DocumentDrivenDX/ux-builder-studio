@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1149 436" width="1149" height="436" role="img" aria-labelledby="area-publish-today-title" aria-describedby="area-publish-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-publish-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-publish-today-title">Today: publishing a release</title>
+<desc id="area-publish-today-desc">What happens today when someone publishes an app?</desc>
+<rect x="0" y="0" width="1149" height="436" style="fill:#FAF9FF"/>
+<g id="area-publish-today--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-publish-today--api" class="uxb-participant" data-role="own">
+<path d="M469.02128 88 L469.02128 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="408.02" y="32" width="122" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="422.02" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+<text x="422.02" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">releases.ts</text>
+</g>
+<g id="area-publish-today--pg" class="uxb-participant" data-role="store">
+<path d="M879.03152 88 L879.03152 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="812.03" y="32" width="134" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M826.03152 46 L826.03152 58 C826.03152 62 844.03152 62 844.03152 58 L844.03152 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="835.03" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="850.03" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">PostgreSQL</text>
+<text x="850.03" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">live schema</text>
+</g>
+<g id="area-publish-today--files" class="uxb-participant" data-role="store">
+<path d="M1059.03152 88 L1059.03152 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="994.03" y="32" width="130" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M1008.03152 46 L1008.03152 58 C1008.03152 62 1026.03152 62 1026.03152 58 L1026.03152 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="1017.03" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1032.03" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Data folder</text>
+<text x="1032.03" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">releases</text>
+</g>
+<g id="area-publish-today--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L460.02 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M460.02 127.78 L469.02 124 L460.02 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="202.42" y="100" width="167.68" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="206.42" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">POST /api/apps/:id/releases</text>
+<circle cx="187.42" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="187.42" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-publish-today--m2" class="uxb-message" data-kind="note">
+<rect x="369.02" y="154" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="379.02" y="170" style="fill:#261D3E;font-size:12px;font-weight:400">release plan: needs ready,</text>
+<text x="379.02" y="186" style="fill:#261D3E;font-size:12px;font-weight:400">checks pass, migration</text>
+<circle cx="354.02" cy="166" r="11" style="fill:#6F00E0"/>
+<text x="354.02" y="170.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-publish-today--m3" class="uxb-message" data-kind="call">
+<path d="M469.02 228 L870.03 228" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M870.03 231.78 L879.03 228 L870.03 224.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="497.02" y="204" width="376.01" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="501.02" y="218" style="fill:#261D3E;font-size:12px;font-weight:400">migrate the live schema (keeps every row) and make data steps</text>
+<circle cx="482.02" cy="213" r="11" style="fill:#6F00E0"/>
+<text x="482.02" y="217.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-publish-today--m4" class="uxb-message" data-kind="call">
+<path d="M469.02 272 L1050.03 272" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1050.03 275.78 L1059.03 272 L1050.03 268.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="683.32" y="248" width="183.42" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="687.32" y="262" style="fill:#261D3E;font-size:12px;font-weight:400">write release n and its channel</text>
+<circle cx="668.32" cy="257" r="11" style="fill:#6F00E0"/>
+<text x="668.32" y="261.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-publish-today--m5" class="uxb-message" data-kind="return">
+<path d="M469.02 316 L90.5 316" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M90.5 312.22 L81.5 316 L90.5 319.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="230" y="292" width="112.52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="234" y="306" style="fill:#261D3E;font-size:12px;font-weight:400">release n on alpha</text>
+<circle cx="215" cy="301" r="11" style="fill:#6F00E0"/>
+<text x="215" y="305.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-publish-today--m6" class="uxb-message" data-kind="call">
+<path d="M81.5 360 L460.02 360" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M460.02 363.78 L469.02 360 L460.02 356.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="336" width="353.52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="350" style="fill:#261D3E;font-size:12px;font-weight:400">later: people open the app; the studio serves release n itself</text>
+<circle cx="94.5" cy="345" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="349.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+</svg>

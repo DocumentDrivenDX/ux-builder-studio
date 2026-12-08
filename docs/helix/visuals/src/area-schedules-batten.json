@@ -1,0 +1,110 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-schedules-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-schedules-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: a schedule and its messages",
+      "question": "How would a schedule and its messages run on Batten?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Schedules and messages"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "sched",
+            "label": "Scheduled jobs",
+            "role": "platform",
+            "detail": "local supervisor, or Databricks Jobs"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "tables",
+            "label": "Table provider",
+            "role": "store"
+          },
+          {
+            "id": "effect",
+            "label": "Declared effect",
+            "role": "platform",
+            "detail": "CONTRACT-030, proposed",
+            "status": "placeholder"
+          },
+          {
+            "id": "notify",
+            "label": "Notifications",
+            "role": "platform",
+            "detail": "batten.notify: mail, HTTPS"
+          },
+          {
+            "id": "person",
+            "label": "Person",
+            "role": "actor"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "sched",
+            "to": "host",
+            "label": "fire: run the declared operation, as the application",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "tables",
+            "label": "the action's row changes (several: Batten #35, #36)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "host",
+            "to": "effect",
+            "label": "the action's notify step",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m4",
+            "from": "effect",
+            "to": "notify",
+            "label": "send, idempotent by the run",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "notify",
+            "to": "person",
+            "label": "mail or chat",
+            "kind": "async"
+          },
+          {
+            "id": "m6",
+            "from": "person",
+            "to": "host",
+            "label": "in-app inbox",
+            "kind": "call",
+            "status": "placeholder"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: sending from a declared action needs effects (CONTRACT-030); several row changes in one action is Batten #35 and #36; an in-app inbox is not a Batten construct (it could be records plus realtime)."
+      ]
+    }
+  },
+  "modules": []
+}

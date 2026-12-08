@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 914 464" width="914" height="464" role="img" aria-labelledby="area-connect-today-title" aria-describedby="area-connect-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-connect-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-connect-today-title">Today: an app's connection and its secret</title>
+<desc id="area-connect-today-desc">How does an app call another service today, and where is its secret?</desc>
+<rect x="0" y="0" width="914" height="464" style="fill:#FAF9FF"/>
+<g id="area-connect-today--owner" class="uxb-participant" data-role="actor">
+<path d="M88 88 L88 440" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="128" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">App owner</text>
+</g>
+<g id="area-connect-today--user" class="uxb-participant" data-role="actor">
+<path d="M258 88 L258 440" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="200" y="50" width="116" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="223" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M216.16 79 C216.16 72.16 229.84 72.16 229.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="238" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">App user</text>
+</g>
+<g id="area-connect-today--api" class="uxb-participant" data-role="own">
+<path d="M441.8352 88 L441.8352 440" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="380.84" y="50" width="122" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="394.84" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+</g>
+<g id="area-connect-today--store" class="uxb-participant" data-role="store">
+<path d="M641.8352 88 L641.8352 440" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="550.84" y="32" width="182" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M564.8352 46 L564.8352 58 C564.8352 62 582.8352 62 582.8352 58 L582.8352 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="573.84" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="588.84" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Secret store</text>
+<text x="588.84" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">files, or a secret scope</text>
+</g>
+<g id="area-connect-today--svc" class="uxb-participant" data-role="external">
+<path d="M835.3352 88 L835.3352 440" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="780.84" y="50" width="109" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="794.84" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">The service</text>
+</g>
+<g id="area-connect-today--m1" class="uxb-message" data-kind="call">
+<path d="M88 124 L432.84 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M432.84 127.78 L441.84 124 L432.84 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="147.4" y="100" width="257.03" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="151.4" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">set the secret, by purpose (Services panel)</text>
+<circle cx="132.4" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="132.4" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-connect-today--m2" class="uxb-message" data-kind="call">
+<path d="M441.84 168 L632.84 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M632.84 171.78 L641.84 168 L632.84 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="494.99" y="144" width="115.69" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="498.99" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">write it for the app</text>
+<circle cx="479.99" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="479.99" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-connect-today--m3" class="uxb-message" data-kind="call">
+<path d="M258 212 L432.84 212" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M432.84 215.78 L441.84 212 L432.84 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="299.73" y="188" width="122.38" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="303.73" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">run the app's action</text>
+<circle cx="284.73" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="284.73" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-connect-today--m4" class="uxb-message" data-kind="call">
+<path d="M441.84 256 L632.84 256" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M632.84 259.78 L641.84 256 L632.84 252.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="504.57" y="232" width="96.52" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="508.57" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">read the secret</text>
+<circle cx="489.57" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="489.57" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-connect-today--m5" class="uxb-message" data-kind="call">
+<path d="M441.84 300 L826.34 300" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M826.34 303.78 L835.34 300 L826.34 296.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="541.79" y="276" width="215.59" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="545.79" y="290" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS to the connection's host only</text>
+<circle cx="526.79" cy="285" r="11" style="fill:#6F00E0"/>
+<text x="526.79" y="289.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-connect-today--m6" class="uxb-message" data-kind="return">
+<path d="M835.34 344 L450.84 344" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M450.84 340.22 L441.84 344 L450.84 347.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="613.86" y="320" width="71.45" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="617.86" y="334" style="fill:#261D3E;font-size:12px;font-weight:400">the answer</text>
+<circle cx="598.86" cy="329" r="11" style="fill:#6F00E0"/>
+<text x="598.86" y="333.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-connect-today--m7" class="uxb-message" data-kind="return">
+<path d="M441.84 388 L267 388" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M267 384.22 L258 388 L267 391.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="286" y="364" width="149.84" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="290" y="378" style="fill:#261D3E;font-size:12px;font-weight:400">rows imported, outcome</text>
+<circle cx="271" cy="373" r="11" style="fill:#6F00E0"/>
+<text x="271" y="377.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+</svg>

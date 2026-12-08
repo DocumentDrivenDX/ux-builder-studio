@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1383 552" width="1383" height="552" role="img" aria-labelledby="area-connect-batten-title" aria-describedby="area-connect-batten-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-connect-batten" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-connect-batten-title">On Batten: an app's connection and its secret</title>
+<desc id="area-connect-batten-desc">How would an app's connection work on Batten?</desc>
+<rect x="0" y="0" width="1383" height="552" style="fill:#FAF9FF"/>
+<g id="area-connect-batten--op" class="uxb-participant" data-role="actor">
+<path d="M82 88 L82 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="116" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Operator</text>
+</g>
+<g id="area-connect-batten--user" class="uxb-participant" data-role="actor">
+<path d="M246 88 L246 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="188" y="50" width="116" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="211" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M204.16 79 C204.16 72.16 217.84 72.16 217.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="226" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">App user</text>
+</g>
+<g id="area-connect-batten--host" class="uxb-participant" data-role="platform">
+<path d="M470.48256000000003 88 L470.48256000000003 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="415.48" y="50" width="110" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="429.48" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Batten host</text>
+</g>
+<g id="area-connect-batten--effect" class="uxb-participant" data-role="platform" data-status="placeholder">
+<path d="M708.2064 88 L708.2064 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="615.71" y="32" width="185" height="56" rx="8" style="fill:#F1E6FC;stroke:#655D83;stroke-width:1.5px"/>
+<text x="629.71" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Declared effect</text>
+<text x="629.71" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">CONTRACT-030, proposed</text>
+</g>
+<g id="area-connect-batten--sec" class="uxb-participant" data-role="platform">
+<path d="M925.8748800000001 88 L925.8748800000001 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="869.87" y="32" width="112" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="883.87" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Secrets</text>
+<text x="883.87" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">batten.secrets</text>
+</g>
+<g id="area-connect-batten--egr" class="uxb-participant" data-role="platform">
+<path d="M1107.87488 88 L1107.87488 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1029.87" y="32" width="156" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1043.87" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Egress</text>
+<text x="1043.87" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">batten.network.egress</text>
+</g>
+<g id="area-connect-batten--svc" class="uxb-participant" data-role="external">
+<path d="M1303.89056 88 L1303.89056 528" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1249.39" y="50" width="109" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1263.39" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">The service</text>
+</g>
+<g id="area-connect-batten--m1" class="uxb-message" data-kind="call">
+<path d="M82 124 L916.87 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M916.87 127.78 L925.87 124 L916.87 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="372.62" y="100" width="284.64" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="376.62" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">bind the purpose to a key, and approve the host</text>
+<circle cx="357.62" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="357.62" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-connect-batten--m2" class="uxb-message" data-kind="call">
+<path d="M246 168 L461.48 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M461.48 171.78 L470.48 168 L461.48 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="274" y="144" width="190.48" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="278" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">run the app's action (operation)</text>
+<circle cx="259" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="259" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-connect-batten--m3" class="uxb-message" data-status="placeholder" data-kind="call">
+<path d="M470.48 212 L699.21 212" style="fill:none;stroke:#261D3E;stroke-width:2px;stroke-dasharray:6 4"/>
+<path d="M699.21 215.78 L708.21 212 L699.21 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="498.48" y="188" width="203.72" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="502.48" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">the action's call to the connection</text>
+<circle cx="483.48" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="483.48" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-connect-batten--m4" class="uxb-message" data-kind="call">
+<path d="M708.21 256 L916.87 256" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M916.87 259.78 L925.87 256 L916.87 252.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="736.21" y="232" width="183.67" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="740.21" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">resolve the secret, by purpose</text>
+<circle cx="721.21" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="721.21" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-connect-batten--m5" class="uxb-message" data-kind="call">
+<path d="M708.21 300 L1098.87 300" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1098.87 303.78 L1107.87 300 L1098.87 296.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="778.5" y="276" width="281.09" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="782.5" y="290" style="fill:#261D3E;font-size:12px;font-weight:400">request: path only, the host adds the credential</text>
+<circle cx="763.5" cy="285" r="11" style="fill:#6F00E0"/>
+<text x="763.5" y="289.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-connect-batten--m6" class="uxb-message" data-kind="call">
+<path d="M1107.87 344 L1294.89 344" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1294.89 347.78 L1303.89 344 L1294.89 340.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="1135.87" y="320" width="162.02" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1139.87" y="334" style="fill:#261D3E;font-size:12px;font-weight:400">HTTPS, approved host only</text>
+<circle cx="1120.87" cy="329" r="11" style="fill:#6F00E0"/>
+<text x="1120.87" y="333.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-connect-batten--m7" class="uxb-message" data-kind="return">
+<path d="M1303.89 388 L1116.87 388" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M1116.87 384.22 L1107.87 388 L1116.87 391.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="1181.16" y="364" width="71.45" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1185.16" y="378" style="fill:#261D3E;font-size:12px;font-weight:400">the answer</text>
+<circle cx="1166.16" cy="373" r="11" style="fill:#6F00E0"/>
+<text x="1166.16" y="377.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+<g id="area-connect-batten--m8" class="uxb-message" data-status="placeholder" data-kind="call">
+<path d="M708.21 432 L479.48 432" style="fill:none;stroke:#261D3E;stroke-width:2px;stroke-dasharray:6 4"/>
+<path d="M479.48 428.22 L470.48 432 L479.48 435.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="515.42" y="408" width="169.85" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="519.42" y="422" style="fill:#261D3E;font-size:12px;font-weight:400">import the answer into rows</text>
+<circle cx="500.42" cy="417" r="11" style="fill:#6F00E0"/>
+<text x="500.42" y="421.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">8</text>
+</g>
+<g id="area-connect-batten--m9" class="uxb-message" data-kind="return">
+<path d="M470.48 476 L255 476" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M255 472.22 L246 476 L255 479.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="339.23" y="452" width="60.02" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="343.23" y="466" style="fill:#261D3E;font-size:12px;font-weight:400">outcome</text>
+<circle cx="324.23" cy="461" r="11" style="fill:#6F00E0"/>
+<text x="324.23" y="465.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">9</text>
+</g>
+</svg>

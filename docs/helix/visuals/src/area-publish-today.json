@@ -1,0 +1,94 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-publish-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-publish-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: publishing a release",
+      "question": "What happens today when someone publishes an app?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Publishing apps"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own",
+            "detail": "releases.ts"
+          },
+          {
+            "id": "pg",
+            "label": "PostgreSQL",
+            "role": "store",
+            "detail": "live schema"
+          },
+          {
+            "id": "files",
+            "label": "Data folder",
+            "role": "store",
+            "detail": "releases"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "api",
+            "label": "POST /api/apps/:id/releases",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "api",
+            "label": "release plan: needs ready, checks pass, migration",
+            "kind": "note"
+          },
+          {
+            "id": "m3",
+            "from": "api",
+            "to": "pg",
+            "label": "migrate the live schema (keeps every row) and make data steps",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "api",
+            "to": "files",
+            "label": "write release n and its channel",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "api",
+            "to": "ui",
+            "label": "release n on alpha",
+            "kind": "return"
+          },
+          {
+            "id": "m6",
+            "from": "ui",
+            "to": "api",
+            "label": "later: people open the app; the studio serves release n itself",
+            "kind": "call"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

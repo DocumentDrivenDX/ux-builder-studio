@@ -1,0 +1,123 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-publish-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-publish-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: publishing a release",
+      "question": "How would publishing work, with Batten hosting each released app?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Publishing apps"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host (studio)",
+            "role": "platform"
+          },
+          {
+            "id": "hook",
+            "label": "publish hook",
+            "role": "own",
+            "detail": "the studio's code"
+          },
+          {
+            "id": "assets",
+            "label": "Platform assets",
+            "role": "platform",
+            "detail": "plan, approve, apply"
+          },
+          {
+            "id": "op",
+            "label": "Operator / approver",
+            "role": "actor"
+          },
+          {
+            "id": "apphost",
+            "label": "Batten host (the app)",
+            "role": "platform",
+            "detail": "serves the release"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "POST /api/operations/publish",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "hook",
+            "label": "hook(call, context, proceed)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "hook",
+            "to": "hook",
+            "label": "build the bundle: exact UMF bytes, prepared engine",
+            "kind": "note"
+          },
+          {
+            "id": "m4",
+            "from": "hook",
+            "to": "assets",
+            "label": "plan the deployment of release n",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "assets",
+            "to": "op",
+            "label": "approve the plan (permission ledger)",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "assets",
+            "to": "apphost",
+            "label": "apply: migrate live tables with data steps",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m7",
+            "from": "assets",
+            "to": "apphost",
+            "label": "put release n on alpha, beta or GA",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m8",
+            "from": "apphost",
+            "to": "ui",
+            "label": "people use release n on Batten",
+            "kind": "async"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: migrations with data steps, alpha/beta/GA channels, one host serving many apps, and the platform-assets call a hook would make. Bundles already run on the local host and on Databricks Apps (Batten #13), and a release whose actions make several changes needs Batten #35 and #36."
+      ]
+    }
+  },
+  "modules": []
+}

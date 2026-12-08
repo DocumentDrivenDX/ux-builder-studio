@@ -1,0 +1,107 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-definition-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-definition-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: saving a change to an app",
+      "question": "What happens today when the builder or the App Expert changes an app?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Checking a definition and setting up an app's tables"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own",
+            "detail": "Express, apps.ts"
+          },
+          {
+            "id": "umf",
+            "label": "UMF worker",
+            "role": "own",
+            "detail": "UMF SDK"
+          },
+          {
+            "id": "pg",
+            "label": "PostgreSQL",
+            "role": "store",
+            "detail": "PGlite, Postgres or Lakebase"
+          },
+          {
+            "id": "files",
+            "label": "Data folder",
+            "role": "store",
+            "detail": "definition, versions"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "api",
+            "label": "POST /api/apps/:id/operations",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "api",
+            "label": "apply the typed operations (app-definition)",
+            "kind": "note"
+          },
+          {
+            "id": "m3",
+            "from": "api",
+            "to": "umf",
+            "label": "validate the definition",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "umf",
+            "to": "api",
+            "label": "verdict",
+            "kind": "return"
+          },
+          {
+            "id": "m5",
+            "from": "api",
+            "to": "pg",
+            "label": "data model changed: redeploy the draft schema from UMF's SQL",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "api",
+            "to": "files",
+            "label": "write the new version",
+            "kind": "call"
+          },
+          {
+            "id": "m7",
+            "from": "api",
+            "to": "ui",
+            "label": "version, verdict, checks",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

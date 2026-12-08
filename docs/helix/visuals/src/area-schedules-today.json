@@ -1,0 +1,99 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-schedules-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-schedules-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: a schedule and its messages",
+      "question": "How does a schedule fire and send messages today?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Schedules and messages"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "tick",
+            "label": "Studio server tick",
+            "role": "own",
+            "detail": "every 30 s"
+          },
+          {
+            "id": "engine",
+            "label": "App engine",
+            "role": "own"
+          },
+          {
+            "id": "pg",
+            "label": "PostgreSQL",
+            "role": "store",
+            "detail": "live data, run claims"
+          },
+          {
+            "id": "inbox",
+            "label": "Inbox",
+            "role": "store",
+            "detail": "studio.inbox"
+          },
+          {
+            "id": "person",
+            "label": "Person",
+            "role": "actor"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "tick",
+            "to": "pg",
+            "label": "claim the firing once (app, schedule, instant)",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "tick",
+            "to": "engine",
+            "label": "run the action as the app, with the schedule's role",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "engine",
+            "to": "pg",
+            "label": "change the live rows",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "engine",
+            "to": "tick",
+            "label": "messages to send",
+            "kind": "return"
+          },
+          {
+            "id": "m5",
+            "from": "tick",
+            "to": "inbox",
+            "label": "deliver: idempotent, rate-limited",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "person",
+            "to": "inbox",
+            "label": "read it above the app",
+            "kind": "call"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

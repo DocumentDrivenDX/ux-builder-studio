@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1352 436" width="1352" height="436" role="img" aria-labelledby="batten-app-parts-title" aria-describedby="batten-app-parts-desc" class="uxb-visual uxb-visual--flow-network" data-visual="batten-app-parts" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="batten-app-parts-title">What an app is, to Batten</title>
+<desc id="batten-app-parts-desc">The app brings declarations only. Code (hooks) and the real services come from the operator's side, so a release can never install code or choose its own credentials.</desc>
+<rect x="0" y="0" width="1352" height="436" style="fill:#FAF9FF"/>
+<g id="batten-app-parts--release" class="uxb-group" data-role="zone">
+<rect x="357" y="76" width="283" height="222" rx="6" style="fill:#F4F2F9"/>
+<text x="369" y="96" style="fill:#261D3E;font-size:12px;font-weight:600">The app's release (portable)</text>
+</g>
+<g id="batten-app-parts--operator" class="uxb-group" data-role="zone">
+<rect x="24" y="106" width="258" height="306" rx="6" style="fill:#F4F2F9"/>
+<text x="36" y="126" style="fill:#261D3E;font-size:12px;font-weight:600">The operator's side (per host)</text>
+</g>
+<g id="batten-app-parts--running" class="uxb-group" data-role="zone">
+<rect x="726" y="110" width="602" height="254" rx="6" style="fill:#F4F2F9"/>
+<text x="738" y="130" style="fill:#261D3E;font-size:12px;font-weight:600">Running</text>
+</g>
+<g id="batten-app-parts--umf--host" class="uxb-edge">
+<path d="M624 146 L663 146 Q671 146 671 154 L671 204 Q671 212 679 212 L733 212" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M733 215.78 L742 212 L733 208.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="batten-app-parts--comp--host" class="uxb-edge">
+<path d="M624 246 L733 246" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M733 249.78 L742 246 L733 242.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="batten-app-parts--profile--host" class="uxb-edge">
+<path d="M266 276 L305 276 Q313 276 313 284 L313 341 Q313 349 321 349 L663 349 Q671 349 671 341 L671 288 Q671 280 679 280 L733 280" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M733 283.78 L742 280 L733 276.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="291" y="311" width="45" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="313.5" y="324.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">binds</text>
+</g>
+<g id="batten-app-parts--envdoc--host" class="uxb-edge">
+<path d="M266 368 L685 368 Q693 368 693 360 L693 322 Q693 314 701 314 L733 314" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M733 317.78 L742 314 L733 310.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+</g>
+<g id="batten-app-parts--hooks--host" class="uxb-edge">
+<path d="M266 176 L305 176 Q313 176 313 168 L313 55 Q313 47 321 47 L685 47 Q693 47 693 55 L693 170 Q693 178 701 178 L733 178" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M733 181.78 L742 178 L733 174.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="572" y="38" width="91" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="617.5" y="51.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">per operation</text>
+</g>
+<g id="batten-app-parts--host--providers" class="uxb-edge">
+<path d="M919 246 L1077 246" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M1077 249.78 L1086 246 L1077 242.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="983" y="237" width="39" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="1002.5" y="250.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">uses</text>
+</g>
+<g id="batten-app-parts--umf" class="uxb-node" data-role="document">
+<rect x="426" y="110" width="198" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M442 121 L453 121 L457 125 L457 139 L442 139 Z" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M453 121 L453 125 L457 125" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="464" y="134" style="fill:#180F2E;font-size:14px;font-weight:600">UMF document</text>
+<text x="464" y="148" style="fill:#4E476B;font-size:12px;font-weight:400">records, tables, row rules,</text>
+<text x="464" y="164" style="fill:#4E476B;font-size:12px;font-weight:400">operations</text>
+</g>
+<g id="batten-app-parts--comp" class="uxb-node" data-role="document">
+<rect x="373" y="210" width="251" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M389 221 L400 221 L404 225 L404 239 L389 239 Z" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M400 221 L400 225 L404 225" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="411" y="234" style="fill:#180F2E;font-size:14px;font-weight:600">Batten composition</text>
+<text x="411" y="248" style="fill:#4E476B;font-size:12px;font-weight:400">capabilities it needs, with settings;</text>
+<text x="411" y="264" style="fill:#4E476B;font-size:12px;font-weight:400">hook names per operation</text>
+</g>
+<g id="batten-app-parts--profile" class="uxb-node" data-role="document">
+<rect x="46" y="240" width="220" height="72" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M62 251 L73 251 L77 255 L77 269 L62 269 Z" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M73 251 L73 255 L77 255" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="84" y="264" style="fill:#180F2E;font-size:14px;font-weight:600">Host profile</text>
+<text x="84" y="278" style="fill:#4E476B;font-size:12px;font-weight:400">which provider answers each</text>
+<text x="84" y="294" style="fill:#4E476B;font-size:12px;font-weight:400">need</text>
+</g>
+<g id="batten-app-parts--envdoc" class="uxb-node" data-role="document">
+<rect x="47" y="340" width="219" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M63 351 L74 351 L78 355 L78 369 L63 369 Z" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M74 351 L74 355 L78 355" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="85" y="364" style="fill:#180F2E;font-size:14px;font-weight:600">Environment</text>
+<text x="85" y="378" style="fill:#4E476B;font-size:12px;font-weight:400">people, grants, which release</text>
+</g>
+<g id="batten-app-parts--hooks" class="uxb-node" data-role="own">
+<rect x="40" y="140" width="226" height="72" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="54" y="164" style="fill:#180F2E;font-size:14px;font-weight:600">Hook code</text>
+<text x="54" y="178" style="fill:#4E476B;font-size:12px;font-weight:400">installed and reviewed; never from</text>
+<text x="54" y="194" style="fill:#4E476B;font-size:12px;font-weight:400">the release</text>
+</g>
+<g id="batten-app-parts--host" class="uxb-node" data-role="platform">
+<rect x="742" y="144" width="177" height="204" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="756" y="234" style="fill:#180F2E;font-size:14px;font-weight:600">Batten host</text>
+<text x="756" y="248" style="fill:#261D3E;font-size:12px;font-weight:400">admits the app, serves its</text>
+<text x="756" y="264" style="fill:#261D3E;font-size:12px;font-weight:400">operations</text>
+</g>
+<g id="batten-app-parts--providers" class="uxb-node" data-role="platform">
+<rect x="1086" y="210" width="226" height="72" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1100" y="234" style="fill:#180F2E;font-size:14px;font-weight:600">Providers</text>
+<text x="1100" y="248" style="fill:#261D3E;font-size:12px;font-weight:400">PostgreSQL, secret source, egress,</text>
+<text x="1100" y="264" style="fill:#261D3E;font-size:12px;font-weight:400">object store, jobs, mail…</text>
+</g>
+</svg>

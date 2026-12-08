@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1047 420" width="1047" height="420" role="img" aria-labelledby="area-schedules-today-title" aria-describedby="area-schedules-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-schedules-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-schedules-today-title">Today: a schedule and its messages</title>
+<desc id="area-schedules-today-desc">How does a schedule fire and send messages today?</desc>
+<rect x="0" y="0" width="1047" height="420" style="fill:#FAF9FF"/>
+<g id="area-schedules-today--tick" class="uxb-participant" data-role="own">
+<path d="M100 88 L100 396" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="32" width="152" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="38" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server tick</text>
+<text x="38" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">every 30 s</text>
+</g>
+<g id="area-schedules-today--engine" class="uxb-participant" data-role="own">
+<path d="M428.69056 88 L428.69056 396" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="374.69" y="50" width="108" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="388.69" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">App engine</text>
+</g>
+<g id="area-schedules-today--pg" class="uxb-participant" data-role="store">
+<path d="M613.69056 88 L613.69056 396" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="530.69" y="32" width="166" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M544.69056 46 L544.69056 58 C544.69056 62 562.69056 62 562.69056 58 L562.69056 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="553.69" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="568.69" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">PostgreSQL</text>
+<text x="568.69" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">live data, run claims</text>
+</g>
+<g id="area-schedules-today--inbox" class="uxb-participant" data-role="store">
+<path d="M806.19056 88 L806.19056 396" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="744.69" y="32" width="123" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M758.69056 46 L758.69056 58 C758.69056 62 776.69056 62 776.69056 58 L776.69056 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="767.69" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="782.69" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Inbox</text>
+<text x="782.69" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">studio.inbox</text>
+</g>
+<g id="area-schedules-today--person" class="uxb-participant" data-role="actor">
+<path d="M972.05456 88 L972.05456 396" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="921.55" y="50" width="101" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="944.55" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M937.71456 79 C937.71456 72.16 951.3945600000001 72.16 951.3945600000001 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="959.55" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Person</text>
+</g>
+<g id="area-schedules-today--m1" class="uxb-message" data-kind="call">
+<path d="M100 124 L604.69 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M604.69 127.78 L613.69 124 L604.69 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="236.04" y="100" width="263.62" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="240.04" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">claim the firing once (app, schedule, instant)</text>
+<circle cx="221.04" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="221.04" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-schedules-today--m2" class="uxb-message" data-kind="call">
+<path d="M100 168 L419.69 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M419.69 171.78 L428.69 168 L419.69 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="128" y="144" width="294.69" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="132" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">run the action as the app, with the schedule's role</text>
+<circle cx="113" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="113" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-schedules-today--m3" class="uxb-message" data-kind="call">
+<path d="M428.69 212 L604.69 212" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M604.69 215.78 L613.69 212 L604.69 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="469.37" y="188" width="125.65" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="473.37" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">change the live rows</text>
+<circle cx="454.37" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="454.37" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-schedules-today--m4" class="uxb-message" data-kind="return">
+<path d="M428.69 256 L109 256" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M109 252.22 L100 256 L109 259.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="219" y="232" width="112.69" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="223" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">messages to send</text>
+<circle cx="204" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="204" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-schedules-today--m5" class="uxb-message" data-kind="call">
+<path d="M100 300 L797.19 300" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M797.19 303.78 L806.19 300 L797.19 296.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="366.03" y="276" width="196.12" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="370.03" y="290" style="fill:#261D3E;font-size:12px;font-weight:400">deliver: idempotent, rate-limited</text>
+<circle cx="351.03" cy="285" r="11" style="fill:#6F00E0"/>
+<text x="351.03" y="289.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-schedules-today--m6" class="uxb-message" data-kind="call">
+<path d="M972.05 344 L815.19 344" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M815.19 340.22 L806.19 344 L815.19 347.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="834.19" y="320" width="131.86" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="838.19" y="334" style="fill:#261D3E;font-size:12px;font-weight:400">read it above the app</text>
+<circle cx="819.19" cy="329" r="11" style="fill:#6F00E0"/>
+<text x="819.19" y="333.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+</svg>

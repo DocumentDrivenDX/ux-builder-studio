@@ -1,0 +1,104 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-connect-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-connect-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: an app's connection and its secret",
+      "question": "How does an app call another service today, and where is its secret?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Connections and secrets"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "owner",
+            "label": "App owner",
+            "role": "actor"
+          },
+          {
+            "id": "user",
+            "label": "App user",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own"
+          },
+          {
+            "id": "store",
+            "label": "Secret store",
+            "role": "store",
+            "detail": "files, or a secret scope"
+          },
+          {
+            "id": "svc",
+            "label": "The service",
+            "role": "external"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "owner",
+            "to": "api",
+            "label": "set the secret, by purpose (Services panel)",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "store",
+            "label": "write it for the app",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "user",
+            "to": "api",
+            "label": "run the app's action",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "api",
+            "to": "store",
+            "label": "read the secret",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "api",
+            "to": "svc",
+            "label": "HTTPS to the connection's host only",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "svc",
+            "to": "api",
+            "label": "the answer",
+            "kind": "return"
+          },
+          {
+            "id": "m7",
+            "from": "api",
+            "to": "user",
+            "label": "rows imported, outcome",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

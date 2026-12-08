@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 931 480" width="931" height="480" role="img" aria-labelledby="area-brand-today-title" aria-describedby="area-brand-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-brand-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-brand-today-title">Today: capturing a brand from a website</title>
+<desc id="area-brand-today-desc">How does brand capture work today?</desc>
+<rect x="0" y="0" width="931" height="480" style="fill:#FAF9FF"/>
+<g id="area-brand-today--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-brand-today--api" class="uxb-participant" data-role="own">
+<path d="M248 88 L248 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="187" y="32" width="122" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="201" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+<text x="201" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">brand/*</text>
+</g>
+<g id="area-brand-today--chrome" class="uxb-participant" data-role="own">
+<path d="M483.0656 88 L483.0656 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="400.07" y="32" width="166" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="414.07" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Chromium</text>
+<text x="414.07" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">Playwright, in the server</text>
+</g>
+<g id="area-brand-today--site" class="uxb-participant" data-role="external">
+<path d="M671.0656 88 L671.0656 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="614.07" y="50" width="114" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="628.07" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">The website</text>
+</g>
+<g id="area-brand-today--files" class="uxb-participant" data-role="store">
+<path d="M841.0656 88 L841.0656 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="776.07" y="32" width="130" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M790.0656 46 L790.0656 58 C790.0656 62 808.0656 62 808.0656 58 L808.0656 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="799.07" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="814.07" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Data folder</text>
+<text x="814.07" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">captures, kits</text>
+</g>
+<g id="area-brand-today--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L239 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M239 127.78 L248 124 L239 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="112.05" y="100" width="127.41" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="116.05" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">capture this address</text>
+<circle cx="97.05" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="97.05" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-brand-today--m2" class="uxb-message" data-kind="call">
+<path d="M248 168 L474.07 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M474.07 171.78 L483.07 168 L474.07 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="276" y="144" width="201.07" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="280" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">open it, screenshot, read the CSS</text>
+<circle cx="261" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="261" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-brand-today--m3" class="uxb-message" data-kind="call">
+<path d="M483.07 212 L662.07 212" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M662.07 215.78 L671.07 212 L662.07 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="512.15" y="188" width="151.83" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="516.15" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">any public https address</text>
+<circle cx="497.15" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="497.15" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-brand-today--m4" class="uxb-message" data-kind="return">
+<path d="M483.07 256 L257 256" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M257 252.22 L248 256 L257 259.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="303.99" y="232" width="145.09" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="307.99" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">screenshots, page facts</text>
+<circle cx="288.99" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="288.99" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-brand-today--m5" class="uxb-message" data-kind="note">
+<rect x="148" y="286" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="158" y="302" style="fill:#261D3E;font-size:12px;font-weight:400">measure colours, propose</text>
+<text x="158" y="318" style="fill:#261D3E;font-size:12px;font-weight:400">options</text>
+<circle cx="133" cy="298" r="11" style="fill:#6F00E0"/>
+<text x="133" y="302.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-brand-today--m6" class="uxb-message" data-kind="call">
+<path d="M248 360 L832.07 360" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M832.07 363.78 L841.07 360 L832.07 356.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="502.22" y="336" width="106.63" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="506.22" y="350" style="fill:#261D3E;font-size:12px;font-weight:400">keep the capture</text>
+<circle cx="487.22" cy="345" r="11" style="fill:#6F00E0"/>
+<text x="487.22" y="349.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-brand-today--m7" class="uxb-message" data-kind="return">
+<path d="M248 404 L90.5 404" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M90.5 400.22 L81.5 404 L90.5 407.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="149.91" y="380" width="51.68" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="153.91" y="394" style="fill:#261D3E;font-size:12px;font-weight:400">options</text>
+<circle cx="134.91" cy="389" r="11" style="fill:#6F00E0"/>
+<text x="134.91" y="393.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+</svg>

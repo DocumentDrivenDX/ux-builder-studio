@@ -1,0 +1,132 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-definition-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-definition-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: saving a change to an app",
+      "question": "How would saving a change work with the studio as a Batten application?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Checking a definition and setting up an app's tables"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "hook",
+            "label": "save-version hook",
+            "role": "own",
+            "detail": "the studio's code"
+          },
+          {
+            "id": "umf",
+            "label": "UMF validation",
+            "role": "platform",
+            "detail": "proposed batten.umf",
+            "status": "placeholder"
+          },
+          {
+            "id": "assets",
+            "label": "Platform assets",
+            "role": "platform",
+            "detail": "deploys tables"
+          },
+          {
+            "id": "tables",
+            "label": "Studio's tables",
+            "role": "store",
+            "detail": "apps, versions"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "POST /api/operations/save-version",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "host",
+            "label": "identity, permission, audit",
+            "kind": "note"
+          },
+          {
+            "id": "m3",
+            "from": "host",
+            "to": "hook",
+            "label": "hook(call, context, proceed)",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "hook",
+            "to": "hook",
+            "label": "apply the typed operations",
+            "kind": "note"
+          },
+          {
+            "id": "m5",
+            "from": "hook",
+            "to": "umf",
+            "label": "validate the definition",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m6",
+            "from": "hook",
+            "to": "assets",
+            "label": "set up the draft's tables now",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m7",
+            "from": "hook",
+            "to": "host",
+            "label": "proceed()",
+            "kind": "call"
+          },
+          {
+            "id": "m8",
+            "from": "host",
+            "to": "tables",
+            "label": "insert the version row",
+            "kind": "call"
+          },
+          {
+            "id": "m9",
+            "from": "host",
+            "to": "ui",
+            "label": "outcome",
+            "kind": "return"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: Batten has no UMF validation a hook can call yet (batten.umf is proposed), and it applies table deployments only as an operator's planned step, never on every change to a draft."
+      ]
+    }
+  },
+  "modules": []
+}

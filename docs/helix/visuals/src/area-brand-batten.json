@@ -1,0 +1,129 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-brand-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-brand-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: capturing a brand from a website",
+      "question": "How would brand capture work on Batten?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Brand capture"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "hook",
+            "label": "capture hook",
+            "role": "own",
+            "detail": "the studio's code"
+          },
+          {
+            "id": "browser",
+            "label": "Headless browser",
+            "role": "platform",
+            "detail": "batten.browser"
+          },
+          {
+            "id": "site",
+            "label": "The website",
+            "role": "external"
+          },
+          {
+            "id": "obj",
+            "label": "Object storage",
+            "role": "platform"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "POST /api/operations/capture-brand",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "hook",
+            "label": "hook(call, context, proceed)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "hook",
+            "to": "browser",
+            "label": "render the address the person typed (PNG)",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m4",
+            "from": "browser",
+            "to": "site",
+            "label": "approved hosts only, in a sandbox",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "browser",
+            "to": "hook",
+            "label": "the screenshot",
+            "kind": "return"
+          },
+          {
+            "id": "m6",
+            "from": "hook",
+            "to": "hook",
+            "label": "measure colours, propose options",
+            "kind": "note",
+            "status": "placeholder"
+          },
+          {
+            "id": "m7",
+            "from": "hook",
+            "to": "obj",
+            "label": "keep the screenshot",
+            "kind": "call"
+          },
+          {
+            "id": "m8",
+            "from": "hook",
+            "to": "host",
+            "label": "proceed(): keep the capture as a record",
+            "kind": "call"
+          },
+          {
+            "id": "m9",
+            "from": "host",
+            "to": "ui",
+            "label": "options",
+            "kind": "return"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: batten.browser version 1 renders only hosts the operator approved, not one a person types, and can't render a document the app supplies (the PRD's PDF). The colour analysis is JavaScript today, and hooks are Python."
+      ]
+    }
+  },
+  "modules": []
+}

@@ -1,0 +1,127 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:batten-app-parts",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "batten-app-parts",
+      "kind": "flow",
+      "form": "network",
+      "title": "What an app is, to Batten",
+      "question": "What does an app hand Batten, what does the operator add, and what does the host build from them?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "What an app is, to Batten"
+      },
+      "takeaway": "The app brings declarations only. Code (hooks) and the real services come from the operator's side, so a release can never install code or choose its own credentials.",
+      "groups": [
+        {
+          "id": "release",
+          "label": "The app's release (portable)",
+          "role": "zone"
+        },
+        {
+          "id": "operator",
+          "label": "The operator's side (per host)",
+          "role": "zone"
+        },
+        {
+          "id": "running",
+          "label": "Running",
+          "role": "zone"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "umf",
+          "label": "UMF document",
+          "role": "document",
+          "detail": "records, tables, row rules, operations",
+          "group": "release"
+        },
+        {
+          "id": "comp",
+          "label": "Batten composition",
+          "role": "document",
+          "detail": "capabilities it needs, with settings; hook names per operation",
+          "group": "release"
+        },
+        {
+          "id": "profile",
+          "label": "Host profile",
+          "role": "document",
+          "detail": "which provider answers each need",
+          "group": "operator"
+        },
+        {
+          "id": "envdoc",
+          "label": "Environment",
+          "role": "document",
+          "detail": "people, grants, which release",
+          "group": "operator"
+        },
+        {
+          "id": "hooks",
+          "label": "Hook code",
+          "role": "own",
+          "detail": "installed and reviewed; never from the release",
+          "group": "operator"
+        },
+        {
+          "id": "host",
+          "label": "Batten host",
+          "role": "platform",
+          "detail": "admits the app, serves its operations",
+          "group": "running"
+        },
+        {
+          "id": "providers",
+          "label": "Providers",
+          "role": "platform",
+          "detail": "PostgreSQL, secret source, egress, object store, jobs, mail\u2026",
+          "group": "running"
+        }
+      ],
+      "edges": [
+        {
+          "id": "umf--host",
+          "from": "umf",
+          "to": "host"
+        },
+        {
+          "id": "comp--host",
+          "from": "comp",
+          "to": "host"
+        },
+        {
+          "id": "profile--host",
+          "from": "profile",
+          "to": "host",
+          "label": "binds"
+        },
+        {
+          "id": "envdoc--host",
+          "from": "envdoc",
+          "to": "host"
+        },
+        {
+          "id": "hooks--host",
+          "from": "hooks",
+          "to": "host",
+          "label": "per operation"
+        },
+        {
+          "id": "host--providers",
+          "from": "host",
+          "to": "providers",
+          "label": "uses"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

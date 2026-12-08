@@ -1,0 +1,106 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-brand-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-brand-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: capturing a brand from a website",
+      "question": "How does brand capture work today?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Brand capture"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own",
+            "detail": "brand/*"
+          },
+          {
+            "id": "chrome",
+            "label": "Chromium",
+            "role": "own",
+            "detail": "Playwright, in the server"
+          },
+          {
+            "id": "site",
+            "label": "The website",
+            "role": "external"
+          },
+          {
+            "id": "files",
+            "label": "Data folder",
+            "role": "store",
+            "detail": "captures, kits"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "api",
+            "label": "capture this address",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "chrome",
+            "label": "open it, screenshot, read the CSS",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "chrome",
+            "to": "site",
+            "label": "any public https address",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "chrome",
+            "to": "api",
+            "label": "screenshots, page facts",
+            "kind": "return"
+          },
+          {
+            "id": "m5",
+            "from": "api",
+            "to": "api",
+            "label": "measure colours, propose options",
+            "kind": "note"
+          },
+          {
+            "id": "m6",
+            "from": "api",
+            "to": "files",
+            "label": "keep the capture",
+            "kind": "call"
+          },
+          {
+            "id": "m7",
+            "from": "api",
+            "to": "ui",
+            "label": "options",
+            "kind": "return"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

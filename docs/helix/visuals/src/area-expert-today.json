@@ -1,0 +1,127 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-expert-today",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-expert-today",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "Today: the App Expert",
+      "question": "How does the App Expert work today?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "The App Expert and its files"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor",
+            "detail": "OUI rooms"
+          },
+          {
+            "id": "rt",
+            "label": "Realtime server",
+            "role": "own",
+            "detail": "OUI, Redis"
+          },
+          {
+            "id": "agent",
+            "label": "Agent worker",
+            "role": "own",
+            "detail": "OUI"
+          },
+          {
+            "id": "model",
+            "label": "Model",
+            "role": "platform",
+            "detail": "Databricks or Anthropic"
+          },
+          {
+            "id": "api",
+            "label": "Studio server",
+            "role": "own"
+          },
+          {
+            "id": "obj",
+            "label": "Object storage",
+            "role": "store",
+            "detail": "folder or UC volume"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "api",
+            "label": "attach a file: store it",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "api",
+            "to": "obj",
+            "label": "write the file and its text",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "ui",
+            "to": "rt",
+            "label": "send the message",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "rt",
+            "to": "agent",
+            "label": "a turn",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "agent",
+            "to": "model",
+            "label": "stream, with tools",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "model",
+            "to": "agent",
+            "label": "tool call: e.g. apply operations",
+            "kind": "return"
+          },
+          {
+            "id": "m7",
+            "from": "agent",
+            "to": "rt",
+            "label": "run that tool in the person's UI room",
+            "kind": "call"
+          },
+          {
+            "id": "m8",
+            "from": "rt",
+            "to": "ui",
+            "label": "the room runs it (through the studio server)",
+            "kind": "call"
+          },
+          {
+            "id": "m9",
+            "from": "agent",
+            "to": "api",
+            "label": "keep the conversation",
+            "kind": "call"
+          }
+        ]
+      }
+    }
+  },
+  "modules": []
+}

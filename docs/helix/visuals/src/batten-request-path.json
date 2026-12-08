@@ -1,0 +1,138 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:batten-request-path",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "batten-request-path",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "How Batten serves one operation",
+      "question": "What happens, step by step, when the browser calls an app's operation on a Batten host?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "What happens on one call"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "The app's UI",
+            "role": "actor",
+            "detail": "in the browser"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform",
+            "detail": "batten run, or the Databricks host"
+          },
+          {
+            "id": "ledger",
+            "label": "Permission ledger",
+            "role": "store"
+          },
+          {
+            "id": "hook",
+            "label": "Hook (optional)",
+            "role": "own",
+            "detail": "code the operator installed for this operation"
+          },
+          {
+            "id": "caps",
+            "label": "Capabilities",
+            "role": "platform",
+            "detail": "secrets, egress, models, jobs, browser, notify\u2026"
+          },
+          {
+            "id": "tables",
+            "label": "Table provider",
+            "role": "store",
+            "detail": "the app's PostgreSQL tables"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "POST /api/operations/<name> {inputs, key}",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "host",
+            "label": "who is this? (session) \u00b7 is the operation declared?",
+            "kind": "note"
+          },
+          {
+            "id": "m3",
+            "from": "host",
+            "to": "ledger",
+            "label": "may this person call it? approved capabilities?",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "host",
+            "to": "host",
+            "label": "open the audit record",
+            "kind": "note"
+          },
+          {
+            "id": "m5",
+            "from": "host",
+            "to": "hook",
+            "label": "hook(call, context, proceed)",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "hook",
+            "to": "caps",
+            "label": "context.secrets() / egress() / models() / jobs() \u2026",
+            "kind": "call"
+          },
+          {
+            "id": "m7",
+            "from": "hook",
+            "to": "host",
+            "label": "proceed()",
+            "kind": "call"
+          },
+          {
+            "id": "m8",
+            "from": "host",
+            "to": "tables",
+            "label": "run the declared UMF command: row policy, write, receipt",
+            "kind": "call"
+          },
+          {
+            "id": "m9",
+            "from": "tables",
+            "to": "host",
+            "label": "rows changed, or a refusal",
+            "kind": "return"
+          },
+          {
+            "id": "m10",
+            "from": "host",
+            "to": "ui",
+            "label": "outcome: succeeded, denied, invalid, uncertain",
+            "kind": "return"
+          }
+        ]
+      },
+      "takeaway": "The host does identity, permission and audit on every call. With no hook, it goes straight to the declared command. A hook is the only place code runs, and the only way it reaches a capability is the context the host hands it.",
+      "omissions": [
+        "Today the Databricks host opens a scope for each call, so a hook runs on a browser's call there. The local host's HTTP route opens none, so it refuses a hooked operation (no_scope); there, hooks run only from background runs."
+      ]
+    }
+  },
+  "modules": []
+}

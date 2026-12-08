@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 935 436" width="935" height="436" role="img" aria-labelledby="area-checks-today-title" aria-describedby="area-checks-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-checks-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-checks-today-title">Today: running an app's checks</title>
+<desc id="area-checks-today-desc">What happens today when the app's checks run?</desc>
+<rect x="0" y="0" width="935" height="436" style="fill:#FAF9FF"/>
+<g id="area-checks-today--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-checks-today--api" class="uxb-participant" data-role="own">
+<path d="M275.80592 88 L275.80592 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="214.81" y="50" width="122" height="38" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="228.81" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+</g>
+<g id="area-checks-today--engine" class="uxb-participant" data-role="own">
+<path d="M504.02 88 L504.02 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="415.02" y="32" width="178" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="429.02" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">App engine</text>
+<text x="429.02" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">app-definition, JavaScript</text>
+</g>
+<g id="area-checks-today--conn" class="uxb-participant" data-role="document">
+<path d="M785.4238399999999 88 L785.4238399999999 412" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="660.42" y="32" width="250" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M676.4238399999999 43 L687.4238399999999 43 L691.4238399999999 47 L691.4238399999999 61 L676.4238399999999 61 Z" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M687.4238399999999 43 L687.4238399999999 47 L691.4238399999999 47" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="698.42" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Sample answers</text>
+<text x="698.42" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">connections answer from samples</text>
+</g>
+<g id="area-checks-today--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L266.81 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M266.81 127.78 L275.81 124 L266.81 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="100" width="160.31" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">POST /api/apps/:id/checks</text>
+<circle cx="94.5" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-checks-today--m2" class="uxb-message" data-kind="call">
+<path d="M275.81 168 L495.02 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M495.02 171.78 L504.02 168 L495.02 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="334.5" y="144" width="132.82" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="338.5" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">runChecks(definition)</text>
+<circle cx="319.5" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="319.5" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-checks-today--m3" class="uxb-message" data-kind="note">
+<rect x="404.02" y="198" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="414.02" y="214" style="fill:#261D3E;font-size:12px;font-weight:400">each step as a sample person,</text>
+<text x="414.02" y="230" style="fill:#261D3E;font-size:12px;font-weight:400">on sample data, in memory</text>
+<circle cx="389.02" cy="210" r="11" style="fill:#6F00E0"/>
+<text x="389.02" y="214.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-checks-today--m4" class="uxb-message" data-kind="call">
+<path d="M504.02 272 L776.42 272" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M776.42 275.78 L785.42 272 L776.42 268.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="532.02" y="248" width="247.4" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="536.02" y="262" style="fill:#261D3E;font-size:12px;font-weight:400">a connection call answers with its sample</text>
+<circle cx="517.02" cy="257" r="11" style="fill:#6F00E0"/>
+<text x="517.02" y="261.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-checks-today--m5" class="uxb-message" data-kind="return">
+<path d="M504.02 316 L284.81 316" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M284.81 312.22 L275.81 316 L284.81 319.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="303.81" y="292" width="194.21" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="307.81" y="306" style="fill:#261D3E;font-size:12px;font-weight:400">which checks pass, step by step</text>
+<circle cx="288.81" cy="301" r="11" style="fill:#6F00E0"/>
+<text x="288.81" y="305.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-checks-today--m6" class="uxb-message" data-kind="return">
+<path d="M275.81 360 L90.5 360" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M90.5 356.22 L81.5 360 L90.5 363.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="166.24" y="336" width="46.83" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="170.24" y="350" style="fill:#261D3E;font-size:12px;font-weight:400">results</text>
+<circle cx="151.24" cy="345" r="11" style="fill:#6F00E0"/>
+<text x="151.24" y="349.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+</svg>

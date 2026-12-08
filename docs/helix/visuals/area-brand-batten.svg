@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1403 568" width="1403" height="568" role="img" aria-labelledby="area-brand-batten-title" aria-describedby="area-brand-batten-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-brand-batten" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-brand-batten-title">On Batten: capturing a brand from a website</title>
+<desc id="area-brand-batten-desc">How would brand capture work on Batten?</desc>
+<rect x="0" y="0" width="1403" height="568" style="fill:#FAF9FF"/>
+<g id="area-brand-batten--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-brand-batten--host" class="uxb-participant" data-role="platform">
+<path d="M336.42128 88 L336.42128 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="281.42" y="50" width="110" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="295.42" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Batten host</text>
+</g>
+<g id="area-brand-batten--hook" class="uxb-participant" data-role="own">
+<path d="M608.9518400000001 88 L608.9518400000001 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="544.95" y="32" width="128" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="558.95" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">capture hook</text>
+<text x="558.95" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">the studio's code</text>
+</g>
+<g id="area-brand-batten--browser" class="uxb-participant" data-role="platform">
+<path d="M903.3224 88 L903.3224 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="826.32" y="32" width="154" height="56" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="840.32" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Headless browser</text>
+<text x="840.32" y="70" style="fill:#261D3E;font-size:12px;font-weight:400">batten.browser</text>
+</g>
+<g id="area-brand-batten--site" class="uxb-participant" data-role="external">
+<path d="M1140.6344 88 L1140.6344 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1083.63" y="50" width="114" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1097.63" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">The website</text>
+</g>
+<g id="area-brand-batten--obj" class="uxb-participant" data-role="platform">
+<path d="M1312.1344 88 L1312.1344 544" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="1245.63" y="50" width="133" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="1259.63" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Object storage</text>
+</g>
+<g id="area-brand-batten--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L327.42 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M327.42 127.78 L336.42 124 L327.42 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="100" width="220.92" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">POST /api/operations/capture-brand</text>
+<circle cx="94.5" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-brand-batten--m2" class="uxb-message" data-kind="call">
+<path d="M336.42 168 L599.95 168" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M599.95 171.78 L608.95 168 L599.95 164.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="398.97" y="144" width="169.43" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="402.97" y="158" style="fill:#261D3E;font-size:12px;font-weight:400">hook(call, context, proceed)</text>
+<circle cx="383.97" cy="153" r="11" style="fill:#6F00E0"/>
+<text x="383.97" y="157.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-brand-batten--m3" class="uxb-message" data-status="placeholder" data-kind="call">
+<path d="M608.95 212 L894.32 212" style="fill:none;stroke:#261D3E;stroke-width:2px;stroke-dasharray:6 4"/>
+<path d="M894.32 215.78 L903.32 212 L894.32 208.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="636.95" y="188" width="260.37" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="640.95" y="202" style="fill:#261D3E;font-size:12px;font-weight:400">render the address the person typed (PNG)</text>
+<circle cx="621.95" cy="197" r="11" style="fill:#6F00E0"/>
+<text x="621.95" y="201.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-brand-batten--m4" class="uxb-message" data-kind="call">
+<path d="M903.32 256 L1131.63 256" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1131.63 259.78 L1140.63 256 L1131.63 252.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="931.32" y="232" width="203.31" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="935.32" y="246" style="fill:#261D3E;font-size:12px;font-weight:400">approved hosts only, in a sandbox</text>
+<circle cx="916.32" cy="241" r="11" style="fill:#6F00E0"/>
+<text x="916.32" y="245.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-brand-batten--m5" class="uxb-message" data-kind="return">
+<path d="M903.32 300 L617.95 300" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M617.95 296.22 L608.95 300 L617.95 303.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="719.59" y="276" width="95.09" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="723.59" y="290" style="fill:#261D3E;font-size:12px;font-weight:400">the screenshot</text>
+<circle cx="704.59" cy="285" r="11" style="fill:#6F00E0"/>
+<text x="704.59" y="289.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-brand-batten--m6" class="uxb-message" data-kind="note">
+<rect x="508.95" y="330" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="518.95" y="346" style="fill:#261D3E;font-size:12px;font-weight:400">measure colours, propose</text>
+<text x="518.95" y="362" style="fill:#261D3E;font-size:12px;font-weight:400">options</text>
+<circle cx="493.95" cy="342" r="11" style="fill:#6F00E0"/>
+<text x="493.95" y="346.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-brand-batten--m7" class="uxb-message" data-kind="call">
+<path d="M608.95 404 L1303.13 404" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M1303.13 407.78 L1312.13 404 L1303.13 400.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="908.43" y="380" width="126.24" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="912.43" y="394" style="fill:#261D3E;font-size:12px;font-weight:400">keep the screenshot</text>
+<circle cx="893.43" cy="389" r="11" style="fill:#6F00E0"/>
+<text x="893.43" y="393.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+<g id="area-brand-batten--m8" class="uxb-message" data-kind="call">
+<path d="M608.95 448 L345.42 448" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M345.42 444.22 L336.42 448 L345.42 451.78 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="364.42" y="424" width="238.53" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="368.42" y="438" style="fill:#261D3E;font-size:12px;font-weight:400">proceed(): keep the capture as a record</text>
+<circle cx="349.42" cy="433" r="11" style="fill:#6F00E0"/>
+<text x="349.42" y="437.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">8</text>
+</g>
+<g id="area-brand-batten--m9" class="uxb-message" data-kind="return">
+<path d="M336.42 492 L90.5 492" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M90.5 488.22 L81.5 492 L90.5 495.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="194.12" y="468" width="51.68" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="198.12" y="482" style="fill:#261D3E;font-size:12px;font-weight:400">options</text>
+<circle cx="179.12" cy="477" r="11" style="fill:#6F00E0"/>
+<text x="179.12" y="481.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">9</text>
+</g>
+</svg>

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1053 480" width="1053" height="480" role="img" aria-labelledby="area-definition-today-title" aria-describedby="area-definition-today-desc" class="uxb-visual uxb-visual--sequence-lifelines" data-visual="area-definition-today" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="area-definition-today-title">Today: saving a change to an app</title>
+<desc id="area-definition-today-desc">What happens today when the builder or the App Expert changes an app?</desc>
+<rect x="0" y="0" width="1053" height="480" style="fill:#FAF9FF"/>
+<g id="area-definition-today--ui" class="uxb-participant" data-role="actor">
+<path d="M81.5 88 L81.5 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="24" y="50" width="115" height="38" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<circle cx="47" cy="66.4" r="3.96" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M40.16 79 C40.16 72.16 53.84 72.16 53.84 79" style="fill:none;stroke:#655D83;stroke-width:1.5px"/>
+<text x="62" y="74" style="fill:#180F2E;font-size:14px;font-weight:600">Studio UI</text>
+</g>
+<g id="area-definition-today--api" class="uxb-participant" data-role="own">
+<path d="M297.32144000000005 88 L297.32144000000005 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="236.32" y="32" width="122" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="250.32" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Studio server</text>
+<text x="250.32" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">Express, apps.ts</text>
+</g>
+<g id="area-definition-today--umf" class="uxb-participant" data-role="own">
+<path d="M464.74544000000003 88 L464.74544000000003 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="409.25" y="32" width="111" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<text x="423.25" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">UMF worker</text>
+<text x="423.25" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">UMF SDK</text>
+</g>
+<g id="area-definition-today--pg" class="uxb-participant" data-role="store">
+<path d="M712.0865600000001 88 L712.0865600000001 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="604.59" y="32" width="215" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M618.5865600000001 46 L618.5865600000001 58 C618.5865600000001 62 636.5865600000001 62 636.5865600000001 58 L636.5865600000001 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="627.59" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="642.59" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">PostgreSQL</text>
+<text x="642.59" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">PGlite, Postgres or Lakebase</text>
+</g>
+<g id="area-definition-today--files" class="uxb-participant" data-role="store">
+<path d="M948.0865600000001 88 L948.0865600000001 456" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:3 4"/>
+<rect x="867.59" y="32" width="161" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<path d="M881.5865600000001 46 L881.5865600000001 58 C881.5865600000001 62 899.5865600000001 62 899.5865600000001 58 L899.5865600000001 46" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<ellipse cx="890.59" cy="46" rx="9" ry="3" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="905.59" y="56" style="fill:#180F2E;font-size:14px;font-weight:600">Data folder</text>
+<text x="905.59" y="70" style="fill:#4E476B;font-size:12px;font-weight:400">definition, versions</text>
+</g>
+<g id="area-definition-today--m1" class="uxb-message" data-kind="call">
+<path d="M81.5 124 L288.32 124" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M288.32 127.78 L297.32 124 L288.32 120.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="109.5" y="100" width="181.82" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="113.5" y="114" style="fill:#261D3E;font-size:12px;font-weight:400">POST /api/apps/:id/operations</text>
+<circle cx="94.5" cy="109" r="11" style="fill:#6F00E0"/>
+<text x="94.5" y="113.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">1</text>
+</g>
+<g id="area-definition-today--m2" class="uxb-message" data-kind="note">
+<rect x="197.32" y="154" width="200" height="44" rx="4" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="207.32" y="170" style="fill:#261D3E;font-size:12px;font-weight:400">apply the typed operations</text>
+<text x="207.32" y="186" style="fill:#261D3E;font-size:12px;font-weight:400">(app-definition)</text>
+<circle cx="182.32" cy="166" r="11" style="fill:#6F00E0"/>
+<text x="182.32" y="170.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">2</text>
+</g>
+<g id="area-definition-today--m3" class="uxb-message" data-kind="call">
+<path d="M297.32 228 L455.75 228" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M455.75 231.78 L464.75 228 L455.75 224.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="325.32" y="204" width="133.42" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="329.32" y="218" style="fill:#261D3E;font-size:12px;font-weight:400">validate the definition</text>
+<circle cx="310.32" cy="213" r="11" style="fill:#6F00E0"/>
+<text x="310.32" y="217.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">3</text>
+</g>
+<g id="area-definition-today--m4" class="uxb-message" data-kind="return">
+<path d="M464.75 272 L306.32 272" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M306.32 268.22 L297.32 272 L306.32 275.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="367.83" y="248" width="48.41" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="371.83" y="262" style="fill:#261D3E;font-size:12px;font-weight:400">verdict</text>
+<circle cx="352.83" cy="257" r="11" style="fill:#6F00E0"/>
+<text x="352.83" y="261.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">4</text>
+</g>
+<g id="area-definition-today--m5" class="uxb-message" data-kind="call">
+<path d="M297.32 316 L703.09 316" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M703.09 319.78 L712.09 316 L703.09 312.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="325.32" y="292" width="380.77" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="329.32" y="306" style="fill:#261D3E;font-size:12px;font-weight:400">data model changed: redeploy the draft schema from UMF's SQL</text>
+<circle cx="310.32" cy="301" r="11" style="fill:#6F00E0"/>
+<text x="310.32" y="305.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">5</text>
+</g>
+<g id="area-definition-today--m6" class="uxb-message" data-kind="call">
+<path d="M297.32 360 L939.09 360" style="fill:none;stroke:#261D3E;stroke-width:2px"/>
+<path d="M939.09 363.78 L948.09 360 L939.09 356.22 Z" style="fill:#261D3E;stroke:#261D3E;stroke-width:2px"/>
+<rect x="568.02" y="336" width="131.38" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="572.02" y="350" style="fill:#261D3E;font-size:12px;font-weight:400">write the new version</text>
+<circle cx="553.02" cy="345" r="11" style="fill:#6F00E0"/>
+<text x="553.02" y="349.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">6</text>
+</g>
+<g id="area-definition-today--m7" class="uxb-message" data-kind="return">
+<path d="M297.32 404 L90.5 404" style="fill:none;stroke:#655D83;stroke-width:1.5px;stroke-dasharray:4 4"/>
+<path d="M90.5 400.22 L81.5 404 L90.5 407.78 Z" style="fill:#655D83;stroke:#655D83;stroke-width:1.5px"/>
+<rect x="129.02" y="380" width="142.77" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="133.02" y="394" style="fill:#261D3E;font-size:12px;font-weight:400">version, verdict, checks</text>
+<circle cx="114.02" cy="389" r="11" style="fill:#6F00E0"/>
+<text x="114.02" y="393.2" text-anchor="middle" style="fill:#FFFFFF;font-size:12px;font-weight:600">7</text>
+</g>
+</svg>

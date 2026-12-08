@@ -1,0 +1,136 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-connect-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-connect-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: an app's connection and its secret",
+      "question": "How would an app's connection work on Batten?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Connections and secrets"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "op",
+            "label": "Operator",
+            "role": "actor"
+          },
+          {
+            "id": "user",
+            "label": "App user",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "effect",
+            "label": "Declared effect",
+            "role": "platform",
+            "detail": "CONTRACT-030, proposed",
+            "status": "placeholder"
+          },
+          {
+            "id": "sec",
+            "label": "Secrets",
+            "role": "platform",
+            "detail": "batten.secrets"
+          },
+          {
+            "id": "egr",
+            "label": "Egress",
+            "role": "platform",
+            "detail": "batten.network.egress"
+          },
+          {
+            "id": "svc",
+            "label": "The service",
+            "role": "external"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "op",
+            "to": "sec",
+            "label": "bind the purpose to a key, and approve the host",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "user",
+            "to": "host",
+            "label": "run the app's action (operation)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "host",
+            "to": "effect",
+            "label": "the action's call to the connection",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m4",
+            "from": "effect",
+            "to": "sec",
+            "label": "resolve the secret, by purpose",
+            "kind": "call"
+          },
+          {
+            "id": "m5",
+            "from": "effect",
+            "to": "egr",
+            "label": "request: path only, the host adds the credential",
+            "kind": "call"
+          },
+          {
+            "id": "m6",
+            "from": "egr",
+            "to": "svc",
+            "label": "HTTPS, approved host only",
+            "kind": "call"
+          },
+          {
+            "id": "m7",
+            "from": "svc",
+            "to": "egr",
+            "label": "the answer",
+            "kind": "return"
+          },
+          {
+            "id": "m8",
+            "from": "effect",
+            "to": "host",
+            "label": "import the answer into rows",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m9",
+            "from": "host",
+            "to": "user",
+            "label": "outcome",
+            "kind": "return"
+          }
+        ]
+      },
+      "omissions": [
+        "Gaps: an app with no code needs declared effects (CONTRACT-030, proposed) to call a connection and import its answer; today only a hook can. A person setting a secret's value from the app is not in Batten: values are the operator's to bind."
+      ]
+    }
+  },
+  "modules": []
+}

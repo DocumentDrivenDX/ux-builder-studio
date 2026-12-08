@@ -1,0 +1,116 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:area-checks-batten",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "area-checks-batten",
+      "kind": "sequence",
+      "form": "lifelines",
+      "title": "On Batten: running an app's checks",
+      "question": "How would the checks run with the studio on Batten?",
+      "source": {
+        "path": "docs/helix/02-design/batten-backend.md",
+        "view": "Running checks"
+      },
+      "sequence": {
+        "participants": [
+          {
+            "id": "ui",
+            "label": "Studio UI",
+            "role": "actor"
+          },
+          {
+            "id": "host",
+            "label": "Batten host",
+            "role": "platform"
+          },
+          {
+            "id": "hook",
+            "label": "run-checks hook",
+            "role": "own",
+            "detail": "the studio's code"
+          },
+          {
+            "id": "jobs",
+            "label": "Background runs",
+            "role": "platform",
+            "detail": "batten.jobs.runs"
+          },
+          {
+            "id": "engine",
+            "label": "App engine",
+            "role": "own",
+            "detail": "JavaScript",
+            "status": "placeholder"
+          },
+          {
+            "id": "rt",
+            "label": "Realtime",
+            "role": "platform"
+          }
+        ],
+        "messages": [
+          {
+            "id": "m1",
+            "from": "ui",
+            "to": "host",
+            "label": "POST /api/operations/run-checks",
+            "kind": "call"
+          },
+          {
+            "id": "m2",
+            "from": "host",
+            "to": "hook",
+            "label": "hook(call, context, proceed)",
+            "kind": "call"
+          },
+          {
+            "id": "m3",
+            "from": "hook",
+            "to": "jobs",
+            "label": "start a run (idempotent by key)",
+            "kind": "call"
+          },
+          {
+            "id": "m4",
+            "from": "jobs",
+            "to": "engine",
+            "label": "run the checks on sample data",
+            "kind": "call",
+            "status": "placeholder"
+          },
+          {
+            "id": "m5",
+            "from": "engine",
+            "to": "jobs",
+            "label": "results, kept with the run",
+            "kind": "return"
+          },
+          {
+            "id": "m6",
+            "from": "jobs",
+            "to": "rt",
+            "label": "publish: the run finished",
+            "kind": "call"
+          },
+          {
+            "id": "m7",
+            "from": "rt",
+            "to": "ui",
+            "label": "results",
+            "kind": "async"
+          }
+        ]
+      },
+      "omissions": [
+        "Gap: a hook and a run's function are Python, and the engine that runs an app's actions is JavaScript. Batten already runs that engine as a bundled worker for an app's own actions, but that worker can't be started as a run or call capabilities."
+      ]
+    }
+  },
+  "modules": []
+}
