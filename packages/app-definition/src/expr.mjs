@@ -91,6 +91,11 @@ export function parseRule(rule) {
 
 /* Build a rule from a tree (the shape UMF's umf.actions conditions use). */
 export function rule(tree, references = []) {
+  // Given already wrapped (as screens write rules), keep it: its expression as a string, whichever way it came.
+  if (tree && typeof tree === "object" && !Array.isArray(tree) && tree.language === EXPR_LANGUAGE && "expression" in tree) {
+    const expression = typeof tree.expression === "string" ? tree.expression : JSON.stringify(tree.expression);
+    return { language: EXPR_LANGUAGE, version: tree.version ?? EXPR_VERSION, expression, references: Array.isArray(tree.references) && tree.references.length ? tree.references : references };
+  }
   return { language: EXPR_LANGUAGE, version: EXPR_VERSION, expression: JSON.stringify(tree), references };
 }
 
