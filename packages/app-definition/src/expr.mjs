@@ -46,7 +46,7 @@ export const OPERATORS = {
   filter: [2, 2, "Keep the array items for which the expression (evaluated with the item as row) is truthy."],
   map: [2, 2, "Map array items through an expression (item as row)."],
   sum: [1, 2, "Sum an array of numbers, or of a field of each item."],
-  count: [1, 1, "Number of items in an array."],
+  count: [1, 2, "Number of items in an array; with an expression, of the items it holds for (item as row)."],
   first: [1, 1, "The first item of an array (null when empty)."],
   distinct: [1, 1, "The array without repeated values."],
   lower: [1, 1, "Lower-case text."],
@@ -206,7 +206,7 @@ export function evaluate(tree, scope = {}) {
       case "filter": return (A(0) ?? []).filter((x) => truthy(ev(args[1], withRow(x))));
       case "map": return (A(0) ?? []).map((x) => ev(args[1], withRow(x)));
       case "sum": return field(A(0) ?? [], args[1] === undefined ? undefined : typeof args[1] === "string" ? args[1] : args[1]).reduce((s, v) => s + num(v), 0);
-      case "count": return (A(0) ?? []).length;
+      case "count": return args.length > 1 ? (A(0) ?? []).filter((x) => truthy(ev(args[1], withRow(x)))).length : (A(0) ?? []).length;
       case "first": { const a = A(0); return Array.isArray(a) && a.length ? a[0] : null; }
       case "distinct": { const a = A(0) ?? []; return [...new Set(a.map((v) => (v != null && typeof v === "object" ? JSON.stringify(v) : v)))].map((v) => (typeof v === "string" && /^[[{]/.test(v) ? JSON.parse(v) : v)); }
       case "join": { const a = A(0) ?? []; return a.filter((v) => v != null && v !== "").join(args.length > 1 ? String(A(1)) : ", "); }

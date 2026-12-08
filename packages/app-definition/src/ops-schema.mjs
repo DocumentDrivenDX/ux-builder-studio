@@ -28,12 +28,15 @@ const stepItem = {
   type: "object", required: ["do", "record"], additionalProperties: false,
   properties: {
     id: id("Step id (default step-<n>); a later step's row or created.<id> refers to it."),
-    do: { enum: ["create", "update", "delete"] },
-    record: name("The record whose rows it creates, updates or deletes."),
-    row: str("update/delete one row: a row parameter (e.g. target) or the id of an earlier create step. Leave out to work on every row `where` keeps."),
+    do: { enum: ["create", "update", "delete", "notify"], description: "notify: send a message (channel, template, to, values) for each row the step keeps, once the action's changes are saved." },
+    record: name("The record whose rows it creates, updates, deletes or notifies about."),
+    row: str("update/delete/notify one row: a row parameter (e.g. target) or the id of an earlier create step. Leave out to work on every row `where` keeps."),
     from: name("create: make one new row for each row of this record that `where` keeps (row is that row), e.g. copy last week's entries."),
     where: { ...expr, description: "update/delete: the rows of record to change (each seen as row); create with from: the rows of from to copy. E.g. {\"and\":[{\"==\":[{\"var\":\"row.timesheet_id\"},{\"var\":\"params.target.id\"}]},{\"==\":[{\"var\":\"row.approval\"},\"pending\"]}]}." },
-    values: { type: "object", additionalProperties: expr, description: "{field: expression} for the created or updated row: a literal (\"approved\", 0, true), {\"var\":\"row.hours\"}, {\"add-days\":[{\"var\":\"row.date\"},7]}, {\"var\":\"user.key\"}, {\"now\":[]}, {\"var\":\"created.<step id>.id\"}. A create gives every required field (its key is made for it)." },
+    values: { type: "object", additionalProperties: expr, description: "{field: expression} for the created or updated row: a literal (\"approved\", 0, true), {\"var\":\"row.hours\"}, {\"add-days\":[{\"var\":\"row.date\"},7]}, {\"var\":\"user.key\"}, {\"now\":[]}, {\"var\":\"created.<step id>.id\"}. A create gives every required field (its key is made for it). notify: {placeholder: expression} filling the template's $placeholders (at most 32; each one value: text, a number or true/false)." },
+    channel: id("notify: the channel (putChannel) the message goes out on."),
+    template: id("notify: the channel's template the message is filled from."),
+    to: { ...expr, description: "notify: who gets it, worked out for each row: an email ({\"var\":\"row.email\"}), the key of a row of the app's people record ({\"var\":\"row.approver_id\"}), or a list of them." },
   },
 };
 
@@ -175,6 +178,7 @@ export const OPERATION_SCHEMAS = {
         action: str("Action id to run."), params: { type: "object", description: "Literal parameter values by parameter id." },
         bind: { type: "object", description: "Parameter values computed as this person: {param: expression}.", additionalProperties: expr },
         outcome: str("ok (default), refused, or a failure code.", { pattern: "^(ok|refused|[A-Z][A-Z0-9_]*)$" }),
+        notified: { type: "integer", minimum: 0, description: "How many messages the action must send (one per person per message), e.g. 2 when two people's weeks are short." },
         assert: expr,
       }, additionalProperties: false } },
     }, additionalProperties: false },
@@ -198,6 +202,30 @@ export const OPERATION_SCHEMAS = {
     } },
   },
   removeBacklogItem: { description: "Remove a backlog item (prefer status dropped for a requirement someone asked for, so the reason stays).", args: { type: "object", required: ["id"], properties: { id: id("Item id.") }, additionalProperties: false } },
+  putChannel: {
+    description: "Add or replace a channel the app sends messages to people on (email or chat), with its message templates. A template's text (and one-line subject) fills $name placeholders from a notify step's values, e.g. \"Hi $name, your timesheet for the week of $week has $hours hours.\" Messages reach each person's Inbox where they use the app.",
+    args: { type: "object", required: ["id", "kind", "templates"], additionalProperties: false, properties: {
+      id: str("Channel id, lower-case with dashes, e.g. reminders.", { pattern: "^[a-z][a-z0-9-]{0,62}$" }),
+      kind: { enum: ["email", "chat"] },
+      title: str("What it is for, e.g. Timesheet reminders."),
+      templates: { type: "array", minItems: 1, items: { type: "object", required: ["id", "text"], additionalProperties: false, properties: { id: str("Template id, e.g. short-week.", { pattern: "^[a-z][a-z0-9-]{0,62}$" }), subject: str("One line, may use $placeholders."), text: str("The message, with $placeholders.") } } },
+    } },
+  },
+  removeChannel: { description: "Remove a channel (not while an action's notify step uses it).", args: { type: "object", required: ["id"], properties: { id: str("Channel id.") }, additionalProperties: false } },
+  putSchedule: {
+    description: "Add or replace a schedule: an action the app runs on a clock, on the live data of its newest release, as the app itself with one role (never as a person: user.key is empty, so its steps choose rows with where). The action asks for nothing and the role must be one that may run it. Runs start when the app is published; its owner can pause them.",
+    args: { type: "object", required: ["id", "action", "when", "timezone", "role"], additionalProperties: false, properties: {
+      id: str("Schedule id, lower-case with dashes, e.g. friday-reminder.", { pattern: "^[a-z][a-z0-9-]{0,62}$" }),
+      title: str("What it does, for people, e.g. Friday timesheet reminder."),
+      description: str("Why, in a sentence."),
+      action: id("The action it runs (asks for nothing; usually kind steps)."),
+      when: str("A cron with five fields, numbers only: minute hour day-of-month month day-of-week (0 or 7 is Sunday), e.g. \"0 16 * * 5\" Fridays 16:00, \"0 9 * * 1-5\" weekdays 09:00, \"*/30 * * * *\" every half hour; or an interval R/<start with offset>/<duration>, e.g. R/2026-01-05T09:00:00-05:00/P1W."),
+      timezone: str("IANA time zone the times are in, e.g. America/New_York."),
+      catch_up: { enum: ["none", "latest"], description: "none (default): a run missed while the host was down is skipped; latest: the latest missed run runs once." },
+      role: str("The one app role a run has (it must be allowed to run the action, and its access decides which rows the run sees)."),
+    } },
+  },
+  removeSchedule: { description: "Remove a schedule.", args: { type: "object", required: ["id"], properties: { id: str("Schedule id.") }, additionalProperties: false } },
   makeVariant: { description: "Not available as an operation; use the catalog's Create variant.", args: { type: "object", properties: {} } },
   applyPatch: { description: "Escape hatch: RFC 6902 add/replace/remove operations on the UMF document. Prefer the typed operations.", args: { type: "array", items: { type: "object", required: ["op", "path"], properties: { op: { enum: ["add", "replace", "remove"] }, path: { type: "string" }, value: {} } } } },
 };

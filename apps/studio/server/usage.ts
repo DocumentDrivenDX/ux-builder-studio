@@ -154,6 +154,15 @@ export async function lastUsed(appId: string): Promise<string | null> {
   return r?.last ? iso(r.last) : null;
 }
 
+/** Has this person used the app (any release)? */
+export async function hasUsed(appId: string, person: string): Promise<boolean> {
+  await queue;
+  const db = await database();
+  await ensure(db);
+  const rows = await db.query(`SELECT 1 FROM ${TABLE} WHERE "app_id" = $1 AND "person" = $2 LIMIT 1`, [appId, person.toLowerCase()]);
+  return rows.length > 0;
+}
+
 /** Remove an app's usage (when it is purged). */
 export async function forgetUsage(appId: string): Promise<void> {
   await flushUsage();

@@ -4,7 +4,7 @@
    signed in as one of its sample people. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Dialog, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
-import { iconListTodo, iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
+import { iconCalendarClock, iconListTodo, iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
 import { Cluster, ConfirmDialog, Page, PageHeader, PrimaryNav, Stack } from "@ux-builder/ui/patterns";
 import { AppView } from "@ux-builder/app-runtime";
 import { Button, ChoicePicker, Select, Tabs, TextField } from "../agent/generated/bound/ux-builder-ui";
@@ -19,6 +19,8 @@ import { BrandPanel } from "../panels/BrandPanel";
 import { ActivityPanel } from "../panels/ActivityPanel";
 import { NoticesPanel } from "../panels/NoticesPanel";
 import { BacklogPanel } from "../panels/BacklogPanel";
+import { SchedulesPanel } from "../panels/SchedulesPanel";
+import { Inbox } from "../components/Inbox";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
 import { BUILDER_TABS, PANELS, StudioProvider, useStudio, type BuilderTab, type Panel } from "../studio";
 import { ShareDialog } from "../components/ShareDialog";
@@ -57,8 +59,8 @@ function StartFromLink() {
   return null;
 }
 
-registerIcons(iconListTodo, iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
-const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
+registerIcons(iconCalendarClock, iconListTodo, iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
+const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", schedules: "calendar-clock", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
 
 const APPEARANCES = [
   { value: "system", label: "Auto" },
@@ -110,6 +112,7 @@ function Builder() {
     data: <DataPanel />,
     screens: <ScreensPanel />,
     actions: <ActionsPanel />,
+    schedules: <SchedulesPanel />,
     rules: <RulesPanel />,
     versions: <VersionsPanel />,
     services: <ServicesPanel />,
@@ -184,7 +187,10 @@ function Builder() {
         {!s.view.verdict.renderable ? (
           <Notice tone="error" title="This version cannot render">Open App configuration, then Rules, to see what to fix.</Notice>
         ) : client ? (
+          <>
+          {!s.live && s.person ? <Inbox appId={def.id} live={false} as={s.person.id} /> : null}
           <AppView key={`${def.id}:${s.view.version}:${s.person?.id}`} definition={def} client={client} tokens={kitTokens} location={s.location} onLocationChange={s.setLocation} adapt="container" data-non-agent="the preview is the app itself; the agent drives it through the app room's set-preview action" />
+          </>
         ) : (
           <Notice tone="info" title="Add sample people to preview the app">The preview signs in as one of the app's sample people.</Notice>
         )}

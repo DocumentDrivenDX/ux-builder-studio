@@ -47,7 +47,8 @@ export function stepsOf(idx, a) {
 export function actionWrites(idx, a) {
   if (!a) return [];
   if (isStepsAction(a)) {
-    return stepsOf(idx, a).map((s) => ({
+    // A notify step changes nothing: it sends messages about rows (actionMessages).
+    return stepsOf(idx, a).filter((s) => s.kind !== "notify").map((s) => ({
       record: idx.record(s.record)?.id ?? s.record?.element,
       kind: s.kind,
       many: s.kind === "create" ? !!s.from : !s.row,
@@ -70,6 +71,11 @@ export function actionWrites(idx, a) {
     });
   }
   return list(a.writes).map((w) => ({ record: idx.record(w.record)?.id ?? w.record?.element, kind: w.create ? "create" : w.delete ? "delete" : "update", many: (w.maxEntities ?? 1) > 1 }));
+}
+
+/** The messages an action's notify steps send: [{record, channel, template, many}]. */
+export function actionMessages(idx, a) {
+  return stepsOf(idx, a).filter((s) => s.kind === "notify").map((s) => ({ record: idx.record(s.record)?.id ?? s.record?.element, channel: s.notify?.channel, template: s.notify?.template, many: !s.row }));
 }
 
 /** Does the action delete rows (so every placement of it asks for confirmation)? */

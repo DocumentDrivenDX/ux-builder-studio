@@ -54,6 +54,15 @@ export const serviceTitle = (id: string) => id.split("-").map((w, i) => ACRONYMS
 type BuildsWith = { interface: string; requirement: string | null; uses: string; add: string };
 const BUILDS_WITH = BATTEN_BUILDS_WITH as BuildsWith[];
 
+/* Capabilities the studio answers itself for the apps it hosts, on every host,
+   rather than through a binding of its own requirements: it fires apps'
+   schedules (schedules.ts) and delivers their messages to people's Inbox
+   (notifications.ts). */
+export const STUDIO_PROVIDES: Record<string, string> = {
+  "batten.jobs.schedules": "uxbs.schedules",
+  "batten.notify": "uxbs.inbox",
+};
+
 const link = (path?: string) => (path ? `${BATTEN_SOURCE.repository}/blob/${BATTEN_SOURCE.branch}/${path}` : undefined);
 
 export function serviceCatalog(): ServiceCatalog {
@@ -65,7 +74,7 @@ export function serviceCatalog(): ServiceCatalog {
       const iface = s.interface ?? null;
       const builds = iface ? BUILDS_WITH.find((b) => b.interface === iface.id) : undefined;
       const mine = iface ? own.find((r) => r.interface.id === iface.id) : undefined;
-      const provider = iface?.id === "batten.identity" ? host.identity : mine ? binding(mine.id)?.provider ?? null : null;
+      const provider = iface?.id === "batten.identity" ? host.identity : mine ? binding(mine.id)?.provider ?? null : iface ? STUDIO_PROVIDES[iface.id] ?? null : null;
       return {
         id: s.id,
         title: serviceTitle(s.id),

@@ -10,17 +10,18 @@
 
    For people, the same needs are rows: one per thing someone may have to set
    up (the app's tables, its catalog tables, each secret, each connection,
-   sign-in with groups), each with a status on this host: ready, missing, or
+   sign-in with groups, each schedule, its messages), each with a status on this host: ready, missing, or
    unchecked (declared, but only a real call shows it). The release plan
    refuses to publish while a required need is missing, so an app is never
    released onto a host that can't run it.
 
    Nothing here is about any one app. */
 
-import { battenApplication, exportBytes, indexDefinition, secretsOf } from "@ux-builder/app-definition";
+import { battenApplication, describeWhen, exportBytes, indexDefinition, secretsOf } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { binding, hostProfile, secretStore, sha256, type UmfDocument } from "./host.js";
 import { capability } from "./batten.js";
+import { STUDIO_PROVIDES } from "./services.js";
 
 export type NeedStatus = "ready" | "missing" | "unchecked";
 export type Need = {
@@ -34,7 +35,7 @@ export type Need = {
   detail: string;
   /** Which provider answers it on this host. */
   provider: string | null;
-  kind: "data" | "catalog" | "secret" | "service" | "identity";
+  kind: "data" | "catalog" | "secret" | "service" | "identity" | "schedule" | "messages";
   access: string[];
   secret?: string;
 };
@@ -83,7 +84,7 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
     title: opts.title,
     status: opts.status,
     detail: opts.detail,
-    provider: requirement ? binding(requirement)?.provider ?? null : host.identity,
+    provider: STUDIO_PROVIDES[iface] ?? (requirement ? binding(requirement)?.provider ?? null : host.identity),
     kind,
     access: opts.access,
     ...(opts.secret ? { secret: opts.secret } : {}),
@@ -109,6 +110,13 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
     const where = typeof c.baseUrl === "string" ? new URL(c.baseUrl).host : "an address kept as a secret";
     const secrets = secretsOf(c);
     out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
+  }
+  for (const s of idx.app.schedules ?? []) {
+    out.push(row("schedule", `schedule:${s.id}`, "schedules", "batten.jobs.schedules", { title: `${s.title ?? s.id}: ${describeWhen(s.when, s.timezone)}`, access: ["run"], status: idx.sources.size ? "missing" : facts.database ? "ready" : "missing", detail: idx.sources.size ? "A schedule runs as the app, and the data catalog answers only as a person" : `The studio runs ${s.action} as the app with the ${s.role} role, on the live data of the newest release` }));
+  }
+  const channels = idx.app.channels ?? [];
+  if (channels.length) {
+    out.push(row("messages", "channels", "channels", "batten.notify", { title: `Messages to people (${channels.map((c: any) => c.title ?? c.id).join(", ")})`, access: ["send"], status: facts.database ? "ready" : "missing", detail: "Delivered to each person's Inbox in the studio. This host has no mail relay or chat service bound yet, so email and chat messages arrive there too" }));
   }
   const missing = out.filter((n) => n.required && n.status === "missing").map((n) => n.title);
   return { application: document as UmfDocument, requirements: out, gaps, host: { id: host.id, mode: host.mode, identity: host.identity }, ready: missing.length === 0, missing };

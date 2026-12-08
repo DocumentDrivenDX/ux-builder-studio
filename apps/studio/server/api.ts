@@ -18,6 +18,8 @@ import { serviceCatalog } from "./services.js";
 import { noteGap, readGaps } from "./gaps.js";
 import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
+import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
+import { scheduleStatus, setPaused, tryScheduleOnDraft } from "./schedules.js";
 import { archiveApp, archiveNoticeNow, isArchived, lifecycleOf, purgeApp, purgeState, refuseIfArchived, restoreApp } from "./lifecycle.js";
 import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNotices, removeNotice } from "./notices.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
@@ -242,6 +244,69 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     return a;
   };
 
+  /* Messages an action sent (its notify steps), delivered once its changes are
+     saved: on the draft to its sample people, on the live data to people the
+     app knows (notifications.ts). The answer says how many went, and to whom
+     not and why, instead of the messages themselves. */
+  const sendMessages = async (doc: AppDefinition, data: "draft" | "live", result: any, { address, sender, version }: { address: Parameters<typeof deliver>[3]["address"]; sender: string; version: number }) => {
+    const { notifications, ...rest } = result ?? {};
+    const outgoing: Outgoing[] = result?.ok ? notifications ?? [] : [];
+    if (!outgoing.length) return rest;
+    const delivery = await deliver(doc, data, outgoing, { address, sender });
+    if (delivery.sent) emitChange(doc.id, version, "inbox");
+    return { ...rest, notified: { sent: delivery.sent, refused: delivery.refused } };
+  };
+  /* A person's messages from the app: on the draft, the sample person the preview is signed in as; on a release, the signed-in person. */
+  app.get("/api/apps/:id/runtime/inbox", wrap(async (req, res) => {
+    mayUseDraft(req, String(req.params.id));
+    const { definition } = await getApp(String(req.params.id));
+    const identity = identityOf(req, definition, req.query.as);
+    res.json(await inboxOf(definition.id, "draft", String(identity.id)));
+  }));
+  app.post("/api/apps/:id/runtime/inbox/read", wrap(async (req, res) => {
+    mayUseDraft(req, String(req.params.id));
+    const { definition } = await getApp(String(req.params.id));
+    const identity = identityOf(req, definition, req.body?.as);
+    await markRead(definition.id, "draft", String(identity.id), req.body?.id ? String(req.body.id) : undefined);
+    emitChange(definition.id, 0, "inbox");
+    res.json({ ok: true });
+  }));
+  app.get("/api/apps/:id/live/inbox", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    res.json(await inboxOf(id, "live", userOf(req).email.toLowerCase()));
+  }));
+  app.post("/api/apps/:id/live/inbox/read", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    await markRead(id, "live", userOf(req).email.toLowerCase(), req.body?.id ? String(req.body.id) : undefined);
+    emitChange(id, 0, "inbox");
+    res.json({ ok: true });
+  }));
+
+  /* The app's schedules: each one's state, next firings and last runs; pausing and resuming (its owner's or an editor's); and running one now on the sample data. */
+  app.get("/api/apps/:id/schedules", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    const { definition } = await getApp(id);
+    res.json(await scheduleStatus(id, definition));
+  }));
+  app.post("/api/apps/:id/schedules/:schedule/:verb", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    const verb = String(req.params.verb);
+    if (verb !== "pause" && verb !== "resume") throw new AppError(404, "NOT_FOUND", "Pause or resume a schedule");
+    await setPaused(id, String(req.params.schedule), verb === "pause", userOf(req).email);
+    emitChange(id, 0, "schedules");
+    res.json({ ok: true });
+  }));
+  app.post("/api/apps/:id/runtime/schedules/:schedule/run", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayEdit(req, id);
+    refuseIfArchived(id);
+    res.json(await tryScheduleOnDraft(id, String(req.params.schedule)));
+  }));
+
   app.get("/api/apps/:id/runtime/snapshot", wrap(async (req, res) => {
     const a = mayUseDraft(req, String(req.params.id));
     const { definition, version } = await getApp(String(req.params.id));
@@ -270,12 +335,15 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       const u = userOf(req);
       if (!canEdit(u, a)) recordUse({ appId: definition.id, person: u.email, name: u.name, release: 0, kind: "change", count: (result as any).runs ?? 1 });
     }
-    res.status(result.ok ? 200 : 422).json(result);
+    // Messages the action sent go to the sample people's inboxes, once its changes are saved.
+    const sent = await sendMessages(definition, "draft", result, { address: sampleAddressing(definition), sender: identity.name, version });
+    res.status(result.ok ? 200 : 422).json(sent);
   }));
   app.post("/api/apps/:id/runtime/reset", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
     refuseIfArchived(String(req.params.id));
     await resetData(String(req.params.id));
+    await forgetMessages(String(req.params.id), "draft");
     res.json({ ok: true });
   }));
   app.get("/api/apps/:id/runtime/audit", wrap(async (req, res) => {
@@ -361,7 +429,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       emitChange(c.doc.id, c.got.release, "live");
       recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: (result as any).runs ?? 1 });
     }
-    res.status(result.ok ? 200 : 422).json(result);
+    const sent = await sendMessages(c.doc, "live", result, { address: await liveAddressFor(c.doc, c.store), sender: c.u.name, version: c.got.release });
+    res.status(result.ok ? 200 : 422).json(sent);
   }));
   app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
     const id = String(req.params.id);

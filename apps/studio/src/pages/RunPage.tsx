@@ -15,6 +15,7 @@ import { useParams } from "../router";
 import { useKitTokens } from "../brand/brand";
 import { previewPeople } from "../studio";
 import { NoticeBar } from "../panels/NoticesPanel";
+import { Inbox } from "../components/Inbox";
 import { useSession } from "../session";
 
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
@@ -64,6 +65,7 @@ function LiveRun({ appId }: { appId: string }) {
         <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.lifecycle?.state === "archived" ? " · Archived: read only" : ""}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
       </div>
       <NoticeBar appId={appId} />
+      <Inbox appId={appId} live />
       <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );
@@ -94,6 +96,7 @@ function DraftRun({ appId }: { appId: string }) {
         {!live ? <p className="studio-meta">Not published yet: sample data</p> : null}
       </div>
       <NoticeBar appId={appId} />
+      {!live && person ? <Inbox appId={appId} live={false} as={person.id} /> : null}
       <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );

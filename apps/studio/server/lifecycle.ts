@@ -30,6 +30,7 @@ import { forgetNotices, postNotice, removeNoticesFrom, type Notice } from "./not
 import { readReleases, releaseDefinition } from "./releases.js";
 import { compileDeployment } from "./umf.js";
 import { forgetUsage, lastUsed } from "./usage.js";
+import { forgetMessages } from "./notifications.js";
 import { conversations } from "./agent/conversations.js";
 
 const DAY_MS = 86_400_000;
@@ -169,6 +170,8 @@ export function purgeApp(id: string, { confirm, by }: { confirm: string; by: str
     await forgetSecrets(id, secrets);
     await forgetUsage(id);
     await forgetNotices(id);
+    await forgetMessages(id);
+    await (await import("./schedules.js")).forgetSchedules(id);
     const unfiled = conversations.unscope(id);
     rmSync(dirOf(id), { recursive: true, force: true });
     const entry = { at: new Date().toISOString(), app: id, name: definition.extensions?.["umf.app"]?.name ?? id, by, idleDays: p.idleDays, schemas: dropped.schemas, roles: dropped.roles.length, kept: dropped.kept };

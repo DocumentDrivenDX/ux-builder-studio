@@ -9,7 +9,9 @@
 
 import { parseRule, rule } from "./expr.mjs";
 import { indexDefinition, refKey, toLiteral, humanize } from "./model.mjs";
-import { actionWrites, MAX_STEP_ROWS, STEP_FAILURES, STEPS_PROFILE, stepsHandlerId, stepsOf } from "./steps.mjs";
+import { actionMessages, actionWrites, MAX_STEP_ROWS, STEP_FAILURES, STEPS_PROFILE, stepsHandlerId, stepsOf } from "./steps.mjs";
+import { CHANNEL_KINDS, MAX_VALUES, placeholders, templateOf } from "./notify.mjs";
+import { describeWhen, parseWhen, ScheduleError, validTimeZone } from "./schedule.mjs";
 
 export class OpError extends Error {
   constructor(code, message) {
@@ -36,7 +38,8 @@ export const FIELD_TYPES = {
   hours: { scalarType: "decimal", facets: { precision: 7, scale: 2 } },
   boolean: { scalarType: "boolean" },
   date: { scalarType: "date" },
-  time: { scalarType: "time" },
+  // A time of day is kept as text (HH:MM): UMF's PostgreSQL tables have no time-of-day column. Its presentation type says time.
+  time: { scalarType: "string" },
   datetime: { scalarType: "timestamp" },
   choice: { scalarType: "string" },
   id: { scalarType: "string" },
@@ -317,8 +320,14 @@ const keySelector = (param) => ({ language: "umf.actions.keys", version: "1", ex
    bound to the umf.app handler profile and its steps go in umf.app
    actionSteps (see steps.mjs). */
 export function addAction(doc, args) {
-  const { id, kind, compute } = args ?? {};
+  const { kind, compute, record, optional } = args ?? {};
   if (kind === "steps" || (compute && Object.keys(compute).length)) return addStepsAction(doc, args);
+  // Optional inputs whose fields every row must have: an update leaves them as they are when they are left
+  // out, which a graph-write recipe can only say of a field that may be empty, so the steps carry it out;
+  // a create would leave them empty, which can't be.
+  const requiredOptional = list(optional).filter((n) => mod0(doc).elements.find((e) => e.id === fieldId(record, n))?.nullability === "required");
+  if (kind === "create") need(!requiredOptional.length, "OP_ACTION_OPTIONAL", `Every ${record} needs ${requiredOptional.join(" and ")}, so creating one can't leave ${requiredOptional.length === 1 ? "it" : "them"} empty: make the field optional (updateField with required false), or don't list it in optional`);
+  if (kind === "update" && requiredOptional.length) return addStepsAction(doc, args);
   return addRecipeAction(doc, args);
 }
 
@@ -484,7 +493,7 @@ function addStepsAction(doc, { id, name, description, record, kind, target, inpu
     writes,
     binding: { kind: "handler", profile: { ...STEPS_PROFILE }, handler: { id: stepsHandlerId(id), version: "1" } },
     authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
-    attribution: { subject: "person-required" },
+    attribution: attributionFor(d, id),
     atomicity: "single-store",
     idempotency: "caller-key-optional",
     result: { identities: "created-and-changed", version: "store-opaque", receipt: "read-at-least" },
@@ -519,7 +528,7 @@ function buildSteps(d, rec, given, params) {
     need(!stepIds.has(sid), "OP_ACTION_STEPS", `Two steps are called ${sid}`);
     stepIds.add(sid);
     const doKind = s.do ?? s.kind;
-    need(["create", "update", "delete"].includes(doKind), "OP_ACTION_STEPS", `Step ${sid} must do create, update or delete, not ${doKind}`);
+    need(["create", "update", "delete", "notify"].includes(doKind), "OP_ACTION_STEPS", `Step ${sid} must do create, update, delete or notify, not ${doKind}`);
     const srec = recByName(s.record ?? rec?.id);
     const step = { id: sid, kind: doKind, record: ref(d, srec.id) };
     let many = false;
@@ -535,7 +544,7 @@ function buildSteps(d, rec, given, params) {
       creates.add(sid);
     } else {
       need(!s.from, "OP_ACTION_STEPS", `Step ${sid}: from is for a create that copies rows`);
-      need(!!s.row !== (s.where !== undefined), "OP_ACTION_STEPS", `Step ${sid} ${doKind}s either one row (row: a row parameter, or an earlier create step) or every row its where keeps, not both or neither`);
+      need(!!s.row !== (s.where !== undefined), "OP_ACTION_STEPS", `Step ${sid} ${doKind === "notify" ? "notifies about" : `${doKind}s`} either one row (row: a row parameter, or an earlier create step) or every row its where keeps, not both or neither`);
       if (s.row) {
         if (paramIds.has(s.row)) {
           const prm = params.find((p) => p.id === s.row);
@@ -549,6 +558,24 @@ function buildSteps(d, rec, given, params) {
         step.where = toRule(s.where, `Step ${sid}'s where`);
         many = true;
       }
+    }
+    if (doKind === "notify") {
+      // A message for each row the step keeps, sent once the action's changes are saved.
+      const t = templateOf(app(d), s.channel, s.template);
+      need(t, "OP_NOTIFY", `Step ${sid} sends ${s.template ?? "a template"} on channel ${s.channel ?? "?"}, which ${list(app(d).channels).some((c) => c.id === s.channel) ? `has templates ${list(list(app(d).channels).find((c) => c.id === s.channel).templates).map((x) => x.id).join(", ")}` : `doesn't exist (channels: ${list(app(d).channels).map((c) => c.id).join(", ") || "none yet: add one with putChannel"})`}`);
+      const given = Object.entries(s.values ?? {});
+      need(given.length <= MAX_VALUES, "OP_NOTIFY", `Step ${sid} gives ${given.length} values; a message takes at most ${MAX_VALUES}`);
+      const missing = placeholders(`${t.subject ?? ""} ${t.text}`).filter((n) => !given.some(([k]) => k === n));
+      need(!missing.length, "OP_NOTIFY", `Step ${sid}'s template ${t.id} uses ${missing.map((n) => `$${n}`).join(", ")}; give ${missing.length === 1 ? "it" : "them"} in values`);
+      step.notify = {
+        channel: s.channel,
+        template: s.template,
+        to: toRule(s.to, `Step ${sid}'s to`),
+        ...(given.length ? { values: given.map(([n, v]) => ({ name: n, value: toRule(v, `Step ${sid}'s ${n}`) })) } : {}),
+      };
+      out.push(step);
+      reads.push({ id: `${sid}-read`, record: ref(d, srec.id), selector: step.row?.parameter ? keySelector(step.row.parameter) : step.where ?? rule({ var: `created.${step.row?.created}` }, []), maxEntities: many ? MAX_STEP_ROWS : 1, fields: [], relationships: [], create: false, delete: false });
+      continue;
     }
     const entries = Object.entries(s.values ?? {});
     if (doKind === "delete") need(!entries.length, "OP_ACTION_STEPS", `Step ${sid} deletes rows; it sets no values`);
@@ -894,6 +921,7 @@ export function putCheck(doc, { id, title, description, clock, steps }) {
       ...(s.params && Object.keys(s.params).length ? { params: s.params } : {}),
       ...(s.bind && Object.keys(s.bind).length ? { bind: Object.fromEntries(Object.entries(s.bind).map(([k, v]) => [k, rule(v)])) } : {}),
       ...(s.outcome && s.outcome !== "ok" ? { outcome: s.outcome } : {}),
+      ...(Number.isInteger(s.notified) ? { notified: s.notified } : {}),
     };
   });
   const checks = (app(d).checks = list(app(d).checks));
@@ -957,6 +985,94 @@ export function removeBacklogItem(doc, { id }) {
   app(d).backlog = app(d).backlog.filter((x) => x.id !== id);
   for (const x of app(d).backlog) if (x.relates) { x.relates = x.relates.filter((r) => r !== id); if (!x.relates.length) delete x.relates; }
   if (!app(d).backlog.length) delete app(d).backlog;
+  return d;
+}
+
+/* ---------- schedules and messages ---------- */
+
+/* Who runs an action, in umf.actions terms: a person; or, once a schedule runs
+   it, a person or the app running that schedule with the schedule's role
+   (actor profile umf.app.actor 1). */
+export const ACTOR_PROFILE = Object.freeze({ id: "umf.app.actor", version: "1" });
+function attributionFor(d, actionId) {
+  return list(app(d).schedules).some((x) => x.action === actionId) ? { subject: "actor-profile", profile: { ...ACTOR_PROFILE } } : { subject: "person-required" };
+}
+function reattribute(d, actionId) {
+  const a = actionsOf(d).actions.find((x) => x.id === actionId);
+  if (a) a.attribution = attributionFor(d, actionId);
+}
+
+/* Put one channel (replacing one with the same id): a way to send messages to people, with its templates. */
+export function putChannel(doc, { id, kind, title, templates }) {
+  need(/^[a-z][a-z0-9-]{0,62}$/.test(id ?? ""), "OP_ID", `Channel id ${id} must be lower-case letters, digits and dashes`);
+  need(CHANNEL_KINDS.includes(kind), "OP_CHANNEL", `A channel is ${CHANNEL_KINDS.join(" or ")}, not ${kind}`);
+  need(list(templates).length > 0, "OP_CHANNEL", `Channel ${id} needs at least one template`);
+  const seen = new Set();
+  const out = list(templates).map((t) => {
+    need(/^[a-z][a-z0-9-]{0,62}$/.test(t?.id ?? ""), "OP_ID", `Template id ${t?.id} must be lower-case letters, digits and dashes`);
+    need(!seen.has(t.id), "OP_CHANNEL", `Channel ${id} has two templates called ${t.id}`);
+    seen.add(t.id);
+    need(typeof t.text === "string" && t.text.trim(), "OP_CHANNEL", `Template ${t.id} needs its text`);
+    need(!t.subject || !/[\r\n]/.test(t.subject), "OP_CHANNEL", `Template ${t.id}'s subject is one line`);
+    return { id: t.id, ...(t.subject ? { subject: t.subject } : {}), text: t.text };
+  });
+  const d = clone(doc);
+  const all = list(app(d).channels).filter((c) => c.id !== id);
+  const at = list(app(d).channels).findIndex((c) => c.id === id);
+  const entry = { id, kind, ...(title ? { title } : {}), templates: out };
+  if (at >= 0) all.splice(at, 0, entry);
+  else all.push(entry);
+  app(d).channels = all;
+  return d;
+}
+
+export function removeChannel(doc, { id }) {
+  const d = clone(doc);
+  need(list(app(d).channels).some((c) => c.id === id), "OP_NOT_FOUND", `There is no channel ${id}`);
+  const using = list(app(d).actionSteps).filter((e) => list(e.steps).some((st) => st.notify?.channel === id)).map((e) => e.action);
+  need(!using.length, "OP_IN_USE", `Channel ${id} is used by ${using.join(", ")}; remove or change ${using.length === 1 ? "that action" : "those actions"} first`);
+  app(d).channels = app(d).channels.filter((c) => c.id !== id);
+  if (!app(d).channels.length) delete app(d).channels;
+  return d;
+}
+
+/* Put one schedule (replacing one with the same id): an action the app runs on a clock, as itself, with one role. */
+export function putSchedule(doc, { id, title, description, action, when, timezone, catch_up, role }) {
+  need(/^[a-z][a-z0-9-]{0,62}$/.test(id ?? ""), "OP_ID", `Schedule id ${id} must be lower-case letters, digits and dashes`);
+  try {
+    parseWhen(when);
+  } catch (e) {
+    throw new OpError("OP_SCHEDULE", e instanceof ScheduleError ? e.message : String(e));
+  }
+  need(validTimeZone(timezone), "OP_SCHEDULE", `"${timezone}" is not a time zone; use an IANA name such as America/New_York, Europe/London or UTC`);
+  need(catch_up === undefined || catch_up === "none" || catch_up === "latest", "OP_SCHEDULE", `catch_up is none or latest, not ${catch_up}`);
+  const d = clone(doc);
+  const a = actionsOf(d).actions.find((x) => x.id === action);
+  need(a, "OP_SCHEDULE", `There is no action ${action}; add it first (usually a steps action)`);
+  const asks = list(a.parameters).filter((p) => p.required !== false);
+  need(!asks.length, "OP_SCHEDULE", `${a.name} asks for ${asks.map((p) => p.id).join(", ")}; a schedule runs an action that asks for nothing (choose rows with where instead)`);
+  need(list(app(d).roles).some((r) => r.id === role), "OP_SCHEDULE", `There is no role ${role}; roles: ${list(app(d).roles).map((r) => r.id).join(", ")}`);
+  const roles = a.authorization?.kind === "roles" ? list(a.authorization.roles) : [];
+  need(roles.includes(role), "OP_SCHEDULE", `${a.name} may be run by ${roles.join(", ")}, not ${role}; give the schedule one of those roles, or the action this role`);
+  const all = list(app(d).schedules);
+  const at = all.findIndex((x) => x.id === id);
+  const previous = at >= 0 ? all[at].action : null;
+  const entry = { id, ...(title ? { title } : {}), ...(description ? { description } : {}), action, when: String(when).trim(), timezone, ...(catch_up && catch_up !== "none" ? { catch_up } : {}), role };
+  if (at >= 0) all[at] = entry;
+  else all.push(entry);
+  app(d).schedules = all;
+  reattribute(d, action);
+  if (previous && previous !== action) reattribute(d, previous);
+  return d;
+}
+
+export function removeSchedule(doc, { id }) {
+  const d = clone(doc);
+  const s = list(app(d).schedules).find((x) => x.id === id);
+  need(s, "OP_NOT_FOUND", `There is no schedule ${id}`);
+  app(d).schedules = app(d).schedules.filter((x) => x.id !== id);
+  if (!app(d).schedules.length) delete app(d).schedules;
+  reattribute(d, s.action);
   return d;
 }
 
@@ -1039,7 +1155,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {
@@ -1060,7 +1176,7 @@ export function summarize(doc) {
     roles: list(idx.app.roles).map((r) => r.id),
     records: [...idx.records.values()].map((r) => ({ id: r.id, title: r.title, fields: r.fields.map((f) => `${f.name}:${f.scalarType}${f.nullability === "required" ? "" : "?"}`), derived: list(idx.derived.get(refKey(r.ref))).map((x) => x.name) })),
     relationships: [...idx.relationships.values()].map((r) => `${r.source?.element}.${r.fieldName ?? "?"} -> ${r.target?.element}`),
-    actions: [...idx.actions.values()].map((a) => ({ id: a.id, name: a.name, roles: a.authorization?.roles ?? [], does: actionWrites(idx, a).map((w) => `${w.kind} ${w.record}${w.many ? " (each matching row)" : ""}`) })),
+    actions: [...idx.actions.values()].map((a) => ({ id: a.id, name: a.name, roles: a.authorization?.roles ?? [], does: [...actionWrites(idx, a).map((w) => `${w.kind} ${w.record}${w.many ? " (each matching row)" : ""}`), ...actionMessages(idx, a).map((m) => `message ${m.channel}/${m.template} about ${m.record}${m.many ? " (each matching row)" : ""}`)] })),
     screens: list(idx.ux.screens).map((s) => ({ id: s.id, pattern: s.pattern, roles: s.roles ?? [], regions: list(s.regions).map((r) => `${r.kind}:${r.id}`) })),
     navigation: list(idx.ux.shell?.navigation).map((n) => `${n.label} -> ${n.screen}${n.roles ? ` (${n.roles.join(",")})` : ""}`),
     samples: list(idx.app.samples?.records).map((s) => `${s.record.element}: ${s.rows.length}`),
@@ -1069,6 +1185,8 @@ export function summarize(doc) {
     roleGroups: Object.fromEntries(list(idx.app.roles).filter((r) => list(r.groups).length).map((r) => [r.id, r.groups])),
     dataSteps: list(idx.app.dataSteps).map((x) => ({ id: x.id, name: x.name, does: list(x.steps).map((st) => `${st.kind} ${idx.record(st.record)?.id ?? st.record?.element}${st.row ? "" : " (each matching row)"}`) })),
     backlog: list(idx.app.backlog).map(backlogLine),
+    schedules: list(idx.app.schedules).map((x) => `${x.id}: runs ${x.action} as ${x.role}, ${describeWhen(x.when, x.timezone)}${x.catch_up === "latest" ? " (catches up the latest missed run)" : ""}`),
+    channels: list(idx.app.channels).map((c) => `${c.id} (${c.kind}): templates ${list(c.templates).map((t) => t.id).join(", ")}`),
   };
 }
 
@@ -1104,7 +1222,7 @@ export function describePart(doc, { part, id }) {
       parameters: list(a.parameters).map((p) => p.kind === "entity" ? { id: p.id, row: p.target.element } : { id: p.id, field: name(p.field), required: p.required }),
       preconditions: list(a.preconditions).map((c) => ({ id: c.id, when: tree(c.rule), code: c.failure?.code, message: c.failure?.message })),
       ...(steps.length
-        ? { steps: steps.map((st) => ({ id: st.id, do: st.kind, record: name(st.record), ...(st.row ? { row: st.row.parameter ?? st.row.created } : {}), ...(st.from ? { from: name(st.from) } : {}), ...(st.where ? { where: tree(st.where) } : {}), ...(st.values ? { values: Object.fromEntries(st.values.map((v) => [name(v.field), tree(v.value)])) } : {}) })) }
+        ? { steps: steps.map((st) => ({ id: st.id, do: st.kind, record: name(st.record), ...(st.row ? { row: st.row.parameter ?? st.row.created } : {}), ...(st.from ? { from: name(st.from) } : {}), ...(st.where ? { where: tree(st.where) } : {}), ...(st.values ? { values: Object.fromEntries(st.values.map((v) => [name(v.field), tree(v.value)])) } : {}), ...(st.notify ? { channel: st.notify.channel, template: st.notify.template, to: tree(st.notify.to), values: Object.fromEntries(list(st.notify.values).map((v) => [v.name, tree(v.value)])) } : {}) })) }
         : a.binding?.kind === "recipe"
           ? { changes: list(a.binding.effects).map((e) => ({ kind: e.kind, ...(e.record ? { record: name(e.record) } : {}), ...(e.entity ? { row: e.entity.parameter ?? e.entity.created } : {}), ...(e.values ? { values: Object.fromEntries(e.values.map((v) => [name(v.field), v.value.parameter ? { var: `params.${v.value.parameter}` } : v.value.literal])) } : {}) })) }
           : { runs: a.binding?.handler?.id }),
@@ -1139,5 +1257,19 @@ export function describePart(doc, { part, id }) {
     need(x, "OP_NOT_FOUND", `There is no backlog item ${id}; items: ${items.map((b) => b.id).join(", ") || "none"}`);
     return x;
   }
-  throw new OpError("OP_PART", `part is screen, action, record, check, data-step or backlog, not ${part}`);
+  if (part === "schedule") {
+    const all = list(idx.app.schedules);
+    if (!id || id === "*") return all;
+    const x = all.find((b) => b.id === id);
+    need(x, "OP_NOT_FOUND", `There is no schedule ${id}; schedules: ${all.map((b) => b.id).join(", ") || "none"}`);
+    return { ...x, runs: describeWhen(x.when, x.timezone) };
+  }
+  if (part === "channel") {
+    const all = list(idx.app.channels);
+    if (!id || id === "*") return all;
+    const x = all.find((b) => b.id === id);
+    need(x, "OP_NOT_FOUND", `There is no channel ${id}; channels: ${all.map((b) => b.id).join(", ") || "none"}`);
+    return x;
+  }
+  throw new OpError("OP_PART", `part is screen, action, record, check, data-step, backlog, schedule or channel, not ${part}`);
 }

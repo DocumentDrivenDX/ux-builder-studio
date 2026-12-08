@@ -11,7 +11,8 @@
    - STUDIO_WEB_DIR: a built web UI (vite build) to serve, with every other
      path answered by its index.html;
    - STUDIO_REDIS_SERVER: the Redis-compatible server to start when none
-     listens on REDIS_PORT (default redis-server; valkey-server works). */
+     listens on REDIS_PORT (default redis-server; valkey-server works);
+   - STUDIO_SCHEDULES=off: don't fire apps' schedules from this process. */
 
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
@@ -21,6 +22,7 @@ import { createApi } from "./api.js";
 import { startOrganisation } from "./organisation.js";
 import { flushFiles, pendingFiles, restoreFiles } from "./files.js";
 import { createStudioServer } from "./proxy.js";
+import { startScheduler, stopScheduler } from "./schedules.js";
 
 const API_PORT = Number(process.env.STUDIO_API_PORT ?? process.env.DATABRICKS_APP_PORT ?? 8787);
 const LISTEN_HOST = process.env.STUDIO_LISTEN_HOST ?? "127.0.0.1";
@@ -65,6 +67,8 @@ const app = createApi({ agent, auth: org.auth, webDir: process.env.STUDIO_WEB_DI
 const server = createStudioServer(app, agent?.realtimePort ?? null);
 server.listen(API_PORT, LISTEN_HOST, async () => {
   console.log(`studio: http://${LISTEN_HOST}:${API_PORT} (UMF ${version}, ${await describeDatabase()}, ready in ${Date.now() - t0} ms)`);
+  // Apps' schedules fire from here (STUDIO_SCHEDULES=off leaves them stopped).
+  startScheduler();
 });
 
 /* Stop: no new requests, keep every change to the studio's files, then close
@@ -75,6 +79,7 @@ const stop = async () => {
   stopping = true;
   const deadline = setTimeout(() => { console.error(`stop: gave up after 12 s (${pendingFiles()} change(s) not kept)`); process.exit(1); }, 12_000);
   server.close();
+  stopScheduler();
   await flushFiles().catch((e) => console.error(`stop: ${e?.message ?? e}`));
   await agent?.close().catch(() => {});
   await org.close();

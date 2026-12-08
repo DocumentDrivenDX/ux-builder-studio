@@ -48,6 +48,12 @@ export async function runChecks(doc, { only, store: makeStore = (idx) => memoryS
           step.ok = want === "ok" ? r.ok === true : want === "refused" ? r.ok === false : r.ok === false && r.code === want;
           if (!step.ok) step.message = r.ok ? `${s.action} ran, but it should have been refused (${want})` : `${s.action} was refused with ${r.code}: ${r.message}${want === "ok" ? "" : ` (expected ${want})`}`;
           else if (!r.ok) step.message = r.message;
+          // How many messages it sent (one per person per message), when the step says.
+          const sent = list(r.notifications).reduce((n, m) => n + list(m.to).length, 0);
+          if (step.ok && Number.isInteger(s.notified) && sent !== s.notified) {
+            step.ok = false;
+            step.message = `${s.action} sent ${sent} message${sent === 1 ? "" : "s"}${sent ? ` (to ${list(r.notifications).flatMap((m) => m.to).join(", ")})` : ""}; the check expects ${s.notified}`;
+          } else if (sent) step.message = `Sent ${sent} message${sent === 1 ? "" : "s"}, to ${list(r.notifications).flatMap((m) => m.to).join(", ")}`;
         }
       } catch (e) {
         step.ok = false;

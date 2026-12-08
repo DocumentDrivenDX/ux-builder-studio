@@ -56,7 +56,7 @@ export type ApiError = { ok: false; code: string; message: string; details?: any
 export type ChecksAfterChange = { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; step: number; message: string }> };
 export type CheckStep = { index: number; as: string; note?: string; kind: "assert" | "action"; action?: string; ok: boolean; expected?: string; got?: string; message?: string };
 export type CheckRun = { version: number; ran: number; passed: number; failed: number; checks: Array<{ id: string; title: string; ok: boolean; total: number; steps: CheckStep[] }> };
-export type Need = { id: string; requirement: string | null; interface: { id: string; version: string }; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
+export type Need = { id: string; requirement: string | null; interface: { id: string; version: string }; title: string; kind: "data" | "catalog" | "secret" | "service" | "identity" | "schedule" | "messages"; required: boolean; status: "ready" | "missing" | "unchecked"; detail: string; provider: string | null; secret?: string; access: string[] };
 /** What an app needs from its host: a Batten application document (batten.application), with a row per thing to set up. */
 /** A Batten capability as this studio offers it (GET /api/services; server/services.ts). */
 export type StudioService = {
@@ -140,7 +140,26 @@ export const api = {
   changeNotice: (id: string, notice: string, input: NoticeInput) => call<AppNotice>("PUT", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`, input),
   removeNotice: (id: string, notice: string) => call<void>("DELETE", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`),
   dismissNotice: (id: string, notice: string) => call<void>("POST", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}/dismiss`, {}),
+  inbox: (id: string, { live, as }: { live: boolean; as?: string }) => call<{ messages: InboxMessage[]; unread: number }>("GET", live ? `/api/apps/${encodeURIComponent(id)}/live/inbox` : `/api/apps/${encodeURIComponent(id)}/runtime/inbox?as=${encodeURIComponent(as ?? "")}`),
+  inboxRead: (id: string, { live, as, message }: { live: boolean; as?: string; message?: string }) => call<{ ok: true }>("POST", `/api/apps/${encodeURIComponent(id)}/${live ? "live" : "runtime"}/inbox/read`, { as, id: message }),
+  schedules: (id: string) => call<{ release: number | null; schedules: ScheduleState[] }>("GET", `/api/apps/${encodeURIComponent(id)}/schedules`),
+  runSchedule: (id: string, schedule: string) => call<ScheduleRunResult>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/schedules/${encodeURIComponent(schedule)}/run`, {}),
+  pauseSchedule: (id: string, schedule: string, paused: boolean) => call<{ ok: true }>("POST", `/api/apps/${encodeURIComponent(id)}/schedules/${encodeURIComponent(schedule)}/${paused ? "pause" : "resume"}`, {}),
 };
+
+/* Messages an app sent a person (its notify steps), and its schedules with their runs. */
+export type InboxMessage = { id: string; channel: string; template: string; subject: string | null; body: string; sender: string | null; about: { record: string; key: string } | null; sentAt: string; readAt: string | null };
+export type ScheduleRun = { fireAt: string; release: number | null; data: "live" | "draft"; startedAt: string; finishedAt: string | null; outcome: string | null; code: string | null; message: string | null; changed: number; sent: number; refused: number };
+export type ScheduleState = {
+  schedule: { id: string; title?: string; description?: string; action: string; when: string; timezone: string; catch_up?: "none" | "latest"; role: string };
+  inDraft: boolean;
+  released: boolean;
+  paused: boolean;
+  pausedBy: string | null;
+  next: string[];
+  runs: ScheduleRun[];
+};
+export type ScheduleRunResult = { ok: boolean; code?: string; message?: string; changed: number; delivery: { sent: number; repeated: number; refused: Array<{ to: string; why: string }> } };
 
 /* Brand: a website's brand, the palette options made from it, and kits. */
 export type DesignSystemInfo = { name: string; title: string; summary: string };
@@ -181,7 +200,7 @@ export type KitSources = {
 };
 
 /* One EventSource for the whole tab: definition and data changes. */
-export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" };
+export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules" };
 const changeListeners = new Set<(e: ChangeEvent) => void>();
 let source: EventSource | null = null;
 export function onChange(listener: (e: ChangeEvent) => void) {

@@ -34,6 +34,8 @@ export const BATTEN_REQUIREMENTS = {
   connections: { interface: { id: "batten.network.egress", version: "1" }, title: "Network egress" },
   model: { interface: { id: "batten.model", version: "1" }, title: "AI model" },
   browser: { interface: { id: "batten.browser", version: "1" }, title: "Headless browser" },
+  schedules: { interface: { id: "batten.jobs.schedules", version: "1" }, title: "Scheduled jobs" },
+  channels: { interface: { id: "batten.notify", version: "1" }, title: "Notifications" },
 };
 
 /* The Batten capabilities an app built in the studio can use, and what in its
@@ -48,6 +50,8 @@ export const BATTEN_BUILDS_WITH = [
   { interface: "batten.identity", requirement: null, uses: "Who is signed in, and roles given to the organisation's groups", add: "Give a role to a group", build: ["addRole", "setRoleGroups"] },
   { interface: "batten.secrets", requirement: "secrets", uses: "Keys and tokens a connection signs in with, by purpose; values are set on the host, never in the app", add: "Connect to a service that needs a key", build: ["putSecret"] },
   { interface: "batten.network.egress", requirement: "connections", uses: "Calls to another service's API over https, only to that service's own host", add: "Ask the App Expert to connect to a service's API", build: ["putConnection", "putImport", "addConnectorAction"] },
+  { interface: "batten.jobs.schedules", requirement: "schedules", uses: "Actions the app runs on a clock (reminders, digests, nightly imports), as the app itself with one declared role, on its live data", add: "Ask the App Expert for a reminder or anything that should happen every day, week or hour", build: ["putSchedule"] },
+  { interface: "batten.notify", requirement: "channels", uses: "Messages to people (email or chat) from the app's templates, sent by an action's notify step once its changes are saved", add: "Ask the App Expert to tell people when something happens, or to remind them", build: ["putChannel", "addAction"] },
 ];
 
 /* Batten's identifiers for purposes, connections and sources. */
@@ -128,6 +132,17 @@ export function battenRequirements(doc) {
     });
   }
   if (reachable.length) requires.push(requirement("connections", reachable));
+
+  const schedules = Array.isArray(idx.app.schedules) ? idx.app.schedules : [];
+  if (schedules.length) {
+    requires.push(requirement("schedules", schedules.map((x) => ({ id: checkId("schedule", x.id), function: checkId("action", x.action), when: x.when, timezone: x.timezone, catch_up: x.catch_up ?? "none" }))));
+    gap(`Schedules (${schedules.map((x) => x.title ?? x.id).join(", ")})`, "they run as the app with the role each declares; a Batten host runs a schedule's function as its job subject (on Databricks a service principal), which must be given that role, and Batten doesn't build owner confirmation of a schedule yet (the studio's publishing is that confirmation)");
+  }
+  const channels = Array.isArray(idx.app.channels) ? idx.app.channels : [];
+  if (channels.length) {
+    requires.push(requirement("channels", channels.map((c) => ({ id: checkId("channel", c.id), kind: c.kind, templates: (c.templates ?? []).map((t) => checkId("template", t.id)) }))));
+    gap(`Messages (${channels.map((c) => c.title ?? c.id).join(", ")})`, "in Batten the operator binds each template's text and a mail or chat backend; the app carries the text it proposes. Batten's Databricks host refuses notification channels until it has a durable send ledger, so there the messages would not be sent");
+  }
 
   if (sources.length || connections.length) {
     gap("Imports, calls and catalog reads", "the studio runs them declaratively; Batten's hosts reach these capabilities only from operator-supplied hooks until its declarative effects (CONTRACT-030, proposed) are built");

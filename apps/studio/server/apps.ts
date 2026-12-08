@@ -32,7 +32,7 @@ const ROOT = join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "app
 
 export type Operation = { op: string; args?: Record<string, unknown> };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Operation[] };
-export type ChangeKind = "definition" | "data" | "release" | "live" | "notices";
+export type ChangeKind = "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules";
 export type AppRecord = { definition: AppDefinition; verdict: Verdict; version: number; history: VersionMeta[] };
 
 const ajv = new Ajv({ allErrors: true, strict: false });
@@ -120,7 +120,11 @@ async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at"
   const version = (history.at(-1)?.version ?? 0) + 1;
   const entry: VersionMeta = { version, at: new Date().toISOString(), ...meta };
   const dataChanged = !previous || dataHash(previous) !== dataHash(doc) || !(await schemaExists(doc.id));
-  if (dataChanged) await deployApp(doc);
+  // A data model UMF can't deploy is a refused change, like an invalid one: nothing is saved.
+  if (dataChanged) await deployApp(doc).catch((e: any) => {
+    if (e?.code === "DEPLOYMENT_BLOCKED") throw new AppError(422, "DEPLOYMENT_BLOCKED", `${e.message}; nothing was saved`, { errors: (e.diagnostics ?? []).filter((x: any) => x.severity !== "warning"), warnings: [] });
+    throw e;
+  });
   write(join(dir, "versions", `${String(version).padStart(4, "0")}.json`), doc);
   write(join(dir, "definition.json"), doc);
   write(join(dir, "history.json"), [...history, entry]);

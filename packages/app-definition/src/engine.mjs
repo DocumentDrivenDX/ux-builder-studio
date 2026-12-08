@@ -15,6 +15,7 @@
 import { evaluate, holds, parseRule } from "./expr.mjs";
 import { indexDefinition, literalValue, refKey } from "./model.mjs";
 import { isStepsAction, MAX_STEP_ROWS, stepsOf } from "./steps.mjs";
+import { MAX_RECIPIENTS, messageValue, recipientsOf } from "./notify.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -238,14 +239,16 @@ export async function runActionEach(idx, store, identity, actionId, each = [], {
   if (each.length > MAX_STEP_ROWS) return { ok: false, code: "TOO_MANY_ROWS", message: `${a.name} can run on at most ${MAX_STEP_ROWS} rows at once; choose fewer` };
   const work = async () => {
     const changed = [];
+    const notifications = [];
     let created;
     for (let i = 0; i < each.length; i++) {
       const r = await performAction(idx, store, identity, a, each[i] ?? {}, { now, handlers });
       if (!r.ok) throw new Refusal(r.code, each.length > 1 ? `Nothing was changed: ${r.message} (row ${i + 1} of ${each.length})` : r.message, r.field);
       changed.push(...list(r.changed));
+      notifications.push(...list(r.notifications));
       created ??= r.created;
     }
-    return { ok: true, ...(created ? { created } : {}), changed, runs: each.length };
+    return { ok: true, ...(created ? { created } : {}), changed, ...(notifications.length ? { notifications } : {}), runs: each.length };
   };
   try {
     return await (store.transaction ? store.transaction(work) : work());
@@ -378,6 +381,8 @@ async function carryOut(idx, store, identity, { name, steps, parameters, p, now,
   const a = { name };
   const createdRows = {};
   const changed = [];
+  // Messages the notify steps ask for: returned with the result, for the host to deliver once the transaction commits.
+  const notifications = [];
   const optionalInputs = new Set(parameters.filter((x) => x.kind === "value" && x.required === false).map((x) => x.id));
   let first;
   for (const st of steps) {
@@ -453,6 +458,28 @@ async function carryOut(idx, store, identity, { name, steps, parameters, p, now,
       targets = list(snap.records[rec.id]).filter(keep);
     }
     bound(targets.length);
+    if (st.kind === "notify") {
+      if (everyRow) throw new Refusal("STEP_INVALID", `${a.name}: a data step changes rows; it sends no messages`);
+      const n = st.notify ?? {};
+      for (const t of targets) {
+        const sc = { ...scope, row: t };
+        let to;
+        const values = {};
+        try {
+          to = recipientsOf(evaluate(parseRule(n.to), sc));
+          for (const v of list(n.values)) {
+            const m = messageValue(evaluate(parseRule(v.value), sc));
+            if (m.problem) throw new Error(`its ${v.name} ${m.problem}`);
+            values[v.name] = m.value;
+          }
+        } catch (e) {
+          throw new Refusal("STEP_INVALID", `${a.name} could not work out a message: ${e.message}`);
+        }
+        if (to.length > MAX_RECIPIENTS) throw new Refusal("TOO_MANY_ROWS", `${a.name} would message ${to.length} people about one ${rec.title.toLowerCase()}; a message goes to at most ${MAX_RECIPIENTS}`);
+        if (to.length) notifications.push({ step: st.id, channel: n.channel, template: n.template, to, values, about: { record: rec.id, key: t.$key ?? String(t[rec.keyName]) } });
+      }
+      continue;
+    }
     for (const t of targets) {
       const key = t.$key ?? String(t[rec.keyName]);
       if (st.kind === "delete") await store.remove(rec.id, key);
@@ -460,7 +487,7 @@ async function carryOut(idx, store, identity, { name, steps, parameters, p, now,
       changed.push({ record: rec.id, key });
     }
   }
-  return { ok: true, ...(first ? { created: first } : {}), changed };
+  return { ok: true, ...(first ? { created: first } : {}), changed, ...(notifications.length ? { notifications } : {}) };
 }
 
 /* ---------- samples ---------- */

@@ -78,7 +78,7 @@ export function AppRoom() {
   const look = useStudioAppearance();
   const services = useAppServices(s.appId, s.view?.version);
   const activity = useAppActivity(s.appId, !!s.view?.access?.edit);
-  const ctx: AppCtx = useMemo(() => ({
+  const ctx: AppCtx = useMemo((): AppCtx => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
     async applyOperations(input) {
       const r = await s.apply(input.operations as never, input.summary, "assistant");
@@ -105,6 +105,32 @@ export function AppRoom() {
       }
       if (input.appearance) s.apply([{ op: "setLook", args: { appearance: input.appearance } }], `Preview in ${input.appearance} appearance`, "assistant");
       return { ok: true };
+    },
+    async readPreview(input) {
+      const shown = ctx.setPreview(input);
+      if (!shown.ok) return shown;
+      // Let the preview render as that person and load its rows: read until the text stops changing.
+      const frame = () => document.querySelector(".builder__frame") as HTMLElement | null;
+      let last = "", same = 0;
+      for (let i = 0; i < 40 && same < 3; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        const now = frame()?.innerText ?? "";
+        same = now && now === last && !/Loading|Opening/.test(now) ? same + 1 : 0;
+        last = now;
+      }
+      const text = last.replace(/\n{3,}/g, "\n\n").trim();
+      const MAX = 12000;
+      return { ok: true, data: { person: input.person ?? s.person?.id ?? "", screen: input.screen ?? s.location?.screen ?? "", text: text.slice(0, MAX), ...(text.length > MAX ? { truncated: true } : {}) } };
+    },
+    async runSchedule(input) {
+      if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
+      try {
+        const r = await api.runSchedule(s.view.definition.id, input.schedule);
+        if (!r.ok) return { ok: false, code: r.code ?? "REFUSED", message: r.message ?? "The schedule's action was refused" };
+        return { ok: true, data: { changed: r.changed, sent: r.delivery.sent, notSent: r.delivery.refused } };
+      } catch (e: any) {
+        return { ok: false, code: e?.body?.code ?? "SCHEDULE_FAILED", message: e?.body?.message ?? e?.message ?? String(e) };
+      }
     },
     readDefinition(input) {
       if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };

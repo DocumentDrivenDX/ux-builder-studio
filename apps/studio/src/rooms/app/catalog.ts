@@ -8,6 +8,7 @@ import { OPERATIONS_INPUT } from "@ux-builder/app-definition";
 export interface AppCtx {
   applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }> }): Promise<RoomResult>;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
+  readPreview(input: { person?: string; screen?: string; param?: string }): Promise<RoomResult>;
   showPanel(input: { panel: string }): RoomResult;
   createVariant(input: { name: string; note?: string }): Promise<RoomResult>;
   restoreVersion(input: { version: number }): Promise<RoomResult>;
@@ -22,7 +23,8 @@ export interface AppCtx {
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   applyBrandKit(input: { kit: string }): Promise<RoomResult>;
   stopBrandKit(): Promise<RoomResult>;
-  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog"; id: string }): RoomResult;
+  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog" | "schedule" | "channel"; id: string }): RoomResult;
+  runSchedule(input: { schedule: string }): Promise<RoomResult>;
   noteStudioGap(input: { need: string; why: string; service?: string; item?: string }): Promise<RoomResult>;
   draftNotice(input: { tone?: "info" | "warning" | "success" | "error"; title?: string; message: string; startsAt?: string; endsAt?: string; roles?: string[]; groups?: string[]; dismissible?: boolean }): RoomResult;
 }
@@ -73,11 +75,39 @@ export const appRoom: RoomCatalog<AppCtx> = {
     },
     {
       kind: "action",
+      id: "read-preview",
+      title: "Read the preview",
+      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees there, as text: the screen's title, its lists with their rows, its forms, its notices and the buttons offered. Use it to try the app as each role the way a tester would: open each main screen as each person and check that they see what they should (and nothing they shouldn't), with the buttons they need. Checks prove the rules; this shows the screens.",
+      control: "The App preview tab: Signed in as, and the screen shown",
+      input: {
+        type: "object",
+        properties: {
+          person: { type: "string", description: "A sample person's id (see observations)" },
+          screen: { type: "string", description: "A screen id" },
+          param: { type: "string", description: "The screen's parameter: a row key" },
+        },
+        additionalProperties: false,
+      },
+      effect: "view",
+      run: (ctx, input) => ctx.readPreview(input as never),
+    },
+    {
+      kind: "action",
+      id: "run-schedule",
+      title: "Run a schedule now on the sample data",
+      description: "Runs one of the app's schedules now, on the draft's sample data, exactly as it will run once released: as the app, with the schedule's role, at the sample data's clock. Returns how many rows it changed and how many messages it sent (and to whom it could not send, and why); the sample people it messaged see them in their inbox above the preview, so read-preview as one of them to see the message as they will. Use it to try every schedule before saying it works.",
+      control: "The Schedules and messages panel: Run now on sample data",
+      input: { type: "object", properties: { schedule: { type: "string", description: "The schedule's id (see the definition observation)" } }, required: ["schedule"], additionalProperties: false },
+      effect: "edit",
+      run: (ctx, input) => ctx.runSchedule(input as never),
+    },
+    {
+      kind: "action",
       id: "show-panel",
       title: "Show panel",
       description: "Shows the App configuration tab with one of its panels.",
       control: "The App configuration tab and its panel tabs",
-      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "brand", "data", "screens", "actions", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
+      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "brand", "data", "screens", "actions", "schedules", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.showPanel(input as never),
     },
@@ -220,9 +250,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-definition",
       title: "Read part of the app",
-      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, or a backlog item (id * for the whole backlog). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
+      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the backlog's items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
       control: "The builder's Screens, Actions and Data panels",
-      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog"] }, id: { type: "string", description: "The screen, action, record, check, data step or backlog item id (see the definition observation); \"*\" with backlog for every item" } }, required: ["part", "id"], additionalProperties: false },
+      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog", "schedule", "channel"] }, id: { type: "string", description: "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them" } }, required: ["part", "id"], additionalProperties: false },
       effect: "view",
       run: (ctx, input) => ctx.readDefinition(input as never),
     },

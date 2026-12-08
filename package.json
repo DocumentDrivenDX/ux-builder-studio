@@ -15,7 +15,7 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev": "npm run dev --workspace @ux-builder/studio",
-    "test": "npm test --workspace @ux-builder/studio",
+    "test": "npm test --workspace @ux-builder/app-definition && npm test --workspace @ux-builder/studio",
     "typecheck": "npm run typecheck --workspace @ux-builder/studio",
     "check": "npm run typecheck && npm test && npm run oui:check --workspace @ux-builder/studio",
     "e2e": "npm run e2e --workspace @ux-builder/studio",

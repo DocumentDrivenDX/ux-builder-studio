@@ -8,6 +8,8 @@
 import { checkExpression, parseRule, ExprError } from "./expr.mjs";
 import { indexDefinition, refKey } from "./model.mjs";
 import { actionDeletes, actionWrites, isStepsAction, MAX_STEP_ROWS, stepsHandlerId } from "./steps.mjs";
+import { placeholders, templateOf } from "./notify.mjs";
+import { parseWhen, validTimeZone } from "./schedule.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app", "created"];
@@ -181,6 +183,42 @@ export function appSemantics(value, context) {
         add("APP_CHECK_OUTCOME", `${st}/outcome`, `Action ${a.id} never fails with ${code}; its failure codes are ${list(a.failures).map((f) => f.code).join(", ") || "none"} (and FORBIDDEN, NOT_FOUND, REQUIRED, INVALID)`);
       }
     });
+  });
+
+  // Channels: ways to message people, each template once.
+  const channelIds = new Set();
+  list(value.channels).forEach((c, i) => {
+    if (channelIds.has(c.id)) add("APP_CHANNEL_DUPLICATE", `/channels/${i}/id`, `Channel ${c.id} is declared twice`);
+    channelIds.add(c.id);
+    const templates = new Set();
+    list(c.templates).forEach((t, j) => {
+      if (templates.has(t.id)) add("APP_CHANNEL_DUPLICATE", `/channels/${i}/templates/${j}/id`, `Channel ${c.id} has two templates called ${t.id}`);
+      templates.add(t.id);
+      if (t.subject && /[\r\n]/.test(t.subject)) add("APP_CHANNEL_SUBJECT", `/channels/${i}/templates/${j}/subject`, `Template ${t.id}'s subject is one line`);
+    });
+  });
+
+  // Schedules: an action that asks for nothing, on a valid clock, as one role that may run it; the app itself, so never on the data catalog.
+  const scheduleIds = new Set();
+  list(value.schedules).forEach((x, i) => {
+    const at = `/schedules/${i}`;
+    if (scheduleIds.has(x.id)) add("APP_SCHEDULE_DUPLICATE", `${at}/id`, `Schedule ${x.id} is declared twice`);
+    scheduleIds.add(x.id);
+    try {
+      parseWhen(x.when);
+    } catch (e) {
+      add("APP_SCHEDULE_WHEN", `${at}/when`, `Schedule ${x.id}: ${e.message}`);
+    }
+    if (!validTimeZone(x.timezone)) add("APP_SCHEDULE_TIMEZONE", `${at}/timezone`, `Schedule ${x.id}'s time zone ${x.timezone} is not an IANA time zone`);
+    if (!roleIds.has(x.role)) add("APP_ROLE_UNKNOWN", `${at}/role`, `Schedule ${x.id} runs as role ${x.role}, which is not declared`);
+    const a = idx.actions.get(x.action);
+    if (!a) return add("APP_SCHEDULE_ACTION", `${at}/action`, `Schedule ${x.id} runs ${x.action}, which is not an action of this app`);
+    const asks = list(a.parameters).filter((p) => p.required !== false);
+    if (asks.length) add("APP_SCHEDULE_INPUT", `${at}/action`, `Schedule ${x.id} runs ${a.id}, which asks for ${asks.map((p) => p.id).join(", ")}; nobody is there to give it`);
+    const roles = a.authorization?.kind === "roles" ? list(a.authorization.roles) : [];
+    if (roleIds.has(x.role) && !roles.includes(x.role)) add("APP_SCHEDULE_ROLE", `${at}/role`, `Schedule ${x.id} runs ${a.id} as ${x.role}, which may not run it (${roles.join(", ")} may)`);
+    if (a.attribution?.subject !== "actor-profile" || a.attribution?.profile?.id !== "umf.app.actor") add("APP_SCHEDULE_ATTRIBUTION", `${at}/action`, `Action ${a.id} runs on a schedule, so its attribution is the umf.app.actor profile (a person or the app's schedule), not ${a.attribution?.subject}`);
+    if (sourceRecords.size) add("APP_SCHEDULE_CATALOG", `${at}`, `Schedule ${x.id} would run as the app, but this app reads the data catalog, which answers only as a person`);
   });
 
   // The backlog: what the app is for and where it stands. Its references must hold; a built requirement should say what proves it.
@@ -444,6 +482,27 @@ function checkSteps(idx, steps, at, owner, add, { params, writes }) {
     ids.add(s.id);
     const rec = idx.record(s.record);
     if (!rec) return add("APP_REF", `${st}/record`, `Step ${s.id} of ${owner} works on record ${refKey(s.record)}, which does not exist`);
+    if (s.kind === "notify") {
+      if (!writes) return add("APP_STEP_SHAPE", st, `Step ${s.id} of ${owner} sends messages; a data step only changes rows`);
+      if (s.from) add("APP_STEP_SHAPE", `${st}/from`, `Step ${s.id} of ${owner}: from is for a create that copies rows`);
+      if (!!s.row === !!s.where) add("APP_STEP_SHAPE", st, `Step ${s.id} of ${owner} notifies about one row (row) or every row its where keeps, not both or neither`);
+      if (list(s.values).length) add("APP_STEP_SHAPE", `${st}/values`, `Step ${s.id} of ${owner} sends a message; its values are in notify.values`);
+      if (s.row?.parameter && !params.get(s.row.parameter)) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${owner} works on row parameter ${s.row.parameter}, which ${owner} does not have`);
+      if (s.row?.created && creates.get(s.row.created) !== rec.id) add("APP_STEP_ROW", `${st}/row`, `Step ${s.id} of ${owner} works on the row step ${s.row.created} created, which is not an earlier step creating a ${rec.name}`);
+      const n = s.notify;
+      if (!n) return add("APP_STEP_SHAPE", st, `Step ${s.id} of ${owner} notifies, but says nothing of the message (notify)`);
+      const t = templateOf(idx.app, n.channel, n.template);
+      if (!t) add("APP_NOTIFY_TEMPLATE", `${st}/notify`, `Step ${s.id} of ${owner} sends ${n.template} on channel ${n.channel}, which ${list(idx.app.channels).some((c) => c.id === n.channel) ? "has no such template" : "the app doesn't have"}`);
+      else {
+        const given = new Set(list(n.values).map((v) => v.name));
+        const missing = placeholders(`${t.subject ?? ""} ${t.text}`).filter((x) => !given.has(x));
+        if (missing.length) add("APP_NOTIFY_VALUES", `${st}/notify/values`, `Step ${s.id} of ${owner}: template ${t.id} uses ${missing.map((x) => `$${x}`).join(", ")}, which the step doesn't give`);
+      }
+      exprDiagnostics(n.to, `${st}/notify/to`, add, STEP_VARS);
+      list(n.values).forEach((v, k) => exprDiagnostics(v.value, `${st}/notify/values/${k}/value`, add, STEP_VARS));
+      exprDiagnostics(s.where, `${st}/where`, add, STEP_VARS);
+      return;
+    }
     if (s.from && !idx.record(s.from)) add("APP_REF", `${st}/from`, `Step ${s.id} of ${owner} copies from record ${refKey(s.from)}, which does not exist`);
     if (s.kind === "create") {
       if (s.row) add("APP_STEP_SHAPE", `${st}/row`, `Step ${s.id} of ${owner} creates rows; row is for an update or delete`);

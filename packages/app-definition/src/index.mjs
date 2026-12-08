@@ -12,4 +12,6 @@ export { runChecks } from "./checks.mjs";
 export { connectorHandlers, connectSemantics, CONNECT_PROFILE, handlerTarget, parseHandler, secretsOf, buildRequest, danglingConnectorActions } from "./connect.mjs";
 export { documentBatches, recordingBatches, recordingMatcher, replayRecording, withId } from "./artifacts.mjs";
 export { battenApplication, battenRequirements, battenPayload, battenId, exportBytes, BATTEN_REQUIREMENTS, BATTEN_BUILDS_WITH, BATTEN_APPLICATION, BATTEN_HOST, BATTEN_ENVIRONMENT, BATTEN_SDK, BATTEN_VOCABULARY_VERSION } from "./batten.mjs";
-export { STEPS_PROFILE, MAX_STEP_ROWS, STEP_FAILURES, stepsHandlerId, isStepsAction, stepsOf, actionWrites, actionDeletes, actionCreates } from "./steps.mjs";
+export { STEPS_PROFILE, MAX_STEP_ROWS, STEP_FAILURES, stepsHandlerId, isStepsAction, stepsOf, actionWrites, actionMessages, actionDeletes, actionCreates } from "./steps.mjs";
+export { parseWhen, firingsBetween, nextFirings, dueFiring, describeWhen, validTimeZone, wallClock, ScheduleError } from "./schedule.mjs";
+export { channelsOf, templateOf, placeholders, renderMessage, messageValue, recipientsOf, CHANNEL_KINDS, MAX_VALUES, MAX_VALUE_LENGTH, MAX_RECIPIENTS } from "./notify.mjs";

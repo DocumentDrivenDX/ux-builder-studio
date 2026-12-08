@@ -253,3 +253,16 @@ html, body { margin: 0; }
 .notice-bar__item { display: flex; align-items: center; gap: var(--piq-space-3, 0.75rem); }
 .notice-bar__item > :first-child { flex: 1; }
 .notice-row { display: grid; gap: var(--piq-space-1, 0.25rem); }
+
+/* A person's messages from the app, above it (components/Inbox.tsx). */
+.inbox { display: grid; gap: var(--piq-space-2, 0.5rem); padding: var(--piq-space-3, 0.75rem) var(--piq-space-4, 1rem); border-block-end: var(--piq-border-default, 1px) solid var(--piq-color-border); }
+/* Above the app in the preview: its own height (at most a third of the frame), scrolling inside. */
+.builder__frame > .inbox { flex: 0 0 auto; max-block-size: 33%; overflow: auto; }
+.inbox__head { display: flex; align-items: center; gap: var(--piq-space-3, 0.75rem); flex-wrap: wrap; }
+.inbox__head > strong { flex: 1; }
+.inbox__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--piq-space-2, 0.5rem); }
+.inbox__item { display: grid; gap: var(--piq-space-1, 0.25rem); padding: var(--piq-space-2, 0.5rem) var(--piq-space-3, 0.75rem); border-radius: var(--piq-radius-control); border: var(--piq-border-default, 1px) solid var(--piq-color-border); }
+.inbox__item--new { border-inline-start-width: 3px; border-inline-start-color: var(--piq-color-accent, currentColor); }
+.inbox__item p { margin: 0; }
+.inbox__subject { font-weight: 600; }
+.inbox__body { white-space: pre-wrap; }
