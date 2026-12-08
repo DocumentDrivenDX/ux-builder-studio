@@ -15,6 +15,7 @@ use. It never goes into one app.
 | Roles, derived values, access, samples, **checks** | `umf.app` 0.1 | Who does what, what the app works out, who sees which rows, fabricated data for previews, and how the app must behave |
 | Actions | `umf.actions` 0.1 | What people can do. Each action is a recipe that writes records, a handler binding that runs a connection, or a handler binding (profile `umf.app`) whose steps, in `umf.app`, change several rows in one transaction |
 | Release data steps | `umf.app` 0.1 (`dataSteps`) | Changes to the rows already in live data that a release needs; the host makes each once, with the release's data model change |
+| The app's backlog | `umf.app` 0.1 (`backlog`) | What the app must do and where it stands: requirements with the checks that prove them, open questions, decisions and assumptions. It changes nothing the app does |
 | Screens, navigation, look | `umf.ux` 0.1 | What people see, rendered with ux-builder only |
 | **Connections** | `umf.connect` 0.1 | Other services' HTTP APIs: how the app signs in (secrets are named by purpose, never stored as values), the operations it may call, sample answers, and imports into records |
 

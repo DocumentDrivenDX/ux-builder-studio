@@ -90,7 +90,7 @@ as evidence for `batten.databricks.volumes` qualification.
 ### 6. Move `umf.app` into UMF
 
 `umf.app` (roles, derived values, access rules, sample data, checks, action
-steps, data steps, catalog sources) is a UMF extension package registered by
+steps, data steps, catalog sources, the app's backlog) is a UMF extension package registered by
 the studio, as umf-visual registers `umf.visual`. It is general to any app
 host. Proposal: UMF takes ownership of the package and its semantics, with the
 studio as its first host and its test suite as the conformance tests.
