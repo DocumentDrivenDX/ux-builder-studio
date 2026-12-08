@@ -93,10 +93,12 @@ export function ReleasesPanel() {
 
       <BeforePublishing needs={plan.needs.requirements} checks={plan.checks} hostId={plan.needs.host.id} onServices={() => setPanel("services")} />
 
-      <Card title={plan.upToDate ? `Version ${plan.version} is published` : `Publish version ${plan.version}`}>
+      <Card title={plan.upToDate ? (plan.latest?.version === plan.version ? `Version ${plan.version} is published` : `Release ${plan.latest?.release} is up to date`) : `Publish version ${plan.version}`}>
         <Stack gap={3}>
           {plan.upToDate ? (
-            <p>Version {plan.version} is release {plan.latest?.release}. Change the app, and the next version can be published here.</p>
+            plan.latest?.version === plan.version
+              ? <p>Version {plan.version} is release {plan.latest?.release}. Change the app, and the next version can be published here.</p>
+              : <p>Since release {plan.latest?.release} (version {plan.latest?.version}), only the app's backlog has changed, and that changes nothing its people use. Change the app, and the next version can be published here.</p>
           ) : (
             <>
               {plan.blocked.length ? (

@@ -911,6 +911,55 @@ export function removeCheck(doc, { id }) {
   return d;
 }
 
+/* ---------- the backlog ---------- */
+
+/* What the app is for and where it stands, kept with it: requirements (with
+   priority, status and the checks that prove them), open questions (with the
+   answer the app is built on meanwhile), decisions and assumptions. Whoever
+   changes the app next starts from it. It changes nothing the app does. */
+const BACKLOG_STATUS = {
+  requirement: ["proposed", "planned", "building", "built", "blocked", "dropped"],
+  question: ["open", "answered"],
+  decision: ["decided"],
+  assumption: ["assumed", "confirmed", "rejected"],
+};
+export const BACKLOG_KINDS = Object.keys(BACKLOG_STATUS);
+export const backlogStatuses = (kind) => BACKLOG_STATUS[kind] ?? [];
+
+/* Put one backlog item, replacing one with the same id; fields not given keep
+   their value when it is replaced (so a status change needs only id and status). */
+export function putBacklogItem(doc, item) {
+  const { id } = item ?? {};
+  need(ID.test(id ?? ""), "OP_ID", `Backlog item id ${id} must be lower-case letters, digits, dashes or underscores`);
+  const d = clone(doc);
+  const all = list(app(d).backlog);
+  const at = all.findIndex((x) => x.id === id);
+  const merged = { ...(at >= 0 ? all[at] : {}), ...Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined && v !== null)) };
+  for (const k of ["detail", "source", "answer", "assumed", "priority"]) if (merged[k] === "") delete merged[k];
+  for (const k of ["checks", "relates"]) if (Array.isArray(merged[k]) && !merged[k].length) delete merged[k];
+  need(BACKLOG_STATUS[merged.kind], "OP_BACKLOG", `Backlog item ${id} needs a kind: ${BACKLOG_KINDS.join(", ")}`);
+  need(typeof merged.title === "string" && merged.title.trim(), "OP_BACKLOG", `Backlog item ${id} needs a title`);
+  merged.status ??= BACKLOG_STATUS[merged.kind][0] === "proposed" ? "planned" : BACKLOG_STATUS[merged.kind][0];
+  need(BACKLOG_STATUS[merged.kind].includes(merged.status), "OP_BACKLOG", `A ${merged.kind} is ${BACKLOG_STATUS[merged.kind].join(", ")}, not ${merged.status}`);
+  if (merged.status !== "blocked") delete merged.blocked;
+  else need(merged.blocked?.why, "OP_BACKLOG", `Say why requirement ${id} is blocked (blocked.why)`);
+  const entry = { id, kind: merged.kind, title: merged.title.trim(), status: merged.status };
+  for (const k of ["detail", "source", "priority", "answer", "assumed", "checks", "blocked", "relates"]) if (merged[k] !== undefined) entry[k] = merged[k];
+  if (at >= 0) all[at] = entry;
+  else all.push(entry);
+  app(d).backlog = all;
+  return d;
+}
+
+export function removeBacklogItem(doc, { id }) {
+  const d = clone(doc);
+  need(list(app(d).backlog).some((x) => x.id === id), "OP_NOT_FOUND", `There is no backlog item ${id}`);
+  app(d).backlog = app(d).backlog.filter((x) => x.id !== id);
+  for (const x of app(d).backlog) if (x.relates) { x.relates = x.relates.filter((r) => r !== id); if (!x.relates.length) delete x.relates; }
+  if (!app(d).backlog.length) delete app(d).backlog;
+  return d;
+}
+
 /* ---------- variants ---------- */
 
 export function makeVariant(doc, { id, name, note }) {
@@ -990,7 +1039,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {
@@ -1019,7 +1068,16 @@ export function summarize(doc) {
     sources: list(idx.app.sources).map((s) => ({ record: s.record.element, asset: s.asset, access: s.access })),
     roleGroups: Object.fromEntries(list(idx.app.roles).filter((r) => list(r.groups).length).map((r) => [r.id, r.groups])),
     dataSteps: list(idx.app.dataSteps).map((x) => ({ id: x.id, name: x.name, does: list(x.steps).map((st) => `${st.kind} ${idx.record(st.record)?.id ?? st.record?.element}${st.row ? "" : " (each matching row)"}`) })),
+    backlog: list(idx.app.backlog).map(backlogLine),
   };
+}
+
+/* A backlog item in a line: "fr-13 requirement now built: Leads approve their project's time [checks: a, b]". */
+export function backlogLine(x) {
+  const tail = x.kind === "question" ? (x.status === "open" ? (x.assumed ? ` (assumed meanwhile: ${x.assumed})` : "") : x.answer ? ` (answer: ${x.answer})` : "")
+    : x.status === "blocked" ? ` (blocked: ${x.blocked?.why ?? ""}${x.blocked?.service ? `; waits for ${x.blocked.service}` : ""})`
+    : x.answer ? ` (${x.answer})` : "";
+  return `${x.id} ${x.kind}${x.priority ? ` ${x.priority}` : ""} ${x.status}: ${x.title}${tail}${list(x.checks).length ? ` [checks: ${x.checks.join(", ")}]` : ""}${x.source ? ` <${x.source}>` : ""}`;
 }
 
 /* One part of a definition in full, in the operations' own terms, so whoever
@@ -1074,5 +1132,12 @@ export function describePart(doc, { part, id }) {
     need(c, "OP_CHECK", `There is no check ${id}`);
     return { ...c, steps: c.steps.map((st) => ({ ...st, ...(st.assert ? { assert: tree(st.assert) } : {}), ...(st.bind ? { bind: Object.fromEntries(Object.entries(st.bind).map(([k, v]) => [k, tree(v)])) } : {}) })) };
   }
-  throw new OpError("OP_PART", `part is screen, action, record, check or data-step, not ${part}`);
+  if (part === "backlog") {
+    const items = list(idx.app.backlog);
+    if (!id || id === "*") return items;
+    const x = items.find((b) => b.id === id);
+    need(x, "OP_NOT_FOUND", `There is no backlog item ${id}; items: ${items.map((b) => b.id).join(", ") || "none"}`);
+    return x;
+  }
+  throw new OpError("OP_PART", `part is screen, action, record, check, data-step or backlog, not ${part}`);
 }

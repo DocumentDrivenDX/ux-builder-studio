@@ -182,6 +182,22 @@ export function appSemantics(value, context) {
       }
     });
   });
+
+  // The backlog: what the app is for and where it stands. Its references must hold; a built requirement should say what proves it.
+  const STATUS = { requirement: ["proposed", "planned", "building", "built", "blocked", "dropped"], question: ["open", "answered"], decision: ["decided"], assumption: ["assumed", "confirmed", "rejected"] };
+  const items = list(value.backlog);
+  const itemIds = new Set(items.map((x) => x.id));
+  const seenItems = new Set();
+  items.forEach((x, i) => {
+    const at = `/backlog/${i}`;
+    if (seenItems.has(x.id)) add("APP_BACKLOG_DUPLICATE", `${at}/id`, `Backlog item ${x.id} is declared twice`);
+    seenItems.add(x.id);
+    if (!list(STATUS[x.kind]).includes(x.status)) add("APP_BACKLOG_STATUS", `${at}/status`, `A ${x.kind} is ${list(STATUS[x.kind]).join(", ")}, not ${x.status}`);
+    if (x.status === "blocked" && !x.blocked?.why) add("APP_BACKLOG_BLOCKED", `${at}/blocked`, `Requirement ${x.id} is blocked; say why`);
+    list(x.checks).forEach((c, j) => { if (!checkIds.has(c)) add("APP_BACKLOG_CHECK", `${at}/checks/${j}`, `Backlog item ${x.id} cites check ${c}, which this app doesn't have`); });
+    list(x.relates).forEach((r, j) => { if (!itemIds.has(r)) add("APP_BACKLOG_REF", `${at}/relates/${j}`, `Backlog item ${x.id} relates to ${r}, which isn't in the backlog`); });
+    if (x.kind === "requirement" && x.status === "built" && !list(x.checks).length) add("APP_BACKLOG_UNPROVEN", `${at}/checks`, `Requirement ${x.id} is built, but no check proves it: write one (putCheck) and cite it`, "warning");
+  });
   return out;
 }
 

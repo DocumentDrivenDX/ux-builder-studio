@@ -1,5 +1,5 @@
 {
-  "buildId": "a560a5c35ddcf824",
+  "buildId": "6d1ea237ccb77170",
   "surfaces": [
     {
       "actions": [
@@ -1942,6 +1942,8 @@
                         "addConnectorAction",
                         "putCheck",
                         "removeCheck",
+                        "putBacklogItem",
+                        "removeBacklogItem",
                         "applyPatch"
                       ]
                     }
@@ -2175,6 +2177,10 @@
           "input": {
             "additionalProperties": false,
             "properties": {
+              "item": {
+                "description": "The backlog item it blocks, if any (mark that requirement blocked too)",
+                "type": "string"
+              },
               "need": {
                 "description": "What the person needs, in their words",
                 "type": "string"
@@ -2206,14 +2212,14 @@
           "title": "Note what the studio can't build"
         },
         {
-          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, or a release data step. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
+          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, or a backlog item (id * for the whole backlog). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
           "effect": "view",
           "id": "app/action/read-definition",
           "input": {
             "additionalProperties": false,
             "properties": {
               "id": {
-                "description": "The screen, action, record, check or data step id (see the definition observation)",
+                "description": "The screen, action, record, check, data step or backlog item id (see the definition observation); \"*\" with backlog for every item",
                 "type": "string"
               },
               "part": {
@@ -2222,7 +2228,8 @@
                   "action",
                   "record",
                   "check",
-                  "data-step"
+                  "data-step",
+                  "backlog"
                 ],
                 "type": "string"
               }
@@ -2467,6 +2474,7 @@
               "panel": {
                 "enum": [
                   "overview",
+                  "backlog",
                   "brand",
                   "data",
                   "screens",
@@ -2476,6 +2484,8 @@
                   "versions",
                   "services",
                   "releases",
+                  "activity",
+                  "notices",
                   "deployment"
                 ],
                 "type": "string"
@@ -2523,7 +2533,7 @@
       "kind": "room",
       "observations": [
         {
-          "description": "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps",
+          "description": "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps, and its backlog (each item as \"<id> <kind> <priority> <status>: <title> (answer, assumption or why blocked) [checks that prove it] <source>\")",
           "id": "definition",
           "schema": {
             "properties": {

@@ -448,7 +448,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!need || !why) throw new AppError(400, "GAP_INCOMPLETE", "Say what was needed and why the studio can't build it");
     const appId = req.body?.appId ? String(req.body.appId) : undefined;
     if (appId) mayUse(req, appId);
-    res.status(201).json(noteGap({ need, why, service: req.body?.service ? String(req.body.service) : undefined, appId, by: u.email }));
+    res.status(201).json(noteGap({ need, why, service: req.body?.service ? String(req.body.service) : undefined, appId, item: req.body?.item ? String(req.body.item) : undefined, by: u.email }));
   }));
 
   /* Remove an app that was never published (its owner only). */

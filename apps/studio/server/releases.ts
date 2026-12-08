@@ -109,6 +109,22 @@ export function planRelease(id: string, by = "release-plan"): Promise<ReleasePla
   return serialized(id, () => planNow(id, by));
 }
 
+/* The backlog says what the app is for and where it stands; it changes nothing
+   the app does, so a draft that differs from the latest release only in its
+   backlog has nothing to publish. */
+function sameButBacklog(id: string, release: number, draft: AppDefinition) {
+  const strip = (doc: any) => {
+    const d = structuredClone(doc);
+    if (d?.extensions?.["umf.app"]) delete d.extensions["umf.app"].backlog;
+    return JSON.stringify(d);
+  };
+  try {
+    return strip(releaseDefinition(id, release)) === strip(draft);
+  } catch {
+    return false;
+  }
+}
+
 async function planNow(id: string, by: string): Promise<ReleasePlan> {
   const p = await plan(id);
   const latest = readReleases(id).releases.at(-1) ?? null;
@@ -124,7 +140,7 @@ async function planNow(id: string, by: string): Promise<ReleasePlan> {
       blockedNow.push(e instanceof DataStepRefused ? e.message : `Trying this release on the live data failed, so it can't be published: ${e?.message ?? e}`);
     }
   }
-  return { version: p.version, upToDate: latest?.version === p.version, latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
+  return { version: p.version, upToDate: !!latest && (latest.version === p.version || sameButBacklog(id, latest.release, p.definition)), latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
 }
 
 export function publish(id: string, { by, note = "", channel = "alpha" }: { by: string; note?: string; channel?: Channel }) {

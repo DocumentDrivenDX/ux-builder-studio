@@ -4,7 +4,7 @@
    signed in as one of its sample people. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Dialog, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
-import { iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
+import { iconListTodo, iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
 import { Cluster, ConfirmDialog, Page, PageHeader, PrimaryNav, Stack } from "@ux-builder/ui/patterns";
 import { AppView } from "@ux-builder/app-runtime";
 import { Button, ChoicePicker, Select, Tabs, TextField } from "../agent/generated/bound/ux-builder-ui";
@@ -18,6 +18,7 @@ import { DiagramsPanel } from "../panels/DiagramsPanel";
 import { BrandPanel } from "../panels/BrandPanel";
 import { ActivityPanel } from "../panels/ActivityPanel";
 import { NoticesPanel } from "../panels/NoticesPanel";
+import { BacklogPanel } from "../panels/BacklogPanel";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
 import { BUILDER_TABS, PANELS, StudioProvider, useStudio, type BuilderTab, type Panel } from "../studio";
 import { ShareDialog } from "../components/ShareDialog";
@@ -56,8 +57,8 @@ function StartFromLink() {
   return null;
 }
 
-registerIcons(iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
-const PANEL_ICONS: Record<Panel, string> = { overview: "info", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
+registerIcons(iconListTodo, iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
+const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
 
 const APPEARANCES = [
   { value: "system", label: "Auto" },
@@ -104,6 +105,7 @@ function Builder() {
 
   const panels: Record<Panel, ReactElement> = {
     overview: <OverviewPanel />,
+    backlog: <BacklogPanel />,
     brand: <BrandPanel />,
     data: <DataPanel />,
     screens: <ScreensPanel />,

@@ -66,6 +66,14 @@ html, body { margin: 0; }
 .studio-chat__model, .studio-meta { color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small, 0.875rem); margin: 0; }
 .studio-link { color: var(--piq-color-accent); }
 .studio-list { margin: 0; padding-inline-start: var(--piq-space-5); }
+/* The Backlog panel: each item a status, its title, then what it means and what proves it. */
+.backlog { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--piq-space-3); }
+.backlog__item { display: grid; gap: var(--piq-space-1); padding-block-end: var(--piq-space-3); border-block-end: var(--piq-border-default) solid var(--piq-color-border); }
+.backlog__item:last-child { padding-block-end: 0; border-block-end: 0; }
+.backlog__head { display: flex; align-items: center; gap: var(--piq-space-2); }
+.backlog__title { font-weight: var(--piq-font-weight-strong, 600); }
+.backlog__body { display: grid; gap: var(--piq-space-1); }
+.backlog__body > p { margin: 0; }
 .studio-service { display: flex; flex-direction: column; gap: var(--piq-space-2); }
 .studio-sql { max-height: 60vh; overflow: auto; padding: var(--piq-space-3); background: var(--piq-color-ground); border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-control); font-family: var(--piq-font-mono); font-size: var(--piq-font-size-small, 0.8125rem); white-space: pre; }
 .builder { display: flex; flex-direction: column; height: 100%; min-height: 0; }

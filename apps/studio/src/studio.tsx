@@ -25,9 +25,10 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
   return [you, ...tries];
 }
 
-export type Panel = "overview" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
+export type Panel = "overview" | "backlog" | "brand" | "data" | "screens" | "actions" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
 export const PANELS: Array<{ id: Panel; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "backlog", label: "Backlog" },
   { id: "brand", label: "Brand and style" },
   { id: "data", label: "Data" },
   { id: "screens", label: "Screens" },

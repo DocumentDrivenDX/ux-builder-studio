@@ -22,8 +22,8 @@ export interface AppCtx {
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   applyBrandKit(input: { kit: string }): Promise<RoomResult>;
   stopBrandKit(): Promise<RoomResult>;
-  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step"; id: string }): RoomResult;
-  noteStudioGap(input: { need: string; why: string; service?: string }): Promise<RoomResult>;
+  readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog"; id: string }): RoomResult;
+  noteStudioGap(input: { need: string; why: string; service?: string; item?: string }): Promise<RoomResult>;
   draftNotice(input: { tone?: "info" | "warning" | "success" | "error"; title?: string; message: string; startsAt?: string; endsAt?: string; roles?: string[]; groups?: string[]; dismissible?: boolean }): RoomResult;
 }
 
@@ -77,7 +77,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       title: "Show panel",
       description: "Shows the App configuration tab with one of its panels.",
       control: "The App configuration tab and its panel tabs",
-      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "brand", "data", "screens", "actions", "diagrams", "rules", "versions", "services", "releases", "deployment"] } }, required: ["panel"], additionalProperties: false },
+      input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "brand", "data", "screens", "actions", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.showPanel(input as never),
     },
@@ -220,9 +220,9 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-definition",
       title: "Read part of the app",
-      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, or a release data step. Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
+      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, or a backlog item (id * for the whole backlog). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
       control: "The builder's Screens, Actions and Data panels",
-      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step"] }, id: { type: "string", description: "The screen, action, record, check or data step id (see the definition observation)" } }, required: ["part", "id"], additionalProperties: false },
+      input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog"] }, id: { type: "string", description: "The screen, action, record, check, data step or backlog item id (see the definition observation); \"*\" with backlog for every item" } }, required: ["part", "id"], additionalProperties: false },
       effect: "view",
       run: (ctx, input) => ctx.readDefinition(input as never),
     },
@@ -232,7 +232,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       title: "Note what the studio can't build",
       description: "Records, for the studio's builders, something the person needs that the studio truly cannot build yet: a platform service apps here can't use yet, or something no operation can express. Use it only after checking the operations and the services, and say plainly to the person that you noted it. Never for something you can build.",
       control: "The Services page's list of what people needed",
-      input: { type: "object", properties: { need: { type: "string", description: "What the person needs, in their words" }, why: { type: "string", description: "Why the studio can't build it: the missing service, or what no operation can say" }, service: { type: "string", description: "The platform service it needs, if one (e.g. scheduled-jobs, notifications)" } }, required: ["need", "why"], additionalProperties: false },
+      input: { type: "object", properties: { need: { type: "string", description: "What the person needs, in their words" }, why: { type: "string", description: "Why the studio can't build it: the missing service, or what no operation can say" }, service: { type: "string", description: "The platform service it needs, if one (e.g. scheduled-jobs, notifications)" }, item: { type: "string", description: "The backlog item it blocks, if any (mark that requirement blocked too)" } }, required: ["need", "why"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.noteStudioGap(input as never),
     },
@@ -266,7 +266,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
   observations: [
     {
       id: "definition",
-      description: "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps",
+      description: "What the app holds: name, version, look, roles, records (fields and derived values), relationships, actions, screens, navigation, samples, release data steps, and its backlog (each item as \"<id> <kind> <priority> <status>: <title> (answer, assumption or why blocked) [checks that prove it] <source>\")",
       schema: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, version: { type: "integer" }, summary: { type: "string", description: "The definition summary as JSON" } } },
     },
     {

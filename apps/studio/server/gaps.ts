@@ -17,6 +17,8 @@ export type Gap = {
   /** The Batten service it would need, if any (e.g. scheduled-jobs). */
   service?: string;
   appId?: string;
+  /** The app's backlog item it blocks, if any. */
+  item?: string;
   by: string;
 };
 
@@ -30,6 +32,7 @@ export function noteGap(gap: Omit<Gap, "at">): Gap {
     why: String(gap.why).trim().slice(0, 1000),
     ...(gap.service ? { service: String(gap.service).slice(0, 80) } : {}),
     ...(gap.appId ? { appId: String(gap.appId).slice(0, 120) } : {}),
+    ...(gap.appId && gap.item ? { item: String(gap.item).slice(0, 64) } : {}),
     by: gap.by,
   };
   mkdirSync(dataDir(), { recursive: true });
