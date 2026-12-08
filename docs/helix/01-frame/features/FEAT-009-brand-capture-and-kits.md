@@ -68,8 +68,8 @@ BRD-05. The system must let an option be adjusted and stay within the theme rule
 
 #### Kits
 
-BRD-06. The system must keep a chosen option as a brand kit with its tokens and a DTCG export.
-BRD-07. An app must be able to wear a kit; unknown themes and kits must be refused; a kit in use must not be removable.
+BRD-06. The system must keep a chosen option as the app's own brand kit (a new version of it when the app has one), with its tokens and a DTCG export. Keeping it in the library for other apps is a separate step (FEAT-021).
+BRD-07. An app must be able to wear its own kit or a library kit, at a version; unknown themes, kits and versions, and another app's own kit, must be refused; a kit in use must not be removable.
 
 ### Non-Functional Requirements
 
@@ -88,7 +88,7 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
-- Capture opens any http(s) address, internal ones included, and brand captures and kits are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements).
+- Capture opens any http(s) address, internal ones included, and brand captures are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements). Kits are scoped by FEAT-021.
 
 ## Dependencies
 

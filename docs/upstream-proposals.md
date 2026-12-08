@@ -94,3 +94,20 @@ steps, data steps, catalog sources, the app's backlog) is a UMF extension packag
 the studio, as umf-visual registers `umf.visual`. It is general to any app
 host. Proposal: UMF takes ownership of the package and its semantics, with the
 studio as its first host and its test suite as the conformance tests.
+
+## For ux-builder
+
+### 7. A brand kit pinned by version in `umf.ux`
+
+**Need**: an app that wears a shared brand kit keeps the version it was
+designed with, and is offered newer ones rather than changed silently.
+
+**Today in the studio**: `umf.ux` `look` names the kit (`brandKit`) and the
+version it wears (`brandKitVersion`, an integer from 1). Kits live in the
+studio's library, kept for a person, a team or the organisation, each with
+numbered versions ([ADR-007](helix/02-design/adr/ADR-007-library-assets-are-scoped-and-versioned.md)).
+A look with no version wears the kit's latest version.
+
+**Proposal**: `umf.ux` is a studio-registered package today; when ux-builder
+takes it, the look keeps `brandKitVersion` beside `brandKit`, so a renderer
+can ask its host for one exact set of tokens.

@@ -39,6 +39,8 @@ ddx:
 | FEAT-017 | Archive, restore and purge | Retire an app read-only, then remove everything it holds | unprioritised | operator to assign | `lifecycle.ts` | — |
 | FEAT-018 | The app's backlog | Requirements, questions, decisions and assumptions, kept with the app | unprioritised | operator to assign | ADR-005; `umf.app` backlog | — |
 | FEAT-019 | Schedules and messages to people | Actions run on a clock, and messages to a person's Inbox | unprioritised | operator to assign | ADR-006; `schedules.ts`, `notifications.ts` | — |
+| FEAT-020 | The organisation, teams and studio roles | Admins, builders and members; teams own apps together; one person alone needs none of it | unprioritised | operator to assign | ADR-007; `account.ts` | — |
+| FEAT-021 | The library | Brand kits, connections and channels kept for a person, a team or everyone, versioned, shared on purpose | unprioritised | operator to assign | ADR-007; `library.ts` | — |
 
 ## Dependencies
 
@@ -60,6 +62,8 @@ ddx:
 | FEAT-017 | FEAT-011, FEAT-015, FEAT-016 | Required | Idle time comes from use; archiving posts a notice |
 | FEAT-018 | FEAT-002, FEAT-003, FEAT-006 | Required | The App Expert keeps it through operations; checks prove requirements; releases ignore it |
 | FEAT-019 | FEAT-003, FEAT-006, FEAT-012 | Required | Schedules run steps actions on a release's live data; notify is a step |
+| FEAT-020 | FEAT-001, FEAT-005 | Required | Roles and teams need who the person is, and extend app ownership |
+| FEAT-021 | FEAT-007, FEAT-009, FEAT-020 | Required | Items are kits, connections and channels; who sees them follows scopes |
 
 ## Diagram
 
@@ -75,10 +79,10 @@ ddx:
 ## Feature Categories
 
 ### Identity and access
-- FEAT-001, FEAT-005
+- FEAT-001, FEAT-005, FEAT-020
 
 ### Building
-- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014, FEAT-018
+- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014, FEAT-018, FEAT-021
 
 ### Data and release
 - FEAT-004, FEAT-006, FEAT-007, FEAT-013, FEAT-019
