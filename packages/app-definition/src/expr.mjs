@@ -31,7 +31,7 @@ export const OPERATORS = {
   and: [1, -1, "True when every argument is truthy."],
   or: [1, -1, "True when any argument is truthy."],
   not: [1, 1, "Logical negation."],
-  if: [3, 3, "if(condition, then, else)."],
+  if: [3, -1, "if(condition, then, else); more pairs chain as else-if: if(c1, a, c2, b, else)."],
   in: [2, 2, "Membership: value in array, or substring in string."],
   "+": [1, -1, "Sum of numbers."],
   "-": [1, 2, "Subtract, or negate one number."],
@@ -119,6 +119,8 @@ export function checkExpression(tree, { vars = null, path = "" } = {}) {
       // {"today": []} or {"today": null}
     } else if (n < min || (max !== -1 && n > max)) {
       out.push({ path: at, message: `"${op}" takes ${min}${max === -1 ? "+" : max === min ? "" : `–${max}`} argument(s), got ${n}` });
+    } else if (op === "if" && n % 2 === 0) {
+      out.push({ path: at, message: `"if" takes condition/value pairs and then an else value (an odd number of arguments), got ${n}` });
     }
     if (op === "var" && vars && typeof args[0] === "string") {
       const head = args[0].split(".")[0];
@@ -183,7 +185,7 @@ export function evaluate(tree, scope = {}) {
       case "and": { let v = true; for (const a of args) { v = ev(a, sc); if (!truthy(v)) return v; } return v; }
       case "or": { let v = false; for (const a of args) { v = ev(a, sc); if (truthy(v)) return v; } return v; }
       case "not": return !truthy(A(0));
-      case "if": return truthy(A(0)) ? A(1) : A(2);
+      case "if": { let i = 0; for (; i + 1 < args.length; i += 2) if (truthy(A(i))) return A(i + 1); return A(i); }
       case "in": { const b = A(1); const a = A(0); return Array.isArray(b) ? b.map(norm).includes(norm(a)) : typeof b === "string" ? b.includes(String(a)) : false; }
       case "+": return args.reduce((s, _, i) => s + num(A(i)), 0);
       case "-": return args.length === 1 ? -num(A(0)) : num(A(0)) - num(A(1));

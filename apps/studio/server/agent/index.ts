@@ -33,6 +33,17 @@ function userOfToken(token: string) {
   return { userId, accountId: ACCOUNT };
 }
 
+/* A turn's rounds, and its last one. Building an app is many changes in a row;
+   when a turn uses its rounds, its last step calls no tool and writes the
+   reply, so the person always hears what was built, what was refused and what
+   is left, never an empty "Used 24 tools". */
+const MAX_ROUNDS = 24;
+const LAST_STEP_NOTE = `This is the last step of this turn: you have used the ${MAX_ROUNDS} rounds a turn may take, so no tool can run now. Write your reply as text: what you built and checked this turn, any change that was refused (and what you will do about it), what is left, and that you will carry on when the person says go on.`;
+const turnPolicy = {
+  classifyTurn: () => "normal",
+  prepareStep: async ({ steps }: { steps: unknown[] }) => (steps.length >= MAX_ROUNDS - 1 ? { toolChoice: "none" as const, note: LAST_STEP_NOTE } : {}),
+};
+
 /* Which turn runs in each conversation now (only while this process runs). */
 const running = new Map<string, string>();
 
@@ -127,7 +138,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     tools: [],
     // The files a person attaches: given to the model with their message, and reachable with the attachment tools.
     attachments: { store: attachmentStore(realtimeUserOf), perMessage: LIMITS.perMessage, pdfAsDocument: false },
-    maxRounds: 24,
+    maxRounds: MAX_ROUNDS,
+    turnPolicy,
     // Building an app runs UMF validation and a Postgres deploy inside a page action;
     // give the tab time to answer.
     uiActions: { resultTimeoutMs: 240000 },
