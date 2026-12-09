@@ -122,9 +122,9 @@
 <text x="1226" y="611" style="fill:#4E476B;font-size:12px;font-weight:400">UMF SDK: validate, deploy tables</text>
 </g>
 <g id="studio-context--chromium" class="uxb-node" data-role="own">
-<rect x="1212" y="308" width="205" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
+<rect x="1212" y="308" width="177" height="56" rx="8" style="fill:#FFFFFF;stroke:#6F00E0;stroke-width:2px"/>
 <text x="1226" y="332" style="fill:#180F2E;font-size:14px;font-weight:600">Headless Chromium</text>
-<text x="1226" y="346" style="fill:#4E476B;font-size:12px;font-weight:400">Playwright: brand capture, PDF</text>
+<text x="1226" y="346" style="fill:#4E476B;font-size:12px;font-weight:400">Playwright: brand capture</text>
 </g>
 <g id="studio-context--state" class="uxb-node" data-role="store">
 <rect x="1491" y="480" width="215" height="56" rx="8" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>

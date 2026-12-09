@@ -12,4 +12,4 @@ Steps:
 8. capture hook → Batten host: proceed(): keep the capture as a record
 9. Batten host → Studio UI: options
 
-Not shown: Gaps: batten.browser version 1 renders only hosts the operator approved, not one a person types, and can't render a document the app supplies (the PRD's PDF). The colour analysis is JavaScript today, and hooks are Python.
+Not shown: Gaps: batten.browser version 1 renders only hosts the operator approved, not one a person types. The colour analysis is JavaScript today, and hooks are Python.

@@ -110,11 +110,10 @@ async function browserKit(): Promise<typeof Chromium> {
   }
 }
 
-/* A browser for the studio's own pages (a logo drawn as an image, a document
-   printed to PDF): the bundled Chromium where there is one, else Playwright's
+/* A browser for the studio's own pages (a logo drawn as an image): the bundled Chromium where there is one, else Playwright's
    own, else the Chrome installed on this machine. Nothing here opens another
    site, so it needs none of the care taken with one. */
-export async function launchBrowser() {
+async function launchBrowser() {
   const chromium = await browserKit();
   const bundled = bundledChromium();
   let last = "";

@@ -149,18 +149,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
-/* A file the studio makes (a download), with its name; an error as call's. */
-async function file(path: string): Promise<{ name: string; blob: Blob }> {
-  const res = await fetch(path);
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({ ok: false, code: "BAD_RESPONSE", message: `The studio answered ${res.status}` }));
-    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event("studio:signed-out"));
-    throw Object.assign(new Error(data.message ?? res.statusText), { status: res.status, body: data as ApiError });
-  }
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? path.split("/").pop()!.split("?")[0];
-  return { name, blob: await res.blob() };
-}
-
 export const api = {
   health: () => call<{ ok: boolean; umf: string; database: string; agent: boolean }>("GET", "/api/health"),
   themes: () => call<{ themes: Array<{ name: string; title: string; designSystem: string; default: string }> }>("GET", "/api/themes"),
@@ -218,7 +206,6 @@ export const api = {
   changeLibraryItem: (id: string, input: { name?: string; description?: string; scope?: ScopeInput }) => call<LibraryItem>("PUT", `/api/library/${encodeURIComponent(id)}`, input),
   removeLibraryItem: (id: string) => call<{ ok: true }>("DELETE", `/api/library/${encodeURIComponent(id)}`),
   prd: (id: string, release?: number | null) => call<{ prd: Prd; releases: Array<{ release: number; version: number; note: string }> }>("GET", `/api/apps/${encodeURIComponent(id)}/prd${release != null ? `?release=${release}` : ""}`),
-  prdFile: (id: string, format: "pdf" | "md", release?: number | null) => file(`/api/apps/${encodeURIComponent(id)}/prd.${format}${release != null ? `?release=${release}` : ""}`),
   activity: (id: string) => call<Activity>("GET", `/api/apps/${encodeURIComponent(id)}/activity`),
   archive: (id: string, input: { at?: string | null; reason?: string }) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/archive`, input),
   unarchive: (id: string) => call<Lifecycle>("POST", `/api/apps/${encodeURIComponent(id)}/restore`, {}),

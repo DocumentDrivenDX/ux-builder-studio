@@ -1,5 +1,5 @@
 {
-  "buildId": "7961d5638ece7849",
+  "buildId": "9191daabbcb68007",
   "surfaces": [
     {
       "actions": [],
@@ -904,7 +904,7 @@
         {
           "control": "button",
           "declaredIn": "src/panels/PrdPanel.tsx",
-          "description": "Press \"Download PDF\": Download the requirements document as a PDF, in the app's look.",
+          "description": "Press \"Print or save as PDF\": Open the browser's print dialog for the requirements document; choose Save as PDF there.",
           "id": "prd.download-pdf",
           "input": {
             "additionalProperties": false,
@@ -920,7 +920,7 @@
             }
           ],
           "source": "control",
-          "title": "Download PDF"
+          "title": "Print or save as PDF"
         },
         {
           "control": "choice",

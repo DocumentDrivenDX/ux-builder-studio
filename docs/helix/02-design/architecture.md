@@ -40,7 +40,7 @@ projects this one builds on), and the Databricks workspace itself.
 |-----------|------------|------------------|---------------|
 | Studio UI | Vite build of `apps/studio/src`, ux-builder widgets | Studio screens; renders apps with `packages/app-runtime` | HTTPS to the API, WebSocket to the realtime server |
 | Studio server | Node 22, Express (`server/main.ts`, `server/api.ts`) | Every route and service: sign-in, apps, releases and migrations, sharing, teams and library, catalog access, schedules and messages, brand capture, the requirements document, usage, notices, lifecycle | HTTP, server-sent events |
-| Headless Chromium | Playwright (local), a bundled Chromium (Databricks App) | Brand capture; the requirements document's PDF | child process |
+| Headless Chromium | Playwright (local), a bundled Chromium (Databricks App) | Brand capture | child process |
 | Object storage | A folder (local), a Unity Catalog volume (Databricks) | Files people give the App Expert | in-process, Files API |
 | Realtime server | `@ouispec` realtime, Valkey/Redis | Rooms between tabs and the agent | WebSocket, Redis |
 | Agent worker | `@ouispec/agent-worker` 0.58.0 | The App Expert's turns and tool calls | HTTP (loopback), model API |
@@ -125,7 +125,7 @@ request to Batten; the status column says which exist):
 |---|---|---|
 | A Node host using Batten's services (or the studio's server running as a Batten application) | Its own Node adapters of each contract | To open |
 | One host for many apps: a binding per app, written when an app is published | The studio's own profile binds its needs, and each app's are met through it | To open |
-| `batten.browser`: render a document the application supplies (out of CONTRACT-025 version 1), and a public address a person types | Playwright Chromium in the studio server: the requirements document's PDF, brand capture | To open |
+| `batten.browser`: render a public address a person types (and, only if PDFs must be made with no person present, a document the application supplies, which is out of CONTRACT-025 version 1) | Playwright Chromium in the studio server: brand capture | To open |
 | `batten.model`: streaming and tool use (version 1 is text only) | OUI's agent worker calls the model | To open |
 | Live data migrations with data steps | `migrate.ts`, `data-steps.ts` | To open ([proposal 1](../../upstream-proposals.md)) |
 | Several row changes in one action | The studio's engine | [#35](https://github.com/DocumentDrivenDX/batten/pull/35) design, [#36](https://github.com/DocumentDrivenDX/batten/pull/36) slice 1 |

@@ -270,8 +270,8 @@ it could be records plus realtime.
 *How would brand capture work on Batten?* [Text version](../visuals/area-brand-batten.md) · [Source](../visuals/src/area-brand-batten.json)
 
 **Gaps:** `batten.browser` version 1 renders only hosts the operator approved, not one a
-person types. It can't render a document the app supplies, such as the requirements
-document's PDF. The colour analysis is JavaScript, and hooks are Python.
+person types. The colour analysis is JavaScript, and hooks are Python. (The requirements
+document's PDF no longer needs a server: the browser prints it.)
 
 ## Why a draft PR to Batten for TypeScript hooks
 

@@ -6,9 +6,11 @@
    its technical context is the rest of the definition. What the app doesn't
    say yet is listed first, so the person can ask the App Expert to fill it in.
 
-   The draft's document, or a release's. It downloads as Markdown (HELIX's
-   template, for a repository's docs/helix/01-frame/prd.md) or as PDF (the
-   same Markdown, printed in the app's look). */
+   The draft's document, or a release's. The browser makes both files: the
+   Markdown (HELIX's template, for a repository's docs/helix/01-frame/prd.md)
+   from the same data with prdMarkdown, and the PDF by printing this document
+   with the browser's own print dialog ("Save as PDF"). No server renders it. */
+import { prdMarkdown } from "@ux-builder/app-definition";
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { Cluster, Stack } from "@ux-builder/ui/patterns";
@@ -25,6 +27,25 @@ const PRIORITY: Array<{ key: "now" | "next" | "later"; label: string }> = [
   { key: "later", label: "Nice to Have (P2)" },
 ];
 const short = (p: PrdRequirement["priority"]) => (p === "now" ? "P0" : p === "next" ? "P1" : p === "later" ? "P2" : "Not prioritised");
+
+const fileName = (appId: string, release: number | null) => `${appId}-requirements${release != null ? `-release-${release}` : ""}`;
+
+/* Print only the document: the page is marked while the print dialog is open,
+   and print styles (studio.css, html.prd-printing) hide everything else. The
+   page title becomes the PDF's suggested file name. */
+function printDocument(name: string) {
+  const root = document.documentElement;
+  const title = document.title;
+  const done = () => {
+    root.classList.remove("prd-printing");
+    document.title = title;
+    window.removeEventListener("afterprint", done);
+  };
+  root.classList.add("prd-printing");
+  document.title = name;
+  window.addEventListener("afterprint", done);
+  window.print();
+}
 
 function save({ name, blob }: { name: string; blob: Blob }) {
   const url = URL.createObjectURL(blob);
@@ -218,8 +239,6 @@ export function PrdPanel() {
   const [release, setRelease] = useState<number | null>(null);
   const [got, setGot] = useState<{ prd: Prd; releases: Array<{ release: number; version: number; note: string }> } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"pdf" | "md" | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -229,11 +248,6 @@ export function PrdPanel() {
     return () => { live = false; off(); };
   }, [appId, release, view?.version]);
 
-  const download = async (format: "pdf" | "md") => {
-    setBusy(format);
-    setProblem(null);
-    try { save(await api.prdFile(appId, format, release)); } catch (e) { setProblem(message(e)); } finally { setBusy(null); }
-  };
 
   if (error) return <Notice tone="error" title={error} />;
   if (!got) return <p className="studio-meta">Writing the requirements document from the app…</p>;
@@ -253,14 +267,13 @@ export function PrdPanel() {
             agent={{ id: "prd.version", description: "Whose requirements document is shown and downloaded: the draft's or a release's" }}
           />
         ) : null}
-        <Button variant="secondary" disabled={!!busy} onClick={() => download("pdf")} agent={{ id: "prd.download-pdf", description: "Download the requirements document as a PDF, in the app's look" }}>
-          {busy === "pdf" ? "Making the PDF…" : "Download PDF"}
+        <Button variant="secondary" onClick={() => printDocument(fileName(appId, release))} agent={{ id: "prd.download-pdf", description: "Open the browser's print dialog for the requirements document; choose Save as PDF there" }}>
+          Print or save as PDF
         </Button>
-        <Button variant="secondary" disabled={!!busy} onClick={() => download("md")} agent={{ id: "prd.download-markdown", description: "Download the requirements document as Markdown, in HELIX's PRD template (docs/helix/01-frame/prd.md)" }}>
+        <Button variant="secondary" onClick={() => save({ name: `${fileName(appId, release)}.md`, blob: new Blob([prdMarkdown(m)], { type: "text/markdown;charset=utf-8" }) })} agent={{ id: "prd.download-markdown", description: "Download the requirements document as Markdown, in HELIX's PRD template (docs/helix/01-frame/prd.md)" }}>
           Download Markdown
         </Button>
       </Cluster>
-      {problem ? <Notice tone="error" title="Could not download the document">{problem}</Notice> : null}
       {m.gaps.length ? (
         <Card title={`What it doesn't say yet (${m.gaps.length})`}>
           <ul className="prd__list">{m.gaps.map((g, i) => <li key={i}><strong>{g.section}:</strong> {g.what}</li>)}</ul>

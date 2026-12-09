@@ -59,7 +59,7 @@ It keeps its state in four places:
 | Activity and usage | Hook (aggregation) | compute | Usage records |
 | Needs, batten-application, host, services | Hook, or static files | compute | none |
 | Secrets set/clear | Operator action | secrets | A person setting a secret's value |
-| Requirements document | Browser (undecided) | browser for the PDF | Browser rendering an app-supplied document |
+| Requirements document | Data from one route (moves with checks); Markdown and PDF made in the browser | none for the files | none |
 | Catalog browsing | Hook | governed data (`batten.data.catalog`) | none known; to check against the governed provider |
 | Brand capture and logo | Hook | browser, storage | Browser rendering a URL a person types |
 | App Expert: conversations, files, turns | Hook, plus a declared conversation later | model, storage, realtime, jobs | Model streaming and tools; declared conversations (SD-003) |
@@ -115,7 +115,7 @@ then be built with its own tools.
 | Destroy/purge in platform assets | to open |
 | Usage records | to open |
 | A person setting a secret's value | to open |
-| Browser rendering a URL a person types, and an app-supplied document | to open |
+| Browser rendering a URL a person types | to open |
 | Model streaming and tools | to open |
 | UMF validation a hook can call (`batten.umf` is designed, not built) | to open |
 

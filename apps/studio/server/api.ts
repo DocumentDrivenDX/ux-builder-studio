@@ -9,7 +9,7 @@
 import { join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-import { connectorHandlers, indexDefinition, prdMarkdown, prdOf, readSnapshot, runAction, runActionEach, runChecks, summarize } from "@ux-builder/app-definition";
+import { connectorHandlers, indexDefinition, prdOf, readSnapshot, runAction, runActionEach, runChecks, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
@@ -25,8 +25,6 @@ import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNot
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
-import { CaptureError } from "./brand/capture.js";
-import { documentHtml, documentPdf, documentStyle } from "./prd.js";
 import { configureAccount, getTeam, isAdmin, mayBuildIn, teamRole } from "./account.js";
 import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
@@ -511,7 +509,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   /* The app's requirements document (a HELIX PRD) made from its definition,
      with its checks run on the sample data so it says which pass. Its editors
      see the draft's, or a release's (?release=N); anyone else who may use a
-     published app sees the release that is open to them. */
+     published app sees the release that is open to them. The browser makes
+     the Markdown and PDF files from this data (no server-side rendering). */
   const requirementsOf = async (req: Request, id: string) => {
     const a = mayUse(req, id);
     const u = userOf(req);
@@ -533,26 +532,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const results = await runChecks(definition, { handlers: sampleHandlers }).catch(() => null);
     const prd = prdOf(definition, { version, release, results });
     const releases = editor ? state.releases.map((x) => ({ release: x.release, version: x.version, note: x.note })) : [];
-    return { definition, prd, releases, file: `${id}-requirements${release != null ? `-release-${release}` : ""}` };
+    return { prd, releases };
   };
   app.get("/api/apps/:id/prd", wrap(async (req, res) => {
     const { prd, releases } = await requirementsOf(req, String(req.params.id));
     res.json({ prd, releases });
-  }));
-  app.get("/api/apps/:id/prd.md", wrap(async (req, res) => {
-    const { prd, file } = await requirementsOf(req, String(req.params.id));
-    res.setHeader("content-disposition", `attachment; filename="${file}.md"`);
-    res.type("text/markdown; charset=utf-8").send(prdMarkdown(prd));
-  }));
-  app.get("/api/apps/:id/prd.pdf", wrap(async (req, res) => {
-    const { definition, prd, file } = await requirementsOf(req, String(req.params.id));
-    const title = `${prd.title}: ${prd.app.name}`;
-    const pdf = await documentPdf(documentHtml(prdMarkdown(prd), { title, style: documentStyle(definition) }), { title }).catch((e) => {
-      if (e instanceof CaptureError) throw new AppError(503, e.code, `${e.message.replace(/ Start from[^.]*\./, "")} The Markdown file has the same document.`);
-      throw e;
-    });
-    res.setHeader("content-disposition", `attachment; filename="${file}.pdf"`);
-    res.type("application/pdf").send(pdf);
   }));
 
   /* What the app needs from this host (a batten.application document, with a row per thing to set up), and whether each is ready. */

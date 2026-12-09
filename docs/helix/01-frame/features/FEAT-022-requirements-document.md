@@ -33,7 +33,8 @@ repository's `docs/helix/01-frame/prd.md`) or as PDF, to share.
 - **Current situation**: implemented. `umf.app` has a `product` section and
   each backlog requirement a `ref` and an `area`; `prdOf` and `prdMarkdown`
   in `@ux-builder/app-definition` make the document; the Requirements document
-  panel shows it; `GET /api/apps/:id/prd`, `prd.md` and `prd.pdf` serve it.
+  panel shows it from `GET /api/apps/:id/prd`. The browser makes the files: the
+  Markdown with `prdMarkdown`, and the PDF through its own print dialog.
 - **Before**: a requirements document given to the App Expert became the
   app's backlog and checks, but nothing turned the app back into a document.
   What it is for (its problem, goals, metrics, personas and risks) was kept
@@ -47,16 +48,16 @@ PRD-03. The system must make the app's requirements document in HELIX's PRD temp
 PRD-04. Nothing in the document is written twice: the narrative comes from the product section; requirements, open questions, decisions and assumptions from the backlog; acceptance tests are the app's checks, with whether each passes on the sample data; technical context, dependencies and the personas' stand-ins (when there are none) from the rest of the definition.
 PRD-05. A requirement's reference is its own, else the FR number its source names, else the next free number, marked as numbered by the document.
 PRD-06. What the app doesn't say yet is listed as the document's gaps, section by section (a missing summary, problem, goals, metrics, non-goals, personas or risks; requirements without a priority, a subsystem or a reference of their own; P0 requirements no check proves), never made up.
-PRD-07. The Requirements document panel shows the document, its gaps first, and downloads it as Markdown and as PDF. The PDF is the Markdown printed by the studio's browser in the app's brand kit's colours and fonts, with the app's name on each page and page numbers.
+PRD-07. The Requirements document panel shows the document, its gaps first, and downloads it as Markdown, made in the browser from the same data. "Print or save as PDF" opens the browser's print dialog with only the document on the page; the person saves the PDF from there. No server renders a file.
 PRD-08. The app's editors see the draft's document or any release's; anyone else who may use a published app sees the release open to them; nobody else sees it at all.
 PRD-09. The App Expert keeps the product section and each requirement's reference and area current as it builds; when asked for a PRD, it fills the gaps from the app, the conversation and the person's documents, and asks for what only the person can say. It never invents evidence, targets or risks.
 PRD-10. The document has no date, author or byline: it names the app's version, revision and release.
 
 ## Non-Functional Requirements
 
-- **Safety**: the printed page runs no scripts, loads nothing, and shows any HTML in the app's text as text.
+- **Safety**: the document is React-rendered, so any HTML in the app's text is shown as text.
 - **Portability**: the product section and references are part of the app's UMF definition, so they travel with the app to any host and to its variants; the Markdown is HELIX's own template.
-- **Availability**: where the studio has no browser, the PDF is refused with why, and the Markdown still downloads.
+- **Backend**: no server-side rendering, so nothing here needs a Batten service. A PDF made with no person present (to attach to a message, say) would need `batten.browser` to render an app-supplied document, which is out of its version 1.
 
 ## Edge Cases and Error Handling
 

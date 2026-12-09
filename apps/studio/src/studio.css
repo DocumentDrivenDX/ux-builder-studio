@@ -300,3 +300,15 @@ html, body { margin: 0; }
 .studio-table { inline-size: 100%; border-collapse: collapse; }
 .studio-table th, .studio-table td { text-align: start; padding: var(--piq-space-2) var(--piq-space-3); border-block-end: 1px solid var(--piq-color-border); vertical-align: middle; }
 .studio-table thead th { color: var(--piq-color-text-muted); font-weight: 600; font-size: var(--piq-font-size-small, 0.875rem); }
+
+/* Printing the requirements document (PrdPanel printDocument): only the
+   document is on the page, in black on white, with no page chrome. */
+@media print {
+  html.prd-printing body * { visibility: hidden; }
+  html.prd-printing .prd, html.prd-printing .prd * { visibility: visible; }
+  html.prd-printing .prd { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 100%; max-inline-size: none; }
+  html.prd-printing, html.prd-printing body { background: #fff; color: #000; }
+  html.prd-printing .prd__section { break-inside: auto; }
+  html.prd-printing .prd__heading, html.prd-printing .prd__subheading { break-after: avoid; }
+  html.prd-printing .prd__req, html.prd-printing tr { break-inside: avoid; }
+}

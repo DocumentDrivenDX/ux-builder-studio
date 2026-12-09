@@ -12,6 +12,7 @@ import { createServer } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { prdMarkdown } from "@ux-builder/app-definition";
 import { signInAs, type Caller } from "./sign-in.ts";
 
 const freePort = () => new Promise<number>((resolve) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => resolve(p)); }); });
@@ -70,12 +71,9 @@ test("the document is made from the app: its product section, backlog and checks
   assert.deepEqual(r.body.releases, []);
 });
 
-test("it downloads as Markdown in HELIX's template, and as PDF", async () => {
-  const md = await alex.raw(`/api/apps/${id}/prd.md`);
-  assert.equal(md.status, 200);
-  assert.match(md.headers.get("content-type") ?? "", /^text\/markdown/);
-  assert.match(md.headers.get("content-disposition") ?? "", new RegExp(`attachment; filename="${id}-requirements\\.md"`));
-  const text = await md.text();
+test("the browser makes the Markdown in HELIX's template; the server renders no files", async () => {
+  const { prd } = (await alex("GET", `/api/apps/${id}/prd`)).body;
+  const text = prdMarkdown(prd);
   assert.match(text, /^---\nddx:\n {2}id: prd\n/);
   assert.match(text, /^# Product Requirements Document: Time Log$/m);
   const order = ["## Summary", "## Problem and Goals", "## Users and Scope", "## Requirements", "## Functional Requirements", "## Acceptance Test Sketches", "## Technical Context", "## Constraints, Assumptions, Dependencies", "## Risks", "## Open Questions", "## Success Criteria"];
@@ -84,25 +82,12 @@ test("it downloads as Markdown in HELIX's template, and as PDF", async () => {
   assert.deepEqual([...at].sort((a, b) => a - b), at, "in HELIX's order");
   assert.match(text, /- \*\*FR-3\*\*: Log time with a narrative/);
 
-  const pdf = await alex.raw(`/api/apps/${id}/prd.pdf`);
-  if (pdf.status === 503) {
-    // A studio with no browser (STUDIO_BROWSER=none) says so, and points to the Markdown.
-    const body = await pdf.json();
-    assert.equal(body.code, "BROWSER_UNAVAILABLE");
-    assert.match(body.message, /Markdown/);
-    return;
-  }
-  assert.equal(pdf.status, 200, await pdf.clone().text());
-  assert.equal(pdf.headers.get("content-type"), "application/pdf");
-  assert.match(pdf.headers.get("content-disposition") ?? "", /requirements\.pdf"/);
-  const bytes = Buffer.from(await pdf.arrayBuffer());
-  assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
-  assert.ok(bytes.length > 5000, "a document, not an empty page");
+  // The PDF is the browser's print of the document, so the server has no file routes.
+  for (const format of ["md", "pdf"]) assert.equal((await alex.raw(`/api/apps/${id}/prd.${format}`)).status, 404);
 });
 
 test("only those who may use the app see it; others see only the release open to them", async () => {
   assert.equal((await casey("GET", `/api/apps/${id}/prd`)).status, 404, "not shared with Casey: there is no such app");
-  assert.equal((await casey.raw(`/api/apps/${id}/prd.md`)).status, 404);
   const shared = await alex("PUT", `/api/apps/${id}/access`, { users: [`user:${(await casey("GET", "/api/account")).body.me.email}`] });
   assert.equal(shared.status, 200, JSON.stringify(shared.body));
 
@@ -128,7 +113,5 @@ test("only those who may use the app see it; others see only the release open to
   assert.deepEqual(first.risks, []);
   assert.equal((await alex("GET", `/api/apps/${id}/prd?release=9`)).body.code, "RELEASE_NOT_FOUND");
   assert.equal((await alex("GET", `/api/apps/${id}/prd?release=x`)).body.code, "RELEASE_INVALID");
-  const file = await alex.raw(`/api/apps/${id}/prd.md?release=1`);
-  assert.match(file.headers.get("content-disposition") ?? "", /requirements-release-1\.md"/);
   assert.equal((await priya("GET", `/api/apps/${id}/prd`)).status, 404, "Priya builds apps, but this one isn't shared with her");
 });

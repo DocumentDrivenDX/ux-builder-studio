@@ -10,7 +10,7 @@ Parts:
 - Realtime server (OUI rooms, Redis), in UX Builder Studio (Node, this repository)
 - Agent worker (OUI: the App Expert's turns), in UX Builder Studio (Node, this repository)
 - UMF worker (UMF SDK: validate, deploy tables), in UX Builder Studio (Node, this repository)
-- Headless Chromium (Playwright: brand capture, PDF), in UX Builder Studio (Node, this repository)
+- Headless Chromium (Playwright: brand capture), in UX Builder Studio (Node, this repository)
 - PostgreSQL (PGlite, Postgres or Lakebase), in UX Builder Studio (Node, this repository)
 - Object storage (folder, or a UC volume), in UX Builder Studio (Node, this repository)
 - Batten local host (batten run: trial of one app), in Batten (Python)

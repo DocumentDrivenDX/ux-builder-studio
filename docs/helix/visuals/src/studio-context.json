@@ -79,7 +79,7 @@
         {
           "id": "chromium",
           "label": "Headless Chromium",
-          "detail": "Playwright: brand capture, PDF",
+          "detail": "Playwright: brand capture",
           "role": "own",
           "group": "uxbs"
         },
