@@ -1,5 +1,5 @@
 {
-  "buildId": "9191daabbcb68007",
+  "buildId": "563259a487dcca02",
   "surfaces": [
     {
       "actions": [],
@@ -1337,6 +1337,31 @@
     },
     {
       "actions": [
+        {
+          "control": "button",
+          "declaredIn": "src/pages/CatalogPage.tsx",
+          "description": "Press \"Back to your apps\": Go back to the person's apps (the home page), when no data catalog is connected. It goes to /.",
+          "effect": {
+            "kind": "navigate",
+            "to": "/"
+          },
+          "id": "catalog.back-to-apps",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "catalog_back_to_apps",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/catalog",
+              "title": "Catalog"
+            }
+          ],
+          "source": "control",
+          "title": "Back to your apps"
+        },
         {
           "control": "button",
           "declaredIn": "src/pages/CatalogPage.tsx",

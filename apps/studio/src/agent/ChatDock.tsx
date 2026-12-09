@@ -1,7 +1,7 @@
 /* Where the App Expert's panel sits: docked on the right (its width dragged
    from its left edge), or floating over the studio, moved by its grip and
    resized from any edge or corner. Minimized, either way, it is a small bar
-   pinned to the window's bottom left that says how the App Expert is doing;
+   pinned to the window's bottom right that says how the App Expert is doing;
    the conversation stays open behind it, and restoring puts it back as it was. The arrow keys do the same on the grip
    (Shift resizes), so neither needs a pointer. Its last state is kept in this
    browser's localStorage and restored, kept inside the window. */
@@ -20,7 +20,7 @@ export type DockState = {
   y: number;
   w: number;
   h: number;
-  /** Shrunk to a bar at the bottom left; mode says where it goes back to. */
+  /** Shrunk to a bar at the bottom right; mode says where it goes back to. */
   minimized?: boolean;
 };
 
@@ -171,7 +171,7 @@ export function DockControls() {
           <Icon name="grip-vertical" />
         </button>
       ) : null}
-      <Button variant="text" size="sm" onClick={() => dock.setMinimized(true)} aria-label="Minimize the App Expert panel to the bottom left" title="Minimize">
+      <Button variant="text" size="sm" onClick={() => dock.setMinimized(true)} aria-label="Minimize the App Expert panel to the bottom right" title="Minimize">
         <Icon name="minus" />
       </Button>
       <Button variant="text" size="sm" onClick={dock.toggle} aria-label={floating ? "Dock the App Expert panel on the right" : "Undock the App Expert panel so it floats"} title={floating ? "Dock" : "Undock"}>
@@ -181,7 +181,7 @@ export function DockControls() {
   );
 }
 
-/* The minimized panel: a bar at the bottom left with the App Expert's state
+/* The minimized panel: a bar at the bottom right with the App Expert's state
    and what it is doing; pressing it brings the panel back. */
 export function MinimizedBar({ status, activity }: { status: ReactNode; activity?: string | null }) {
   const dock = useDock();

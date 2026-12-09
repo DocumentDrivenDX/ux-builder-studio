@@ -39,7 +39,15 @@ export function CatalogPage() {
   }, [selected]);
 
   if (me?.solo || (info && !info.available)) {
-    return <Page><Stack gap={4}><PageHeader title="Data catalog" /><Notice tone="info" title="No data catalog is connected">Apps here keep their own data. Connect the organisation's Unity Catalog to build apps on its data.</Notice></Stack></Page>;
+    return (
+      <Page>
+        <Stack gap={4}>
+          <PageHeader title="Data catalog" description="The organisation's tables that apps can be built on." />
+          <Notice tone="info" title="No data catalog is connected">Apps here keep their own data. Connect the organisation's Unity Catalog to build apps on its data.</Notice>
+          <div><Button variant="secondary" onClick={() => navigate("/")} agent={{ id: "catalog.back-to-apps", description: "Go back to the person's apps (the home page), when no data catalog is connected" }}>Back to your apps</Button></div>
+        </Stack>
+      </Page>
+    );
   }
   const masked = table?.columns.filter((c) => c.mask) ?? [];
   return (

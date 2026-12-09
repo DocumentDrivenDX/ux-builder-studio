@@ -1,5 +1,5 @@
 {
-  "buildId": "9191daabbcb68007",
+  "buildId": "563259a487dcca02",
   "overview": {
     "content": "7 more pages are reached from these or by address; the page you are on is described in full below, and moving to another page gives you its tools.\nGo to any page by its address with [app_navigate]; its path lists every page.",
     "title": "The app’s pages"
@@ -61,13 +61,18 @@
       "surface": "page:AppPage"
     },
     {
-      "adjacent": [],
+      "adjacent": [
+        "page:HomePage"
+      ],
       "detail": {
-        "content": "The Catalog page (/catalog).\nWhere: reached by address (/catalog) or from another page.\n\nWhat you can do here (tool in brackets):\nOn the page:\n- Make an app with it [catalog_new_app]\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
+        "content": "The Catalog page (/catalog).\nWhere: reached by address (/catalog) or from another page.\n\nWhat you can do here (tool in brackets):\nOn the page:\n- Back to your apps [catalog_back_to_apps] (goes to /)\n- Make an app with it [catalog_new_app]\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
         "title": "Catalog (/catalog)"
       },
       "recipes": [],
-      "relationships": null,
+      "relationships": {
+        "content": "Back to your apps [catalog_back_to_apps] leads to Home (/).",
+        "title": "Catalog: how things relate"
+      },
       "routes": [
         "/catalog"
       ],
@@ -78,7 +83,9 @@
       "surface": "page:CatalogPage"
     },
     {
-      "adjacent": [],
+      "adjacent": [
+        "page:CatalogPage"
+      ],
       "detail": {
         "content": "The Home page (/).\nWhere: reached by address (/) or from another page.\n\nWhat you can do here (tool in brackets):\nOn the page:\n- Create app [new_app_create]\n- Brand kit [new_app_kit]\n- How should it look? [new_app_look_from]\n- App name [new_app_name]\n- Where it lives [new_app_space]\n- Theme [new_app_theme]\n- What should it do? [new_app_use_case]\n- Website [new_app_website]\nIn the Choice Picker:\n- What kind of app? [new_app_kind]: What the new app is for: reporting on catalog data (read only), managing catalog data (read and change), or its own data model. Takes value: string.\n\nApp catalog (on this page): Every app built in this studio. Creating an app opens it in the builder, where its data, screens and actions are designed.\nActions:\n- Set the studio's appearance [catalog_set_studio_appearance]: The sun/moon button in the studio's top bar\n- Create app [catalog_create_app]: The New app form on the catalog page\n- Open app [catalog_open_app]: An app's Open button in the catalog\nWhat it reports: catalog — The apps in the catalog dataCatalog — The organisation's data catalog as the signed-in person sees it: who they are, and every table they may read, with what they may do with it services — The platform's services on the host the studio runs on and publishes to (the Services page): which provider answers each service apps built here can use, and which platform services apps built here can't use yet problems — What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
         "title": "Home (/)"
