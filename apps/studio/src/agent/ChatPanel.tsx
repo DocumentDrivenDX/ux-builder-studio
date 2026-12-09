@@ -13,6 +13,7 @@ import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
 import { DockControls, useDock } from "./ChatDock";
 import { ACCEPT } from "../attachment-types";
+import { useThumbnails } from "./thumbnails";
 
 const CONVERSATION_STRINGS = { assistant: "App Expert", replying: REPLYING_PHRASES, replyingStatus: "Working on a reply…" };
 
@@ -171,13 +172,14 @@ function LiveChat({ session }: { session: AgentSession }) {
     return () => clearTimeout(t);
   }, [pending, state]);
   const busy = pending != null || state === "working" || !!agent.isProcessing || !!agent.isStreaming;
+  const thumbs = useThumbnails();
   const conversation = useMemo(() => {
-    const out = toConversation(agent.messages ?? []);
+    const out = thumbs.messages(toConversation(agent.messages ?? []));
     const last = out.at(-1);
     // An assistant reply in progress before its first word or step.
     if (busy && (!last || last.role === "user")) out.push({ id: "pending-reply", role: "assistant", status: "streaming", parts: [] });
     return out;
-  }, [agent.messages, busy]);
+  }, [agent.messages, busy, thumbs]);
   // A conversation is filed under the app it worked on: the one open when a turn
   // ends (a build that starts in the catalog ends in the new app).
   const wasBusy = useRef(false);
@@ -247,7 +249,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         onSend={send}
         onStop={busy ? () => { setPending(null); agent.stopTurn(); } : undefined}
         suggestions={conversation.length ? [] : inApp ? START_OPEN : START_NEW}
-        attachments={agent.attachments?.enabled ? { items: agent.attachments.items, onAttach: agent.attachments.attach, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
+        attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items), onAttach: (files: Iterable<File> | ArrayLike<File>) => { thumbs.attached(files); agent.attachments.attach(files); }, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"
