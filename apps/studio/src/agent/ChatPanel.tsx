@@ -14,6 +14,7 @@ import { HistoryView } from "./HistoryView";
 import { DockControls, useDock } from "./ChatDock";
 import { ACCEPT } from "../attachment-types";
 import { useThumbnails } from "./thumbnails";
+import { FilePreview, type PreviewFile } from "./FilePreview";
 
 const CONVERSATION_STRINGS = { assistant: "App Expert", replying: REPLYING_PHRASES, replyingStatus: "Working on a reply…" };
 
@@ -173,6 +174,7 @@ function LiveChat({ session }: { session: AgentSession }) {
   }, [pending, state]);
   const busy = pending != null || state === "working" || !!agent.isProcessing || !!agent.isStreaming;
   const thumbs = useThumbnails();
+  const [previewing, setPreviewing] = useState<PreviewFile | null>(null);
   const conversation = useMemo(() => {
     const out = thumbs.messages(toConversation(agent.messages ?? []));
     const last = out.at(-1);
@@ -253,8 +255,10 @@ function LiveChat({ session }: { session: AgentSession }) {
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"
+        onOpenFile={(f: PreviewFile) => setPreviewing(f)}
       />
       )}
+      <FilePreview file={previewing} load={thumbs.fileOf} onClose={() => setPreviewing(null)} />
     </aside>
   );
 }

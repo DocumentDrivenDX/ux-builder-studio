@@ -2,9 +2,10 @@
    from the file itself when it is attached: an image scaled down, a PDF's first
    page, the start of a Word document, spreadsheet or text file drawn as a page.
 
-   Each is a small JPEG data URL. Once the file has uploaded, its thumbnail is
-   kept in this browser (IndexedDB) under the file's id, so the message it was
-   sent with shows it again later. On another browser, or for a file whose
+   Each is a small JPEG data URL. Once the file has uploaded, its thumbnail and
+   the file itself are kept in this browser (IndexedDB) under the file's id, so
+   the message it was sent with shows the thumbnail again later and the file
+   opens in a preview (FilePreview). On another browser, or for a file whose
    thumbnail couldn't be made, the card shows the file's type instead. */
 import { useMemo, useState } from "react";
 import { DOCX, XLSX, mediaTypeOf } from "../attachment-types";
@@ -188,13 +189,21 @@ export async function makeThumbnail(file: File): Promise<Thumbnail> {
 
 const DB = "studio-attachment-thumbnails";
 const STORE = "thumbnails";
+const FILES = "files";
 const KEEP = 500;
+/* The files themselves, for their previews: the newest 100, within 300 MB. */
+const KEEP_FILES = 100;
+const FILE_BUDGET = 300 * 1024 * 1024;
 
 function open(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE).createIndex("at", "at");
+    const req = indexedDB.open(DB, 2);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE).createIndex("at", "at");
+      if (!d.objectStoreNames.contains(FILES)) d.createObjectStore(FILES).createIndex("at", "at");
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
   });
@@ -223,6 +232,35 @@ async function remember(id: string, t: Thumbnail) {
   };
 }
 
+async function keepFile(id: string, file: Blob) {
+  const d = await database();
+  if (!d) return;
+  const tx = d.transaction(FILES, "readwrite");
+  const store = tx.objectStore(FILES);
+  store.put({ file, bytes: file.size, at: Date.now() }, id);
+  // Newest first: past the count or the budget, older files are let go.
+  let count = 0;
+  let bytes = 0;
+  store.index("at").openCursor(null, "prev").onsuccess = (e) => {
+    const cursor = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
+    if (!cursor) return;
+    count += 1;
+    bytes += Number(cursor.value?.bytes ?? 0);
+    if (count > KEEP_FILES || bytes > FILE_BUDGET) cursor.delete();
+    cursor.continue();
+  };
+}
+
+async function recallFile(id: string): Promise<Blob | null> {
+  const d = await database();
+  if (!d) return null;
+  return new Promise((resolve) => {
+    const req = d.transaction(FILES).objectStore(FILES).get(id);
+    req.onsuccess = () => resolve(req.result?.file instanceof Blob ? req.result.file : null);
+    req.onerror = () => resolve(null);
+  });
+}
+
 async function recall(id: string): Promise<Thumbnail | null> {
   const d = await database();
   if (!d) return null;
@@ -236,13 +274,15 @@ async function recall(id: string): Promise<Thumbnail | null> {
 /* ---------- the composer's and the conversation's files ---------- */
 
 type Item = { key?: string; id?: string; name: string; bytes: number; ref?: { id: string } };
-type Pending = { name: string; bytes: number; made: Promise<Thumbnail>; result?: Thumbnail; taken?: string; refId?: string };
+type Pending = { file: File; name: string; bytes: number; made: Promise<Thumbnail>; result?: Thumbnail; taken?: string; refId?: string };
 
 /**
  * Thumbnails for the files on the message being written and on the messages
  * already sent. `attached` takes the files as they are attached (before OUI
  * uploads them) and makes their thumbnails; `composerItems` and `messages`
- * return the items with `thumbnail` and `detail` added where known.
+ * return the items with `thumbnail` and `detail` added where known; `fileOf`
+ * gives back the file behind a card (a composer item or a sent message's
+ * file), from memory or this browser's store, or null when it isn't here.
  */
 export function useThumbnails() {
   const [version, setVersion] = useState(0);
@@ -258,10 +298,15 @@ export function useThumbnails() {
     state.byId.set(id, t);
     void remember(id, t);
   };
+  const uploaded = (p: Pending, id: string) => {
+    p.refId = id;
+    void keepFile(id, p.file);
+    if (p.result) keep(id, p.result);
+  };
 
   const attached = (files: Iterable<File> | ArrayLike<File>) => {
     for (const file of Array.from(files)) {
-      const p: Pending = { name: file.name, bytes: file.size, made: makeThumbnail(file) };
+      const p: Pending = { file, name: file.name, bytes: file.size, made: makeThumbnail(file) };
       p.made.then((t) => {
         p.result = t;
         if (p.refId) keep(p.refId, t);
@@ -281,10 +326,7 @@ export function useThumbnails() {
       p.taken = key;
       state.byKey.set(key, p);
     }
-    if (item.ref?.id && !p.refId) {
-      p.refId = item.ref.id;
-      if (p.result) keep(p.refId, p.result);
-    }
+    if (item.ref?.id && !p.refId) uploaded(p, item.ref.id);
     return p.result;
   };
 
@@ -297,8 +339,16 @@ export function useThumbnails() {
     return undefined;
   };
 
+  const fileOf = async (f: { key?: string; id?: string; ref?: { id: string } }): Promise<Blob | null> => {
+    const id = f.ref?.id ?? f.id;
+    const p = (f.key ? state.byKey.get(f.key) : undefined) ?? state.pending.find((x) => id && x.refId === id);
+    if (p) return p.file;
+    return id ? recallFile(id) : null;
+  };
+
   return useMemo(() => ({
     attached,
+    fileOf,
     composerItems: <T extends Item>(items: T[]) => items.map((i) => ({ ...i, ...forItem(i) })),
     messages: <M extends { attachments?: Array<{ id: string }> }>(messages: M[]) =>
       messages.map((m) => (m.attachments?.length ? { ...m, attachments: m.attachments.map((a) => ({ ...a, ...forSent(a) })) } : m)),
