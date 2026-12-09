@@ -4,6 +4,7 @@
 
      npm run batten:local -- <app id> [--release <n>] [--file <app.umf.json>] [--port 8820] [--setup]
      npm run batten:local -- --studio [--port 8820]
+     npm run batten:local -- <app id> --deploy-out <dir>   (archive, hosted worker and renderer for Databricks Apps; runs nothing)
 
    --studio runs the studio's own records (apps/studio/deploy/studio-records.mjs)
    from one lasting store, apps/studio/.batten/studio.records/store, which each
@@ -34,7 +35,7 @@
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,6 +64,7 @@ function parseArgs(argv) {
     else if (a === "--studio") out.studio = true;
     else if (a === "--port") out.port = Number(argv[++i]);
     else if (a === "--setup") out.setup = true;
+    else if (a === "--deploy-out") out.deployOut = resolve(argv[++i]);
     else if (a.startsWith("--")) fail(`unknown option ${a}`);
     else out.app = a;
   }
@@ -139,6 +141,29 @@ function build(doc, { lasting = false } = {}) {
 }
 
 const args = parseArgs(process.argv.slice(2));
+if (args.deployOut) {
+  /* The pieces Batten's Databricks Apps deployment needs, from this checkout:
+     the release archive (the same umf.app.local-postgres/1 or /2 bundle `batten run` uses),
+     and the hosted worker and renderer, which Batten pins beside it (examples/time-tracker/databricks). */
+  if (!has("bun")) fail("bun is needed to bundle the app (brew install oven-sh/bun/bun)");
+  const doc = await loadApp(args);
+  const { bab, digest, prepared } = build(doc);
+  const out = join(args.deployOut, "deployment");
+  mkdirSync(out, { recursive: true });
+  const name = `${doc.id.replace(/[^a-z0-9.-]/gi, "_")}.bab`;
+  copyFileSync(bab, join(args.deployOut, name));
+  const bun = (entry, extra) => execFileSync("bun", ["build", entry, "--target=" + extra[0], ...extra.slice(1)], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  bun("packages/app-definition/src/hosted-postgres-worker.mjs", ["node", "--format=esm", "--outfile", join(out, "worker.mjs")]);
+  bun("packages/app-runtime/src/hosted-postgres.tsx", ["browser", "--format=esm", "--minify", "--outdir", out]);
+  renameSync(join(out, "hosted-postgres.js"), join(out, "app.js"));
+  renameSync(join(out, "hosted-postgres.css"), join(out, "app.css"));
+  console.log(`${doc.id}: ${prepared.format}
+  archive  ${join(args.deployOut, name)}
+  manifest sha256 ${digest}
+  worker   ${join(out, "worker.mjs")}
+  renderer ${join(out, "app.js")}, ${join(out, "app.css")}${prepared.channels ? `\n  channels ${Object.entries(prepared.channels).map(([n, c]) => `${n} -> ${c.mode} ${c.resource} [${c.subscriptions}]`).join(", ")} (declare each as a messaging requirement)` : ""}`);
+  process.exit(0);
+}
 if (args.setup || !existsSync(RUNTIME)) setup();
 if (args.setup && !args.app && !args.file && !args.studio) process.exit(0);
 if (!has("bun")) fail("bun is needed to bundle the app (brew install oven-sh/bun/bun)");

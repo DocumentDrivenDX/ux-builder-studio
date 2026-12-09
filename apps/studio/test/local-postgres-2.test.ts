@@ -193,3 +193,23 @@ test("more rows than a step may change is refused whole, before any effect", () 
   assert.equal(refused.outcome.code, "TOO_MANY_ROWS");
   assert.deepEqual([refused.effects, refused.messages], [[], []]);
 });
+
+const HOSTED = new URL("../../../packages/app-definition/src/hosted-postgres-worker.mjs", import.meta.url).pathname;
+const hosted = (source: string, request: object) => {
+  const file = join(mkdtempSync(join(tmpdir(), "hp2-")), "app.umf.json");
+  writeFileSync(file, source);
+  const done = spawnSync("node", [HOSTED, file], { input: JSON.stringify(request), encoding: "utf8" });
+  assert.equal(done.status, 0, done.stderr);
+  return JSON.parse(done.stdout);
+};
+const ada = { id: "ada", key: "ada", roles: ["admin"] };
+
+test("the hosted worker replies in the same shapes: /2 with messages and selectors, /1 without", () => {
+  const reply = hosted(setsSource, { identity: ada, now: "2026-12-11T15:00:00Z", operation: "move-sam", inputs: {}, records: rows(setsSource) });
+  assert.deepEqual(Object.keys(reply).sort(), ["effects", "messages", "outcome"]);
+  assert.equal(reply.effects[0].kind, "set");
+  assert.deepEqual(hosted(setsSource, { identity: null, now: "x", operation: "move-sam", inputs: {}, records: [] }),
+    { outcome: { ok: false, code: "FORBIDDEN" }, effects: [], messages: [] });
+  const oneSource = JSON.stringify(one);
+  assert.deepEqual(Object.keys(hosted(oneSource, { identity: null, operation: "x", inputs: {}, records: [] })), ["outcome", "effects"]);
+});
