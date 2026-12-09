@@ -4,6 +4,7 @@ import { checkProfile } from "./profile.mjs";
 import { indexDefinition } from "./model.mjs";
 import { sampleRows } from "./engine.mjs";
 import { withTables } from "./postgres-tables.mjs";
+import { singleChange } from "./steps.mjs";
 
 export function prepareLocalApp(source) {
   const document = JSON.parse(source);
@@ -15,15 +16,7 @@ export function prepareLocalApp(source) {
   }
   const actions = [...idx.actions.values()];
   for (const action of actions) {
-    const { binding } = action;
-    if (binding.kind !== "recipe" || binding.profile.id !== "graph-write" ||
-        !["1","2"].includes(binding.profile.version) || binding.effects.length !== 1 ||
-        !["create","set","delete"].includes(binding.effects[0].kind) ||
-        action.authorization?.profile?.id !== "umf.app.roles" ||
-        action.authorization.profile.version !== "1" || action.atomicity !== "single-store" ||
-        action.postconditions.length) {
-      throw new Error(`Unsupported local app action ${action.id}`);
-    }
+    if (!singleChange(idx, action)) throw new Error(`Unsupported local app action ${action.id}`);
   }
   return {
     format: "umf.app.local-postgres/1",

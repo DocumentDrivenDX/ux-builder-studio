@@ -73,6 +73,25 @@ export function actionWrites(idx, a) {
   return list(a.writes).map((w) => ({ record: idx.record(w.record)?.id ?? w.record?.element, kind: w.create ? "create" : w.delete ? "delete" : "update", many: (w.maxEntities ?? 1) > 1 }));
 }
 
+/* Whether an action makes exactly one row change, which is what Batten's prepared
+   worker hosts apply (the worker returns one typed row change; the host writes it).
+   A graph-write recipe with one create, set or delete; or umf.app steps with one
+   step on one row, which is how an action whose values the host works out (compute:
+   who did it, when) is carried. The worker runs the steps with the person Batten
+   signed in and its own clock, so those values can't be forged by the caller. */
+export function singleChange(idx, action) {
+  if (action.authorization?.profile?.id !== "umf.app.roles" || action.authorization.profile.version !== "1" ||
+      action.atomicity !== "single-store" || action.postconditions.length) return false;
+  const { binding } = action;
+  if (binding.kind === "recipe") {
+    return binding.profile.id === "graph-write" && ["1", "2"].includes(binding.profile.version) &&
+      binding.effects.length === 1 && ["create", "set", "delete"].includes(binding.effects[0].kind);
+  }
+  if (!isStepsAction(action) || stepsOf(idx, action).length !== 1 || actionMessages(idx, action).length) return false;
+  const writes = actionWrites(idx, action);
+  return writes.length === 1 && !writes[0].many;
+}
+
 /** The messages an action's notify steps send: [{record, channel, template, many}]. */
 export function actionMessages(idx, a) {
   return stepsOf(idx, a).filter((s) => s.kind === "notify").map((s) => ({ record: idx.record(s.record)?.id ?? s.record?.element, channel: s.notify?.channel, template: s.notify?.template, many: !s.row }));

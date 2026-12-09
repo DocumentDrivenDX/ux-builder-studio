@@ -4,8 +4,8 @@
    runtime is built (npm run batten:local -- --setup), the records are also run
    on a real Batten host, in a store of their own, and used as the studio uses
    them (src/batten.ts): a person signs in through Batten's local session and
-   notes a gap; the host refuses a gap noted in someone else's name; only
-   builders read gaps. */
+   notes a gap; the host records who noted it and when, whatever the page
+   sends; only builders read gaps. */
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -35,7 +35,7 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   }).on("error", reject);
 });
 
-test("gaps on a running Batten host: noted in your own name, read by builders only", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
+test("gaps on a running Batten host: the host records who and when, builders read them", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
   const port = await freePort();
   const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
   const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port)], {
@@ -60,18 +60,21 @@ test("gaps on a running Batten host: noted in your own name, read by builders on
         return r.json() as Promise<any>;
       };
     };
-    const gap = (by: string) => ({ id: crypto.randomUUID(), need: "Send a weekly email", why: "Apps can't send email yet", service: "notify", by, at: new Date().toISOString() });
+    const gap = { need: "Send a weekly email", why: "Apps can't send email yet", service: "notify" };
 
     const casey = await as("casey");
-    const noted = await casey("note-gap", gap("casey.brooks@harborvale.example"));
+    const before = Date.now();
+    const noted = await casey("note-gap", { id: crypto.randomUUID(), ...gap });
     assert.equal(noted.status, "succeeded", JSON.stringify(noted));
-    const forged = await casey("note-gap", gap("alex.morgan@harborvale.example"));
-    assert.equal(forged.status, "precondition_failed", JSON.stringify(forged));
+    const forged = await casey("note-gap", { id: crypto.randomUUID(), ...gap, by: "alex.morgan@harborvale.example", at: "2020-01-01T00:00:00Z" });
+    assert.equal(forged.status, "succeeded", JSON.stringify(forged));
+    assert.equal((await casey("note-gap", { id: crypto.randomUUID(), need: "", why: "why" })).status, "precondition_failed");
     assert.deepEqual((await casey("snapshot", {})).result.records.gap, [], "a person who doesn't build sees no gaps");
 
     const owner = await as("owner");
     const seen = (await owner("snapshot", {})).result.records.gap;
-    assert.deepEqual(seen.map((g: any) => g.by), ["casey.brooks@harborvale.example"]);
+    assert.deepEqual(seen.map((g: any) => g.by), ["casey.brooks@harborvale.example", "casey.brooks@harborvale.example"], "a 'by' the page sends is ignored");
+    for (const g of seen) assert.ok(Date.parse(g.at) >= before - 1000 && Date.parse(g.at) <= Date.now() + 1000, `noted at ${g.at}: the host's clock, not the page's`);
   } finally {
     host.kill("SIGTERM");
     await new Promise((r) => host.once("exit", r));

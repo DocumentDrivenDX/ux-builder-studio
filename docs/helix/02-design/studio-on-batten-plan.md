@@ -120,7 +120,6 @@ then be built with its own tools.
 | TypeScript hooks | #38 (design) |
 | A lasting local store keeps its rows when the app is rebuilt | #39 |
 | The bundled local host serves overlapping calls (it served one at a time) | #40 |
-| Values the host fills in on a local action: who did it, and when | to open |
 | Actions that change several rows | #35, #36 (open) |
 | One host serving many apps | to open |
 | Migrations with data steps | to open |
@@ -135,10 +134,10 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
 
 ### What the moved gaps lose until their PRs land
 
-- **Who noted a gap:** the page sends the person's email. A precondition refuses any
-  value but the signed-in person's own email, so it can't be forged.
-- **When it was noted:** the page's clock. The host can't fill it in yet (the "values
-  the host fills in" row).
+- **Who noted a gap, and when:** worked out when the action runs, from the person
+  Batten signed in and the worker's clock (the action's `compute`). An action whose
+  values the host works out runs on Batten when it changes one row
+  (`singleChange` in `packages/app-definition/src/steps.mjs`).
 - **Which app it was noted in:** not checked against the app's sharing, as the old
   route did. Only builders read gaps.
 - **How many are kept:** the old file kept 2000. The record has no limit; the page

@@ -114,7 +114,5 @@ export function noteGap(me: Me, gap: { need: string; why: string; service?: stri
     ...(gap.service ? { service: text(gap.service, 80) } : {}),
     ...(gap.appId ? { app_id: text(gap.appId, 120) } : {}),
     ...(gap.appId && gap.item ? { item: text(gap.item, 64) } : {}),
-    by: me.email,
-    at: new Date().toISOString(),
   });
 }

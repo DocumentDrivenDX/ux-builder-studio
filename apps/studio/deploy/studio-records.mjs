@@ -32,10 +32,8 @@ const steps = [
      noted in the person's words so the studio's builders see what to add next
      (the Services page). Anyone may note one; only builders read them.
 
-     Batten's local host runs plain create, update and delete actions only, so
-     the host can't fill in who noted it. The person's app sends it, and the
-     host refuses any value but the signed-in person's own email, so it can't
-     be forged. When it was noted is the app's clock. */
+     Who noted it and when are worked out by the host when the action runs (the
+     person Batten signed in, and the worker's clock), so the page can't set them. */
   ["addRecord", {
     id: "gap",
     title: "Studio gap",
@@ -56,10 +54,10 @@ const steps = [
     name: "Note a gap",
     record: "gap",
     kind: "create",
-    inputs: ["id", "need", "why", "service", "app_id", "item", "by", "at"],
+    inputs: ["id", "need", "why", "service", "app_id", "item"],
     optional: ["service", "app_id", "item"],
+    compute: { by: { var: "user.email" }, at: { now: [] } },
     preconditions: [
-      { id: "by_you", when: { "==": [{ var: "params.by" }, { var: "user.email" }] }, message: "A gap is noted in your own name" },
       { id: "need_given", when: { "!=": [{ var: "params.need" }, ""] }, message: "Say what was needed" },
       { id: "why_given", when: { "!=": [{ var: "params.why" }, ""] }, message: "Say why the studio can't build it" },
     ],
