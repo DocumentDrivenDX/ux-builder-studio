@@ -6,6 +6,7 @@ import Ajv from "ajv";
 import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
 import { describePart, prdOf } from "@ux-builder/app-definition";
+import { tryExpression } from "./try-expression";
 import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
@@ -13,7 +14,7 @@ import { setStudioAppearance, useStudioAppearance } from "../../appearance";
 import { placesFor, useAccount } from "../../account";
 import { noteGap } from "../../batten";
 import { useSession } from "../../session";
-import { api, onChange, type Activity, type AppNotice, type Needs, type ServiceCatalog } from "../../api";
+import { api, httpClient, onChange, type Activity, type AppNotice, type Needs, type ServiceCatalog } from "../../api";
 
 const asRoom = (r: BrandResult): RoomResult => (r.ok ? { ok: true, ...(r.data ? { data: r.data } : {}) } : { ok: false, code: r.code, message: r.message });
 
@@ -141,6 +142,18 @@ export function AppRoom() {
       const text = (last.replace(/\n{3,}/g, "\n\n").trim() + (offered.length ? `\n\nRow menus (what each row's actions menu offers this person):\n${offered.join("\n")}` : "")).trim();
       const MAX = 12000;
       return { ok: true, data: { person: input.person ?? s.person?.id ?? "", screen: input.screen ?? s.location?.screen ?? "", text: text.slice(0, MAX), ...(text.length > MAX ? { truncated: true } : {}) } };
+    },
+    async tryExpression(input) {
+      if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
+      const person = s.people.find((p) => p.id === (input.person ?? s.person?.id)) ?? s.people[0];
+      if (!person) return { ok: false, code: "NO_PEOPLE", message: "The app has no sample people" };
+      const early = tryExpression(s.view.definition, null, person, input);
+      if (early) return early;
+      try {
+        return tryExpression(s.view.definition, await httpClient(s.view.definition.id, person).snapshot(), person, input)!;
+      } catch (e: any) {
+        return { ok: false, code: e?.code ?? "EXPR_FAILED", message: e?.message ?? String(e) };
+      }
     },
     async runSchedule(input) {
       if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };

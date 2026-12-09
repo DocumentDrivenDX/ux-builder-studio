@@ -1,5 +1,5 @@
 {
-  "buildId": "ccfa07e9e9c54033",
+  "buildId": "4abacf3d131b7a31",
   "surfaces": [
     {
       "actions": [],
@@ -1289,7 +1289,7 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 68 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 69 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
@@ -3271,6 +3271,51 @@
           ],
           "source": "room-action",
           "title": "Stop using the brand kit"
+        },
+        {
+          "description": "Try an expression on the sample data: Works out an umf.app.expr expression (the JSON tree a derived value, condition, filter or computed value holds) on the draft's sample data, as one of its sample people sees it, without saving anything: so a date label, a total or a condition is right before it goes into the app. With record, it is worked out for each of that record's rows the person sees (as row, with its derived values), and each row's value is returned; without, once. user is the person, params what you give, and the clock is the sample data's. Returns the problems a save would refuse it for (an unknown operator, a wrong number of arguments; then the operators there are, with how many arguments each takes), else the values. Use it instead of adding a probe field or screen to the app. (None: the agent's own check, like the Rules panel's)",
+          "effect": "view",
+          "id": "app/action/try-expression",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "expression": {
+                "description": "The expression tree, e.g. {\"cat\": [{\"var\": \"row.name\"}, \" \", {\"start-of-week\": [{\"var\": \"row.week_start\"}]}]}"
+              },
+              "limit": {
+                "description": "At most this many rows (default 10)",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "params": {
+                "description": "Values for params.<name>",
+                "type": "object"
+              },
+              "person": {
+                "description": "A sample person's id (see observations); default: the preview's person",
+                "type": "string"
+              },
+              "record": {
+                "description": "A record's id: work it out for each of its rows (as row)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expression"
+            ],
+            "type": "object"
+          },
+          "name": "app_try_expression",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "None: the agent's own check, like the Rules panel's"
+            }
+          ],
+          "source": "room-action",
+          "title": "Try an expression on the sample data"
         },
         {
           "description": "Use the latest version of the brand kit: The app wears the latest version of the library kit it wears now (the brand observation says when a newer one exists). (The Brand and style panel's Use version N button)",

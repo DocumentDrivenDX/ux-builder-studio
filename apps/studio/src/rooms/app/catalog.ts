@@ -9,6 +9,7 @@ export interface AppCtx {
   applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }> }): Promise<RoomResult>;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
   readPreview(input: { person?: string; screen?: string; param?: string }): Promise<RoomResult>;
+  tryExpression(input: { expression: unknown; record?: string; person?: string; params?: Record<string, unknown>; limit?: number }): Promise<RoomResult>;
   showPanel(input: { panel: string }): RoomResult;
   createVariant(input: { name: string; note?: string }): Promise<RoomResult>;
   restoreVersion(input: { version: number }): Promise<RoomResult>;
@@ -92,6 +93,27 @@ export const appRoom: RoomCatalog<AppCtx> = {
       },
       effect: "view",
       run: (ctx, input) => ctx.readPreview(input as never),
+    },
+    {
+      kind: "action",
+      id: "try-expression",
+      title: "Try an expression on the sample data",
+      description: "Works out an umf.app.expr expression (the JSON tree a derived value, condition, filter or computed value holds) on the draft's sample data, as one of its sample people sees it, without saving anything: so a date label, a total or a condition is right before it goes into the app. With record, it is worked out for each of that record's rows the person sees (as row, with its derived values), and each row's value is returned; without, once. user is the person, params what you give, and the clock is the sample data's. Returns the problems a save would refuse it for (an unknown operator, a wrong number of arguments; then the operators there are, with how many arguments each takes), else the values. Use it instead of adding a probe field or screen to the app.",
+      control: "None: the agent's own check, like the Rules panel's",
+      input: {
+        type: "object",
+        properties: {
+          expression: { description: "The expression tree, e.g. {\"cat\": [{\"var\": \"row.name\"}, \" \", {\"start-of-week\": [{\"var\": \"row.week_start\"}]}]}" },
+          record: { type: "string", description: "A record's id: work it out for each of its rows (as row)" },
+          person: { type: "string", description: "A sample person's id (see observations); default: the preview's person" },
+          params: { type: "object", description: "Values for params.<name>" },
+          limit: { type: "integer", minimum: 1, maximum: 50, description: "At most this many rows (default 10)" },
+        },
+        required: ["expression"],
+        additionalProperties: false,
+      },
+      effect: "view",
+      run: (ctx, input) => ctx.tryExpression(input as never),
     },
     {
       kind: "action",
