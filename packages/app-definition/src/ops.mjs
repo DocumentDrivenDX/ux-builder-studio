@@ -1170,6 +1170,7 @@ export function applyPatch(doc, operations) {
       need(Array.isArray(parent) ? Number(last) < parent.length : last in parent, "OP_PATCH", `Patch operation ${i}: ${op.path} does not exist`);
       parent[Array.isArray(parent) ? Number(last) : last] = op.value;
     } else if (op.op === "remove") {
+      need(Array.isArray(parent) ? Number(last) < parent.length : last in parent, "OP_PATCH", `Patch operation ${i}: ${op.path} does not exist`);
       if (Array.isArray(parent)) parent.splice(Number(last), 1);
       else delete parent[last];
     } else throw new OpError("OP_PATCH", `Patch operation ${i}: op ${op.op} is not add, replace or remove`);
@@ -1215,6 +1216,7 @@ export function summarize(doc) {
     product: productLine(idx.app.product),
     schedules: list(idx.app.schedules).map((x) => `${x.id}: runs ${x.action} as ${x.role}, ${describeWhen(x.when, x.timezone)}${x.catch_up === "latest" ? " (catches up the latest missed run)" : ""}`),
     channels: list(idx.app.channels).map((c) => `${c.id} (${c.kind}): templates ${list(c.templates).map((t) => t.id).join(", ")}`),
+    checks: list(idx.app.checks).map((c) => `${c.id}: ${c.title}`),
   };
 }
 
@@ -1272,7 +1274,7 @@ export function describePart(doc, { part, id }) {
   }
   if (part === "record") {
     const r = idx.recordById(id);
-    need(r, "OP_RECORD", `There is no record ${id}`);
+    need(r, "OP_RECORD", `There is no record ${id}; records: ${[...idx.records.values()].map((x) => x.id).join(", ")}`);
     return {
       id: r.id, title: r.title, key: r.keyName,
       fields: r.fields.map((f) => ({ name: f.name, type: f.type, required: f.nullability === "required", ...(f.allowedValues.length ? { values: f.allowedValues } : {}) })),
@@ -1283,8 +1285,10 @@ export function describePart(doc, { part, id }) {
     };
   }
   if (part === "check") {
-    const c = list(idx.app.checks).find((x) => x.id === id);
-    need(c, "OP_CHECK", `There is no check ${id}`);
+    const all = list(idx.app.checks);
+    if (!id || id === "*") return all.map((x) => ({ id: x.id, title: x.title, steps: list(x.steps).length }));
+    const c = all.find((x) => x.id === id);
+    need(c, "OP_CHECK", `There is no check ${id}; checks: ${all.map((x) => `${x.id} ("${x.title}")`).join(", ") || "none"}`);
     return { ...c, steps: c.steps.map((st) => ({ ...st, ...(st.assert ? { assert: tree(st.assert) } : {}), ...(st.bind ? { bind: Object.fromEntries(Object.entries(st.bind).map(([k, v]) => [k, tree(v)])) } : {}) })) };
   }
   if (part === "product") return idx.app.product ?? {};

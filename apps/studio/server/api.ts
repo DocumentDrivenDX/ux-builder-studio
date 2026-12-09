@@ -217,7 +217,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       const r = await runChecks(rec.definition, { handlers: sampleHandlers }).catch(() => null);
       if (r) checks = { ran: r.ran, passed: r.passed, failed: r.failed, failing: (r.checks as any[]).filter((c) => !c.ok).map((c) => ({ id: c.id, title: c.title, step: (c.steps.at(-1)?.index ?? 0) + 1, message: c.steps.at(-1)?.message ?? "" })) };
     }
-    res.json({ ...view(rec, userOf(req)), redeployed: rec.redeployed, checks });
+    res.json({ ...view(rec, userOf(req)), redeployed: rec.redeployed, checks, ...("unchanged" in rec ? { unchanged: true } : {}) });
   }));
 
   app.get("/api/apps/:id/versions/:version", wrap(async (req, res) => {

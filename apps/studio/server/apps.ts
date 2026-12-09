@@ -181,6 +181,8 @@ async function applyOperationsNow(id: string, operations: Operation[], { by = "p
   }
   if (doc.id !== id) throw new AppError(422, "APP_ID_CHANGED", "Operations may not change an app's id; create a variant instead");
   checkLook(doc, current.definition);
+  // Nothing different: no new version, so the history only holds real changes.
+  if (JSON.stringify(doc) === JSON.stringify(current.definition)) return { ...current, redeployed: false, unchanged: true as const };
   return save(doc, { by, summary: summary ?? operations.map((o) => o.op).join(", "), operations }, { previous: current.definition });
 }
 

@@ -97,3 +97,15 @@ test("a change only to the backlog leaves nothing to publish", async () => {
   await applyOperations(ID, [{ op: "addField", args: { record: "entry", field: { name: "project", required: false } } }]);
   assert.equal((await planRelease(ID)).upToDate, false);
 });
+
+test("the App Expert can find a check by its id, and a change that changes nothing saves no version", async () => {
+  const { definition, version } = await getApp(ID);
+  assert.deepEqual(describePart(definition, { part: "check", id: "*" }), [{ id: "logs-time", title: "A member logs time", steps: 1 }]);
+  assert.ok(summarize(definition).checks.includes("logs-time: A member logs time"), "the summary names each check by id");
+  assert.throws(() => describePart(definition, { part: "check", id: "narrative-blocks" }), /checks: logs-time \("A member logs time"\)/);
+  const probe = await refused([{ op: "applyPatch", args: [{ op: "remove", path: "/extensions/umf.app/checks/0/nothing" }] }]);
+  assert.equal(probe.code, "OP_PATCH", "removing what isn't there is refused");
+  const same: any = await applyOperations(ID, [{ op: "putBacklogItem", args: describePart(definition, { part: "backlog", id: "q-deadline" }) }]);
+  assert.equal(same.unchanged, true);
+  assert.equal((await getApp(ID)).version, version, "no empty version in the history");
+});

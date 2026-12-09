@@ -294,7 +294,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-definition",
       title: "Read part of the app",
-      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the backlog's items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
+      description: "Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the checks (id and title), backlog items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary.",
       control: "The builder's Screens, Actions and Data panels",
       input: { type: "object", properties: { part: { type: "string", enum: ["screen", "action", "record", "check", "data-step", "backlog", "product", "schedule", "channel"] }, id: { type: "string", description: "The screen, action, record, check, data step, backlog item, schedule or channel id (see the definition observation); \"*\" with backlog, schedule or channel for all of them; any id (\"*\") with product, the app's product section" } }, required: ["part", "id"], additionalProperties: false },
       effect: "view",

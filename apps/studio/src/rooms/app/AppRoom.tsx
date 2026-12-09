@@ -92,8 +92,9 @@ export function AppRoom() {
       if (r.ok) {
         const c = r.checks;
         const checks = !c ? "This app has no checks yet." : c.failed
-          ? `${c.failed} of ${c.ran} checks fail: ${c.failing.map((f) => `"${f.title}" (step ${f.step}): ${f.message}`).join("; ")}. Fix each: if the app is wrong, change the app; if the check is wrong (a step runs as someone who can't see the row, or expects the wrong code), change the check.`
+          ? `${c.failed} of ${c.ran} checks fail: ${c.failing.map((f) => `${f.id} "${f.title}" (step ${f.step}): ${f.message}`).join("; ")}. Fix each: if the app is wrong, change the app; if the check is wrong (a step runs as someone who can't see the row, or expects the wrong code), change the check.`
           : `All ${c.ran} checks pass.`;
+        if (r.unchanged) return { ok: true, data: { version: r.version, unchanged: "These operations change nothing in the app, so no version was saved.", checks } };
         return { ok: true, data: { version: r.version, databaseRedeployed: r.redeployed, checks } };
       }
       const problems = (r.errors ?? []).slice(0, 25).map(describeProblem);

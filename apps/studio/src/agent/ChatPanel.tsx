@@ -42,6 +42,9 @@ function toolTitle(name: string, args: any) {
   return name.replace(/_/g, " ");
 }
 
+/* OUI's built-in tools that ask the person something (they end the turn). */
+const ASKS = new Set(["present_options", "confirm_action", "request_user_decision"]);
+
 function toConversation(messages: any[]) {
   const out: any[] = [];
   let turn: any = null;
@@ -60,7 +63,14 @@ function toConversation(messages: any[]) {
       turn = { id: `t-${m.id}`, role: "assistant", status: "done", parts: [] };
       out.push(turn);
     }
-    if (m.role === "tool" && m.toolCall) {
+    if (m.role === "tool" && m.toolCall && ASKS.has(m.toolCall.name)) {
+      // OUI's way to ask the person (present_options and the like): the question reads as
+      // part of the reply, and its answers are buttons under the conversation.
+      const a = m.toolCall.arguments ?? {};
+      const question = String(a.prompt ?? a.message ?? a.question ?? "").trim();
+      const described = (a.options ?? []).filter((o: any) => o?.description).map((o: any) => `- **${o.label}:** ${o.description}`);
+      if (question || described.length) turn.parts.push({ type: "text", text: [question && `**${question}**`, ...described].filter(Boolean).join("\n") });
+    } else if (m.role === "tool" && m.toolCall) {
       const tc = m.toolCall;
       const failed = tc.status === "error" || (tc.result && typeof tc.result === "object" && (tc.result as any).ok === false);
       turn.parts.push({ type: "tool", id: tc.id, name: tc.name, title: toolTitle(tc.name, tc.arguments), status: tc.status === "running" ? "running" : failed ? "failed" : "done", input: tc.arguments, output: tc.result, error: failed ? (tc.result as any)?.message ?? "Refused" : undefined });
@@ -195,9 +205,12 @@ function LiveChat({ session }: { session: AgentSession }) {
   const activity = busy ? (status.activity ?? null) : null;
   const label = busy ? "Working" : state === "needs-you" ? "Needs you" : state === "problem" ? "Problem" : "Ready";
   const tone = busy ? "evaluation" : state === "needs-you" ? "limited" : state === "problem" ? "closed" : "live";
+  // A choice the App Expert offered (OUI's present_options): its answers are buttons; a
+  // click, or anything typed instead, is the person's reply and puts the choice away.
+  const offered: Array<{ label: string; value: string }> = !busy && agent.presentedOptions?.options?.length ? agent.presentedOptions.options : [];
   const send = (text: string) => {
     setPending(Date.now());
-    return agent.sendMessage(text);
+    return agent.presentedOptions ? agent.selectOption(text) : agent.sendMessage(text);
   };
   const exportMarkdown = () => download(`studio-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.md`, "text/markdown", sessionMarkdown(agent.messages ?? [], session));
   const exportJson = () => {
@@ -253,7 +266,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         messages={conversation}
         onSend={send}
         onStop={busy ? () => { setPending(null); agent.stopTurn(); } : undefined}
-        suggestions={conversation.length ? [] : inApp ? START_OPEN : START_NEW}
+        suggestions={offered.length ? offered.map((o) => ({ label: o.label, prompt: o.value || o.label })) : conversation.length ? [] : inApp ? START_OPEN : START_NEW}
         attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items), onAttach: (files: Iterable<File> | ArrayLike<File>) => { thumbs.attached(files); agent.attachments.attach(files); }, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}

@@ -8,7 +8,7 @@ import { createHash, createHmac, randomUUID, randomBytes, timingSafeEqual } from
 import express from "express";
 import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
-import { historyOf, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
+import { historyOf, loadBuiltinTools, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
 import { generateText } from "ai";
 import { pickModel, describeModel } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
@@ -135,7 +135,10 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     ...extras,
     realtime: { url: realtimeUrl, apiKey: internalKey },
     systemPrompt: () => systemPrompt(),
-    tools: [],
+    // OUI's own ways to ask the person: a choice as buttons (present_options), a yes or no
+    // (confirm_action) and an open decision (request_user_decision). Each ends the turn;
+    // the panel shows the choices as buttons, and the one clicked is the person's reply.
+    tools: loadBuiltinTools(),
     // The files a person attaches: given to the model with their message, and reachable with the attachment tools.
     attachments: { store: attachmentStore(realtimeUserOf), perMessage: LIMITS.perMessage, pdfAsDocument: false },
     maxRounds: MAX_ROUNDS,

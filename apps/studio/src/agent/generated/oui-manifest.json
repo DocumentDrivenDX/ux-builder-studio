@@ -1,5 +1,5 @@
 {
-  "buildId": "4abacf3d131b7a31",
+  "buildId": "b575670f79be7aea",
   "surfaces": [
     {
       "actions": [],
@@ -2847,7 +2847,7 @@
           "title": "Note what the studio can't build"
         },
         {
-          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the backlog's items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
+          "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the checks (id and title), backlog items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
           "effect": "view",
           "id": "app/action/read-definition",
           "input": {
