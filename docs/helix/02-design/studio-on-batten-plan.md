@@ -105,8 +105,11 @@ then be built with its own tools.
    - **Moved: gaps** (2 routes). Record `gap`, action `note-gap`, readable by builders
      only. `server/gaps.ts` and `/api/gaps` are gone.
    - 27 routes left.
-4. **Hook routes move** once #37 is merged and SD-007's first slice is built: saving,
-   checks, needs, catalog, then the rest.
+4. **Hook routes move**, area by area with the records and access rules they depend on,
+   starting with apps, versions and sharing (every other area checks sharing). Built in
+   Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and
+   storage in a bundled app), all draft. Still needed before saving can move: UMF
+   validation a hook can run, and redeploying an app's draft data through Batten.
 5. **Each app on its own Batten host** (draft and live), once one host can serve many
    apps and actions can change several rows (#35, #36).
 6. **The App Expert and brand capture**, as their Batten gaps close.
@@ -117,7 +120,9 @@ then be built with its own tools.
 | Gap | PR |
 |---|---|
 | Hooks on HTTP calls to the local host | #37 |
-| TypeScript hooks | #38 (design) |
+| TypeScript hooks | #38 (design), #42 (slice 1: `node_hook` on the local host) |
+| A hook records what it worked out (`proceed(inputs)`) | #41 |
+| A bundled app carries its hooks and declared storage | #43 |
 | A lasting local store keeps its rows when the app is rebuilt | #39 |
 | The bundled local host serves overlapping calls (it served one at a time) | #40 |
 | Actions that change several rows | #35, #36 (open) |
