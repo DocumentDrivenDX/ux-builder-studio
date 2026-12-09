@@ -1,0 +1,64 @@
+{
+  "$comment": "nonAgent controls that are, on purpose, the only way into what they do: the assistant cannot reach what they do. Written by `oui generate --allow-non-agent`; it may only shrink. Bind a control, or name the action the assistant uses instead in its reason ('(the.action.id)'), and it leaves the list.",
+  "files": {
+    "src/components/Library.tsx": {
+      "adding from the library is the person's own decision": 1,
+      "adds the library item to the app": 1,
+      "closes the dialog": 1,
+      "keeping something in the library is the person's own decision: sharing is theirs": 1,
+      "keeps it in the library": 1,
+      "part of keeping something in the library": 2
+    },
+    "src/components/ShareDialog.tsx": {
+      "sharing is the app owner's own decision": 1
+    },
+    "src/pages/AccountPage.tsx": {
+      "changing a team is the person's own decision": 1,
+      "changing the admins is the person's own decision": 3,
+      "closes the dialog": 2,
+      "giving an app to someone else is an admin's own decision": 1,
+      "making a team is the person's own decision": 1,
+      "part of changing a team's members": 5,
+      "part of giving an app to another team": 1,
+      "part of giving an app to someone else": 1,
+      "part of making a team": 2,
+      "removing a team is the person's own decision": 1,
+      "saves the team": 1,
+      "saves who owns the app": 1
+    },
+    "src/pages/LibraryPage.tsx": {
+      "adding a library item to an app is the person's own decision": 1,
+      "adds the library item to the app": 1,
+      "closes the dialog": 2,
+      "opens the app": 1,
+      "part of adding a library item to an app": 1,
+      "part of renaming a library item": 2,
+      "part of sharing a library item": 1,
+      "removing a library item is the person's own decision": 1,
+      "renaming or sharing a library item is the person's own decision": 1,
+      "saves the library item's name and sharing": 1,
+      "shows a library kit's sources, read-only": 1
+    },
+    "src/panels/ActivityPanel.tsx": {
+      "archiving, restoring, purging and deleting an app are its owner's own decisions": 12
+    },
+    "src/panels/BrandPanel.tsx": {
+      "a sample field in the option's colours": 1,
+      "closes the larger view": 1,
+      "closes the sources": 1,
+      "the larger view is for the person to look at; the App Expert reads the options from the brand observation": 1
+    },
+    "src/panels/NoticesPanel.tsx": {
+      "dismissing a notice is the person's own": 1
+    },
+    "src/panels/ReleasesPanel.tsx": {
+      "publishing and choosing who gets a release are the builder's own decisions": 10
+    },
+    "src/panels/SchedulesPanel.tsx": {
+      "pausing a released schedule is its owner's or an editor's own call": 1
+    },
+    "src/panels/ServicesPanel.tsx": {
+      "secrets are entered by people, never by the assistant": 3
+    }
+  }
+}

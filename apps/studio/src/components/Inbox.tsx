@@ -28,8 +28,8 @@ export function Inbox({ appId, live, as }: { appId: string; live: boolean; as?: 
     <section className="inbox" aria-label="Inbox">
       <div className="inbox__head">
         <strong>{unread ? `Inbox: ${unread} new message${unread === 1 ? "" : "s"}` : `Inbox (${messages.length})`}</strong>
-        {unread ? <Button variant="text" size="sm" onClick={read} agent={{ nonAgent: "marking messages read is the person's own" }}>Mark as read</Button> : null}
-        <Button variant="text" size="sm" onClick={() => setAll(!all)} agent={{ nonAgent: "showing older messages is the person's own" }}>{all ? "Show new only" : `Show all (${messages.length})`}</Button>
+        {unread ? <Button variant="text" size="sm" onClick={read} agent={{ id: "inbox.mark-read", description: "Mark the inbox's new messages read, for the sample person the preview shows" }}>Mark as read</Button> : null}
+        <Button variant="text" size="sm" onClick={() => setAll(!all)} agent={{ id: "inbox.show-all", description: "Show every inbox message, or only the new ones" }}>{all ? "Show new only" : `Show all (${messages.length})`}</Button>
       </div>
       {shown.length ? (
         <ul className="inbox__list">

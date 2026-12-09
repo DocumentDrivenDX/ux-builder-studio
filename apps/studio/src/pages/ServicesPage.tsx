@@ -12,6 +12,7 @@ import { ServiceDetail, USE_LABEL, useServices } from "../components/Services";
 
 const GROUPS: StudioService["use"][] = ["apps", "studio", "not-yet"];
 
+/** The platform services apps here can use (Batten's), what each is for, and the gaps the App Expert has noted for the studio's builders. */
 export function ServicesPage() {
   const { catalog, error } = useServices();
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get("service"));

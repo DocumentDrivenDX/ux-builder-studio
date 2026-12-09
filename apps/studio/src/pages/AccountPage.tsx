@@ -21,6 +21,7 @@ export const principalLabel = (p: string) => (p === "everyone" ? "Everyone who s
 /* What a person types (an email or a group name) as a principal. */
 const toPrincipal = (s: string) => { const t = s.trim(); return !t ? "" : /^(user|group):/.test(t) || t === "everyone" ? t : t.includes("@") ? `user:${t}` : `group:${t}`; };
 
+/** The organisation (or your own studio): its teams and their members, who its admins are, and who owns each app. */
 export function AccountPage() {
   const account = useAccount();
   const [error, setError] = useState<string | null>(null);

@@ -1,9 +1,9 @@
 {
-  "buildId": "563259a487dcca02",
+  "buildId": "ccfa07e9e9c54033",
   "surfaces": [
     {
       "actions": [],
-      "description": "The Account page (/account).",
+      "description": "The organisation (or your own studio): its teams and their members, who its admins are, and who owns each app.",
       "id": "page:AccountPage",
       "kind": "page",
       "observations": [
@@ -115,7 +115,12 @@
                   "light",
                   "dark"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Auto",
+                  "Light",
+                  "Dark"
+                ]
               }
             },
             "required": [
@@ -229,6 +234,31 @@
           "title": "Kit name"
         },
         {
+          "control": "button",
+          "declaredIn": "src/panels/BrandPanel.tsx",
+          "description": "Press \"Open the library\": Open the Library page, where brand kits are kept. It goes to /library.",
+          "effect": {
+            "kind": "navigate",
+            "to": "/library"
+          },
+          "id": "brand.open-library",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "brand_open_library",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Open the library"
+        },
+        {
           "control": "choice",
           "declaredIn": "src/panels/BrandPanel.tsx",
           "description": "Choose \"Show in\": Whether the options are shown in light or dark. It is in the Screenshot.",
@@ -242,7 +272,11 @@
                   "light",
                   "dark"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Light",
+                  "Dark"
+                ]
               }
             },
             "required": [
@@ -594,7 +628,12 @@
                   "light",
                   "dark"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Auto",
+                  "Light",
+                  "Dark"
+                ]
               }
             },
             "required": [
@@ -861,7 +900,13 @@
                   "success",
                   "error"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Information",
+                  "Warning",
+                  "Good news",
+                  "Problem"
+                ]
               }
             },
             "required": [
@@ -1036,7 +1081,11 @@
                   "users",
                   "editors"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Use it",
+                  "Change it (builders only)"
+                ]
               }
             },
             "required": [
@@ -1240,7 +1289,7 @@
           "title": "What differs"
         }
       ],
-      "description": "The App page (/apps/:appId).",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 68 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
@@ -1384,7 +1433,7 @@
           "title": "Make an app with it"
         }
       ],
-      "description": "The Catalog page (/catalog).",
+      "description": "Offers Make an app with it and Back to your apps.",
       "id": "page:CatalogPage",
       "kind": "page",
       "observations": [
@@ -1581,7 +1630,13 @@
                   "kit",
                   "theme"
                 ],
-                "type": "string"
+                "type": "string",
+                "x-enum-titles": [
+                  "Our website's brand",
+                  "Our logo",
+                  "A brand kit",
+                  "A built-in theme"
+                ]
               }
             },
             "required": [
@@ -1746,7 +1801,7 @@
           "title": "Website"
         }
       ],
-      "description": "The Home page (/).",
+      "description": "Offers Create app, Set the studio's appearance, What kind of app?, Brand kit and How should it look?, among 12 actions.",
       "id": "page:HomePage",
       "kind": "page",
       "observations": [
@@ -1842,13 +1897,84 @@
       "title": "Home"
     },
     {
-      "actions": [],
-      "description": "The Library page (/library).",
+      "actions": [
+        {
+          "control": "choice",
+          "declaredIn": "src/pages/LibraryPage.tsx",
+          "description": "Choose \"Kept for\": List only what is kept for one person, team or everyone.",
+          "id": "library.kept-for",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "library_kept_for",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/library",
+              "title": "Library"
+            }
+          ],
+          "source": "control",
+          "title": "Kept for"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/pages/LibraryPage.tsx",
+          "description": "Choose \"Show\": Which kind of library item the Library page lists.",
+          "id": "library.show-kind",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose:  = Everything; brand-kit = Brand kits; connection = Connections; channel = Message channels",
+                "enum": [
+                  "",
+                  "brand-kit",
+                  "connection",
+                  "channel"
+                ],
+                "type": "string",
+                "x-enum-titles": [
+                  "Everything",
+                  "Brand kits",
+                  "Connections",
+                  "Message channels"
+                ]
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "library_show_kind",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/library",
+              "title": "Library"
+            }
+          ],
+          "source": "control",
+          "title": "Show"
+        }
+      ],
+      "description": "Offers Kept for and Show.",
       "id": "page:LibraryPage",
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now.",
+          "description": "What the page shows now. values: library.show-kind (Show), library.kept-for (Kept for).",
           "id": "state",
           "schema": {
             "properties": {
@@ -1999,7 +2125,7 @@
           "title": "Person"
         }
       ],
-      "description": "The Run page (/run/:appId).",
+      "description": "Offers Mark as read, Using it as, Person and Show new only.",
       "id": "page:RunPage",
       "kind": "page",
       "observations": [
@@ -2096,7 +2222,7 @@
     },
     {
       "actions": [],
-      "description": "The Services page (/services).",
+      "description": "The platform services apps here can use (Batten's), what each is for, and the gaps the App Expert has noted for the studio's builders.",
       "id": "page:ServicesPage",
       "kind": "page",
       "observations": [
@@ -2190,6 +2316,115 @@
         "/services"
       ],
       "title": "Services"
+    },
+    {
+      "actions": [
+        {
+          "control": "button",
+          "declaredIn": "src/components/Inbox.tsx",
+          "description": "Press \"Mark as read\": Mark the inbox's new messages read, for the sample person the preview shows. It is in the Inbox, in the Button.",
+          "id": "inbox.mark-read",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "inbox_mark_read",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Inbox"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Button"
+            }
+          ],
+          "source": "control",
+          "title": "Mark as read"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/components/Inbox.tsx",
+          "description": "Press \"Show new only\": Show every inbox message, or only the new ones. It is in the Inbox.",
+          "id": "inbox.show-all",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "inbox_show_all",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Inbox"
+            }
+          ],
+          "source": "control",
+          "title": "Show new only"
+        }
+      ],
+      "description": "Inbox, on /apps/:appId, /run/:appId.",
+      "id": "shared:Inbox",
+      "kind": "shared",
+      "observations": [
+        {
+          "description": "What the page shows now.",
+          "id": "state",
+          "schema": {
+            "properties": {
+              "lists": {
+                "description": "The rows each list-row control is showing, by binding id: their ids (keys) and titles",
+                "type": "object"
+              },
+              "shown": {
+                "description": "What the page shows that is not a control, by display: its binding id, heading and facts, each as text by its label; facts that describe one row of a list (a card each) carry the row as item, and a long list of them keeps an index of its rows",
+                "items": {
+                  "type": "object"
+                },
+                "type": "array",
+                "x-rows": {
+                  "index": [
+                    "id"
+                  ],
+                  "ref": "item.key",
+                  "title": "item.title"
+                }
+              },
+              "unavailable": {
+                "description": "Controls that cannot be used right now",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "values": {
+                "description": "Each field's current value, by binding id",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ],
+      "routes": [
+        "/apps/:appId",
+        "/run/:appId"
+      ],
+      "title": "Inbox"
     },
     {
       "actions": [

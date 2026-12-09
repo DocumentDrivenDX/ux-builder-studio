@@ -19,6 +19,7 @@ const KINDS = [{ value: "", label: "Everything" }, { value: "brand-kit", label: 
 const scopeValue = (i: LibraryItem) => (i.scope.kind === "team" ? `team:${i.scope.team}` : i.scope.kind);
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
 
+/** What people keep to use in more than one app: brand kits, connections to other services and message channels, each kept for a person, a team or everyone. */
 export function LibraryPage() {
   const account = useAccount();
   const [items, setItems] = useState<LibraryItem[] | null>(null);
@@ -51,9 +52,9 @@ export function LibraryPage() {
         {error ? <Notice tone="error" title={error} role="alert" /> : null}
         {done ? <Notice tone="success" title={done} /> : null}
         <Cluster gap={3} align="end">
-          <ChoicePicker label="Show" value={kind} onChange={(v: string) => setKind(v)} options={KINDS} agent={{ nonAgent: "filters what the Library page lists" }} />
+          <ChoicePicker label="Show" value={kind} onChange={(v: string) => setKind(v)} options={KINDS} agent={{ id: "library.show-kind", description: "Which kind of library item the Library page lists" }} />
           {keptFor.length > 1 ? (
-            <Select label="Kept for" value={kept} options={[{ value: "", label: "Anyone I can see" }, ...keptFor]} onChange={(e: any) => setKept(e.target.value)} agent={{ nonAgent: "filters what the Library page lists" }} />
+            <Select label="Kept for" value={kept} options={[{ value: "", label: "Anyone I can see" }, ...keptFor]} onChange={(e: any) => setKept(e.target.value)} agent={{ id: "library.kept-for", description: "List only what is kept for one person, team or everyone" }} />
           ) : null}
         </Cluster>
         {items === null ? <Skeleton lines={6} /> : !shown.length ? (

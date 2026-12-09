@@ -517,7 +517,7 @@ export function BrandPanel() {
             <Select label="Brand kit" value={picked} options={[{ value: "", label: "Choose a kit" }, ...b.kits.map((k) => ({ value: k.id, label: `${k.name} (${k.kept}, version ${k.latestVersion})` }))]}
               onChange={(e: any) => setPicked(e.target.value)} agent={{ nonAgent: "the App Expert uses the app room's apply-brand-kit action" }} />
             <Button variant="secondary" disabled={!picked || picked === b.current?.id} onClick={async () => report(await b.applyKit(picked))} agent={{ nonAgent: "the app room's apply-brand-kit action" }}>Wear it</Button>
-            <Button variant="text" onClick={() => navigate("/library")} agent={{ nonAgent: "opens the Library page" }}>Open the library</Button>
+            <Button variant="text" onClick={() => navigate("/library")} agent={{ id: "brand.open-library", description: "Open the Library page, where brand kits are kept" }}>Open the library</Button>
           </Cluster>
         ) : <p className="studio-meta">Your library has no brand kits yet. Save this app's brand there to use it in other apps; the Library page keeps them.</p>}
       </section>
