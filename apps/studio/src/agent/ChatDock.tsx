@@ -1,13 +1,15 @@
 /* Where the App Expert's panel sits: docked on the right (its width dragged
    from its left edge), or floating over the studio, moved by its grip and
-   resized from any edge or corner. The arrow keys do the same on the grip
+   resized from any edge or corner. Minimized, either way, it is a small bar
+   pinned to the window's bottom left that says how the App Expert is doing;
+   the conversation stays open behind it, and restoring puts it back as it was. The arrow keys do the same on the grip
    (Shift resizes), so neither needs a pointer. Its last state is kept in this
    browser's localStorage and restored, kept inside the window. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Button, Icon, registerIcons } from "@ux-builder/ui";
-import { iconGripVertical, iconPanelRight, iconPictureInPicture2 } from "@ux-builder/ui/icons";
+import { iconGripVertical, iconMaximize2, iconMinus, iconPanelRight, iconPictureInPicture2 } from "@ux-builder/ui/icons";
 
-registerIcons(iconGripVertical, iconPanelRight, iconPictureInPicture2);
+registerIcons(iconGripVertical, iconMaximize2, iconMinus, iconPanelRight, iconPictureInPicture2);
 
 export type DockState = {
   mode: "docked" | "floating";
@@ -18,6 +20,8 @@ export type DockState = {
   y: number;
   w: number;
   h: number;
+  /** Shrunk to a bar at the bottom left; mode says where it goes back to. */
+  minimized?: boolean;
 };
 
 const KEY = "ux-builder-studio.app-expert.dock";
@@ -56,7 +60,7 @@ function clamp(s: DockState): DockState {
   return { ...s, w, h, x, y, width };
 }
 
-type Dock = { state: DockState; toggle: () => void; gripProps: Record<string, unknown>; onGripKey: (e: KeyboardEvent<HTMLElement>) => void };
+type Dock = { state: DockState; toggle: () => void; setMinimized: (on: boolean) => void; gripProps: Record<string, unknown>; onGripKey: (e: KeyboardEvent<HTMLElement>) => void };
 const DockContext = createContext<Dock | null>(null);
 export const useDock = () => useContext(DockContext);
 
@@ -89,6 +93,8 @@ export function ChatDock({ children }: { children: ReactNode }) {
       update({ ...state, mode: "docked" });
     }
   };
+
+  const setMinimized = (on: boolean) => update({ ...state, minimized: on });
 
   const begin = (kind: "move" | Edge | "dock-width") => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -126,8 +132,8 @@ export function ChatDock({ children }: { children: ReactNode }) {
     update(e.shiftKey ? { ...state, w: state.w + d[0], h: state.h + d[1] } : { ...state, x: state.x + d[0], y: state.y + d[1] });
   };
 
-  const floating = state.mode === "floating";
-  const style: CSSProperties = floating
+  const floating = state.mode === "floating" && !state.minimized;
+  const style: CSSProperties = state.minimized ? {} : floating
     ? { position: "fixed", left: state.x, top: state.y, width: state.w, height: state.h }
     : ({ "--studio-chat-width": `${state.width}px` } as CSSProperties);
   const gripProps = floating
@@ -135,9 +141,9 @@ export function ChatDock({ children }: { children: ReactNode }) {
     : {};
 
   return (
-    <DockContext.Provider value={{ state, toggle, gripProps, onGripKey }}>
-      <div className="studio-dock" data-mode={state.mode} style={style}>
-        {floating ? (
+    <DockContext.Provider value={{ state, toggle, setMinimized, gripProps, onGripKey }}>
+      <div className="studio-dock" data-mode={state.minimized ? "minimized" : state.mode} style={style}>
+        {state.minimized ? null : floating ? (
           EDGES.map((edge) => (
             <span key={edge} className="studio-dock__edge" data-edge={edge} aria-hidden="true"
               onPointerDown={begin(edge)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
@@ -152,7 +158,7 @@ export function ChatDock({ children }: { children: ReactNode }) {
   );
 }
 
-/* The header's controls for the dock: a grip (drag, or arrow keys) while floating, and dock / undock. */
+/* The header's controls for the dock: a grip (drag, or arrow keys) while floating, minimize, and dock / undock. */
 export function DockControls() {
   const dock = useDock();
   if (!dock) return null;
@@ -165,9 +171,29 @@ export function DockControls() {
           <Icon name="grip-vertical" />
         </button>
       ) : null}
+      <Button variant="text" size="sm" onClick={() => dock.setMinimized(true)} aria-label="Minimize the App Expert panel to the bottom left" title="Minimize">
+        <Icon name="minus" />
+      </Button>
       <Button variant="text" size="sm" onClick={dock.toggle} aria-label={floating ? "Dock the App Expert panel on the right" : "Undock the App Expert panel so it floats"} title={floating ? "Dock" : "Undock"}>
         <Icon name={floating ? "panel-right" : "picture-in-picture-2"} />
       </Button>
     </>
+  );
+}
+
+/* The minimized panel: a bar at the bottom left with the App Expert's state
+   and what it is doing; pressing it brings the panel back. */
+export function MinimizedBar({ status, activity }: { status: ReactNode; activity?: string | null }) {
+  const dock = useDock();
+  if (!dock?.state.minimized) return null;
+  return (
+    <div className="studio-chat-min" role="region" aria-label="App Expert (minimized)">
+      <button type="button" className="studio-chat-min__open" onClick={() => dock.setMinimized(false)} aria-label="Open the App Expert panel" title="Open the App Expert">
+        <strong className="studio-chat-min__title">App Expert</strong>
+        <Icon name="maximize-2" />
+      </button>
+      {status}
+      {activity ? <span className="studio-chat-min__activity">{activity}</span> : null}
+    </div>
   );
 }

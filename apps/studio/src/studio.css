@@ -27,6 +27,14 @@ html, body { margin: 0; }
    edge than a card's, since in dark mode its shadow barely shows, so it never reads as part of the cards beneath it. */
 .studio-dock[data-mode="floating"] { z-index: 15; border: var(--piq-border-default) solid color-mix(in oklab, var(--piq-color-border), var(--piq-color-text) 30%); border-radius: var(--piq-radius-card); box-shadow: var(--piq-shadow-overlay); background: var(--piq-color-surface); }
 .studio-dock > .studio-chat { flex: 1 1 auto; min-width: 0; }
+.studio-dock > .studio-chat[hidden] { display: none; }
+/* Minimized: a bar pinned to the bottom left, over the studio. */
+.studio-dock[data-mode="minimized"] { position: fixed; z-index: 15; inset-block-end: var(--piq-space-4); inset-inline-start: var(--piq-space-4); inline-size: auto; max-inline-size: min(28rem, calc(100vw - var(--piq-space-4) * 2)); }
+.studio-chat-min { display: flex; align-items: center; gap: var(--piq-space-2); min-inline-size: 0; padding: var(--piq-space-1) var(--piq-space-3) var(--piq-space-1) var(--piq-space-1); border: var(--piq-border-default) solid color-mix(in oklab, var(--piq-color-border), var(--piq-color-text) 30%); border-radius: var(--piq-radius-card); background: var(--piq-color-surface); box-shadow: var(--piq-shadow-overlay); }
+.studio-chat-min__open { display: inline-flex; align-items: center; gap: var(--piq-space-2); padding: var(--piq-space-1) var(--piq-space-2); border: 0; border-radius: var(--piq-radius-control); background: none; color: var(--piq-color-text-strong); font: inherit; cursor: pointer; }
+.studio-chat-min__open:hover { background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
+.studio-chat-min__open:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+.studio-chat-min__activity { overflow: hidden; color: var(--piq-color-accent); font-size: var(--piq-font-size-small); text-overflow: ellipsis; white-space: nowrap; }
 .studio-dock[data-mode="floating"] > .studio-chat { border-inline-start: 0; border-radius: var(--piq-radius-card); }
 .studio-dock__edge { position: absolute; z-index: 2; touch-action: none; }
 .studio-dock__edge[data-edge="dock"] { inset-block: 0; inset-inline-start: -3px; inline-size: 6px; cursor: col-resize; }
@@ -124,6 +132,10 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 .builder__tabs > [role="tabpanel"][hidden] { display: none; }
 .builder__config { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); }
 .builder__config-nav { overflow: auto; padding: var(--piq-space-4) var(--piq-space-3); border-inline-end: var(--piq-border-default) solid var(--piq-color-border); }
+.builder__config-group + .builder__config-group { margin-block-start: var(--piq-space-4); padding-block-start: var(--piq-space-3); border-block-start: var(--piq-border-default) solid var(--piq-color-border); }
+.builder__config-group-label { margin: 0 0 var(--piq-space-2); padding-inline: var(--piq-space-3); color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); font-weight: var(--piq-font-weight-strong); }
+/* The minimized App Expert sits at the bottom left: leave room so it never covers the last section. */
+body:has(.studio-dock[data-mode="minimized"]) .builder__config-nav { padding-block-end: calc(var(--piq-space-4) * 4); }
 .builder__config-section { overflow: auto; min-width: 0; padding: var(--piq-space-4) var(--piq-space-5) var(--piq-space-6); display: flex; flex-direction: column; gap: var(--piq-space-4); }
 .builder__section-title { margin: 0; color: var(--piq-color-text-strong); font-family: var(--piq-font-heading); font-size: var(--piq-font-size-heading); font-weight: var(--piq-font-weight-strong); line-height: var(--piq-line-height-tight); }
 .builder__preview { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

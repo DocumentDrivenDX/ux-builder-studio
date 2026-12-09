@@ -11,7 +11,7 @@ import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
 import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
-import { DockControls, useDock } from "./ChatDock";
+import { DockControls, MinimizedBar, useDock } from "./ChatDock";
 import { ACCEPT } from "../attachment-types";
 import { useThumbnails } from "./thumbnails";
 import { FilePreview, type PreviewFile } from "./FilePreview";
@@ -205,8 +205,11 @@ function LiveChat({ session }: { session: AgentSession }) {
     const appId = decodeURIComponent(window.location.pathname.split("/apps/")[1] ?? "") || null;
     download(`studio-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json", JSON.stringify({ studio: { model: session.model, appId, exportedAt: new Date().toISOString() }, ...record }, null, 2));
   };
+  const minimized = !!dock?.state.minimized;
   return (
-    <aside className="studio-chat" aria-label="App Expert">
+    <>
+    <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} />
+    <aside className="studio-chat" aria-label="App Expert" hidden={minimized}>
       <header className="studio-chat__head" {...(dock?.gripProps ?? {})}>
         <div className="studio-chat__title-row">
           <strong className="studio-chat__title">App Expert</strong>
@@ -260,5 +263,6 @@ function LiveChat({ session }: { session: AgentSession }) {
       )}
       <FilePreview file={previewing} load={thumbs.fileOf} onClose={() => setPreviewing(null)} />
     </aside>
+    </>
   );
 }
