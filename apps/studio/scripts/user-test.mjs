@@ -112,13 +112,13 @@ async function step(name, fn) {
   console.log(`${entry.ok ? "PASS" : "FAIL"} ${name} (${Math.round(entry.ms / 1000)} s)${entry.error ? ` — ${entry.error}` : ""}`);
 }
 const visible = (loc) => loc.locator("visible=true").first();
-/* The builder has two tabs: App configuration (the panels) and App preview (the live app and its toolbar). */
+/* The builder has two tabs: App preview (the live app and its toolbar, shown first) and App configuration (the panels). */
 const showTab = async (name) => {
   const tab = page.getByRole("tab", { name, exact: true });
   if ((await tab.getAttribute("aria-selected")) !== "true") { await tab.click(); await wait(400); }
 };
 const panels = () => page.locator(".builder__config-section");
-const panelTab = async (name) => { await showTab("App configuration"); await page.getByRole("navigation", { name: "Configuration sections" }).getByRole("link", typeof name === "string" ? { name, exact: true } : { name }).click(); };
+const panelTab = async (name) => { await showTab("App configuration"); await page.getByRole("navigation", { name: /^Configuration: / }).getByRole("link", typeof name === "string" ? { name, exact: true } : { name }).click(); };
 const COMPOSER = /Message the App Expert/;
 const settle = async () => { await preview.locator(".piq-skeleton").first().waitFor({ state: "detached", timeout: 90000 }).catch(() => {}); await wait(600); };
 const until = async (t) => { await visible(preview.getByText(t)).waitFor({ timeout: 90000 }); await settle(); };

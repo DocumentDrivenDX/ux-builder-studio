@@ -26,30 +26,39 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
 }
 
 export type Panel = "overview" | "backlog" | "prd" | "brand" | "data" | "screens" | "actions" | "schedules" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
-export const PANELS: Array<{ id: Panel; label: string }> = [
-  { id: "overview", label: "Overview" },
-  { id: "backlog", label: "Backlog" },
-  { id: "prd", label: "Requirements document" },
-  { id: "brand", label: "Brand and style" },
-  { id: "data", label: "Data" },
-  { id: "screens", label: "Screens" },
-  { id: "actions", label: "Actions" },
-  { id: "schedules", label: "Schedules and messages" },
-  { id: "diagrams", label: "Diagrams" },
-  { id: "rules", label: "Rules" },
-  { id: "versions", label: "Versions" },
-  { id: "services", label: "Services" },
-  { id: "releases", label: "Releases" },
-  { id: "activity", label: "Activity" },
-  { id: "notices", label: "Notices" },
-  { id: "deployment", label: "Database" },
+/* The configuration panels, in two groups: first what the person sets and
+   decides themselves (the brand, notices, connections, releases, versions,
+   schedules, the app's lifecycle), then what the App Expert makes from the
+   conversation (the definition and the documents about it). */
+export type PanelGroup = "yours" | "made";
+export const PANEL_GROUPS: Array<{ id: PanelGroup; label: string }> = [
+  { id: "yours", label: "You set" },
+  { id: "made", label: "Made with the App Expert" },
+];
+export const PANELS: Array<{ id: Panel; label: string; group: PanelGroup }> = [
+  { id: "brand", label: "Brand and style", group: "yours" },
+  { id: "notices", label: "Notices", group: "yours" },
+  { id: "services", label: "Services", group: "yours" },
+  { id: "releases", label: "Releases", group: "yours" },
+  { id: "versions", label: "Versions", group: "yours" },
+  { id: "schedules", label: "Schedules and messages", group: "yours" },
+  { id: "activity", label: "Activity", group: "yours" },
+  { id: "overview", label: "Overview", group: "made" },
+  { id: "backlog", label: "Backlog", group: "made" },
+  { id: "prd", label: "Requirements document", group: "made" },
+  { id: "data", label: "Data", group: "made" },
+  { id: "screens", label: "Screens", group: "made" },
+  { id: "actions", label: "Actions", group: "made" },
+  { id: "rules", label: "Rules", group: "made" },
+  { id: "diagrams", label: "Diagrams", group: "made" },
+  { id: "deployment", label: "Database", group: "made" },
 ];
 
-/* The builder shows one of two tabs at a time: the app's configuration panels, or its live preview. */
+/* The builder shows one of two tabs at a time: the app's live preview (first, and shown on opening: the app is what matters), or its configuration panels. */
 export type BuilderTab = "configuration" | "preview";
 export const BUILDER_TABS: Array<{ id: BuilderTab; label: string }> = [
-  { id: "configuration", label: "App configuration" },
   { id: "preview", label: "App preview" },
+  { id: "configuration", label: "App configuration" },
 ];
 
 export type ApplyResult = { ok: true; version: number; redeployed: boolean; checks?: import("./api").ChecksAfterChange | null } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
@@ -92,8 +101,8 @@ export const useStudio = () => {
 export function StudioProvider({ appId, children }: { appId: string; children: ReactNode }) {
   const [view, setView] = useState<AppView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<BuilderTab>("configuration");
-  const [panel, setPanelState] = useState<Panel>("overview");
+  const [tab, setTab] = useState<BuilderTab>("preview");
+  const [panel, setPanelState] = useState<Panel>(PANELS[0].id);
   const [noticeDraft, setNoticeDraft] = useState<NoticeInput | null>(null);
   const setPanel = useCallback((p: Panel) => { setPanelState(p); setTab("configuration"); }, []);
   const [personId, setPersonId] = useState<string | null>(null);

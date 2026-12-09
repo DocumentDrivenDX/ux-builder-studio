@@ -23,7 +23,7 @@ import { PrdPanel } from "../panels/PrdPanel";
 import { SchedulesPanel } from "../panels/SchedulesPanel";
 import { Inbox } from "../components/Inbox";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
-import { BUILDER_TABS, PANELS, StudioProvider, useStudio, type BuilderTab, type Panel } from "../studio";
+import { BUILDER_TABS, PANEL_GROUPS, PANELS, StudioProvider, useStudio, type BuilderTab, type Panel } from "../studio";
 import { ShareDialog } from "../components/ShareDialog";
 import { navigate } from "../router";
 
@@ -129,14 +129,20 @@ function Builder() {
   const rulesCount = problems + warnings;
   const configuration = (
     <div className="builder__config">
-      <PrimaryNav
-        className="builder__config-nav"
-        label="Configuration sections"
-        current={s.panel}
-        items={PANELS.map((p) => ({ id: p.id, label: p.id === "rules" && rulesCount ? `${p.label} (${rulesCount})` : p.label, href: `?panel=${p.id}`, icon: PANEL_ICONS[p.id] }))}
-        onNavigate={(item: { id: string }) => s.setPanel(item.id as Panel)}
-        data-non-agent="the sections are the app room's show-panel action"
-      />
+      <div className="builder__config-nav">
+        {PANEL_GROUPS.map((g) => (
+          <div key={g.id} className="builder__config-group">
+            <p className="builder__config-group-label" id={`builder-group-${g.id}`}>{g.label}</p>
+            <PrimaryNav
+              label={`Configuration: ${g.label}`}
+              current={s.panel}
+              items={PANELS.filter((p) => p.group === g.id).map((p) => ({ id: p.id, label: p.id === "rules" && rulesCount ? `${p.label} (${rulesCount})` : p.label, href: `?panel=${p.id}`, icon: PANEL_ICONS[p.id] }))}
+              onNavigate={(item: { id: string }) => s.setPanel(item.id as Panel)}
+              data-non-agent="the sections are the app room's show-panel action"
+            />
+          </div>
+        ))}
+      </div>
       <section key={s.panel} className="builder__config-section" aria-labelledby="builder-section-title">
         <h2 id="builder-section-title" className="builder__section-title">{PANELS.find((p) => p.id === s.panel)?.label}</h2>
         {panels[s.panel]}
