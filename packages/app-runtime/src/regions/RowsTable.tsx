@@ -10,7 +10,7 @@ import { useApp } from "../context";
 import type { Row } from "../contract";
 import type { Navigate, Placement, ValueRef } from "../definition";
 import { useActionItems } from "../actions";
-import { Cell, renderResolved } from "../cells";
+import { Cell, openRowOnClick, renderResolved } from "../cells";
 import { formatValue, toNumber } from "../format";
 import { rawValue, resolveValue, rolesAllow, sortKey, valueFormat, valueIsNumeric, valueLabel, type Runtime, type Scope } from "../runtime";
 
@@ -51,7 +51,8 @@ export function RowsTable({ rows, columns, rowActions, rowLink, caption, scope, 
       },
     });
   }
-  return <DataTable caption={caption} columns={cols} rows={keyed} rowKey="$key" pageSize={25} />;
+  const table = <DataTable caption={caption} columns={cols} rows={keyed} rowKey="$key" pageSize={25} />;
+  return rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{table}</div> : table;
 }
 
 /** Totals for a set of rows: a field or derived value of the rows is summed; an expression is evaluated once, in the screen's scope. */

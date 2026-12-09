@@ -59,6 +59,12 @@
 }
 .app-rt-link:hover { color: var(--piq-color-text-strong); }
 .app-rt-link:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+/* A row that opens a screen (a region's rowLink): the whole row is the target,
+   so its first cell reads as the row's name, not a separate link. */
+.app-rt-rows :is(tr, .piq-collection__item):has(.app-rt-link[data-row-link]) { cursor: pointer; }
+.app-rt-rows .piq-collection__item:has(.app-rt-link[data-row-link]):hover { background: var(--piq-table-row-hover-bg, var(--piq-color-surface-sunken)); }
+.app-rt-link[data-row-link] { color: inherit; text-decoration: none; }
+.app-rt-rows :is(tr, .piq-collection__item):hover .app-rt-link[data-row-link] { color: var(--piq-color-accent); text-decoration: underline; }
 
 .app-rt-multiline { white-space: pre-line; }
 

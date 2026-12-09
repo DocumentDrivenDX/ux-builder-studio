@@ -8,7 +8,7 @@ import { useApp } from "../context";
 import type { Row } from "../contract";
 import type { Region, ValueRef } from "../definition";
 import { ActionButton, useActionItems } from "../actions";
-import { Cell } from "../cells";
+import { Cell, openRowOnClick } from "../cells";
 import { mayRun } from "../engine";
 import {
   compareKeys,
@@ -109,7 +109,7 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
   const searchable = base.length > 0 || search !== "";
   const title = header?.title ?? (region.title ? text(region.title, scope) : rec?.title);
 
-  return (
+  const list = (
     <CollectionList
       title={title}
       breadcrumbs={header?.breadcrumbs}
@@ -139,6 +139,7 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       onPageChange={setPage}
     />
   );
+  return region.rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{list}</div> : list;
 }
 
 /** The text a row is searched by: the region's search fields, else every textual column as shown. */
