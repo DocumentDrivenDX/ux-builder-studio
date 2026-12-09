@@ -6,23 +6,15 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Checkbox, ChoicePicker, DatePicker, Notice, Select, Switch, TextArea, TextField, useToast } from "@ux-builder/ui";
 import { ConfirmDialog, QuickEdit, useFormState } from "@ux-builder/ui/patterns";
-import { mayRun } from "./engine";
 import { useApp } from "./context";
-import type { ActionResult, Json } from "./contract";
 import type { Placement } from "./definition";
+import { runPlacement } from "./run";
 import {
   actionInputs,
   actionLabel,
-  actionOf,
-  boundParams,
-  createKeyParam,
-  defaultSuccess,
-  failureField,
   initialValues,
-  inputParams,
   isDestructive,
   placementVisible,
-  resolveNavigate,
   text,
   validateInputs,
   type ActionContext,
@@ -68,58 +60,19 @@ export function ActionHost({ children }: { children: ReactNode }) {
   const appRef = useRef(app);
   appRef.current = app;
 
-  /* Run with the bound parameters plus input values. Returns the failure to show, or null on success. */
+  /* Run with the bound parameters plus input values (run.ts, shared with agents). Returns the failure to show, or null on success. */
   const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false): Promise<Failure | null> => {
     const { rt, client, emit, reload, navigate } = appRef.current;
-    const a = actionOf(rt, p.action);
-    // The host enforces authorization again; the renderer never even asks for an action the person may not run.
-    if (!a || !mayRun(rt.idx, p.action, rt.identity)) return { message: `${rt.identity.name} may not ${(a?.name ?? p.action).toLowerCase()}` };
-    const { params: bound, perSelection } = boundParams(rt, p, ctx);
-    const params: Record<string, Json> = { ...bound, ...inputParams(inputs, values) };
-    const keys = perSelection ? (ctx.selection ?? []) : [null];
-    let last: ActionResult | null = null;
-    let done = 0;
-    if (perSelection && client.runEach && keys.length) {
-      // A selection runs as one change on the host: every row, or none.
-      const each = keys.map((key) => ({ ...params, [perSelection]: key }));
-      try {
-        last = await client.runEach(p.action, each);
-      } catch (e) {
-        last = { ok: false, code: "CLIENT", message: e instanceof Error ? e.message : "The action could not be sent. Try again." };
-      }
-      emit({ type: "action", action: p.action, params: { ...params, [perSelection]: keys }, result: last });
-      done = last.ok ? keys.length : 0;
+    const out = await runPlacement(rt, client, p, ctx, inputs, values, emit);
+    if (!out.ok) {
+      if (out.done > 0) await reload();
+      return { message: out.message, field: out.field, value: out.field ? values[out.field] : undefined };
     }
-    for (const key of last ? [] : keys) {
-      const sent = key == null ? params : { ...params, [perSelection!]: key };
-      let result: ActionResult;
-      try {
-        result = await client.run(p.action, sent);
-      } catch (e) {
-        result = { ok: false, code: "CLIENT", message: e instanceof Error ? e.message : "The action could not be sent. Try again." };
-      }
-      emit({ type: "action", action: p.action, params: sent, result });
-      last = result;
-      if (!result.ok) break;
-      done++;
-    }
-    if (!last) return null;
-    if (!last.ok) {
-      if (done > 0) await reload();
-      const field = failureField(rt, p.action, last, inputs);
-      const prefix = perSelection && done > 0 ? `${done} of ${keys.length} done. ` : "";
-      return { message: prefix + last.message, field, value: field ? values[field] : undefined };
-    }
-    // After a create, the new row's key is known: success text and navigation can use it as params.<key>.
-    const created = last.created?.key;
-    const keyParam = created ? createKeyParam(rt, a) : undefined;
-    const runParams = { ...params, ...(keyParam && created ? { [keyParam.id]: created } : {}) };
-    const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: runParams, param: runParams, ...(last.created ? { created: last.created } : {}) };
-    const message = p.success?.toast ? text(p.success.toast, scope) : last.message ?? (perSelection ? `${done} ${done === 1 ? "item" : "items"} updated` : defaultSuccess(rt, p.action));
-    if (!quiet) toast.show({ message: message || defaultSuccess(rt, p.action) });
+    if (out.done === 0) return null; // an empty selection: nothing ran
+    if (!quiet) toast.show({ message: out.message });
     ctx.onDone?.();
     await reload();
-    if (p.success?.navigate) navigate(resolveNavigate(p.success.navigate, scope));
+    if (out.navigate) navigate(out.navigate);
     return null;
   }, [toast]);
 

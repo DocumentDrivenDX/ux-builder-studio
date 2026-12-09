@@ -7,6 +7,7 @@ import { catalogData, type RoomResult } from "@ouispec/bindings";
 import { useRoomRegistration } from "@ouispec/bindings/react";
 import { describePart, prdOf } from "@ux-builder/app-definition";
 import { tryExpression } from "./try-expression";
+import { createRuntime, describeScreen, indexOf, runOffer } from "@ux-builder/app-runtime";
 import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
@@ -85,6 +86,26 @@ export function AppRoom() {
   const places = useMemo(() => placesFor(account), [account]);
   const services = useAppServices(s.appId, s.view?.version);
   const activity = useAppActivity(s.appId, !!s.view?.access?.edit);
+  /* The preview as a sample person has it now: their runtime (the app's definition and their
+     sample data) and where they are (the screen asked for, else the preview's, else their home). */
+  const previewAt = async (input: { person?: string; screen?: string; param?: string }) => {
+    const def = s.view?.definition;
+    if (!def) return { ok: false as const, code: "NO_APP", message: "No app is open" };
+    const person = s.people.find((p) => p.id === (input.person ?? s.person?.id)) ?? s.people[0];
+    if (!person) return { ok: false as const, code: "NO_PEOPLE", message: "The app has no sample people" };
+    const client = httpClient(def.id, person);
+    const rt = createRuntime(def, indexOf(def), person, await client.snapshot());
+    const location = input.screen ? { screen: input.screen, ...(input.param != null ? { param: input.param } : {}) } : input.person && input.person !== s.person?.id ? null : s.location ?? null;
+    return { ok: true as const, person, client, rt, location };
+  };
+  const inboxOf = async (person: string) => {
+    try {
+      const r = await api.inbox(s.appId, { live: false, as: person });
+      return r.messages.slice(0, 10).map((m) => ({ subject: m.subject ?? "", body: m.body.slice(0, 300), sentAt: m.sentAt, unread: !m.readAt }));
+    } catch {
+      return [];
+    }
+  };
   const ctx: AppCtx = useMemo((): AppCtx => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
     async applyOperations(input) {
@@ -117,32 +138,26 @@ export function AppRoom() {
     async readPreview(input) {
       const shown = ctx.setPreview(input);
       if (!shown.ok) return shown;
-      // Let the preview render as that person and load its rows: read until the text stops changing.
-      const frame = () => document.querySelector(".builder__frame") as HTMLElement | null;
-      let last = "", same = 0;
-      for (let i = 0; i < 40 && same < 3; i++) {
-        await new Promise((r) => setTimeout(r, 150));
-        const now = frame()?.innerText ?? "";
-        same = now && now === last && !/Loading|Opening/.test(now) ? same + 1 : 0;
-        last = now;
-      }
-      // A row's actions sit in its "Actions for …" menu, which the text doesn't show: open each, read what it offers, close it.
-      const visible = (el: Element) => el.getClientRects().length > 0;
-      const menus = [...(frame()?.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? [])].filter(visible);
-      const offered: string[] = [];
-      for (const b of menus.slice(0, 20)) {
-        b.click();
-        await new Promise((r) => setTimeout(r, 120));
-        const items = [...new Set([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter(visible).map((m) => m.innerText.trim()).filter(Boolean))];
-        offered.push(`- ${b.getAttribute("aria-label") ?? "Menu"}: ${items.join(", ") || "(nothing offered)"}`);
-        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        await new Promise((r) => setTimeout(r, 60));
-        if ([...document.querySelectorAll('[role="menu"]')].some(visible)) { b.click(); await new Promise((r) => setTimeout(r, 60)); }
-      }
-      if (menus.length > 20) offered.push(`- (${menus.length - 20} more menus not opened)`);
-      const text = (last.replace(/\n{3,}/g, "\n\n").trim() + (offered.length ? `\n\nRow menus (what each row's actions menu offers this person):\n${offered.join("\n")}` : "")).trim();
-      const MAX = 12000;
-      return { ok: true, data: { person: input.person ?? s.person?.id ?? "", screen: input.screen ?? s.location?.screen ?? "", text: text.slice(0, MAX), ...(text.length > MAX ? { truncated: true } : {}) } };
+      const at = await previewAt(input);
+      if (!at.ok) return at;
+      const report = describeScreen(at.rt, at.location, { week: input.week, rows: input.rows });
+      if ("ok" in report) return report;
+      return { ok: true, data: { ...report, inbox: await inboxOf(at.person.id) } };
+    },
+    async usePreview(input) {
+      const shown = ctx.setPreview({ person: input.person, screen: input.screen, param: input.param });
+      if (!shown.ok) return shown;
+      const at = await previewAt(input);
+      if (!at.ok) return at;
+      const { ref, row, selection, inputs, line, day, amount, week } = input;
+      const out = await runOffer(at.rt, at.client, at.location, { ref, row, selection, inputs, line, day, amount, week });
+      if (!out.ok) return { ok: false, code: out.code, message: out.message };
+      // Where the person is now: where the action took them, else the same screen; read afresh.
+      const next = "navigate" in out && out.navigate ? out.navigate : at.location;
+      if (next) s.setLocation(next);
+      const after = await previewAt({ person: at.person.id, screen: next?.screen, param: next?.param });
+      const screen = after.ok ? describeScreen(after.rt, next, { week: week ?? day }) : after;
+      return { ok: true, data: { told: out.message, ...("created" in out && out.created ? { created: out.created } : {}), ...("same" in out ? { nothingRan: true } : {}), screen } };
     },
     async tryExpression(input) {
       if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };

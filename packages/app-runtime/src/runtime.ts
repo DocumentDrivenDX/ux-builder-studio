@@ -245,6 +245,20 @@ export function compareKeys(a: number | string | null, b: number | string | null
 }
 
 /** Navigation target for a link from a row or a screen. */
+/** Rows in order by one or more values (the first that differs decides; empty values last). */
+export function sortRows(rt: Runtime, rows: Row[], scope: Scope, by: Array<{ vr: ValueRef; dir: "ascending" | "descending" }>): Row[] {
+  if (!by.length) return rows;
+  const keyed = rows.map((r) => ({ r, k: by.map((b) => sortKey(rawValue(rt, b.vr, r, scope))) }));
+  keyed.sort((a, b) => {
+    for (let i = 0; i < by.length; i++) {
+      const c = compareKeys(a.k[i], b.k[i]);
+      if (c) return by[i].dir === "descending" && a.k[i] !== null && b.k[i] !== null ? -c : c;
+    }
+    return 0;
+  });
+  return keyed.map((x) => x.r);
+}
+
 export function resolveNavigate(nav: Navigate, scope: Scope): Location {
   const v = nav.param ? evalRule(nav.param, scope) : undefined;
   return v == null || v === "" ? { screen: nav.screen } : { screen: nav.screen, param: String(v) };

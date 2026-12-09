@@ -11,36 +11,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChartFrame } from "@ux-builder/ui/patterns";
 import { useApp } from "../context";
-import type { Format, Region, ValueRef } from "../definition";
+import type { Format } from "../definition";
 import { formatValue } from "../format";
-import { rawValue, resolveValue, ruleHolds, rowsOf, text, valueFormat, valueLabel, type Runtime, type Scope } from "../runtime";
-import { chartData, niceTicks, type Aggregate, type Bucket, type ChartPoint } from "../chart-data";
+import { text, type Scope } from "../runtime";
+import { chartOf, niceTicks, type ChartPoint, type ChartRegionSpec } from "../chart-data";
 
-type Measure = { aggregate: Aggregate; field?: { module: string; element: string }; derived?: string; label?: string; format?: Format };
-export type ChartRegionSpec = Region & { chart?: "bar" | "column" | "line"; measure?: Measure; bucket?: Bucket; limit?: number };
+export { chartOf, type ChartRegionSpec };
 
-const AGG_WORD: Record<Aggregate, string> = { count: "Number", sum: "Total", average: "Average", min: "Lowest", max: "Highest" };
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/* The numbers a chart region shows, for its rows. */
-export function chartOf(rt: Runtime, region: ChartRegionSpec, scope: Scope) {
-  const rec = region.record ? rt.idx.record(region.record) : undefined;
-  const m: Measure = region.measure ?? { aggregate: "count" };
-  const group: ValueRef = region.groupBy ?? {};
-  const measureRef: ValueRef | null = m.field ? { field: m.field } : m.derived ? { derived: m.derived } : null;
-  const format: Format = m.format ?? (m.aggregate === "count" || !measureRef ? "number" : valueFormat(rt, measureRef));
-  const rows = rowsOf(rt, rec?.id).filter((r) => ruleHolds(region.filter, { ...scope, row: r }));
-  const labels = new Map<string, string>();
-  const items = rows.map((r) => {
-    const g = rawValue(rt, group, r, scope);
-    if (!region.bucket && g != null && g !== "" && !labels.has(String(g))) labels.set(String(g), resolveValue(rt, group, r, scope).text);
-    return { group: g, value: measureRef ? rawValue(rt, measureRef, r, scope) : undefined };
-  });
-  const points = chartData(items, { aggregate: m.aggregate, bucket: region.bucket, limit: region.limit, labelOf: (g) => labels.get(String(g)) ?? String(g) });
-  const groupLabel = region.groupBy ? valueLabel(rt, group) || "Group" : "Group";
-  const measureLabel = m.label ?? (m.aggregate === "count" ? `Number of ${lower(rec?.title ?? "rows")}${/s$/.test(rec?.title ?? "") ? "" : "s"}` : `${AGG_WORD[m.aggregate]} ${lower(measureRef ? valueLabel(rt, measureRef) : "value")}`);
-  return { rows: rows.length, points, format, groupLabel: region.bucket ? `${region.bucket.charAt(0).toUpperCase()}${region.bucket.slice(1)}` : groupLabel, measureLabel };
-}
 
 export function ChartRegion({ region, scope }: { region: ChartRegionSpec; scope: Scope }) {
   const { rt, loading } = useApp();

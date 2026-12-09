@@ -20,40 +20,21 @@ import { Button, Dialog, Notice, Select } from "@ux-builder/ui";
 import { StatePanel } from "@ux-builder/ui/patterns";
 import { useApp } from "../context";
 import type { Row } from "../contract";
-import type { FieldInfo } from "../definition-api";
-import type { ControlOptions, Placement, Ref, Region } from "../definition";
+import type { Placement, Region } from "../definition";
 import { ActionButton, useActions } from "../actions";
 import { renderResolved } from "../cells";
 import { formatValue, parseAmount, parseDate, toNumber } from "../format";
-import { startOfWeek, weekRangeLabel } from "../WeekSchedule";
-import { actionLabel, controlOptions, placementVisible, resolveValue, rowsOf, ruleHolds, text, valueLabel, type Option, type Scope } from "../runtime";
+import { addDays, cellEdit, startOfWeek, weekRangeLabel, cellScope, GRID_DAYS, gridLines, gridParts, gridSum, isoDay, round2, type GridLine, type GridPart } from "../week-grid";
+import { actionLabel, controlOptions, placementVisible, resolveValue, text, valueLabel, type Option, type Scope } from "../runtime";
 
-const DAYS = 7;
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
+const DAYS = GRID_DAYS;
+const iso = isoDay;
 const dayHead = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const dayLong = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const norm = (v: unknown) => (v == null || v === "" ? null : String(v));
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const show = (n: number) => (n ? String(round2(n)) : "");
 
-/** One field of a line, resolved. */
-interface Part {
-  field: Ref;
-  label?: string;
-  options?: ControlOptions;
-  info: FieldInfo;
-}
-
-interface Line {
-  key: string;
-  values: Record<string, unknown>;
-  label: string;
-  detail: string;
-  /** The rows of each day, Monday first. */
-  days: Row[][];
-}
+type Part = GridPart;
+type Line = GridLine;
 
 export function WeekGridRegion({ region, scope, screenKey, title }: { region: Region; scope: Scope; screenKey?: string; title: string }) {
   const { rt } = useApp();
@@ -62,7 +43,7 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
   const rec = region.record ? rt.idx.record(region.record) : undefined;
   const dateField = region.date ? rt.idx.field(region.date) : undefined;
   const measureField = region.measure?.field ? rt.idx.field(region.measure.field) : undefined;
-  const parts = useMemo(() => (region.rowBy ?? []).map((b) => ({ ...b, info: rt.idx.field(b.field) })).filter((b): b is Part => !!b.info), [rt, region.rowBy]);
+  const parts = useMemo(() => gridParts(rt, region), [rt, region]);
   const format = region.measure?.format ?? (measureField?.type === "hours" ? "hours" : "number");
   const today = parseDate(rt.snapshot.now) ?? new Date();
   const [week, setWeek] = useState(() => startOfWeek(today));
@@ -77,76 +58,30 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(week, i)), [week]);
   const todayIso = iso(today);
 
-  const lines = useMemo(() => {
-    if (!rec || !dateField || !measureField) return [];
-    const carry = Math.max(0, Math.min(4, region.carryWeeks ?? 1));
-    const from = iso(addDays(week, -7 * carry));
-    const rows = rowsOf(rt, rec.id).filter((r) => {
-      const d = String(r[dateField.name] ?? "").slice(0, 10);
-      return d >= from && d <= end && ruleHolds(region.filter, { ...scope, row: r });
-    });
-    const keyOf = (values: Record<string, unknown>) => JSON.stringify(parts.map((p) => norm(values[p.info.name])));
-    const byKey = new Map<string, Line & { sample?: Row }>();
-    const lineFor = (values: Record<string, unknown>, sample?: Row) => {
-      const key = keyOf(values);
-      let l = byKey.get(key);
-      if (!l) {
-        l = { key, values: Object.fromEntries(parts.map((p) => [p.info.name, norm(values[p.info.name])])), label: "", detail: "", days: Array.from({ length: DAYS }, () => []), sample };
-        byKey.set(key, l);
-      }
-      if (sample && !l.sample) l.sample = sample;
-      return l;
-    };
-    for (const r of rows) {
-      const l = lineFor(r, r);
-      const d = String(r[dateField.name]).slice(0, 10);
-      if (d >= start) l.days[Math.round((Date.parse(`${d}T00:00:00Z`) - week.getTime()) / 864e5)]?.push(r);
-    }
-    for (const values of added[start] ?? []) lineFor(values);
-    // Labels: the region's label and detail from one of the line's rows, else the options' labels of its values.
-    const optionLabel = (p: Part, v: unknown, choice: Record<string, unknown>) =>
-      controlOptions(rt, p.options)?.({ ...weekScope, input: choice }).find((o) => o.value === norm(v))?.label ?? (v == null ? "" : String(v));
-    const out = [...byKey.values()].map((l) => {
-      const s = l.sample ? { ...weekScope, row: l.sample } : null;
-      const label = s && region.label ? resolveValue(rt, region.label, l.sample, s).text : optionLabel(parts[0], l.values[parts[0].info.name], l.values);
-      const dv = s && region.detail ? resolveValue(rt, region.detail, l.sample, s) : null;
-      const detail = dv ? (dv.raw == null || dv.raw === "" ? "" : dv.text)
-        : parts.slice(1).map((p) => optionLabel(p, l.values[p.info.name], l.values)).filter(Boolean).join(" · ");
-      return { key: l.key, values: l.values, days: l.days, label, detail };
-    });
-    return out.sort((a, b) => a.label.localeCompare(b.label) || a.detail.localeCompare(b.detail));
-  }, [rt, rec, dateField, measureField, parts, region, scope, weekScope, week, start, end, added]);
+  const lines = useMemo(() => gridLines(rt, region, parts, weekScope, week, added[start] ?? []), [rt, region, parts, weekScope, week, start, added]);
 
   if (!rec || !dateField || !measureField || !region.measure?.field) return null;
   const measure = measureField.name;
-  const sumOf = (rows: Row[]) => round2(rows.reduce((s, r) => s + (toNumber(r[measure]) ?? 0), 0));
+  const sumOf = (rows: Row[]) => gridSum(rows, measure);
   const fmt = (n: number) => formatValue(n, format, rt.snapshot.now);
 
-  const cellScope = (line: Line, day: number, amount: number, row?: Row): Scope => ({
-    ...weekScope,
-    row: row ?? null,
-    cell: { ...line.values, day: iso(days[day]), amount },
-  });
+  const scopeOfCell = (line: Line, day: number, amount: number, row?: Row): Scope => cellScope(weekScope, line, iso(days[day]), amount, row);
   /** What typing into this cell may do: create (empty), change (one row), or nothing. */
   const editing = (line: Line, day: number): "create" | "change" | null => {
     const rows = line.days[day];
-    if (rows.length === 0) return region.cell?.create && placementVisible(rt, region.cell.create, cellScope(line, day, 0)) ? "create" : null;
-    if (rows.length === 1) return region.cell?.change && placementVisible(rt, region.cell.change, cellScope(line, day, sumOf(rows), rows[0])) ? "change" : null;
+    if (rows.length === 0) return region.cell?.create && placementVisible(rt, region.cell.create, scopeOfCell(line, day, 0)) ? "create" : null;
+    if (rows.length === 1) return region.cell?.change && placementVisible(rt, region.cell.change, scopeOfCell(line, day, sumOf(rows), rows[0])) ? "change" : null;
     return null;
   };
 
   const commit = async (line: Line, day: number, amount: number): Promise<boolean> => {
-    const rows = line.days[day];
-    const before = sumOf(rows);
-    if (round2(amount) === before) return true;
+    const e = cellEdit(region, line.days[day], amount, measure);
+    if (e.kind === "same") return true;
     setError(null);
-    let p: Placement | undefined;
-    let row: Row | undefined;
-    if (rows.length === 0) p = region.cell?.create;
-    else if (rows.length === 1) { row = rows[0]; p = amount === 0 ? region.cell?.remove : region.cell?.change; }
-    if (!p) return false;
+    if (e.kind !== "run") return false;
+    const { placement: p, row } = e;
     const where = `${line.label}${line.detail ? ` · ${line.detail}` : ""}, ${dayLong.format(days[day])}`;
-    const done = await perform(p, { scope: cellScope(line, day, round2(amount), row), row, screenKey }, { quiet: true });
+    const done = await perform(p, { scope: scopeOfCell(line, day, round2(amount), row), row, screenKey }, { quiet: true });
     if ("ok" in done && !done.ok) { setError(`${where}: ${done.message}`); return false; }
     return "ok" in done;
   };
@@ -228,10 +163,10 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
           onAdd={(values) => { setAdded((a) => ({ ...a, [start]: [...(a[start] ?? []), values] })); setAdding(false); }} />
       )}
       {details && (
-        <CellDetails line={details.line} day={days[details.day]} rows={details.line.days[details.day]} region={region} scope={cellScope(details.line, details.day, sumOf(details.line.days[details.day]))}
+        <CellDetails line={details.line} day={days[details.day]} rows={details.line.days[details.day]} region={region} scope={scopeOfCell(details.line, details.day, sumOf(details.line.days[details.day]))}
           fmt={fmt}
           onClose={() => setDetails(null)}
-          onRequest={(p, row) => { setDetails(null); void request(p, { scope: cellScope(details.line, details.day, sumOf(details.line.days[details.day]), row), row, screenKey }); }} />
+          onRequest={(p, row) => { setDetails(null); void request(p, { scope: scopeOfCell(details.line, details.day, sumOf(details.line.days[details.day]), row), row, screenKey }); }} />
       )}
     </div>
   );

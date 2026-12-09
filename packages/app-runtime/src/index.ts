@@ -20,4 +20,5 @@ export {
   formatValue,
   parseDate,
 } from "./format";
-export { homeFor, navigationFor } from "./runtime";
+export { createRuntime, homeFor, indexOf, navigationFor, type Runtime } from "./runtime";
+export { describeScreen, prepareOffer, runOffer, type Ask, type DescribeOptions, type Offer, type RegionReport, type ScreenReport, type OfferUse, type OfferOutcome } from "./agent";

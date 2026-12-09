@@ -8,7 +8,8 @@ import { OPERATIONS_INPUT } from "@ux-builder/app-definition";
 export interface AppCtx {
   applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }> }): Promise<RoomResult>;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
-  readPreview(input: { person?: string; screen?: string; param?: string }): Promise<RoomResult>;
+  readPreview(input: { person?: string; screen?: string; param?: string; week?: string; rows?: number }): Promise<RoomResult>;
+  usePreview(input: { person?: string; screen?: string; param?: string; ref: string; row?: string; selection?: string[]; inputs?: Record<string, unknown>; line?: Record<string, unknown>; day?: string; amount?: number; week?: string }): Promise<RoomResult>;
   tryExpression(input: { expression: unknown; record?: string; person?: string; params?: Record<string, unknown>; limit?: number }): Promise<RoomResult>;
   showPanel(input: { panel: string }): RoomResult;
   createVariant(input: { name: string; note?: string }): Promise<RoomResult>;
@@ -80,7 +81,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-preview",
       title: "Read the preview",
-      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees there, as text: the screen's title, its lists with their rows, its forms, its notices, the buttons offered, and what each row's actions menu offers that person. Use it to try the app as each role the way a tester would: open each main screen as each person and check that they see what they should (and nothing they shouldn't), with the buttons they need. Checks prove the rules; this shows the screens.",
+      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees and may do there, worked out from the app's definition and their sample data by the same runtime that draws the screen: the person and their navigation; the screen's title (or why it can't open for them, with what they can open); each region they see with its rows as they read them (key, values per column, where choosing it goes, and the refs of the actions offered on that row), a record's fields, a form's questions, stats, a chart's numbers, a schedule's events and a week grid's lines with each day's amount; and every action offered to them, each with its ref, label, what it asks (with each choice's values) and any confirmation. Without screen, the screen the preview shows, else the person's home. Use it to try the app as each role the way a tester would, then use-preview with a ref to do what they would. Checks prove the rules; this shows the screens.",
       control: "The App preview tab: Signed in as, and the screen shown",
       input: {
         type: "object",
@@ -88,11 +89,40 @@ export const appRoom: RoomCatalog<AppCtx> = {
           person: { type: "string", description: "A sample person's id (see observations)" },
           screen: { type: "string", description: "A screen id" },
           param: { type: "string", description: "The screen's parameter: a row key" },
+          week: { type: "string", description: "For a week grid or schedule: any day of the week to show (ISO date); default the sample data's today" },
+          rows: { type: "integer", minimum: 1, maximum: 200, description: "The most rows to return per list (default 25)" },
         },
         additionalProperties: false,
       },
       effect: "view",
       run: (ctx, input) => ctx.readPreview(input as never),
+    },
+    {
+      kind: "action",
+      id: "use-preview",
+      title: "Use the preview as a sample person",
+      description: "Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back.",
+      control: "The App preview: a screen's buttons, row menus, forms and week grid cells",
+      input: {
+        type: "object",
+        properties: {
+          person: { type: "string", description: "A sample person's id (default: the preview's)" },
+          screen: { type: "string", description: "The screen it is on (default: the one the preview shows)" },
+          param: { type: "string", description: "The screen's parameter: a row key" },
+          ref: { type: "string", description: "The offer's ref from read-preview, e.g. actions/0, list/rowActions/1, grid/cell, new-entry/form" },
+          row: { type: "string", description: "The row it acts on: its key" },
+          selection: { type: "array", items: { type: "string" }, description: "For a bulk action: the keys of the rows" },
+          inputs: { type: "object", description: "Answers to the offer's asks, by ask id" },
+          line: { type: "object", description: "A week grid cell's line: its field values, as read-preview gives them" },
+          day: { type: "string", description: "A week grid cell's day (ISO date)" },
+          amount: { type: "number", minimum: 0, "x-unit": "the grid's measure (e.g. hours)", description: "The amount typed into the week grid cell (0 clears it)" },
+          week: { type: "string", description: "For a week action: any day of its week (ISO date)" },
+        },
+        required: ["ref"],
+        additionalProperties: false,
+      },
+      effect: "edit",
+      run: (ctx, input) => ctx.usePreview(input as never),
     },
     {
       kind: "action",

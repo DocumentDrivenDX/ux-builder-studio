@@ -7,18 +7,18 @@ import { StatePanel, CollectionList } from "@ux-builder/ui/patterns";
 import { useApp } from "../context";
 import type { Row } from "../contract";
 import type { Region, ValueRef } from "../definition";
+
+export { sortRows };
 import { ActionButton, useActionItems } from "../actions";
 import { Cell, openRowOnClick } from "../cells";
 import { mayRun } from "../engine";
 import {
-  compareKeys,
   displayField,
-  rawValue,
+  sortRows,
   resolveValue,
   rolesAllow,
   rowsOf,
   ruleHolds,
-  sortKey,
   text,
   valueFormat,
   valueIsNumeric,
@@ -152,17 +152,4 @@ function haystack(rt: Runtime, region: Region, row: Row, scope: Scope): string {
     .map((c) => resolveValue(rt, c, row, scope).text)
     .join(" ")
     .toLowerCase();
-}
-
-export function sortRows(rt: Runtime, rows: Row[], scope: Scope, by: Array<{ vr: ValueRef; dir: "ascending" | "descending" }>): Row[] {
-  if (!by.length) return rows;
-  const keyed = rows.map((r) => ({ r, k: by.map((b) => sortKey(rawValue(rt, b.vr, r, scope))) }));
-  keyed.sort((a, b) => {
-    for (let i = 0; i < by.length; i++) {
-      const c = compareKeys(a.k[i], b.k[i]);
-      if (c) return by[i].dir === "descending" && a.k[i] !== null && b.k[i] !== null ? -c : c;
-    }
-    return 0;
-  });
-  return keyed.map((x) => x.r);
 }

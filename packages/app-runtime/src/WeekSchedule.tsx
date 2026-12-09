@@ -16,6 +16,7 @@ import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } 
 import { Button, Icon } from "@ux-builder/ui";
 import { useSizeClass } from "@ux-builder/ui/patterns";
 import { formatClock, formatDay } from "./format";
+import { startOfWeek, weekRangeLabel } from "./week-grid";
 
 export interface ScheduleEvent {
   id: string;
@@ -53,28 +54,14 @@ const MAX_SERIES = 8;
 /** Midnight (UTC) of the day of `d`. */
 const dayOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 
-/** Monday 00:00 (UTC) of the week containing `d`. */
-export function startOfWeek(d: Date): Date {
-  const s = dayOf(d);
-  s.setUTCDate(s.getUTCDate() - ((s.getUTCDay() + 6) % 7));
-  return s;
-}
+export { startOfWeek, weekRangeLabel };
 
 const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
 const sameDay = (a: Date, b: Date) => dayOf(a).getTime() === dayOf(b).getTime();
 const minutesOf = (d: Date, day: Date) => (d.getTime() - day.getTime()) / 6e4;
 
-const monthDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const monthDayYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const longDay = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-/** "9–15 Nov 2026", or "30 Nov – 6 Dec 2026" across months. */
-export function weekRangeLabel(start: Date): string {
-  const end = addDays(start, 6);
-  if (start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear()) return `${start.getUTCDate()}–${monthDayYear.format(end)}`;
-  return `${start.getUTCFullYear() === end.getUTCFullYear() ? monthDay.format(start) : monthDayYear.format(start)} – ${monthDayYear.format(end)}`;
-}
 
 interface Placed {
   event: ScheduleEvent;

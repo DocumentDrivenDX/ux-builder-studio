@@ -1,0 +1,545 @@
+/* An app's screens for an agent, without React or a page: what one person
+   sees on one screen (its regions, the rows they may see, the values as they
+   read them) and every action offered to them there, each with a reference
+   made from the definition (the placement's place in the screen, so the same
+   screen always gives the same references), and running one of those offers
+   as that person. It reads the definition and the person's snapshot through
+   the same runtime functions the screens use, and runs through the same path
+   their buttons do (run.ts), so what an agent is told and can do is what the
+   person sees and can do: never a reading of the page's text.
+
+   A reference names a placement in the screen's definition:
+     actions/<i>                       the screen's header action i
+     <region>/rowActions/<i>           a row's action i (with row: its key)
+     <region>/bulkActions/<i>          an action on selected rows (selection)
+     <region>/items/<i>                an actions region's button i
+     <region>/eventActions/<i>         a schedule event's action i (row)
+     <region>/weekActions/<i>          a week grid's week action i
+     <region>/cell                     typing an amount into a week grid's cell (line, day, amount)
+     <region>/form                     a form region's submit (inputs)
+     <region>/<section>/rowActions/<i> a document section's line action i (row) */
+import type { DataClient, Json, Location, Row } from "./contract";
+import type { DocumentSection, Placement, Region, Screen } from "./definition";
+import { chartOf } from "./chart-data";
+import { formatValue, parseDate, toNumber } from "./format";
+import { runPlacement, type RunOutcome } from "./run";
+import {
+  actionInputs,
+  actionLabel,
+  findRow,
+  homeFor,
+  initialValues,
+  isDestructive,
+  navigationFor,
+  placementVisible,
+  regionVisible,
+  relatedRows,
+  resolveNavigate,
+  resolveValue,
+  rowsOf,
+  ruleHolds,
+  screenById,
+  screenVisible,
+  scopeWith,
+  sortRows,
+  text,
+  validateInputs,
+  valueFormat,
+  valueLabel,
+  type ActionContext,
+  type InputSpec,
+  type Runtime,
+  type Scope,
+} from "./runtime";
+import { mayRun } from "./engine";
+import { addDays, cellEdit, cellScope, GRID_DAYS, gridLines, gridParts, gridSum, isoDay, lineKey, round2, startOfWeek, weekRangeLabel } from "./week-grid";
+
+const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
+const MAX_OPTIONS = 40;
+
+/** A value the person gives when they use an offer. */
+export interface Ask {
+  id: string;
+  label: string;
+  control: string;
+  required: boolean;
+  hint?: string;
+  /** For a choice: the values it takes (value: what to give, label: what the person reads). */
+  options?: Array<{ value: string; label: string }>;
+  moreOptions?: number;
+  /** What the control starts with. */
+  default?: unknown;
+}
+
+/** An action offered to the person here. */
+export interface Offer {
+  ref: string;
+  label: string;
+  action: string;
+  asks: Ask[];
+  /** The question a person is asked before it runs (using the offer answers it). */
+  confirm?: string;
+  destructive?: true;
+}
+
+export interface ReportedRow {
+  key: string;
+  /** The row's values as the person reads them, one per column. */
+  values: string[];
+  /** Where choosing the row takes the person. */
+  opens?: Location;
+  /** The references of the row actions offered on this row. */
+  actions?: string[];
+}
+
+export type RegionReport = { id: string; kind: string; title?: string; description?: string } & Record<string, unknown>;
+
+export interface ScreenReport {
+  person: { id: string; name: string; roles: string[] };
+  /** The app's navigation as this person has it. */
+  navigation: Array<{ label: string; screen: string }>;
+  screen: { id: string; title: string; description?: string; param?: string };
+  /** Present when the person can't use this screen: why, and where they can go. */
+  unavailable?: string;
+  back?: Location;
+  /** The screen's header actions offered to this person. */
+  actions: Offer[];
+  regions: RegionReport[];
+}
+
+export interface DescribeOptions {
+  /** A week grid's or schedule's week: any day in it (ISO date). Default: the week of the sample data's today. */
+  week?: string;
+  /** The most rows reported per list (default 25). */
+  rows?: number;
+}
+
+/* ---------- where the person is ---------- */
+
+interface Place {
+  screen: Screen;
+  param?: string;
+  row?: Row;
+  scope: Scope;
+  back?: Location;
+  unavailable?: string;
+}
+
+type Refusal = { ok: false; code: string; message: string };
+
+const screensOf = (rt: Runtime) => list(rt.ux.screens).filter((s) => screenVisible(s, rt.identity));
+
+/** The screen at a location as the runtime's person has it, or why there is none. */
+export function placeOf(rt: Runtime, at: Location | null | undefined): Place | Refusal {
+  const loc = at?.screen ? at : homeFor(rt.ux, rt.identity);
+  if (!loc) return { ok: false, code: "NO_SCREEN", message: `${rt.identity.name} has no screen to open: none is for their roles (${rt.identity.roles.join(", ")})` };
+  const screen = screenById(rt, loc.screen);
+  const theirs = screensOf(rt).map((s) => `${s.id}${s.param ? ` (param: a ${s.param.record.element} key)` : ""}`).join(", ") || "none";
+  if (!screen) return { ok: false, code: "UNKNOWN_SCREEN", message: `There is no screen ${loc.screen}; ${rt.identity.name}'s screens: ${theirs}` };
+  if (!screenVisible(screen, rt.identity)) return { ok: false, code: "NOT_THEIR_SCREEN", message: `${screen.id} is not for ${rt.identity.name}'s roles (${rt.identity.roles.join(", ")}); their screens: ${theirs}` };
+  const paramRec = screen.param ? rt.idx.record(screen.param.record) : undefined;
+  const row = paramRec ? findRow(rt, paramRec.id, loc.param) : undefined;
+  const params = screen.param && loc.param != null ? { [screen.param.id]: loc.param } : {};
+  const scope = scopeWith(rt, { record: row ?? null, row: row ?? null, params, param: params });
+  const back = screen.back ? resolveNavigate(screen.back, scope) : undefined;
+  let unavailable: string | undefined;
+  if (screen.param && !row) {
+    const keys = paramRec ? rowsOf(rt, paramRec.id).slice(0, 20).map((r) => r.$key) : [];
+    unavailable = loc.param == null
+      ? `${screen.id} opens one ${paramRec?.title.toLowerCase() ?? "row"}: give its key as param (${rt.identity.name} sees ${keys.join(", ") || "none"})`
+      : `This ${(paramRec?.title ?? "record").toLowerCase()} (${loc.param}) is not available to ${rt.identity.name}: removed, or not theirs to see (they see ${keys.join(", ") || "none"})`;
+  } else {
+    const when = (screen as Screen & { when?: Placement["when"] }).when;
+    if (when && !regionVisible({ id: screen.id, kind: "notice", when }, rt, scope)) unavailable = "This page is not available now: its condition doesn't hold for this person";
+  }
+  return { screen, ...(loc.param != null ? { param: loc.param } : {}), ...(row ? { row } : {}), scope, ...(back ? { back } : {}), ...(unavailable ? { unavailable } : {}) };
+}
+
+/* ---------- offers ---------- */
+
+function asksOf(inputs: InputSpec[], scope: Scope): Ask[] {
+  const initial = initialValues(inputs, scope);
+  return inputs.map((s) => {
+    const options = s.options?.(scope);
+    const d = initial[s.id];
+    return {
+      id: s.id,
+      label: s.label,
+      control: s.control,
+      required: s.required,
+      ...(s.hint ? { hint: s.hint } : {}),
+      ...(options ? { options: options.slice(0, MAX_OPTIONS) } : {}),
+      ...(options && options.length > MAX_OPTIONS ? { moreOptions: options.length - MAX_OPTIONS } : {}),
+      ...(d !== "" && d !== undefined && d !== false ? { default: d } : {}),
+    };
+  });
+}
+
+function offerOf(rt: Runtime, p: Placement, ref: string, scope: Scope): Offer {
+  return {
+    ref,
+    label: actionLabel(rt, p),
+    action: p.action,
+    asks: asksOf(actionInputs(rt, p), scope),
+    ...(p.confirm ? { confirm: text(p.confirm.title, scope) } : {}),
+    ...(isDestructive(rt, p) ? { destructive: true as const } : {}),
+  };
+}
+
+/** Offers of a list of placements this person may use somewhere (each still checked per row). */
+const mayUse = (rt: Runtime, p: Placement) => mayRun(rt.idx, p.action, rt.identity) && (!p.roles || p.roles.some((r) => rt.identity.roles.includes(r)));
+
+/* ---------- rows ---------- */
+
+/** The rows a list region shows (before the person searches or sorts): its filter, then its order. */
+export function regionRows(rt: Runtime, region: Region, place: Pick<Place, "scope" | "row">): Row[] {
+  if (region.kind === "related") return place.row && region.relationship ? relatedRows(rt, place.row, region.relationship) : [];
+  const rec = region.record ? rt.idx.record(region.record) : undefined;
+  const rows = rowsOf(rt, rec?.id).filter((r) => ruleHolds(region.filter, { ...place.scope, row: r }));
+  return sortRows(rt, rows, place.scope, list(region.sort).map((s) => ({ vr: s.by, dir: s.direction ?? "ascending" })));
+}
+
+function reportRows(rt: Runtime, rows: Row[], region: { columns?: Region["columns"]; rowActions?: Placement[]; rowLink?: Region["rowLink"] }, scope: Scope, refBase: string, max: number) {
+  const columns = list(region.columns);
+  const placements = list(region.rowActions);
+  const offered = placements.map((p, i) => ({ p, i })).filter(({ p }) => mayUse(rt, p));
+  const out: ReportedRow[] = rows.slice(0, max).map((r) => {
+    const s = { ...scope, row: r };
+    const acts = offered.filter(({ p }) => placementVisible(rt, p, s)).map(({ i }) => `${refBase}/rowActions/${i}`);
+    return {
+      key: r.$key,
+      values: columns.map((c) => resolveValue(rt, c, r, s).text),
+      ...(region.rowLink ? { opens: resolveNavigate(region.rowLink, s) } : {}),
+      ...(acts.length ? { actions: acts } : {}),
+    };
+  });
+  return {
+    columns: columns.map((c) => valueLabel(rt, c)),
+    rows: out,
+    total: rows.length,
+    ...(rows.length > max ? { shown: max } : {}),
+    ...(offered.length ? { rowActions: offered.map(({ p, i }) => offerOf(rt, p, `${refBase}/rowActions/${i}`, { ...scope, row: rows[0] ?? null })) } : {}),
+  };
+}
+
+function totalsOf(rt: Runtime, totals: Region["totals"], rows: Row[] | null, scope: Scope, of: Row | null) {
+  return list(totals).map((t) => {
+    const label = valueLabel(rt, t) || "Total";
+    if (rows && (t.field || t.derived)) {
+      const sum = rows.reduce((n, r) => n + (toNumber(resolveValue(rt, t, r, { ...scope, row: r }).raw) ?? 0), 0);
+      return { label, value: formatValue(sum, valueFormat(rt, t), rt.snapshot.now) };
+    }
+    return { label, value: resolveValue(rt, t, of ?? scope.record ?? null, scope).text };
+  });
+}
+
+/* ---------- a week ---------- */
+
+function weekOf(rt: Runtime, day: string | undefined): Date {
+  return startOfWeek(parseDate(day ?? "") ?? parseDate(rt.snapshot.now) ?? new Date());
+}
+
+const weekScopeOf = (scope: Scope, week: Date): Scope => ({ ...scope, week: { start: isoDay(week), end: isoDay(addDays(week, GRID_DAYS - 1)) } });
+
+/* ---------- regions ---------- */
+
+function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<DescribeOptions>): RegionReport {
+  const { scope } = place;
+  const title = region.title ? text(region.title, scope) : "";
+  const description = region.description ? text(region.description, scope) : "";
+  const head: RegionReport = { id: region.id, kind: region.kind, ...(title ? { title } : {}), ...(description ? { description } : {}) };
+  switch (region.kind) {
+    case "collection":
+    case "related": {
+      const rows = regionRows(rt, region, place);
+      const bulk = list(region.bulkActions).map((p, i) => ({ p, i })).filter(({ p }) => mayUse(rt, p));
+      const empty = !rows.length && region.empty ? { empty: text(region.empty.title, scope) } : {};
+      return {
+        ...head,
+        ...(region.kind === "collection" && !title ? { title: rt.idx.record(region.record!)?.title } : {}),
+        ...reportRows(rt, rows, region, scope, region.id, opts.rows),
+        ...(bulk.length ? { bulkActions: bulk.map(({ p, i }) => offerOf(rt, p, `${region.id}/bulkActions/${i}`, { ...scope, selection: [] })) } : {}),
+        ...(region.kind === "related" && rows.length && region.totals?.length ? { totals: totalsOf(rt, region.totals, rows, scope, null) } : {}),
+        ...empty,
+      };
+    }
+    case "record":
+      return { ...head, fields: place.row ? list(region.fields).map((f) => ({ label: valueLabel(rt, f), value: resolveValue(rt, f, place.row, { ...scope, row: place.row }).text })) : [] };
+    case "form": {
+      const p: Placement = { action: region.action ?? "", bind: region.bind, inputs: region.inputs, success: region.success };
+      if (!region.action || !mayRun(rt.idx, region.action, rt.identity)) return { ...head, unavailable: "This form is not available to this person" };
+      return { ...head, form: { ...offerOf(rt, p, `${region.id}/form`, scope), ...(region.submitLabel ? { label: region.submitLabel } : {}) } };
+    }
+    case "stats":
+      return { ...head, tiles: list(region.tiles).map((t) => ({ label: t.label, value: formatValue(resolveValue(rt, { value: t.value }, null, scope).raw, t.format ?? "number", rt.snapshot.now) })) };
+    case "notice":
+      return { ...head, tone: region.tone ?? "info", message: region.message ? text(region.message, scope) : title };
+    case "actions":
+      return { ...head, actions: list(region.items).map((p, i) => ({ p, i })).filter(({ p }) => placementVisible(rt, p, scope)).map(({ p, i }) => offerOf(rt, p, `${region.id}/items/${i}`, scope)) };
+    case "chart": {
+      const c = chartOf(rt, region, scope);
+      const fmt = (v: number | null) => (v == null ? "" : formatValue(v, c.format, rt.snapshot.now));
+      return { ...head, measure: c.measureLabel, by: c.groupLabel, rows: c.rows, points: c.points.map((pt) => ({ label: pt.label, value: fmt(pt.value) })) };
+    }
+    case "schedule": {
+      const rec = region.record ? rt.idx.record(region.record) : undefined;
+      const startField = region.start ? rt.idx.field(region.start) : undefined;
+      const endField = region.end ? rt.idx.field(region.end) : undefined;
+      const week = weekOf(rt, opts.week);
+      const from = week.getTime(), to = addDays(week, 7).getTime();
+      const offered = list(region.eventActions).map((p, i) => ({ p, i })).filter(({ p }) => mayUse(rt, p));
+      const events = rowsOf(rt, rec?.id).filter((r) => ruleHolds(region.filter, { ...scope, row: r })).flatMap((r) => {
+        const start = startField ? parseDate(r[startField.name]) : null;
+        if (!start) return [];
+        const end = (endField ? parseDate(r[endField.name]) : null) ?? new Date(start.getTime() + ((toNumber(r.hours) ?? 0) > 0 ? toNumber(r.hours)! : 1) * 36e5);
+        if (end.getTime() <= from || start.getTime() >= to) return [];
+        const s = { ...scope, row: r };
+        const acts = offered.filter(({ p }) => placementVisible(rt, p, s)).map(({ i }) => `${region.id}/eventActions/${i}`);
+        return [{ key: r.$key, start: start.toISOString(), end: end.toISOString(), label: region.label ? resolveValue(rt, region.label, r, s).text : r.$key, ...(region.detail ? { detail: resolveValue(rt, region.detail, r, s).text } : {}), ...(acts.length ? { actions: acts } : {}) }];
+      });
+      return { ...head, week: { start: isoDay(week), label: weekRangeLabel(week) }, events, ...(offered.length ? { eventActions: offered.map(({ p, i }) => offerOf(rt, p, `${region.id}/eventActions/${i}`, scope)) } : {}) };
+    }
+    case "week-grid":
+      return { ...head, ...reportGrid(rt, region, place, opts) };
+    case "document":
+      return { ...head, sections: list(region.sections).map((sec) => reportSection(rt, region, sec, place, opts)) };
+    default:
+      return head;
+  }
+}
+
+function reportSection(rt: Runtime, region: Region, sec: DocumentSection, place: Place, opts: Required<DescribeOptions>) {
+  const { scope, row } = place;
+  const title = sec.title ? text(sec.title, scope) : "";
+  const rows = row && sec.relationship ? relatedRows(rt, row, sec.relationship) : null;
+  return {
+    id: sec.id,
+    ...(title ? { title } : {}),
+    ...(row && sec.fields?.length ? { fields: sec.fields.map((f) => ({ label: valueLabel(rt, f), value: resolveValue(rt, f, row, { ...scope, row }).text })) } : {}),
+    ...(rows ? reportRows(rt, rows, sec, scope, `${region.id}/${sec.id}`, opts.rows) : {}),
+    ...(sec.totals?.length ? { totals: totalsOf(rt, sec.totals, null, scope, row ?? null) } : {}),
+  };
+}
+
+function reportGrid(rt: Runtime, region: Region, place: Place, opts: Required<DescribeOptions>) {
+  const measureField = region.measure?.field ? rt.idx.field(region.measure.field) : undefined;
+  if (!measureField) return {};
+  const week = weekOf(rt, opts.week);
+  const weekScope = weekScopeOf(place.scope, week);
+  const parts = gridParts(rt, region);
+  const lines = gridLines(rt, region, parts, weekScope, week);
+  const days = Array.from({ length: GRID_DAYS }, (_, i) => isoDay(addDays(week, i)));
+  const format = region.measure?.format ?? (measureField.type === "hours" ? "hours" : "number");
+  const sum = (rows: Row[]) => gridSum(rows, measureField.name);
+  const status = region.weekStatus ? resolveValue(rt, region.weekStatus, null, weekScope).text : "";
+  const edits = (["create", "change", "remove"] as const).filter((k) => region.cell?.[k] && mayUse(rt, region.cell[k]!));
+  const weekActions = list(region.weekActions).map((p, i) => ({ p, i })).filter(({ p }) => placementVisible(rt, p, weekScope));
+  const lineFields = parts.map((p) => ({ field: p.info.name, label: p.label ?? p.info.title }));
+  return {
+    week: { start: days[0], end: days[GRID_DAYS - 1], label: weekRangeLabel(week), ...(status ? { status } : {}) },
+    unit: valueLabel(rt, { field: region.measure!.field }) || "Amount",
+    format,
+    days,
+    lineFields,
+    lines: lines.map((l) => ({ line: l.values, label: l.label || `(no ${(lineFields[0]?.label ?? "value").toLowerCase()})`, ...(l.detail ? { detail: l.detail } : {}), days: l.days.map(sum), total: sum(l.days.flat()), ...(l.days.some((d) => d.length > 1) ? { cellsWithSeveralRows: l.days.map((d, i) => (d.length > 1 ? days[i] : null)).filter(Boolean) } : {}) })),
+    dayTotals: days.map((_, i) => sum(lines.flatMap((l) => l.days[i]))),
+    total: round2(lines.reduce((n, l) => n + sum(l.days.flat()), 0)),
+    cell: edits.length
+      ? { ref: `${region.id}/cell`, typing: edits.map((k) => ({ create: "an amount into an empty cell adds a row", change: "an amount into a cell with one row changes it", remove: "0 into a cell with one row removes it" })[k]), ...(parts.some((p) => p.options) ? { newLine: `a cell of a line not listed adds that line: give line as { ${parts.map((p) => `${p.info.name}: <value>`).join(", ")} }` } : {}), choices: gridChoices(rt, parts, weekScope) }
+      : { unavailable: "This person can't type into this grid" },
+    ...(weekActions.length ? { weekActions: weekActions.map(({ p, i }) => offerOf(rt, p, `${region.id}/weekActions/${i}`, weekScope)) } : {}),
+  };
+}
+
+/** The values a new line's fields take, as the grid's Add a line offers them. */
+function gridChoices(rt: Runtime, parts: ReturnType<typeof gridParts>, scope: Scope) {
+  const out: Record<string, Array<{ value: string; label: string }>> = {};
+  for (const p of parts) {
+    if (!p.options) continue;
+    const s = actionlessOptions(rt, p.options, scope);
+    if (s) out[p.info.name] = s.slice(0, MAX_OPTIONS);
+  }
+  return out;
+}
+
+function actionlessOptions(rt: Runtime, o: NonNullable<Region["rowBy"]>[number]["options"], scope: Scope) {
+  if (!o) return null;
+  if (o.values?.length) return o.values.map((x) => ({ value: String(x.value), label: x.label }));
+  const rec = o.record ? rt.idx.record(o.record) : undefined;
+  if (!rec) return null;
+  const lf = o.label ? rt.idx.field(o.label) : undefined;
+  return rowsOf(rt, rec.id).filter((r) => !o.filter || ruleHolds(o.filter, { ...scope, row: r })).map((r) => ({ value: r.$key, label: lf && r[lf.name] != null ? String(r[lf.name]) : r.$key }));
+}
+
+/* ---------- the screen ---------- */
+
+/** What the runtime's person sees and may do on the screen at a location (their home screen when none is given). */
+export function describeScreen(rt: Runtime, at: Location | null | undefined, options: DescribeOptions = {}): ScreenReport | Refusal {
+  const opts: Required<DescribeOptions> = { week: options.week ?? "", rows: Math.max(1, Math.min(200, options.rows ?? 25)) };
+  const place = placeOf(rt, at);
+  if ("ok" in place) return place;
+  const { screen, scope } = place;
+  return {
+    person: { id: rt.identity.id, name: rt.identity.name, roles: rt.identity.roles },
+    navigation: navigationFor(rt.ux, rt.identity).map((n) => ({ label: text(n.label, rt.base), screen: n.screen })),
+    screen: { id: screen.id, title: text(screen.title, scope), ...(screen.description ? { description: text(screen.description, scope) } : {}), ...(place.param != null ? { param: place.param } : {}) },
+    ...(place.unavailable ? { unavailable: place.unavailable } : {}),
+    ...(place.back ? { back: place.back } : {}),
+    actions: place.unavailable ? [] : list(screen.actions).map((p, i) => ({ p, i })).filter(({ p }) => placementVisible(rt, p, scope)).map(({ p, i }) => offerOf(rt, p, `actions/${i}`, scope)),
+    regions: place.unavailable ? [] : list(screen.regions).filter((r) => regionVisible(r, rt, scope)).map((r) => reportRegion(rt, r, place, opts)),
+  };
+}
+
+/* ---------- using an offer ---------- */
+
+export interface OfferUse {
+  /** The offer's reference, from describeScreen. */
+  ref: string;
+  /** The row it acts on (its key): for row and event actions. */
+  row?: string;
+  /** The rows it acts on (their keys): for bulk actions. */
+  selection?: string[];
+  /** Values for the offer's asks, by ask id. */
+  inputs?: Record<string, unknown>;
+  /** A week grid's cell: the line (its field values), the day (ISO date) and the amount typed (0 clears it). */
+  line?: Record<string, unknown>;
+  day?: string;
+  amount?: number;
+  /** A week action's week: any day in it. */
+  week?: string;
+}
+
+export type Prepared = { ok: true; placement: Placement; ctx: ActionContext; inputs: InputSpec[]; values: Record<string, unknown>; label: string; same?: true } | Refusal;
+
+const refusal = (code: string, message: string): Refusal => ({ ok: false, code, message });
+const refused = (x: Row | Refusal): x is Refusal => !("$key" in x);
+
+/** The placement, context and input values an offer runs with, or why it can't run: checked as the screen checks it. */
+export function prepareOffer(rt: Runtime, at: Location | null | undefined, use: OfferUse): Prepared {
+  const place = placeOf(rt, at);
+  if ("ok" in place) return place;
+  if (place.unavailable) return refusal("SCREEN_UNAVAILABLE", place.unavailable);
+  const { screen, scope } = place;
+  const screenKey = place.param;
+  const parts = use.ref.split("/");
+  let p: Placement | undefined;
+  let ctx: ActionContext = { scope, ...(place.row ? { row: place.row } : {}), ...(screenKey != null ? { screenKey } : {}) };
+  let label = "";
+  const index = (s: string | undefined) => (s != null && /^\d+$/.test(s) ? Number(s) : -1);
+  const rowIn = (rows: Row[], what: string): Row | Refusal => {
+    if (!use.row) return refusal("ROW_NEEDED", `${what} acts on one row: give row, one of ${rows.slice(0, 20).map((r) => r.$key).join(", ") || "(no rows)"}`);
+    const r = rows.find((x) => x.$key === use.row);
+    return r ?? refusal("UNKNOWN_ROW", `${rt.identity.name} has no row ${use.row} there; the rows are ${rows.slice(0, 20).map((x) => x.$key).join(", ") || "(none)"}${rows.length > 20 ? ", …" : ""}`);
+  };
+
+  if (parts[0] === "actions") {
+    p = list(screen.actions)[index(parts[1])];
+  } else {
+    const region = list(screen.regions).find((r) => r.id === parts[0]);
+    if (!region) return refusal("UNKNOWN_REF", `No region ${parts[0]} on ${screen.id}; its regions: ${list(screen.regions).map((r) => r.id).join(", ")}`);
+    if (!regionVisible(region, rt, scope)) return refusal("REGION_HIDDEN", `${rt.identity.name} doesn't see ${region.id} here (its roles or condition)`);
+    const kind = parts[1];
+    if (kind === "rowActions" && (region.kind === "collection" || region.kind === "related")) {
+      p = list(region.rowActions)[index(parts[2])];
+      const r = rowIn(regionRows(rt, region, place), p ? actionLabel(rt, p) : "It");
+      if (refused(r)) return r;
+      ctx = { scope: { ...scope, row: r }, row: r, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (kind === "bulkActions") {
+      p = list(region.bulkActions)[index(parts[2])];
+      const rows = regionRows(rt, region, place);
+      const keys = use.selection ?? [];
+      if (!keys.length) return refusal("SELECTION_NEEDED", `Give selection: the keys of the rows it acts on (of ${rows.slice(0, 20).map((r) => r.$key).join(", ")})`);
+      const missing = keys.filter((k) => !rows.some((r) => r.$key === k));
+      if (missing.length) return refusal("UNKNOWN_ROW", `Not among the rows ${rt.identity.name} sees there: ${missing.join(", ")}`);
+      ctx = { scope: { ...scope, selection: keys }, selection: keys, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (kind === "items") {
+      p = list(region.items)[index(parts[2])];
+    } else if (kind === "eventActions") {
+      p = list(region.eventActions)[index(parts[2])];
+      const rec = region.record ? rt.idx.record(region.record) : undefined;
+      const r = rowIn(rowsOf(rt, rec?.id).filter((x) => ruleHolds(region.filter, { ...scope, row: x })), "It");
+      if (refused(r)) return r;
+      ctx = { scope: { ...scope, row: r }, row: r, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (kind === "weekActions") {
+      p = list(region.weekActions)[index(parts[2])];
+      ctx = { ...ctx, scope: weekScopeOf(scope, weekOf(rt, use.week)) };
+    } else if (kind === "form" && region.kind === "form") {
+      if (!region.action) return refusal("UNKNOWN_REF", `${region.id} runs no action`);
+      p = { action: region.action, bind: region.bind, inputs: region.inputs, success: region.success };
+      label = region.submitLabel ?? "";
+    } else if (kind === "cell" && region.kind === "week-grid") {
+      return prepareCell(rt, region, place, use);
+    } else if (region.kind === "document" && parts[2] === "rowActions") {
+      const sec = list(region.sections).find((x) => x.id === parts[1]);
+      if (!sec) return refusal("UNKNOWN_REF", `No section ${parts[1]} in ${region.id}; its sections: ${list(region.sections).map((x) => x.id).join(", ")}`);
+      p = list(sec.rowActions)[index(parts[3])];
+      const r = rowIn(place.row && sec.relationship ? relatedRows(rt, place.row, sec.relationship) : [], "It");
+      if (refused(r)) return r;
+      ctx = { scope: { ...scope, row: r }, row: r, ...(screenKey != null ? { screenKey } : {}) };
+    }
+  }
+  if (!p) return refusal("UNKNOWN_REF", `${use.ref} names no action on ${screen.id}; read the screen for its offers' refs`);
+  return withInputs(rt, p, ctx, use, label);
+}
+
+function withInputs(rt: Runtime, p: Placement, ctx: ActionContext, use: OfferUse, label: string): Prepared {
+  const name = label || actionLabel(rt, p);
+  if (!placementVisible(rt, p, ctx.scope)) {
+    const why = !mayUse(rt, p) ? `${rt.identity.name}'s roles (${rt.identity.roles.join(", ")}) may not` : "its condition doesn't hold here, so the person isn't offered it";
+    return refusal("NOT_OFFERED", `${name}: ${why}`);
+  }
+  const inputs = actionInputs(rt, p);
+  const scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection };
+  const values = initialValues(inputs, scope);
+  const given = use.inputs ?? {};
+  const unknown = Object.keys(given).filter((k) => !inputs.some((s) => s.id === k));
+  if (unknown.length) return refusal("UNKNOWN_INPUT", `${name} asks for ${inputs.map((s) => s.id).join(", ") || "nothing"}, not ${unknown.join(", ")}`);
+  for (const s of inputs) {
+    if (!(s.id in given)) continue;
+    const v = given[s.id];
+    values[s.id] = s.control === "checkbox" || s.control === "switch" ? v === true || v === "true" : v == null ? "" : String(v);
+    const options = s.options?.(scope);
+    if (options && values[s.id] !== "" && !options.some((o) => o.value === values[s.id])) {
+      return refusal("NOT_A_CHOICE", `${s.label}: ${String(v)} isn't one of its choices (${options.slice(0, 20).map((o) => `${o.value}: ${o.label}`).join(", ")}${options.length > 20 ? ", …" : ""})`);
+    }
+  }
+  const errors = Object.entries(validateInputs(inputs, values)).filter(([, e]) => e);
+  if (errors.length) return refusal("INPUT_INVALID", `${name}: ${errors.map(([id, e]) => `${id}: ${e}`).join("; ")}`);
+  return { ok: true, placement: p, ctx, inputs, values, label: name };
+}
+
+function prepareCell(rt: Runtime, region: Region, place: Place, use: OfferUse): Prepared {
+  const measureField = region.measure?.field ? rt.idx.field(region.measure.field) : undefined;
+  if (!measureField) return refusal("UNKNOWN_REF", `${region.id} has no measure`);
+  if (!use.day || typeof use.amount !== "number" || !use.line) return refusal("CELL_NEEDED", "Typing into a cell needs line (the line's field values), day (an ISO date) and amount (0 clears it)");
+  const day = parseDate(use.day);
+  if (!day) return refusal("CELL_NEEDED", `day is an ISO date, not ${use.day}`);
+  const week = startOfWeek(day);
+  const weekScope = weekScopeOf(place.scope, week);
+  const parts = gridParts(rt, region);
+  const unknown = Object.keys(use.line).filter((k) => !parts.some((p) => p.info.name === k));
+  if (unknown.length) return refusal("UNKNOWN_LINE", `A line here is ${parts.map((p) => p.info.name).join(" and ")}, not ${unknown.join(", ")}`);
+  const lines = gridLines(rt, region, parts, weekScope, week);
+  const key = lineKey(parts, use.line);
+  const line = lines.find((l) => l.key === key) ?? { values: Object.fromEntries(parts.map((p) => [p.info.name, use.line![p.info.name] == null || use.line![p.info.name] === "" ? null : String(use.line![p.info.name])])), days: Array.from({ length: GRID_DAYS }, () => [] as Row[]) };
+  const i = Math.round((Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - week.getTime()) / 864e5);
+  const rows = line.days[i] ?? [];
+  const e = cellEdit(region, rows, use.amount, measureField.name);
+  const dayIso = isoDay(addDays(week, i));
+  if (e.kind === "same") return { ok: true, placement: { action: "" }, ctx: { scope: weekScope }, inputs: [], values: {}, label: "No change", same: true };
+  if (e.kind === "several") return refusal("CELL_HAS_SEVERAL", `That cell holds ${rows.length} rows (${rows.map((r) => r.$key).join(", ")}); the grid changes them one at a time, from the cell's details`);
+  if (e.kind === "none") return refusal("NOT_OFFERED", `This grid doesn't ${e.edit} a cell's row`);
+  const ctx: ActionContext = { scope: cellScope(weekScope, line, dayIso, round2(use.amount), e.row), ...(e.row ? { row: e.row } : {}), ...(place.param != null ? { screenKey: place.param } : {}) };
+  return withInputs(rt, e.placement, ctx, use, `${e.edit === "create" ? "Add" : e.edit === "change" ? "Change" : "Clear"} ${dayIso}`);
+}
+
+export type OfferOutcome = (RunOutcome & { label: string; values?: Record<string, Json> }) | Refusal | { ok: true; same: true; message: string };
+
+/** Use an offer as the runtime's person: what a person does with the screen's button, menu, form or cell. */
+export async function runOffer(rt: Runtime, client: DataClient, at: Location | null | undefined, use: OfferUse): Promise<OfferOutcome> {
+  const prepared = prepareOffer(rt, at, use);
+  if (!prepared.ok) return prepared;
+  if (prepared.same) return { ok: true, same: true, message: "The cell already holds that amount; nothing ran" };
+  const out = await runPlacement(rt, client, prepared.placement, prepared.ctx, prepared.inputs, prepared.values);
+  return { ...out, label: prepared.label };
+}
