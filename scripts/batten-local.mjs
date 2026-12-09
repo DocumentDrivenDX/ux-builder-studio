@@ -3,6 +3,11 @@
    publishing to Databricks.
 
      npm run batten:local -- <app id> [--release <n>] [--file <app.umf.json>] [--port 8820] [--setup]
+     npm run batten:local -- --studio [--port 8820]
+
+   --studio runs the studio's own records (apps/studio/deploy/studio-records.mjs)
+   from one lasting store, apps/studio/.batten/studio.records/store, which each
+   new build is re-admitted on (see below); npm run dev starts it this way.
 
    It packages the app as Batten packages a studio app (vendor/batten
    examples/time-tracker README, "Package the entire Studio app"; bundle format
@@ -30,7 +35,7 @@
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +46,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BATTEN = join(ROOT, "vendor/batten");
 const RUNTIME = join(BATTEN, ".cache/approval-runtime/bin/batten");
 const APPS = join(process.env.STUDIO_DATA_DIR ?? join(ROOT, "apps/studio/.data"), "apps");
-const STORES = join(ROOT, "apps/studio/.batten");
+const STORES = process.env.STUDIO_BATTEN_STORES ?? join(ROOT, "apps/studio/.batten");
 
 const fail = (message) => {
   console.error(`batten:local: ${message}`);
@@ -56,6 +61,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--release") out.release = Number(argv[++i]);
     else if (a === "--file") out.file = argv[++i];
+    else if (a === "--studio") out.studio = true;
     else if (a === "--port") out.port = Number(argv[++i]);
     else if (a === "--setup") out.setup = true;
     else if (a.startsWith("--")) fail(`unknown option ${a}`);
@@ -75,7 +81,8 @@ function setup() {
   execFileSync(python, ["scripts/prepare_approval.py"], { cwd: BATTEN, stdio: "inherit" });
 }
 
-function loadApp({ app, release, file }) {
+async function loadApp({ app, release, file, studio }) {
+  if (studio) return (await import("../apps/studio/deploy/studio-records.mjs")).studioRecords();
   if (file) return JSON.parse(readFileSync(resolve(file), "utf8"));
   if (!app) {
     const ids = existsSync(APPS) ? readdirSync(APPS).filter((d) => existsSync(join(APPS, d, "definition.json"))) : [];
@@ -89,7 +96,7 @@ function loadApp({ app, release, file }) {
   return JSON.parse(readFileSync(f, "utf8"));
 }
 
-function build(doc) {
+function build(doc, { lasting = false } = {}) {
   const source = exportBytes(doc);
   let prepared;
   try {
@@ -121,9 +128,11 @@ function build(doc) {
   writeFileSync(join(files, "application.umf.json"), source);
   for (const [k, v] of Object.entries(members)) writeFileSync(join(files, k), v);
   const digest = sha256(manifest);
-  const store = join(STORES, doc.id.replace(/[^a-z0-9.-]/gi, "_"), digest.slice(0, 16));
-  mkdirSync(dirname(store), { recursive: true });
-  const bab = join(dirname(store), `${digest.slice(0, 16)}.bab`);
+  // A trial gets a store per build; a lasting store (the studio's own records) keeps one store across builds.
+  const dir = join(STORES, doc.id.replace(/[^a-z0-9.-]/gi, "_"));
+  const store = lasting ? join(dir, "store") : join(dir, digest.slice(0, 16));
+  mkdirSync(dir, { recursive: true });
+  const bab = join(dir, `${digest.slice(0, 16)}.bab`);
   rmSync(bab, { force: true });
   execFileSync("zip", ["-q", "-X", "-j", bab, ...["manifest.json", "application.umf.json", ...Object.keys(members)].map((n) => join(files, n))]);
   rmSync(work, { recursive: true, force: true });
@@ -132,19 +141,36 @@ function build(doc) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.setup || !existsSync(RUNTIME)) setup();
-if (args.setup && !args.app && !args.file) process.exit(0);
+if (args.setup && !args.app && !args.file && !args.studio) process.exit(0);
 if (!has("bun")) fail("bun is needed to bundle the app (brew install oven-sh/bun/bun)");
-const doc = loadApp(args);
-const { bab, digest, store, prepared } = build(doc);
+const doc = await loadApp(args);
+const { bab, digest, store, prepared } = build(doc, { lasting: !!args.studio });
 // A store Batten finished initializing records the admitted digest; one it didn't (an interrupted --init) is ours to remove.
-const fresh = !existsSync(join(store, "prepared.sha256"));
+let fresh = !existsSync(join(store, "prepared.sha256"));
 if (fresh) rmSync(store, { recursive: true, force: true });
+/* A lasting store admitted for an earlier build: Batten re-admits this build on it when
+   the tables are unchanged (batten run --readmit, Batten PR #39), keeping its rows. A
+   Batten without --readmit, or a build that changes the tables, can't keep them: the old
+   store is set aside (never deleted) and a new one starts from the sample rows. */
+let readmit = false;
+if (!fresh && readFileSync(join(store, "prepared.sha256"), "utf8") !== digest) {
+  const supported = spawnSync(RUNTIME, ["run", "--help"], { encoding: "utf8" }).stdout.includes("--readmit");
+  const tablesKnown = existsSync(join(store, "tables.sha256"));
+  if (supported && tablesKnown) readmit = true;
+  else {
+    const aside = `${store}.${Date.now()}`;
+    renameSync(store, aside);
+    fresh = true;
+    console.warn(`batten:local: ${supported ? "this store predates Batten's table record" : "this Batten has no --readmit (Batten PR #39)"}, so the store can't take the new build.
+  The old store is kept at ${aside}; a new one starts from the sample rows.`);
+  }
+}
 console.log(`${doc.id}${args.release ? ` release ${args.release}` : args.file ? "" : " (draft)"} on Batten's local host
   bundle   ${bab}
   manifest sha256 ${digest}
-  store    ${store}${fresh ? " (new: Batten provisions it and seeds the sample rows)" : " (reused)"}
+  store    ${store}${fresh ? " (new: Batten provisions it and seeds the sample rows)" : readmit ? " (kept: this build re-admitted on it)" : " (reused)"}
   people   ${prepared.actors.map((a) => `${a.name} (${a.roles.join(", ")})`).join("; ")}
   open     http://127.0.0.1:${args.port}/`);
-const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : [])], { stdio: "inherit" });
+const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : readmit ? ["--readmit", "--prepared-sha256", digest] : [])], { stdio: "inherit" });
 child.on("exit", (code) => process.exit(code ?? 0));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

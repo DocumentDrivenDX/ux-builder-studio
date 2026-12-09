@@ -1,6 +1,12 @@
 #!/usr/bin/env node
-/* One command for the whole studio, locally: the server (UMF, Postgres, Redis,
-   the agent) and the web UI. Reads apps/studio/.env when present. */
+/* One command for the whole studio, locally:
+   - the Batten host with the studio's own records (scripts/batten-local.mjs
+     --studio), which answers /api/session, /api/local-session, /api/logout and
+     /api/operations through Vite (vite.config.ts);
+   - the studio server (UMF, Postgres, Redis, the agent) for every route not
+     moved to Batten yet (docs/helix/02-design/studio-on-batten-plan.md);
+   - the web UI.
+   Reads apps/studio/.env when present. */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,6 +30,14 @@ const run = (name, cmd, args) => {
 const stop = () => { for (const p of procs) if (!p.killed) p.kill("SIGTERM"); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
+const battenPort = process.env.STUDIO_BATTEN_PORT ?? "8820";
+run("batten", process.execPath, [join(root, "..", "..", "scripts", "batten-local.mjs"), "--studio", "--port", battenPort]);
+console.log("Starting Batten with the studio's records…");
+const t00 = Date.now();
+while (!(await fetch(`http://127.0.0.1:${battenPort}/api/session`).then((r) => r.ok).catch(() => false))) {
+  if (Date.now() - t00 > 5 * 60 * 1000) { console.error("Batten did not start within 5 minutes; see the [batten] lines above."); stop(); }
+  await new Promise((r) => setTimeout(r, 1000));
+}
 run("server", process.execPath, [...(existsSync(env) ? [`--env-file=${env}`] : []), "--import", "tsx", "server/main.ts"]);
 // Start the web UI once the server answers, so an open tab never asks a server
 // that is still loading UMF and the database (which shows as ECONNREFUSED).

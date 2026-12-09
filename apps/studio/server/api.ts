@@ -15,7 +15,6 @@ import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, e
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
-import { noteGap, readGaps } from "./gaps.js";
 import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
 import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
@@ -594,22 +593,6 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.get("/api/services", (_req, res) => {
     res.json(serviceCatalog());
   });
-
-  /* What people needed that the studio can't build yet, as the App Expert noted it (newest first). */
-  app.get("/api/gaps", wrap(async (req, res) => {
-    const u = userOf(req);
-    if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only people who build apps here see what the studio can't build yet");
-    res.json({ gaps: readGaps().reverse().slice(0, 200) });
-  }));
-  app.post("/api/gaps", wrap(async (req, res) => {
-    const u = userOf(req);
-    const need = String(req.body?.need ?? "").trim();
-    const why = String(req.body?.why ?? "").trim();
-    if (!need || !why) throw new AppError(400, "GAP_INCOMPLETE", "Say what was needed and why the studio can't build it");
-    const appId = req.body?.appId ? String(req.body.appId) : undefined;
-    if (appId) mayUse(req, appId);
-    res.status(201).json(noteGap({ need, why, service: req.body?.service ? String(req.body.service) : undefined, appId, item: req.body?.item ? String(req.body.item) : undefined, by: u.email }));
-  }));
 
   /* Remove an app that was never published (its owner only). */
   app.delete("/api/apps/:id", wrap(async (req, res) => {

@@ -11,6 +11,8 @@ import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
 import { placesFor, useAccount } from "../../account";
+import { noteGap } from "../../batten";
+import { useSession } from "../../session";
 import { api, onChange, type Activity, type AppNotice, type Needs, type ServiceCatalog } from "../../api";
 
 const asRoom = (r: BrandResult): RoomResult => (r.ok ? { ok: true, ...(r.data ? { data: r.data } : {}) } : { ok: false, code: r.code, message: r.message });
@@ -78,6 +80,7 @@ export function AppRoom() {
   const b = useBrand();
   const look = useStudioAppearance();
   const account = useAccount();
+  const { me } = useSession();
   const places = useMemo(() => placesFor(account), [account]);
   const services = useAppServices(s.appId, s.view?.version);
   const activity = useAppActivity(s.appId, !!s.view?.access?.edit);
@@ -159,10 +162,11 @@ export function AppRoom() {
     },
     async noteStudioGap(input) {
       try {
-        await api.noteGap({ ...input, appId: s.view?.definition.id });
+        if (!me) return { ok: false, code: "SIGNED_OUT", message: "Sign in to note a gap" };
+        await noteGap(me, { ...input, appId: s.view?.definition.id });
         return { ok: true, message: "Noted for the studio's builders" };
       } catch (e: any) {
-        return { ok: false, code: "GAP_NOT_NOTED", message: e?.body?.message ?? e?.message ?? String(e) };
+        return { ok: false, code: "GAP_NOT_NOTED", message: e?.message ?? String(e) };
       }
     },
     showPanel(input) {
@@ -233,7 +237,7 @@ export function AppRoom() {
       s.setPanel("notices");
       return { ok: true, data: { shown: "The draft is in the Notices panel; the person checks it and posts it (you don't)" } };
     },
-  }), [s, b, look, places]);
+  }), [s, b, look, places, me]);
 
   const run = (actionId: string, input: Record<string, unknown>): RoomResult | Promise<RoomResult> => {
     const action = appRoom.actions.find((a) => a.id === actionId);

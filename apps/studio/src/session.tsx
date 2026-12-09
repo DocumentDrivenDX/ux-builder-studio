@@ -2,6 +2,7 @@
    server keeps the session (an HttpOnly cookie); the browser only asks who
    it is. When a call answers that the session has ended, the studio shows
    the sign-in screen again. */
+import { signOut as signOutOfBatten } from "./batten";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Me = { id: string; name: string; email: string; groups: string[]; builder: boolean; solo?: boolean };
@@ -61,7 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.location.href = `/api/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     },
     async signOut() {
-      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      await Promise.all([fetch("/api/auth/logout", { method: "POST" }).catch(() => {}), signOutOfBatten()]);
       setMe(null);
       window.history.replaceState(null, "", "/");
     },

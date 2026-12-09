@@ -89,13 +89,22 @@ then be built with its own tools.
      and checked by serving a studio app;
    - draft PR #37 (hooks run on HTTP calls to the local host);
    - draft PR #38 (TypeScript hooks design, SD-007).
-2. **The studio's records as a Batten app.**
-   - Write the definition and serve it from a Batten host in `npm run dev`.
-   - Proxy Batten's session and operation paths from Vite.
-   - Sign in through Batten's local session.
+2. **Done: the studio's records as a Batten app.**
+   - `apps/studio/deploy/studio-records.mjs` defines them with the App Expert's typed
+     operations. `npm run batten:local -- --studio` serves them from one lasting store,
+     `apps/studio/.batten/studio.records/store`.
+   - `npm run dev` starts that host first, on `STUDIO_BATTEN_PORT` (8820).
+   - Vite sends `/api/session`, `/api/local-session`, `/api/logout` and
+     `/api/operations` to it, and sets the origin Batten expects.
+   - `src/batten.ts` signs the page in to Batten as the studio's signed-in person and
+     runs operations. A call refused because the host is busy is sent again with the
+     same key.
 3. **Plain routes move** (29): notices, gaps, inbox, schedule state, audits, release
    channels and groups, library, teams, conversation metadata. Each moved route is
    deleted from the old server in the same change.
+   - **Moved: gaps** (2 routes). Record `gap`, action `note-gap`, readable by builders
+     only. `server/gaps.ts` and `/api/gaps` are gone.
+   - 27 routes left.
 4. **Hook routes move** once #37 is merged and SD-007's first slice is built: saving,
    checks, needs, catalog, then the rest.
 5. **Each app on its own Batten host** (draft and live), once one host can serve many
@@ -109,6 +118,9 @@ then be built with its own tools.
 |---|---|
 | Hooks on HTTP calls to the local host | #37 |
 | TypeScript hooks | #38 (design) |
+| A lasting local store keeps its rows when the app is rebuilt | #39 |
+| The bundled local host serves overlapping calls (it served one at a time) | #40 |
+| Values the host fills in on a local action: who did it, and when | to open |
 | Actions that change several rows | #35, #36 (open) |
 | One host serving many apps | to open |
 | Migrations with data steps | to open |
@@ -120,3 +132,16 @@ then be built with its own tools.
 | UMF validation a hook can call (`batten.umf` is designed, not built) | to open |
 
 Each "to open" row gets its draft PR when the stage that needs it starts.
+
+### What the moved gaps lose until their PRs land
+
+- **Who noted a gap:** the page sends the person's email. A precondition refuses any
+  value but the signed-in person's own email, so it can't be forged.
+- **When it was noted:** the page's clock. The host can't fill it in yet (the "values
+  the host fills in" row).
+- **Which app it was noted in:** not checked against the app's sharing, as the old
+  route did. Only builders read gaps.
+- **How many are kept:** the old file kept 2000. The record has no limit; the page
+  shows the newest 200.
+- **Restarts:** until #39 is in `vendor/batten`, a rebuild that changes the engine
+  sets the store aside and starts a new one. The old store is kept, not deleted.

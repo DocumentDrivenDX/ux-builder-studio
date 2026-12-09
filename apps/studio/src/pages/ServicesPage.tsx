@@ -5,7 +5,9 @@
 import { useEffect, useState } from "react";
 import { Card, Notice, Skeleton } from "@ux-builder/ui";
 import { Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
-import { api, type StudioGap, type StudioService } from "../api";
+import type { StudioService } from "../api";
+import { gaps as readGaps, type StudioGap } from "../batten";
+import { useSession } from "../session";
 import { ServiceDetail, USE_LABEL, useServices } from "../components/Services";
 
 const GROUPS: StudioService["use"][] = ["apps", "studio", "not-yet"];
@@ -63,17 +65,26 @@ export function ServicesPage() {
 }
 
 /* What people asked the App Expert for that the studio can't build yet, as it
-   noted each one: what to add to the studio next. Shown to people who build. */
+   noted each one: what to add to the studio next. Shown to people who build.
+   Read from the studio's records on the Batten host, which shows them to
+   builders only. */
 function Gaps() {
+  const { me } = useSession();
   const [gaps, setGaps] = useState<StudioGap[] | null>(null);
-  useEffect(() => { api.gaps().then((r) => setGaps(r.gaps), () => setGaps(null)); }, []);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!me?.builder) return;
+    readGaps(me).then((g) => { setGaps(g); setError(null); }, (e: Error) => setError(e.message));
+  }, [me]);
+  if (!me?.builder) return null;
+  if (error) return <Notice tone="warning" title={`The studio's records host didn't answer: ${error}`} />;
   if (!gaps) return null;
   return (
     <Card title="What people needed that the studio can't build yet">
       {gaps.length ? (
         <ul className="studio-list">
           {gaps.map((g) => (
-            <li key={`${g.at}-${g.need}`}>
+            <li key={g.id}>
               <strong>{g.need}</strong>: {g.why}
               <span className="studio-meta"> {g.service ? `Needs ${g.service}. ` : ""}{g.appId ? `In ${g.appId}, ` : ""}{new Date(g.at).toLocaleDateString()}</span>
             </li>
