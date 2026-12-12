@@ -126,6 +126,8 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 
 - The app needs resources `sql-warehouse`, `postgres`, `model` and `files` and user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`, plus a secret scope its principal may write.
 - Deploy is `npm run deploy:databricks`; it checks that the four resources and the five scopes exist and fails if one is missing (permission levels are not checked).
+- The studio's own records that moved to Batten (today: the gaps list) work in the deployed studio too. Its server runs the same definition with the same engine, as the signed-in person with their groups; a test compares its answers with Batten's, refusals included.
+- The deployed studio does not run Batten's own Databricks host yet: that host admits only people listed by hand, has no groups, needs an operator to make its database roles, and has not been tried on a workspace ([the plan](../02-design/studio-on-batten-plan.md#the-deployed-studio) says what remains to be tried).
 
 ## Acceptance Test Sketches
 

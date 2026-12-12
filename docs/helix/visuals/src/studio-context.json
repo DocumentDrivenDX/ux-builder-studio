@@ -17,7 +17,7 @@
         "path": "docs/helix/02-design/architecture.md",
         "view": "Level 2: Container Diagram"
       },
-      "takeaway": "Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.",
+      "takeaway": "Every process in the studio is its own Node code. Batten's host runs only in development: it serves the studio's own records, and the local trial of a published app.",
       "groups": [
         {
           "id": "uxbs",
@@ -100,7 +100,7 @@
         {
           "id": "battenlocal",
           "label": "Batten local host",
-          "detail": "batten run: trial of one app",
+          "detail": "records in dev, app trials",
           "role": "platform",
           "group": "batten",
           "status": "placeholder"

@@ -39,14 +39,14 @@ projects this one builds on), and the Databricks workspace itself.
 | Container | Technology | Responsibilities | Communication |
 |-----------|------------|------------------|---------------|
 | Studio UI | Vite build of `apps/studio/src`, ux-builder widgets | Studio screens; renders apps with `packages/app-runtime` | HTTPS to the API, WebSocket to the realtime server |
-| Studio server | Node 22, Express (`server/main.ts`, `server/api.ts`) | Every route and service: sign-in, apps, releases and migrations, sharing, teams and library, catalog access, schedules and messages, brand capture, the requirements document, usage, notices, lifecycle | HTTP, server-sent events |
+| Studio server | Node 22, Express (`server/main.ts`, `server/api.ts`) | Every route and service: sign-in, apps, releases and migrations, sharing, teams and library, catalog access, schedules and messages, brand capture, the requirements document, usage, notices, lifecycle. In the deployed build also the studio's own records (`records.ts`), with Batten's answers | HTTP, server-sent events |
 | Headless Chromium | Playwright (local), a bundled Chromium (Databricks App) | Brand capture | child process |
 | Object storage | A folder (local), a Unity Catalog volume (Databricks) | Files people give the App Expert | in-process, Files API |
 | Realtime server | `@ouispec` realtime, Valkey/Redis | Rooms between tabs and the agent | WebSocket, Redis |
 | Agent worker | `@ouispec/agent-worker` 0.58.0 | The App Expert's turns and tool calls | HTTP (loopback), model API |
 | UMF worker and SDK | `umf-worker.mjs`, UMF Linux SDK `0.10.10` | Validates every change; deploys app tables | process |
 | State and app data | PostgreSQL 18 (Lakebase when deployed; embedded or `DATABASE_URL` locally) | The studio's records and each app's tables | Postgres |
-| Batten local host | `batten run` (Python), started by `npm run batten:local` | Runs one published app as a trial before Databricks; nothing else | process |
+| Batten local host | `batten run` (Python), started by `npm run dev` and `npm run batten:local` | In development: serves the studio's own records (`deploy/studio-records.mjs`; today, the gaps list), and runs one published app as a trial before Databricks. Not deployed | process |
 | Catalog | Unity Catalog through a SQL warehouse (or a stand-in under `STUDIO_AUTH=local`) | Tables a reporting or data-management app reads and changes | HTTPS, SQL |
 
 
@@ -54,7 +54,7 @@ projects this one builds on), and the Databricks workspace itself.
 
 ![What the studio runs, and where Batten is](../visuals/studio-context.svg)
 
-*Which processes make up the studio, what do they call, and which of them is Batten? Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.* [Text version](../visuals/studio-context.md) · [Source](../visuals/src/studio-context.json)
+*Which processes make up the studio, what do they call, and which of them is Batten? Every process in the studio is its own Node code. Batten's host runs only in development: it serves the studio's own records, and the local trial of a published app.* [Text version](../visuals/studio-context.md) · [Source](../visuals/src/studio-context.json)
 
 ## Module Boundaries
 
@@ -105,7 +105,10 @@ a direct platform service (`databricks.*`):
 
 Batten's providers are Python and run in Batten's host; the studio is a Node process, so it
 carries its own copies of the contracts it uses (`server/objects.ts` says so). Batten's
-runtime is used only by `npm run batten:local`, to try one app.
+runtime is used only in development: `npm run dev` starts it for the studio's own records,
+and `npm run batten:local` to try one app. The deployed studio does not run it; its server
+answers the same record operations itself, with the same definition and engine
+([why, and what each build can do](studio-on-batten-plan.md#the-deployed-studio)).
 
 ![Who answers each backend need today](../visuals/batten-boundary.svg)
 

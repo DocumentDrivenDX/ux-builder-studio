@@ -82,6 +82,48 @@ bundled worker, `batten run`). So the first version writes the studio's records 
 studio app and runs them the way it already runs the school manager. The studio would
 then be built with its own tools.
 
+## The deployed studio
+
+The deployed studio is one Node process in a Databricks App. Batten's host does not run
+there, so a record moved to Batten needs an answer there too.
+
+**What answers.** The studio's server answers the same paths as Batten's host
+(`apps/studio/server/records.ts`): the same definition (`studioRecords()`), the same
+engine (`packages/app-definition/src/postgres-worker.mjs` decides every rule on both) and
+the same answers, as the person Databricks signed in, with their own groups. It holds no
+rule about the records, only what a host does: who is asking, one transaction per change,
+and a receipt per key. A test sends the same requests to both hosts, refusals included,
+and compares the answers (`apps/studio/test/studio-records.test.ts`). The routes exist
+only where the server serves the built page; in development the paths go to Batten.
+
+**What each build can do with the moved records.**
+
+| | Development | Deployed |
+|---|---|---|
+| Gaps: note one, read them as a builder | Yes, on Batten | Yes, on the studio's server |
+| Who is asking | Sample people, listed in the definition | The person the workspace signed in, builder by their groups |
+| Where the rows are | Batten's lasting store, on this machine | The studio's database, schema `studio_records`, with an audit trail |
+| Most rows a record may hold | 1000; then Batten refuses the operation | No limit; every row is read on each call, so a large record needs a narrower read first |
+
+Between the move to Batten and this change, a deployed build had no gaps list at all. Gaps
+a studio noted before the move stay in its old file (`gaps.jsonl` in the data folder) and
+are not carried over.
+
+**Why not Batten's own Databricks host yet.** A Databricks App offers Python as well as
+Node, so a second process could start. But that host:
+
+- lets in only the people named one by one in its deployment document, and has no groups,
+  where the studio lets in whoever the workspace signs in;
+- needs an operator to make its database roles first. Their names are fixed, so one
+  database branch holds one Batten app;
+- needs PostgreSQL 18 and its own pinned Python packages in the app's bundle;
+- has, by its own documents, not yet served a request on a workspace.
+
+What remains to be tried there, with a real workspace: both processes inside one app;
+the studio's server passing on who is signed in and the page's origin; making the
+database roles as the app's own service principal; and a list of people that follows the
+workspace. When it works, `records.ts` goes and the paths point at Batten.
+
 ## Order of work
 
 1. **Done:**
@@ -103,8 +145,11 @@ then be built with its own tools.
    channels and groups, library, teams, conversation metadata. Each moved route is
    deleted from the old server in the same change.
    - **Moved: gaps** (2 routes). Record `gap`, action `note-gap`, readable by builders
-     only. `server/gaps.ts` and `/api/gaps` are gone.
-   - 27 routes left.
+     only. `server/gaps.ts` and `/api/gaps` are gone. The deployed studio keeps the
+     gaps list ([how](#the-deployed-studio)).
+   - 27 routes left. None can move alone: each one checks an app's sharing, a team or a
+     conversation's owner, and those are still files the old server reads. So sharing
+     moves first (stage 4), once, as the only source; the others follow it.
 4. **Hook routes move**, area by area with the records and access rules they depend on,
    starting with apps, versions and sharing (every other area checks sharing). Built in
    Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and

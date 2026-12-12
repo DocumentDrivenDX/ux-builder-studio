@@ -4,7 +4,7 @@
    (JSON in and out), and raw for a file it answers with. */
 import assert from "node:assert/strict";
 
-export type Caller = ((method: string, path: string, body?: unknown) => Promise<{ status: number; body: any }>) & { raw: (path: string) => Promise<Response> };
+export type Caller = ((method: string, path: string, body?: unknown) => Promise<{ status: number; body: any }>) & { raw: (path: string) => Promise<Response>; /** The session's cookie. */ cookie: string };
 
 export async function signInAs(api: string, idpPort: number, person: string): Promise<Caller> {
   const jars = new Map<string, Map<string, string>>();
@@ -36,5 +36,5 @@ export async function signInAs(api: string, idpPort: number, person: string): Pr
     const r = await fetch(api + path, { method, headers: { cookie: `studio_session=${session}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
     return { status: r.status, body: (await r.json().catch(() => null)) as any };
   };
-  return Object.assign(call, { raw: (path: string) => fetch(api + path, { headers: { cookie: `studio_session=${session}` } }) });
+  return Object.assign(call, { raw: (path: string) => fetch(api + path, { headers: { cookie: `studio_session=${session}` } }), cookie: `studio_session=${session}` });
 }

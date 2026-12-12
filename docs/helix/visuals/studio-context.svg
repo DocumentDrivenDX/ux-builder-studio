@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2294 676" width="2294" height="676" role="img" aria-labelledby="studio-context-title" aria-describedby="studio-context-desc" class="uxb-visual uxb-visual--flow-network" data-visual="studio-context" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
 <title id="studio-context-title">What the studio runs, and where Batten is</title>
-<desc id="studio-context-desc">Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.</desc>
+<desc id="studio-context-desc">Every process in the studio is its own Node code. Batten's host runs only in development: it serves the studio's own records, and the local trial of a published app.</desc>
 <rect x="0" y="0" width="2294" height="676" style="fill:#FAF9FF"/>
 <g id="studio-context--uxbs" class="uxb-group" data-role="boundary">
 <rect x="471" y="158" width="1251" height="493.67" rx="6" style="fill:#F4F2F9"/>
@@ -143,7 +143,7 @@
 <g id="studio-context--battenlocal" class="uxb-node" data-role="platform" data-status="placeholder">
 <rect x="487" y="58" width="183" height="56" rx="8" style="fill:#F1E6FC;stroke:#655D83;stroke-width:1.5px"/>
 <text x="501" y="82" style="fill:#180F2E;font-size:14px;font-weight:600">Batten local host</text>
-<text x="501" y="96" style="fill:#261D3E;font-size:12px;font-weight:400">batten run: trial of one app</text>
+<text x="501" y="96" style="fill:#261D3E;font-size:12px;font-weight:400">records in dev, app trials</text>
 </g>
 <g id="studio-context--signin" class="uxb-node" data-role="platform">
 <rect x="1962" y="313" width="162" height="38" rx="8" style="fill:#F0EEFF;stroke:#655D83;stroke-width:1.5px"/>

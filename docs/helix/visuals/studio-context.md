@@ -1,6 +1,6 @@
 **What the studio runs, and where Batten is**
 
-Every process in the studio is its own Node code. Batten's host runs only in the local trial of a published app.
+Every process in the studio is its own Node code. Batten's host runs only in development: it serves the studio's own records, and the local trial of a published app.
 
 Parts:
 
@@ -13,7 +13,7 @@ Parts:
 - Headless Chromium (Playwright: brand capture), in UX Builder Studio (Node, this repository)
 - PostgreSQL (PGlite, Postgres or Lakebase), in UX Builder Studio (Node, this repository)
 - Object storage (folder, or a UC volume), in UX Builder Studio (Node, this repository)
-- Batten local host (batten run: trial of one app), in Batten (Python)
+- Batten local host (records in dev, app trials), in Batten (Python)
 - Sign-in and groups, in Databricks workspace (or local stand-ins)
 - Unity Catalog (SQL warehouse, as the person), in Databricks workspace (or local stand-ins)
 - Model serving, in Databricks workspace (or local stand-ins)
