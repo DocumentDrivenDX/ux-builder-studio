@@ -8,7 +8,7 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs } from "./sign-in.ts";
@@ -23,7 +23,8 @@ process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
-const api = createApi({ agent: null, auth: org.auth }).listen(apiPort, "127.0.0.1");
+const studio = createApi({ agent: null, auth: org.auth });
+const api = studio.listen(apiPort, "127.0.0.1");
 await new Promise((r) => api.once("listening", r));
 const API = `http://127.0.0.1:${apiPort}`;
 after(async () => { api.close(); await org.close(); });
@@ -135,4 +136,51 @@ test("each person's conversations and apps are their own", async () => {
   const mine = (await priya("GET", "/api/apps")).body.apps.map((a: any) => a.name).sort();
   assert.deepEqual(mine, ["Client records", "Matter dashboard"]);
   assert.deepEqual((await casey("GET", "/api/apps")).body.apps, []);
+});
+
+test("an app whose sharing can't be read is closed to everyone, and says so to its owner and the admins, who can share it again", async () => {
+  const { id, access } = (await sam("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Client records");
+  assert.equal(access.mine, true);
+  // Alex alone is an admin here, so Sam is told as the owner.
+  const admin = (await alex("GET", "/api/me")).body.user.email;
+  assert.equal((await alex("PUT", "/api/account/admins", { admins: [`user:${admin}`] })).status, 200);
+  const at = `/api/apps/${encodeURIComponent(id)}`;
+  const file = join(process.env.STUDIO_DATA_DIR!, "apps", id, "access.json");
+  assert.equal((await sam("PUT", `${at}/access`, { users: ["everyone"] })).status, 200);
+  assert.equal((await casey("GET", at)).status, 200);
+  const whole = readFileSync(file, "utf8");
+  for (const damaged of ["", whole.slice(0, whole.length / 2), "{}", "null", JSON.stringify({ ...JSON.parse(whole), users: "everyone" })]) {
+    writeFileSync(file, damaged);
+    assert.equal((await casey("GET", at)).status, 404, damaged);
+    assert.ok(!(await casey("GET", "/api/apps")).body.apps.some((a: any) => a.id === id));
+    for (const who of [sam, alex]) {
+      const r = await who("GET", at);
+      assert.equal(r.body.code, "SHARING_DAMAGED", `${damaged}: ${JSON.stringify(r.body).slice(0, 200)}`);
+      assert.equal((await who("GET", "/api/apps")).body.apps.find((a: any) => a.id === id)?.access.damaged, true);
+    }
+    assert.equal((await priya("PUT", `${at}/access`, { users: ["everyone"] })).status, 404, "another builder can't open it");
+  }
+  const again = await sam("PUT", `${at}/access`, {});
+  assert.deepEqual([again.status, again.body.access.users, again.body.access.editors], [200, [], []], "shared again, it is its owner's alone");
+  assert.equal((await sam("GET", at)).status, 200);
+  assert.equal((await casey("GET", at)).status, 404);
+});
+
+test("nothing the studio answers holds a person's access token", async () => {
+  const tokens = (JSON.parse(readFileSync(join(process.env.STUDIO_DATA_DIR!, "sessions.json"), "utf8")) as any[]).map((s) => s.catalogToken).filter(Boolean);
+  assert.ok(tokens.length >= 4, "everyone signed in has one");
+  const id = (await alex("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Matter dashboard").id;
+  const paths: string[] = (studio as any).router.stack.filter((l: any) => l.route?.methods.get && typeof l.route.path === "string").map((l: any) => l.route.path);
+  assert.ok(paths.includes("/api/me") && paths.length > 30, `${paths.length} routes`);
+  let answered = 0;
+  for (const path of paths.filter((p) => !/^\/api\/auth\//.test(p))) {
+    const url = path.replace("/apps/:id", `/apps/${encodeURIComponent(id)}`).replace(":version", "1").replace(/:\w+/g, "harbor.practice.matters");
+    const r = await alex.raw(url);
+    // A stream of changes never ends: its opening is enough.
+    const body = r.headers.get("content-type")?.includes("event-stream") ? (await r.body?.cancel(), "") : await r.text();
+    if (r.ok) answered++;
+    const said = JSON.stringify([...r.headers]) + body;
+    assert.ok(!tokens.some((t) => said.includes(t)), path);
+  }
+  assert.ok(answered > 15, `${answered} of ${paths.length} answered`);
 });

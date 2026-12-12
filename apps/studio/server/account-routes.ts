@@ -101,7 +101,7 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
   app.get("/api/account/apps", wrap((req, res) => {
     const u = userOf(req);
     if (!isAdmin(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins see every app");
-    res.json({ apps: listApps().map((a: any) => { const x: AppAccess = readAccess(a.id); return { id: a.id, name: a.name, owner: x.owner, team: x.team ?? null, teamName: x.team ? getTeam(x.team)?.name ?? x.team : null, updatedAt: a.updatedAt }; }) });
+    res.json({ apps: listApps().map((a: any) => { const x: AppAccess = readAccess(a.id); return { id: a.id, name: a.name, owner: x.owner, team: x.team ?? null, teamName: x.team ? getTeam(x.team)?.name ?? x.team : null, updatedAt: a.updatedAt, ...(x.damaged ? { damaged: true } : {}) }; }) });
   }));
 
   /* ---------- teams ---------- */

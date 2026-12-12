@@ -69,3 +69,16 @@ test("rename, archive and delete", () => {
   assert.throws(() => conversations.get("c2"), /no longer exists/);
   assert.throws(() => conversations.get("../etc/passwd"), /Not a conversation id/);
 });
+
+test("a conversation opens for the person whose it is; one with no owner for an admin alone", () => {
+  const ada = { email: "ada@example.org", admin: false }, grace = { email: "grace@example.org", admin: true };
+  conversations.claim("hers", ada.email);
+  conversations.appendUser("hers", "t1", "Hers", null);
+  conversations.create("nobodys");
+  conversations.appendUser("nobodys", "t1", "From before sign-in", null);
+  const seen = (who: typeof ada) => [["hers", "nobodys"].filter((id) => conversations.mayOpen(id, who)), conversations.list({ who }).conversations.map((c) => c.conversationId).filter((id) => id !== "c1")];
+  assert.deepEqual(seen(ada), [["hers"], ["hers"]]);
+  assert.deepEqual(seen(grace), [["nobodys"], ["nobodys"]]);
+  conversations.claim("nobodys", grace.email);
+  assert.equal(conversations.mayOpen("nobodys", { email: "root@example.org", admin: true }), false, "an admin who goes on with one makes it theirs");
+});

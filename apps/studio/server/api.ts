@@ -87,6 +87,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   const audience = (u: User, id: string, a = accessOf(id)) => canUse(u, a) || inAudience(u, a, readReleases(id));
   const mayUse = (req: Request, id: string) => {
     const a = accessOf(id);
+    if (a.damaged && canShare(userOf(req), a) && listApps().some((x) => x.id === id)) throw new AppError(423, "SHARING_DAMAGED", "This app is closed to everyone, because the record of who may use it is damaged. Nothing else of it is lost. Its owner or an admin opens it by sharing it again, from the list of apps");
     if (!audience(userOf(req), id, a)) throw new AppError(404, "APP_NOT_FOUND", `There is no app ${id}`);
     return a;
   };
@@ -96,7 +97,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!canEdit(u, a)) throw new AppError(403, "READ_ONLY", u.builder ? "You may use this app, but not change it; ask its owner to make you an editor" : "Only studio builders may change apps");
     return a;
   };
-  const rights = (u: User, a: AppAccess) => ({ owner: a.owner, edit: canEdit(u, a), share: canShare(u, a), mine: isOwner(u, a), ...spaceOf(a) });
+  const rights = (u: User, a: AppAccess) => ({ owner: a.owner, edit: canEdit(u, a), share: canShare(u, a), mine: isOwner(u, a), ...spaceOf(a), ...(a.damaged ? { damaged: true } : {}) });
   /* What the library asks about apps: who may use one, and who may change it. */
   const appRights: AppRights = {
     canUseApp: (u, id) => listApps().some((x) => x.id === id) && audience(u, id),
@@ -118,9 +119,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const u = userOf(req);
     const people = await peopleThisMonth().catch(() => new Map<string, number>());
     const apps = listApps()
-      .filter((x) => audience(u, x.id))
       .map((x) => ({ x, a: accessOf(x.id), lc: lifecycleOf(x.id) }))
-      .filter(({ a, lc }) => lc.state !== "archived" || canEdit(u, a))
+      .filter(({ x, a }) => audience(u, x.id, a) || (a.damaged && canShare(u, a)))
+      .filter(({ a, lc }) => a.damaged || lc.state !== "archived" || canEdit(u, a))
       .map(({ x, a, lc }) => ({ ...x, access: rights(u, a), released: releasedTo(u, x.id), lifecycle: lc, peopleThisMonth: people.get(x.id) ?? 0 }));
     res.json({ apps, me: u });
   }));
@@ -161,10 +162,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json(view(await getApp(String(req.params.id)), userOf(req)));
   }));
 
-  /* An admin may see and change any app's sharing (to recover one whose owner has left), without being able to use it. */
+  /* An admin may see and change any app's sharing (to recover one whose owner has left), without being able to use it; its owner may share again an app whose sharing was damaged. */
   const sharingOf = (req: Request, id: string) => {
     const u = userOf(req);
-    if (isAdmin(u) && listApps().some((x) => x.id === id)) return accessOf(id);
+    const a = accessOf(id);
+    if ((isAdmin(u) || (a.damaged && isOwner(u, a))) && listApps().some((x) => x.id === id)) return a;
     return mayUse(req, id);
   };
   app.get("/api/apps/:id/access", wrap(async (req, res) => {
@@ -191,6 +193,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       team = to;
     }
     // A new owner: the owner giving it away, or an admin recovering it.
+    if (a.damaged && !a.owner && !u.solo && !req.body?.owner) throw new AppError(400, "OWNER_REQUIRED", "The record of who owns this app is damaged too: say who its owner is");
     let owner = a.owner ?? u.email;
     if (req.body?.owner !== undefined && String(req.body.owner) !== owner) {
       if (!isOwner(u, a) && !isAdmin(u)) throw new AppError(403, "NOT_OWNER", "Only the app's owner or the organisation's admins may give it a new owner");

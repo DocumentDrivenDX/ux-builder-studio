@@ -67,10 +67,8 @@ The sample organisation, Harbor & Vale LLP (fictional), with people, groups and 
 ## Known Gaps
 
 - No test that the deploy script refuses a missing resource or scope.
-- No test that no route returns a session token.
 - No test that start-up makes no workspace call as the app.
-- No test that a non-builder cannot edit an existing app, or that conversations are private to their owner.
-- No test that a failing check blocks publishing (US-008-AC2).
+- No test that a non-builder cannot edit an existing app.
 - No observability test: there is no error logging to test (RISK-003).
 
 Also without a feature or test-plan entry: the studio UI (`src/pages`, `src/panels`, `src/rooms`), the sample organisation (`server/org`), and the scripts `app:build`, `app:export`, `dev:databricks-like`, `diagrams:docs` and `bench-validation`. Charts, the week grid and the engine are tested (`chart.test.ts`, `week-grid.test.ts`, `engine.test.ts`) but belong to no feature here.

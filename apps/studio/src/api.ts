@@ -4,7 +4,7 @@ import type { ActionResult, AppDefinition, DataClient, Identity, Snapshot } from
 export type Diagnostic = { code: string; path: string; message: string; severity: "error" | "warning" };
 export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[]; warnings: Diagnostic[] };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Array<{ op: string }> };
-export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null };
+export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null; /** Closed: the record of who may use it is damaged; sharing it again opens it. */ damaged?: boolean };
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
 export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; brandKitVersion?: number | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
 
@@ -192,7 +192,7 @@ export const api = {
   brandKitDownload: (id: string, version?: number | null) => `/api/library/${encodeURIComponent(id)}/tokens.json${version ? `?version=${version}` : ""}`,
   account: () => call<Account>("GET", "/api/account"),
   setAdmins: (admins: string[]) => call<{ admins: string[] }>("PUT", "/api/account/admins", { admins }),
-  accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
+  accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; damaged?: boolean; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
   createTeam: (input: { name: string; description?: string; members?: Team["members"] }) => call<Team>("POST", "/api/teams", input),
   changeTeam: (id: string, input: { name?: string; description?: string; members?: Team["members"] }) => call<Team>("PUT", `/api/teams/${encodeURIComponent(id)}`, input),
   removeTeam: (id: string) => call<{ ok: true }>("DELETE", `/api/teams/${encodeURIComponent(id)}`),

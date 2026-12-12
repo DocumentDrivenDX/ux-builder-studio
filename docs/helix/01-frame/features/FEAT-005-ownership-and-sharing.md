@@ -73,8 +73,8 @@ SHR-06. On live data, a person's roles must be the groups the definition names t
 
 ### Non-Functional Requirements
 
-- **Security**: an app not shared with a person is not found for them (404; `organisation.test.ts:108`). **Gap**: nothing tests that conversations are private (HIS-05).
-- **Reliability**: a corrupt `access.json` falls back to the legacy no-owner rule, so everyone may use the app (`access.ts:30`). **Gap**: nothing tests or alerts on it.
+- **Security**: an app not shared with a person is not found for them (404; `organisation.test.ts:108`). Conversations are private too (HIS-05).
+- **Reliability**: an app whose `access.json` is there but can't be read is closed to everyone, release groups included. Its owner and the admins see it in their list of apps with the reason, and open it by sharing it again; until they do, nobody is let in by the old rule for apps with no owner (`organisation.test.ts`).
 
 ## User Stories
 

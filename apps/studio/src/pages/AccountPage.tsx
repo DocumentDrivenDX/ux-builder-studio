@@ -173,7 +173,7 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
 
 /* Every app, who owns it and which team it belongs to: an admin can give one to someone else or another team. */
 function AllApps({ account, onError }: { account: Account; onError(m: string): void }) {
-  type Row = { id: string; name: string; owner: string | null; team: string | null; teamName: string | null };
+  type Row = { id: string; name: string; owner: string | null; damaged?: boolean; team: string | null; teamName: string | null };
   const [apps, setApps] = useState<Row[] | null>(null);
   const [moving, setMoving] = useState<Row | null>(null);
   const load = () => api.accountApps().then((r) => setApps(r.apps), (e) => onError(message(e)));
@@ -187,7 +187,7 @@ function AllApps({ account, onError }: { account: Account; onError(m: string): v
             {apps.map((a) => (
               <tr key={a.id}>
                 <td><a className="studio-link" data-non-agent="the catalog room's open-app action opens apps" href={`/apps/${encodeURIComponent(a.id)}`} onClick={(e) => { e.preventDefault(); navigate(`/apps/${encodeURIComponent(a.id)}`); }}>{a.name}</a></td>
-                <td>{a.owner ?? "Nobody (anyone who builds may share it)"}</td>
+                <td>{a.damaged ? `${a.owner ?? "Not known"} (closed: its sharing is damaged; Change opens it again)` : a.owner ?? "Nobody (anyone who builds may share it)"}</td>
                 <td>{a.teamName ?? "None"}</td>
                 <td><Button variant="text" onClick={() => setMoving(a)} agent={{ nonAgent: "giving an app to someone else is an admin's own decision" }}>Change</Button></td>
               </tr>

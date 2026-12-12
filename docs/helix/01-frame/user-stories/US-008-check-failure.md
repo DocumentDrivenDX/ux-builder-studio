@@ -37,7 +37,7 @@ Checks run on sample data as sample people before each release.
 ## Acceptance Criteria
 
 - [ ] **US-008-AC1** — Given a check that no longer holds, when checks run, then the failure names the step and why. (`app-artifacts.test.ts`: "a check that no longer holds fails, saying which step and why")
-- [ ] **US-008-AC2** — Given a failing check, when the builder publishes, then the release plan blocks it. (no test)
+- [ ] **US-008-AC2** — Given a failing check, when the builder publishes, then the release plan blocks it. (`releases.test.ts`)
 
 ## Edge Cases
 

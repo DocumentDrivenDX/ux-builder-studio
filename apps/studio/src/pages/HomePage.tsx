@@ -171,7 +171,7 @@ export function HomePage() {
               <section key={g.key} aria-labelledby={`apps-${g.key}`}>
                 <h2 id={`apps-${g.key}`} className="studio-group-title">{g.title}</h2>
                 <Grid columns={{ compact: 1, medium: 2, expanded: 3 }} gap={4}>
-                  {g.apps.map((a) => (
+                  {g.apps.map((a) => a.access?.damaged ? <ClosedApp key={a.id} app={a} solo={!!me?.solo} /> : (
                     <Card key={a.id} title={a.name} actions={a.access && !a.access.edit
                       ? <Button variant="secondary" onClick={() => navigate(`/run/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "using an app is the person's own; the App Expert opens apps to change them" }}>Use</Button>
                       : <Button variant="secondary" onClick={() => navigate(`/apps/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "opening an app is the catalog room's open-app action" }}>Open</Button>}>
@@ -197,6 +197,25 @@ export function HomePage() {
         )}
       </Stack>
     </Page>
+  );
+}
+
+/* An app closed because the record of who may use it is damaged. Only its owner and the admins see this. */
+function ClosedApp({ app, solo }: { app: CatalogEntry; solo: boolean }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  // On your own, every app is yours.
+  const mine = solo || !!app.access?.mine;
+  const owner = app.access?.owner;
+  // Sharing it with nobody is enough: it is its owner's again, to share as before.
+  const reopen = () => api.share(app.id, {}).then(() => window.location.reload(), (e) => setProblem(e?.body?.message ?? String(e?.message ?? e)));
+  return (
+    <Card title={app.name} actions={owner || mine ? <Button variant="secondary" onClick={reopen} agent={{ nonAgent: "sharing is the app owner's own decision" }}>Open it again</Button> : undefined}>
+      <Stack gap={2}>
+        <Notice tone="error" title="Closed to everyone">The record of who may use this app is damaged. Nothing else of it is lost.</Notice>
+        <p className="studio-meta">{owner || mine ? `Opening it again makes it ${mine ? "yours" : `${owner}'s`} alone, to share as before.` : "Its owner isn't known either: an admin names one under Account, Every app."}</p>
+        {problem ? <Notice tone="error" title={problem} role="alert" /> : null}
+      </Stack>
+    </Card>
   );
 }
 

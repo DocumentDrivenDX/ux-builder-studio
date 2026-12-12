@@ -15,6 +15,7 @@ import { systemPrompt } from "./knowledge.js";
 import { ConversationError, conversations, type Scope } from "./conversations.js";
 import { listApps } from "../apps.js";
 import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
+import { isAdmin } from "../account.js";
 import { sessionOf, userOf } from "../auth.js";
 
 /* Each signed-in person is their own user to OUI: their tab joins only their
@@ -166,9 +167,10 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     app.get("/api/agent/session", (req, res) => {
       res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
-    // Each person's conversations are their own.
+    // Each person's conversations are their own; one with no owner is the admins'.
+    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: isAdmin(userOf(req)) });
     const mine = (req: express.Request, ids: string[]) => {
-      const who = userOf(req).email;
+      const who = reader(req);
       if (ids.some((id) => !conversations.mayOpen(id, who))) throw new ConversationError(404, "NOT_FOUND", "There is no such conversation");
     };
     app.post("/api/agent/conversations", (req, res) => {
@@ -179,7 +181,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     app.post("/api/agent/conversations/:id/messages", async (req, res, next) => {
       try {
         const conversationId = String(req.params.id);
-        if (!conversations.mayOpen(conversationId, userOf(req).email)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        if (!conversations.mayOpen(conversationId, reader(req))) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
         const { content = "", context, approval, resume } = req.body ?? {};
         // A message's files travel by reference: each must be one of this conversation's, not removed.
         const attachments = approval || resume ? [] : refsFor(conversationId, req.body?.attachments);
@@ -189,6 +191,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const userId = realtimeUserOf(userOf(req).email);
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
+        conversations.claim(conversationId, userOf(req).email);
         store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
@@ -217,8 +220,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       try {
         const conversationId = String(req.params.id);
         const person = userOf(req).email;
-        if (!conversations.mayOpen(conversationId, person)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
-        if (!conversations.owned(conversationId)) store.create(conversationId, person);
+        if (!conversations.mayOpen(conversationId, reader(req))) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        conversations.claim(conversationId, person);
         const name = decodeURIComponent(String(req.get("x-file-name") ?? "unnamed"));
         const type = req.get("x-file-type") ?? null;
         const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -258,7 +261,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         scopeId: q.scopeId === undefined ? undefined : q.scopeId === "" ? null : q.scopeId,
         status: (q.status as any) ?? "active",
         search: q.search,
-        owner: userOf(req).email,
+        who: reader(req),
       });
     }));
     app.get("/api/agent/conversations/:id", handle((req) => { mine(req, [String(req.params.id)]); return conversations.get(String(req.params.id)); }));

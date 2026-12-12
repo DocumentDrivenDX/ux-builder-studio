@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 process.env.STUDIO_PG_MEMORY = "1";
 process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "studio-releases-"));
-const { applyOperations, createAppRecord, getApp } = await import("../server/apps.ts");
+const { applyOperations, createAppRecord, getApp, getVersion, restoreVersion } = await import("../server/apps.ts");
 const { appStore, database, liveSchemaFor, readAudit, schemaFor } = await import("../server/db.ts");
 const { planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, liveRoles, identityRecord } = await import("../server/releases.ts");
 const { planSteps, parseTable } = await import("../server/migrate.ts");
@@ -128,6 +128,23 @@ test("a change that would lose data is refused, and nothing is applied", async (
   await applyOperations(ID, [{ op: "updateField", args: { record: "entry", name: "hours", changes: { type: "hours" } } }]);
 });
 
+test("a failing check blocks publishing; restoring the version before it, as a new version, brings the app back", async () => {
+  const before = await getApp(ID);
+  await applyOperations(ID, [{ op: "putCheck", args: { id: "nobody-logs", title: "Nobody logs time", steps: [{ as: "p1", action: "log-time", params: { hours: 1, billable: true, approved: false, person_id: "p1" }, outcome: "refused" }] } }]);
+  const plan = await planRelease(ID);
+  assert.deepEqual(plan.checks.failing.map((c) => c.id), ["nobody-logs"]);
+  assert.ok(plan.blocked.some((b) => b.includes("Nobody logs time")), plan.blocked.join("; "));
+  await assert.rejects(publish(ID, { by: wes.email }), (e: any) => e.code === "RELEASE_BLOCKED");
+  assert.equal(readReleases(ID).releases.length, 2);
+
+  const back = await restoreVersion(ID, before.version, wes.email);
+  assert.equal(back.version, before.version + 2);
+  assert.equal(back.history.at(-1)!.summary, `Restored version ${before.version}`);
+  assert.deepEqual((await getApp(ID)).definition, before.definition);
+  assert.equal((await getVersion(ID, before.version + 1)).extensions["umf.app"].checks.length, 1, "what was replaced is still in the history");
+  assert.deepEqual((await planRelease(ID)).blocked, []);
+});
+
 test("channels: alpha people and editors get alpha, everyone the app is shared with gets GA", async () => {
   await setReleaseGroups(ID, { alpha: ["user:ana@example.com"] }, () => true);
   await setChannels(ID, { alpha: 2, ga: 1 });
@@ -136,6 +153,7 @@ test("channels: alpha people and editors get alpha, everyone the app is shared w
   assert.deepEqual(releaseFor(ana as any, access, state), { channel: "alpha", release: 2 });
   assert.deepEqual(releaseFor(bo as any, access, state), { channel: "ga", release: 1 });
   assert.equal(releaseFor({ ...bo, email: "x@example.com", groups: [] } as any, access, state), null, "not shared, not in a group: nothing");
+  assert.equal(releaseFor(ana as any, { ...access, damaged: true }, state), null, "nor anything, when the app's sharing can't be read");
   await setChannels(ID, { ga: null });
   assert.equal(releaseFor(bo as any, access, readReleases(ID)), null, "nothing on GA yet");
   await assert.rejects(setChannels(ID, { beta: 9 }), (e: any) => e.code === "RELEASE_NOT_FOUND");

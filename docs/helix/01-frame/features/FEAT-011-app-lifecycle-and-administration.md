@@ -59,7 +59,7 @@ LIF-02. The system must offer a directory of people and groups for sharing.
 
 #### Versions
 
-LIF-03. The system must keep every version of an app, and let an editor restore an earlier one as a new version. **Gap**: restore has no test.
+LIF-03. The system must keep every version of an app, and let an editor restore an earlier one as a new version (`releases.test.ts`).
 LIF-04. The system must let an editor make a variant of an app.
 
 #### Try
@@ -77,7 +77,7 @@ LIF-08. Only the owner must be able to delete an app, and not once it has been p
 
 ### Non-Functional Requirements
 
-- **Verifiability**: **Gap**: LIF-03 to LIF-08 are not exercised by tests named in the sources.
+- **Verifiability**: **Gap**: LIF-04 to LIF-08 are not exercised by tests named in the sources.
 
 ## User Stories
 
