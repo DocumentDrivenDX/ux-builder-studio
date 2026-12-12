@@ -41,9 +41,11 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 - Live data only moves forward by migrations that keep rows (FEAT-006).
 
 ### Privacy
-- Website capture sends nothing to any other service; the browser opens only the website (FEAT-009).
+- Website capture sends nothing to any other service; the browser opens only the website (FEAT-009). A capture is its maker's own; whoever may see a kit made from it sees its source through the kit.
 
 ### Input Validation
+- The browser that reads websites reaches the public internet only. All its traffic goes through one proxy in the studio (`brand/guard.ts`), which looks each name up, refuses addresses that are not public, and connects to the address it checked (`brand.test.ts`).
+- That browser runs in its own sandbox where the host allows one. Where it does not (many containers), it runs without: a page that took the browser over would then act as the studio's own process, with its files, its environment and the service principal's credentials. There it gets none of the studio's environment and does not compile scripts to machine code, which make that less likely but do not contain it. The log says when there is no sandbox; `STUDIO_BROWSER=sandboxed` refuses to run without one, and `STUDIO_BROWSER=none` turns website reading off. **Unverified**: whether Databricks Apps allows the sandbox.
 - An uploaded SVG is served so nothing in it runs (`brand.test.ts`).
 - A definition may not reach past its connection's host (`connect.test.ts`).
 
@@ -61,8 +63,8 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 | SEC-004 | An app cannot ask for more than its user has | README | High | `organisation.test.ts` |
 | SEC-005 | A secret is never written to a definition, stored in studio state, or sent to a browser | `host.ts` | High | `connect.test.ts` (definition); rest none |
 | SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: none (a conversation with no owner is visible to all) |
-| SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | None. `brand/capture.ts` opens any http(s) address |
-| SEC-010 | Brand captures and kits are owned, so one person cannot delete another's | inferred | Medium | None. `brand/routes.ts` has no owner or builder check |
+| SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | `brand.test.ts` |
+| SEC-010 | Brand captures and kits are owned, so one person cannot open or use another's capture, or delete another's kit; only builders capture | inferred | Medium | Captures: `brand-access.test.ts`. Kits: `account-library.test.ts` |
 | SEC-011 | A damaged `access.json` must not widen access | inferred | Medium | None. It falls back to the legacy rule that everyone may use the app (`access.ts:30`) |
 | SEC-007 | An uploaded SVG cannot run script | `brand.test.ts` | Medium | `brand.test.ts` |
 | SEC-008 | No model provider key leaves the workspace when the model is a serving endpoint | README | Medium | None |
@@ -77,7 +79,7 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 ### High-Risk Areas
 1. **Service principal use**: code paths that call the workspace as the app (`host.ts` secret writes and reads, `db.ts` Lakebase, `agent/index.ts` start-up probe, `agent/model.ts` model, and `auth.ts` in `databricks-cli` mode through `serviceToken()`) bypass the person's permissions. Mitigation: ADR-002 and its maintenance list; the model path is changed in an open PR.
 2. **Token handling**: the session holds a person's token (`catalogToken`) and it is persisted. Mitigation: keep server-side; add a test that no route returns it; decide whether it should be persisted.
-3. **Server-side requests from brand capture** (SEC-009) and **unowned brand kits** (SEC-010).
+3. **The browser that reads websites** runs pages chosen by whoever builds (SEC-009). Mitigation: the proxy above, and the sandbox where the host allows one.
 4. **Open access on a damaged file** (SEC-011).
 
 ## Security Architecture Requirements

@@ -59,6 +59,8 @@ studio's theme rules, with no manual colour work.
 
 BRD-01. The system must capture a brand from a website address or an uploaded logo.
 BRD-02. When a website cannot be reached, the system must report a plain error; when it refuses every browser, report that and not analyse it.
+BRD-08. Only builders may capture, and a capture must be its maker's own. Whoever may see a kit made from one must still see where it came from.
+BRD-09. The browser must reach the public internet only, whatever the address typed or the page asks for; an address that is not public must be refused with a plain error.
 BRD-03. An uploaded SVG must be served so that nothing in it runs.
 
 #### Options
@@ -88,7 +90,8 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
-- Capture opens any http(s) address, internal ones included, and brand captures are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements). Kits are scoped by FEAT-021.
+- A website on the organisation's own network cannot be read; its logo file can be used instead. Captures from before they had owners open for admins only. Kits are scoped by FEAT-021.
+- The browser's sandbox depends on the host (see security requirements).
 
 ## Dependencies
 

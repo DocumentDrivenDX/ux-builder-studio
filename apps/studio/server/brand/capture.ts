@@ -4,10 +4,12 @@
    first screen (what the colours are measured on) and the logo on its own,
    then scrolls the page to load what loads lazily and keeps a longer
    screenshot of it, at most SHOT_MAX px tall, as the record of what was
-   seen. Nothing is sent to any other service. */
+   seen. Nothing is sent to any other service, and the browser's only way to
+   the network is guard.ts: websites on the public internet, nothing else. */
 
 import type { chromium as Chromium } from "playwright";
 import { resolve } from "node:path";
+import { startGuard, type Guard } from "./guard.js";
 import { PAGE_FACTS, type PageFacts } from "./page-facts.js";
 
 export type Capture = {
@@ -53,9 +55,10 @@ const hexOf = (v: unknown) => (typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]
    still a refusal is reported as one, never analysed as the brand. */
 const BLOCKED_TITLE = /^(access denied|forbidden|attention required|just a moment|request blocked|pardon our interruption|are you a (human|robot)|security check|403 forbidden|blocked|robot or human\??|captcha)/i;
 const BLOCKED_TEXT = /(access denied|you don't have permission to access|request (was )?blocked|verify (that )?you are (a )?human|checking your browser|enable javascript and cookies to continue|unusual traffic|bot detection|reference #[0-9a-f.]+)/i;
-const ATTEMPTS: Array<{ name: string; launch: Parameters<typeof Chromium.launch>[0] }> = [
-  { name: "Chromium", launch: { headless: true, channel: "chromium", args: ["--disable-blink-features=AutomationControlled"] } },
-  { name: "Google Chrome", launch: { headless: true, channel: "chrome", args: ["--disable-blink-features=AutomationControlled"] } },
+type Attempt = { name: string; launch: NonNullable<Parameters<typeof Chromium.launch>[0]> };
+const ATTEMPTS: Attempt[] = [
+  { name: "Chromium", launch: { headless: true, channel: "chromium" } },
+  { name: "Google Chrome", launch: { headless: true, channel: "chrome" } },
 ];
 
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof Chromium.launch>>["newPage"]>>;
@@ -78,7 +81,7 @@ const NO_BROWSER = "This studio has no browser to read websites with (it is not 
 /* Where the studio has no system browser (a Databricks App), a self-contained
    Chromium build, unpacked at deploy time (deploy/databricks/install.mjs) into
    STUDIO_CHROMIUM_DIR with its own libraries and fonts. */
-function bundledChromium(): { name: string; launch: Parameters<typeof Chromium.launch>[0] } | null {
+function bundledChromium(): Attempt | null {
   const dir = process.env.STUDIO_CHROMIUM_DIR ? resolve(process.env.STUDIO_CHROMIUM_DIR) : null;
   if (!dir) return null;
   return {
@@ -86,13 +89,12 @@ function bundledChromium(): { name: string; launch: Parameters<typeof Chromium.l
     launch: {
       executablePath: `${dir}/chromium`,
       headless: true,
-      // No GPU where the studio runs: software rendering, and no sandbox (the app is its own container).
-      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-blink-features=AutomationControlled"],
+      // No GPU where the studio runs: software rendering.
+      args: ["--disable-dev-shm-usage", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
       env: {
-        ...process.env,
         LD_LIBRARY_PATH: [`${dir}/lib`, `${dir}/swiftshader`, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
         FONTCONFIG_PATH: `${dir}/fonts`,
-      } as Record<string, string>,
+      },
     },
   };
 }
@@ -110,18 +112,47 @@ async function browserKit(): Promise<typeof Chromium> {
   }
 }
 
-/* A browser for the studio's own pages (a logo drawn as an image): the bundled Chromium where there is one, else Playwright's
-   own, else the Chrome installed on this machine. Nothing here opens another
-   site, so it needs none of the care taken with one. */
-async function launchBrowser() {
-  const chromium = await browserKit();
-  const bundled = bundledChromium();
-  let last = "";
-  for (const attempt of bundled ? [bundled] : [{ name: "Chromium", launch: { headless: true } }, ...ATTEMPTS]) {
-    const browser = await chromium.launch(attempt.launch).catch((e: Error) => { last = e.message.split("\n")[0]; return null; });
-    if (browser) return browser;
+/* What every browser here starts with. Its traffic goes through the guard, this
+   machine's own addresses included (a browser skips its proxy for those unless
+   told not to); what can't go through a proxy (looking names up, calls' UDP,
+   QUIC) is off. It isn't given the studio's environment, which holds secrets. */
+const ENV = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "XDG_RUNTIME_DIR", "FONTCONFIG_PATH", "FONTCONFIG_FILE", "LD_LIBRARY_PATH"];
+const SAFE_ARGS = [
+  "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+  // The full browser and its headless shell name this setting differently.
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--disable-quic",
+  "--disable-blink-features=AutomationControlled",
+];
+
+type Opened = { browser: Awaited<ReturnType<typeof Chromium.launch>>; guard: Guard; close(): Promise<void> };
+let warned = false;
+
+/* The browser runs in its own sandbox, which keeps a page that breaks out of
+   it away from the studio. Some hosts don't let a program make one (many
+   containers): there it runs without, and without compiling the page's
+   scripts to machine code, the part most such attacks go through. The log
+   says so. STUDIO_BROWSER=sandboxed never runs it without a sandbox. */
+async function open(chromium: typeof Chromium, { name, launch }: Attempt): Promise<Opened> {
+  const guard = await startGuard();
+  const start = (chromiumSandbox: boolean, extra: string[] = []) => chromium.launch({
+    ...launch, chromiumSandbox, proxy: { server: guard.url, bypass: "<-loopback>" },
+    args: [...(launch.args ?? []), ...SAFE_ARGS, ...extra],
+    env: { ...Object.fromEntries(ENV.flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : []))), ...launch.env } as Record<string, string>,
+  });
+  try {
+    const browser = await start(true).catch(async () => {
+      if (process.env.STUDIO_BROWSER === "sandboxed") throw new Error("it did not start in its sandbox, which STUDIO_BROWSER=sandboxed requires");
+      const b = await start(false, ["--js-flags=--jitless"]);
+      if (!warned) console.warn(`brand capture: ${name} can't make its sandbox on this host, so it runs without one`);
+      warned = true;
+      return b;
+    });
+    return { browser, guard, close: async () => { await browser.close().catch(() => {}); await guard.close(); } };
+  } catch (e) {
+    await guard.close();
+    throw e;
   }
-  throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${last}). Run npm run setup once.`);
 }
 
 export async function capture(input: string, { timeoutMs = 30000 } = {}): Promise<Capture> {
@@ -131,15 +162,15 @@ export async function capture(input: string, { timeoutMs = 30000 } = {}): Promis
   let started = 0, lastLaunchError = "";
   const bundled = bundledChromium();
   for (const attempt of bundled ? [bundled] : ATTEMPTS) {
-    const browser = await chromium.launch(attempt.launch).catch((e: Error) => { lastLaunchError = e.message.split("\n")[0]; return null; });
-    if (!browser) continue;
+    const opened = await open(chromium, attempt).catch((e: Error) => { lastLaunchError = e.message.split("\n")[0]; return null; });
+    if (!opened) continue;
     started++;
     try {
-      const result = await readPage(browser, url, timeoutMs);
+      const result = await readPage(opened, url, timeoutMs);
       if ("refused" in result) { refusals.push(`${attempt.name}: ${result.refused}`); continue; }
       return result;
     } finally {
-      await browser.close().catch(() => {});
+      await opened.close();
     }
   }
   if (!started) throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${lastLaunchError}). Run npm run setup once.`);
@@ -147,20 +178,26 @@ export async function capture(input: string, { timeoutMs = 30000 } = {}): Promis
   throw new CaptureError("SITE_BLOCKED", `${host} turned the studio's browser away (${refusals.join("; ")}). Some sites block automated browsers. Try another page of the site, or start from the organisation's logo file instead.`);
 }
 
-async function readPage(browser: Awaited<ReturnType<typeof Chromium.launch>>, url: string, timeoutMs: number): Promise<Capture | { refused: string }> {
+async function readPage({ browser, guard }: Opened, url: string, timeoutMs: number): Promise<Capture | { refused: string }> {
   const warnings: string[] = [];
   // The browser's own user agent, without "Headless": the same Chrome, as a person's would say.
   const probe = await browser.newPage();
   const userAgent = String(await probe.evaluate("navigator.userAgent")).replace(/HeadlessChrome/g, "Chrome");
   await probe.close();
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: "light", locale: "en-US", userAgent, extraHTTPHeaders: { "accept-language": "en-US,en;q=0.9" } });
+  const context = await browser.newContext({ acceptDownloads: false, viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: "light", locale: "en-US", userAgent, extraHTTPHeaders: { "accept-language": "en-US,en;q=0.9" } });
   const page = await context.newPage();
-  let status: number | undefined;
+  // The site being opened, followed through its redirects.
+  let at = url;
+  page.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) at = r.url(); });
+  let status: number | undefined, failed: string | null = null;
   try {
     status = (await page.goto(url, { waitUntil: "load", timeout: timeoutMs }))?.status();
   } catch (e: any) {
-    throw new CaptureError("SITE_UNREACHABLE", `Could not open ${url}: ${String(e?.message ?? e).split("\n")[0]}`);
+    failed = String(e?.message ?? e).split("\n")[0];
   }
+  const problem = guard.problem(new URL(at).hostname);
+  if (problem?.notPublic) throw new CaptureError("ADDRESS_NOT_PUBLIC", `${new URL(at).hostname} is not on the public internet, and the studio reads public websites only. Start from the organisation's logo file instead.`);
+  if (problem || failed) throw new CaptureError("SITE_UNREACHABLE", `Could not open ${url}: ${problem?.message ?? failed}`);
   // A challenge page ("Just a moment…") often clears itself in a few seconds.
   for (let i = 0; i < 8 && /^(just a moment|checking your browser|please wait)/i.test(await page.title().catch(() => "")); i++) {
     await page.waitForTimeout(1000);
@@ -197,7 +234,7 @@ async function readPage(browser: Awaited<ReturnType<typeof Chromium.launch>>, ur
   const shotHeight = screenshot === firstScreen ? Math.min(VIEWPORT.height, screenshotHeight) : screenshotHeight;
 
   let manifest: Capture["manifest"] = null;
-  if (facts.manifestHref) {
+  if (facts.manifestHref) { // asked for by Playwright, not the page, through the same guard
     const res = await page.request.get(facts.manifestHref, { timeout: 5000 }).catch(() => null);
     const m = res?.ok() ? await res.json().catch(() => null) : null;
     if (m) manifest = { themeColor: hexOf(m.theme_color), backgroundColor: hexOf(m.background_color) };
@@ -209,7 +246,15 @@ async function readPage(browser: Awaited<ReturnType<typeof Chromium.launch>>, ur
    returned as a PNG, so its colours are measured by the area they cover, as
    ux-builder's theme builder does, not by how often the markup names them. */
 export async function rasteriseSvg(svg: Buffer, size = 480): Promise<Buffer> {
-  const browser = await launchBrowser();
+  const chromium = await browserKit();
+  const bundled = bundledChromium();
+  let opened: Opened | null = null, last = "";
+  for (const attempt of bundled ? [bundled] : [{ name: "Chromium", launch: { headless: true } }, ...ATTEMPTS]) {
+    opened = await open(chromium, attempt).catch((e: Error) => { last = e.message.split("\n")[0]; return null; });
+    if (opened) break;
+  }
+  if (!opened) throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser (${last}). Run npm run setup once.`);
+  const { browser } = opened;
   try {
     const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     await page.setContent(`<html><body style="margin:0;background:transparent"><img id="logo" style="max-width:${size}px;max-height:${size}px;width:${size}px;height:auto" src="data:image/svg+xml;base64,${svg.toString("base64")}"></body></html>`);
@@ -217,6 +262,6 @@ export async function rasteriseSvg(svg: Buffer, size = 480): Promise<Buffer> {
     await img.evaluate((el: any) => (el.complete ? null : new Promise((r) => { el.onload = r; el.onerror = r; })));
     return await img.screenshot({ omitBackground: true, timeout: 5000 });
   } finally {
-    await browser.close().catch(() => {});
+    await opened.close();
   }
 }

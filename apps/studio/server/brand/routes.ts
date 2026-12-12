@@ -3,12 +3,19 @@
    Kits themselves are versioned items (../library.ts): an app's own, or the
    library's; this module also says what one is (its summary, sources, tokens
    and DTCG export) at a version. Everything runs locally; the only network
-   request is the browser opening the website. */
+   request is the browser opening the website.
+
+   Only builders capture, and a capture is its maker's own: anyone else is
+   told there is none, as they are for one that doesn't exist. Whoever may see
+   a kit made from one sees where it came from through the kit
+   (/api/library/<id>/sources), not through the capture. */
 
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { type NextFunction, type Request, type Response } from "express";
+import { isAdmin } from "../account.js";
 import { AppError } from "../apps.js";
+import { userOf, type User } from "../auth.js";
 import { scopeLabel, versionOf, type Asset } from "../library.js";
 import { analyseCapture, analyseLogo } from "./analyse.js";
 import { capture, CaptureError, rasteriseSvg } from "./capture.js";
@@ -19,6 +26,18 @@ import { DESIGN_SYSTEMS, resolveBoth, type Resolved } from "./tokens.js";
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown> | unknown) => (req: Request, res: Response, next: NextFunction) => Promise.resolve().then(() => fn(req, res)).catch(next);
 const isDesignSystem = (v: unknown): v is string => DESIGN_SYSTEMS.some((d) => d.name === v);
+
+const builder = (req: Request) => {
+  const u = userOf(req);
+  if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may read a website's or a logo's brand");
+  return u;
+};
+/* The capture, if it is this person's (one from before captures had owners: an admin's). */
+const ownCapture = (u: User, id: unknown): CaptureRecord => {
+  const rec = getCapture(String(id ?? ""));
+  if (!rec || !(u.solo || (rec.owner ? rec.owner.toLowerCase() === u.email.toLowerCase() : isAdmin(u)))) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${id}`);
+  return rec;
+};
 
 /* One capture at a time: each starts a browser. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -40,11 +59,11 @@ function captureView(rec: CaptureRecord, designSystem?: string) {
   };
 }
 
-export async function captureBrand(url: string, designSystem?: string) {
+export async function captureBrand(owner: string, url: string, designSystem?: string) {
   const rec = await serial(async () => {
     const cap = await capture(url);
     const analysis = await analyseCapture(cap);
-    const r: CaptureRecord = { id: newId(), source: "website", url: cap.url, finalUrl: cap.finalUrl, title: cap.facts.title, siteName: cap.facts.siteName, capturedAt: new Date().toISOString(), screenshotHeight: cap.screenshotHeight, hasLogo: !!cap.logo, analysis };
+    const r: CaptureRecord = { id: newId(), owner, source: "website", url: cap.url, finalUrl: cap.finalUrl, title: cap.facts.title, siteName: cap.facts.siteName, capturedAt: new Date().toISOString(), screenshotHeight: cap.screenshotHeight, hasLogo: !!cap.logo, analysis };
     saveCapture(r, { screenshot: cap.screenshot, logo: cap.logo });
     return r;
   });
@@ -52,7 +71,7 @@ export async function captureBrand(url: string, designSystem?: string) {
 }
 
 /* A brand from a logo file the person gives (SVG or PNG, at most 2 MB). */
-export async function logoBrand(filename: string, bytes: Buffer, designSystem?: string) {
+export async function logoBrand(owner: string, filename: string, bytes: Buffer, designSystem?: string) {
   const isPng = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const isSvg = !isPng && /<svg[\s>]/i.test(bytes.subarray(0, 4096).toString("utf8"));
   if (!isPng && !isSvg) throw new AppError(400, "LOGO_UNSUPPORTED", "The logo must be an SVG or PNG file");
@@ -60,7 +79,7 @@ export async function logoBrand(filename: string, bytes: Buffer, designSystem?: 
   const measured = isSvg ? await serial(() => rasteriseSvg(bytes)).catch(() => bytes) : bytes;
   const analysis = await analyseLogo(new Uint8Array(measured));
   const title = filename.replace(/\.(svg|png)$/i, "").replace(/[-_]+/g, " ").replace(/\blogo\b/i, "").trim() || "Brand";
-  const r: CaptureRecord = { id: newId(), source: "logo", url: `file:${filename}`, finalUrl: `file:${filename}`, title, siteName: null, capturedAt: new Date().toISOString(), hasLogo: true, logoType: isSvg ? "svg" : "png", analysis };
+  const r: CaptureRecord = { id: newId(), owner, source: "logo", url: `file:${filename}`, finalUrl: `file:${filename}`, title, siteName: null, capturedAt: new Date().toISOString(), hasLogo: true, logoType: isSvg ? "svg" : "png", analysis };
   saveCapture(r, { screenshot: null, logo: bytes });
   return captureView(r, designSystem);
 }
@@ -82,9 +101,8 @@ export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = [
 }
 
 /* A brand kit's content from a capture's option (adjusted, if asked). */
-export function kitContent({ captureId, optionId, designSystem, adjust }: { captureId: unknown; optionId: unknown; designSystem: unknown; adjust?: unknown }): { content: KitContent; name: string } {
-  const rec = getCapture(String(captureId ?? ""));
-  if (!rec) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${captureId}`);
+export function kitContent(u: User, { captureId, optionId, designSystem, adjust }: { captureId: unknown; optionId: unknown; designSystem: unknown; adjust?: unknown }): { content: KitContent; name: string } {
+  const rec = ownCapture(u, captureId);
   if (!isDesignSystem(designSystem)) throw new AppError(400, "DESIGN_SYSTEM_UNKNOWN", `Choose a design system: ${DESIGN_SYSTEMS.map((d) => d.name).join(", ")}`);
   const { options } = paletteOptions(rec.analysis, designSystem);
   let option = options.find((o) => o.id === optionId);
@@ -124,8 +142,9 @@ export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [
     } catch { /* the settings can't be worked out again; the kit's colours are still its own */ }
   }
   const logoFile = rec?.logoType === "svg" ? "logo.svg" : "logo.png";
-  const screenshot = rec && rec.source !== "logo" && captureFile(rec.id, "screenshot.png") ? `/api/brand/captures/${rec.id}/screenshot.png` : null;
-  const logo = rec?.hasLogo && captureFile(rec.id, logoFile) ? `/api/brand/captures/${rec.id}/${logoFile}` : null;
+  const at = (file: string) => `/api/library/${a.id}/sources/${file}?version=${versionOf(a, version).version}`;
+  const screenshot = rec && rec.source !== "logo" && captureFile(rec.id, "screenshot.png") ? at("screenshot.png") : null;
+  const logo = rec?.hasLogo && captureFile(rec.id, logoFile) ? at(logoFile) : null;
   const missing = !kit.source ? "This kit has no recorded source."
     : !rec ? `The capture this kit was made from (${kit.source.captureId}) is no longer in the studio's data folder, so its screenshot and findings can't be shown. The kit's own colours are unaffected.`
     : rec.source !== "logo" && !screenshot ? "The capture's screenshot file is missing from the studio's data folder." : null;
@@ -140,6 +159,20 @@ export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [
     missing,
   };
 }
+
+/* A capture's pictures. */
+export const CAPTURE_FILES = ["screenshot.png", "logo.png", "logo.svg"] as const;
+type CaptureFile = (typeof CAPTURE_FILES)[number];
+function sendCaptureFile(res: Response, captureId: string, name: CaptureFile) {
+  const file = captureFile(captureId, name);
+  if (!file) return res.status(404).end();
+  // A person's SVG is shown as an image only: nothing in it may run, even opened directly.
+  if (name.endsWith(".svg")) res.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+  // Sent from memory, not sendFile: the data folder (.data) is a dot-folder, which sendFile refuses.
+  res.type(name.endsWith(".svg") ? "image/svg+xml" : "png").set("cache-control", "private, max-age=31536000, immutable").send(readFileSync(file));
+}
+export const sendKitSource = (res: Response, a: Asset, version: number | null, name: CaptureFile) =>
+  sendCaptureFile(res, (versionOf(a, version).content as KitContent).source?.captureId ?? "", name);
 
 /* A kit's provenance, as it travels in its DTCG file. */
 export function kitProvenance(a: Asset, version?: number | null) {
@@ -179,37 +212,27 @@ export function mountBrand(app: express.Express) {
   app.get("/api/brand/design-systems", (_req, res) => { res.json({ designSystems: DESIGN_SYSTEMS }); });
 
   app.post("/api/brand/captures", wrap(async (req, res) => {
+    const u = builder(req);
     const { url, designSystem } = req.body ?? {};
     try {
-      res.status(201).json(await captureBrand(String(url ?? ""), designSystem));
+      res.status(201).json(await captureBrand(u.email, String(url ?? ""), designSystem));
     } catch (e) {
       if (e instanceof CaptureError) throw new AppError(e.code === "SITE_UNREACHABLE" || e.code === "SITE_BLOCKED" ? 502 : e.code === "BROWSER_UNAVAILABLE" ? 503 : 400, e.code, e.message);
       throw e;
     }
   }));
   app.get("/api/brand/captures/:id", wrap((req, res) => {
-    const rec = getCapture(String(req.params.id));
-    if (!rec) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${req.params.id}`);
-    res.json(captureView(rec, typeof req.query.designSystem === "string" ? req.query.designSystem : undefined));
+    res.json(captureView(ownCapture(userOf(req), req.params.id), typeof req.query.designSystem === "string" ? req.query.designSystem : undefined));
   }));
-  for (const name of ["screenshot.png", "logo.png", "logo.svg"] as const) {
-    app.get(`/api/brand/captures/:id/${name}`, (req, res) => {
-      const file = captureFile(String(req.params.id), name);
-      if (!file) return res.status(404).end();
-      // A person's SVG is shown as an image only: nothing in it may run, even opened directly.
-      if (name.endsWith(".svg")) res.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
-      // Sent from memory, not sendFile: the data folder (.data) is a dot-folder, which sendFile refuses.
-      res.type(name.endsWith(".svg") ? "image/svg+xml" : "png").set("cache-control", "private, max-age=31536000, immutable").send(readFileSync(file));
-    });
-  }
+  for (const name of CAPTURE_FILES) app.get(`/api/brand/captures/:id/${name}`, wrap((req, res) => sendCaptureFile(res, ownCapture(userOf(req), req.params.id).id, name)));
   app.post("/api/brand/captures/logo", wrap(async (req, res) => {
+    const u = builder(req);
     const { filename, data, designSystem } = req.body ?? {};
     if (typeof data !== "string" || !data) throw new AppError(400, "LOGO_REQUIRED", "Give the logo file");
-    res.status(201).json(await logoBrand(String(filename ?? "logo"), Buffer.from(data.replace(/^data:[^,]*,/, ""), "base64"), designSystem));
+    res.status(201).json(await logoBrand(u.email, String(filename ?? "logo"), Buffer.from(data.replace(/^data:[^,]*,/, ""), "base64"), designSystem));
   }));
   app.post("/api/brand/captures/:id/adjust", wrap((req, res) => {
-    const rec = getCapture(String(req.params.id));
-    if (!rec) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${req.params.id}`);
+    const rec = ownCapture(userOf(req), req.params.id);
     const { optionId, designSystem, adjust } = req.body ?? {};
     if (!isDesignSystem(designSystem)) throw new AppError(400, "DESIGN_SYSTEM_UNKNOWN", `Choose a design system: ${DESIGN_SYSTEMS.map((d) => d.name).join(", ")}`);
     try {

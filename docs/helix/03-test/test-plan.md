@@ -58,7 +58,7 @@ ddx:
 ## Secondary Paths (P1-P2)
 
 - **P1**: connections and secrets (`connect.test.ts`); conversation history (`conversations.test.ts`); concurrent changes (`concurrency.test.ts`); diagrams (`diagrams.test.ts`); expressions and week grid (`engine.test.ts`, `week-grid.test.ts`, `chart.test.ts`).
-- **P2**: brand capture and kits (`brand.test.ts`); rules catalog (`rules.test.ts`).
+- **P2**: brand capture and kits (`brand.test.ts`, `brand-access.test.ts`); rules catalog (`rules.test.ts`).
 
 ## Test Data Strategy
 

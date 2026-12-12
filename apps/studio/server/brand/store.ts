@@ -22,6 +22,8 @@ const ID = /^[a-z0-9-]{1,80}$/;
 
 export type CaptureRecord = {
   id: string;
+  /** Who made it (their email): it is theirs alone. Captures from before they had owners have none. */
+  owner?: string;
   /** Where the brand came from: a website, or a logo file. */
   source?: "website" | "logo";
   url: string;
