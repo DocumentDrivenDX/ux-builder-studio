@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const UMF_VERSION = process.env.UMF_VERSION ?? "0.10.10";
+const UMF_VERSION = process.env.UMF_VERSION ?? "0.10.18";
 const TAG = `umf-v${UMF_VERSION}`;
 const BASE = `https://github.com/DocumentDrivenDX/umf/releases/download/${TAG}`;
 const here = dirname(fileURLToPath(import.meta.url));

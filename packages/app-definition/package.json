@@ -18,6 +18,6 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test 'test/*.test.mjs'"
+    "test": "node --test --test-force-exit 'test/*.test.mjs'"
   }
 }
