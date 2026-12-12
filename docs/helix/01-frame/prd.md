@@ -92,7 +92,7 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 3. An app cannot widen what the catalog allows its user.
 4. Apps are private to their owner until shared.
 5. Model calls on a person's behalf use that person's identity.
-6. The studio runs as a Databricks App, deployed from CI. Target state: its platform resources are declared in this repository; today they are created outside it and only commented in `app.yaml`.
+6. The studio runs as a Databricks App, deployed from CI. Its platform resources and scopes are declared in `databricks.yml`; they are still created outside this repository.
 
 ### Should Have (P1) (**inferred**)
 
@@ -124,8 +124,8 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 
 ### Subsystem: Databricks deployment
 
-- The app needs resources `sql-warehouse`, `postgres`, `model` and user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, plus a secret scope its principal may write.
-- Deploy is `npm run deploy:databricks`; it checks that resources named `sql-warehouse`, `postgres` and `model` and the four scopes exist and fails if one is missing (permission levels are not checked).
+- The app needs resources `sql-warehouse`, `postgres`, `model` and `files` and user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`, plus a secret scope its principal may write.
+- Deploy is `npm run deploy:databricks`; it checks that the four resources and the five scopes exist and fails if one is missing (permission levels are not checked).
 
 ## Acceptance Test Sketches
 
@@ -137,7 +137,7 @@ Existing tests that already pin behaviour (names from `apps/studio/test/organisa
 | P0.2, P0.3 | A reporting app on the catalog: rows are the catalog's, filtered and masked for whoever is looking; an app can't ask for more than the person has | existing |
 | P0.4 | Each person's conversations and apps are their own | existing |
 | P0.5 | The App Expert's model call carries the signed-in person's token | **missing** |
-| P0.6 | A deploy to a workspace whose app lacks a scope fails with the scope named | **missing** (the script checks it; no test) |
+| P0.6 | A deploy to a workspace whose app lacks a resource or a scope fails with it named | `deploy.test.ts`, with a stand-in command line |
 
 ## Technical Context
 

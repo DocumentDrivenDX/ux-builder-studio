@@ -160,12 +160,12 @@ The vendored Batten (`vendor/batten`) is pinned behind the tip of its integratio
 |-----------|----------------|-----------|---------|-------------------|
 | Studio | Databricks App, `node server/main.mjs`, port 8000, source built by `build-databricks.mjs` and uploaded by `deploy-databricks.mjs` | Not stated | Not stated | State in Lakebase (`STUDIO_STATE=database`); the app's disk does not last |
 | Lakebase | A Postgres project, branch and endpoint | Not stated | Not stated | Not stated |
-| Resources the app needs | `sql-warehouse` (CAN_USE), `postgres` (CAN_CONNECT_AND_CREATE; role needs CREATEROLE), `model` (CAN_QUERY); user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read` | n/a | n/a | n/a |
+| Resources the app needs | `sql-warehouse` (CAN_USE), `postgres` (CAN_CONNECT_AND_CREATE; role needs CREATEROLE), `model` (CAN_QUERY), `files` (a Unity Catalog volume, WRITE_VOLUME); user scopes `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints` | n/a | n/a | n/a |
 
 The deploy is `npm run deploy:databricks`: it checks the app has resources named
 those and the scopes (not their permission levels), builds, uploads with `databricks workspace import-dir`, and runs
-`databricks apps deploy`. The platform side (the app, its resources and scopes) is
-created outside this repository.
+`databricks apps deploy`. `databricks.yml` declares the app, its resources and its
+scopes; they are still created outside this repository.
 
 ## Data Flow
 

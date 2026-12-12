@@ -21,6 +21,8 @@ variables:
     description: Lakebase database resource name (projects/<p>/branches/<b>/databases/<d>)
   lakebase_branch:
     description: Lakebase branch the database is on
+  files_volume:
+    description: Unity Catalog volume for the files people attach in conversations (<catalog>.<schema>.<volume>)
 
 resources:
   apps:
@@ -50,6 +52,11 @@ resources:
           serving_endpoint:
             name: "${var.serving_endpoint}"
             permission: CAN_QUERY
+        - name: files
+          uc_securable:
+            securable_type: VOLUME
+            securable_full_name: "${var.files_volume}"
+            permission: WRITE_VOLUME
 
 targets:
   dev:
@@ -61,3 +68,4 @@ targets:
       serving_endpoint: databricks-claude-opus-5-5
       lakebase_branch: projects/uxstudio-dev/branches/production
       lakebase_database: projects/uxstudio-dev/branches/production/databases/databricks-postgres
+      files_volume: dev.uxstudio.uxstudio_files
