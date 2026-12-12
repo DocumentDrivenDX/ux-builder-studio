@@ -141,7 +141,7 @@ Existing tests that already pin behaviour (names from `apps/studio/test/organisa
 
 ## Technical Context
 
-Node 22, TypeScript, Vite, PostgreSQL 18, Valkey/Redis, UMF 0.10.10, `@ouispec/agent-worker` 0.25.2, ux-builder as a submodule with local patches. See the architecture.
+Node 22, TypeScript, Vite, PostgreSQL 18, Valkey/Redis, UMF 0.10.18, `@ouispec/agent-worker` 0.25.2, ux-builder as a submodule with local patches. See the architecture.
 
 ## Constraints, Assumptions, Dependencies
 

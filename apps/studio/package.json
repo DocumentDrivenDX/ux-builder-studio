@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "oui": "oui generate",
     "oui:check": "oui generate --check",
-    "test": "node --import tsx --test 'test/*.test.ts'",
+    "test": "node --import tsx --test --test-force-exit 'test/*.test.ts'",
     "e2e": "node scripts/user-test.mjs",
     "diagrams:docs": "node --import tsx scripts/doc-diagrams.mjs",
     "build:databricks": "node scripts/build-databricks.mjs",

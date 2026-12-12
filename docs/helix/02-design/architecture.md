@@ -44,7 +44,7 @@ projects this one builds on), and the Databricks workspace itself.
 | Object storage | A folder (local), a Unity Catalog volume (Databricks) | Files people give the App Expert | in-process, Files API |
 | Realtime server | `@ouispec` realtime, Valkey/Redis | Rooms between tabs and the agent | WebSocket, Redis |
 | Agent worker | `@ouispec/agent-worker` 0.58.0 | The App Expert's turns and tool calls | HTTP (loopback), model API |
-| UMF worker and SDK | `umf-worker.mjs`, UMF Linux SDK `0.10.10` | Validates every change; deploys app tables | process |
+| UMF worker and SDK | `umf-worker.mjs`, UMF SDK `0.10.18` | Validates every change; deploys app tables | process |
 | State and app data | PostgreSQL 18 (Lakebase when deployed; embedded or `DATABASE_URL` locally) | The studio's records and each app's tables | Postgres |
 | Batten local host | `batten run` (Python), started by `npm run batten:local` | Runs one published app as a trial before Databricks; nothing else | process |
 | Catalog | Unity Catalog through a SQL warehouse (or a stand-in under `STUDIO_AUTH=local`) | Tables a reporting or data-management app reads and changes | HTTPS, SQL |

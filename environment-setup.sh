@@ -209,6 +209,27 @@ if have redis-server; then
 fi
 pkg "GitHub CLI" gh gh gh
 
+# Batten's local runtime is built and run with uv and Bun.
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+if ! have uv; then
+  if [ "$OS" = mac ]; then
+    pkg "uv (Batten runtime)" uv uv uv
+  elif ask "Install uv (Batten runtime) with Astral's installer?"; then
+    run bash -c "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    export PATH="$HOME/.local/bin:$PATH"
+    have uv && ok "uv installed" || fail "uv did not install"
+  else fail "uv is missing"; todo "curl -LsSf https://astral.sh/uv/install.sh | sh"; fi
+else ok "uv ($(command -v uv))"; fi
+if ! have bun; then
+  if [ "$OS" = mac ]; then
+    pkg "Bun (Batten runtime)" bun bun bun
+  elif ask "Install Bun (Batten runtime) with Bun's installer?"; then
+    run bash -c "curl -fsSL https://bun.sh/install | bash"
+    export PATH="$HOME/.bun/bin:$PATH"
+    have bun && ok "Bun installed" || fail "Bun did not install"
+  else fail "Bun is missing"; todo "curl -fsSL https://bun.sh/install | bash"; fi
+else ok "Bun ($(command -v bun))"; fi
+
 # Databricks CLI: Homebrew tap on macOS, the official installer on Linux.
 if have databricks; then
   v="$(databricks --version 2>/dev/null | vnum)"

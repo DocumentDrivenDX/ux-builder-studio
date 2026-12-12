@@ -108,6 +108,7 @@ hand):
 | Databricks CLI | Homebrew tap; offers upgrades | The official installer |
 | VS Code | Installs if missing | Looks for it on Windows; reminds you of the WSL extension |
 | Node.js 22 | nvm, then Node 22; leaves a newer default Node alone (the repo's `.nvmrc` selects 22 with `nvm use`) | The same |
+| uv and Bun | Homebrew | Astral's uv installer and Bun's installer |
 | Sign-ins | Checks git's name and email; offers to sign in to GitHub and to Databricks | The same |
 | The repo | Fetches the ux-builder and Batten submodules, `npm ci` when needed, `npm run setup`, creates `apps/studio/.env` and `.env.databricks-like` from their examples | The same, plus the test browser's system libraries |
 
@@ -125,11 +126,11 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
    At the end it prints two or three commands under "Next steps" that add
    Homebrew to your shell; run them, then close and reopen Terminal.
 
-2. **Install the tools:** git, Redis (the studio starts it for you), the GitHub
-   CLI and VS Code:
+2. **Install the tools:** git, Redis (the studio starts it for you), uv and
+   Bun (used to build Batten's local runtime), the GitHub CLI and VS Code:
 
    ```sh
-   brew install git redis gh
+   brew install git redis gh uv bun
    brew tap databricks/tap && brew install databricks
    brew install --cask visual-studio-code
    ```
@@ -189,6 +190,8 @@ and your browser stay on Windows and reach into WSL2 seamlessly.
    ```sh
    sudo apt update
    sudo apt install -y git redis-server gh build-essential curl unzip
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   curl -fsSL https://bun.sh/install | bash
    ```
 
 3. **Install Node.js 22** with nvm:

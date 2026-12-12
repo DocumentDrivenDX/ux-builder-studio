@@ -97,7 +97,7 @@ DEF-08. The system must draw the data model, state, journey, role flows and acce
 
 ## Constraints and Assumptions
 
-- UMF `0.10.10`; vocabularies at 0.1.
+- UMF `0.10.18`; vocabularies at 0.1.
 
 ## Dependencies
 

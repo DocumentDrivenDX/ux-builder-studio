@@ -31,21 +31,21 @@ mkdirSync(SHOTS, { recursive: true });
    so it can run beside a studio already open on the usual ones. */
 const REUSE = args.includes("--reuse");
 const PORTS = REUSE
-  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: 6379, idp: 8790, catalog: 8791 }
-  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: 6479, idp: 8990, catalog: 8991 };
+  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: Number(process.env.REDIS_PORT ?? 6379), idp: 8790, catalog: 8791 }
+  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: Number(process.env.REDIS_PORT ?? 6479), idp: 8990, catalog: 8991 };
 const WEB = `http://localhost:${PORTS.web}`;
-const API = `http://127.0.0.1:${PORTS.api}`;
+const API = `http://localhost:${PORTS.api}`;
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
-const listening = (port) => new Promise((r) => { const s = createConnection({ port, host: "127.0.0.1" }); s.once("connect", () => { s.end(); r(true); }); s.once("error", () => r(false)); });
+const listening = (port) => new Promise((r) => { const s = createConnection({ port, host: "localhost" }); s.once("connect", () => { s.end(); r(true); }); s.once("error", () => r(false)); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- the studio under test ---------- */
 let server = null;
 if (!REUSE) {
-  for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.redis, PORTS.idp, PORTS.catalog]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
+  for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.idp, PORTS.catalog]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
   const env = {
     ...process.env, STUDIO_DATA_DIR: join(OUT, "data"),
     STUDIO_WEB_PORT: String(PORTS.web), STUDIO_API_PORT: String(PORTS.api), STUDIO_REALTIME_PORT: String(PORTS.realtime), STUDIO_WORKER_PORT: String(PORTS.worker), REDIS_PORT: String(PORTS.redis),
@@ -58,6 +58,11 @@ if (!REUSE) {
   const log = [];
   server.stdout.on("data", (d) => log.push(d.toString()));
   server.stderr.on("data", (d) => log.push(d.toString()));
+  server.on("exit", (code, signal) => {
+    writeFileSync(join(OUT, "studio.log"), log.join(""));
+    console.error(`Studio launcher exited unexpectedly (${code ?? signal}):\n${log.join("")}`);
+    process.exit(1);
+  });
   process.on("exit", () => { writeFileSync(join(OUT, "studio.log"), log.join("")); server?.kill("SIGTERM"); });
   const t0 = Date.now();
   while (Date.now() - t0 < 6 * 60 * 1000) {
