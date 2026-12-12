@@ -1,4 +1,5 @@
-# Deploy main to the studio's Databricks App after the checks pass.
+# Deploy main to the studio's Databricks App after the checks pass, and only
+# then: it can't be started by hand.
 #
 # Signs in as a Databricks service principal (OAuth machine-to-machine), from
 # the repository's Actions secrets:
@@ -7,7 +8,8 @@
 #   DATABRICKS_CLIENT_SECRET  its OAuth secret
 # and optional Actions variables STUDIO_DATABRICKS_APP (default uxstudio-dev)
 # and STUDIO_BUILDER_GROUPS (default db-dev-users). The service principal needs
-# CAN MANAGE on the app. Until the secrets exist, the job says so and skips.
+# CAN MANAGE on the app. Until the secrets exist, "ready" says so and "deploy"
+# is shown as skipped.
 name: Deploy
 
 on:
@@ -15,7 +17,6 @@ on:
     workflows: [Checks]
     types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: deploy-databricks
@@ -25,8 +26,30 @@ permissions:
   contents: read
 
 jobs:
+  ready:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.creds.outputs.ready }}
+    steps:
+      - name: Deploy credentials present?
+        id: creds
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_CLIENT_ID" ] || [ -z "$DATABRICKS_CLIENT_SECRET" ]; then
+            echo "::notice::No Databricks deploy credentials yet (DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET); skipping the deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -36,33 +59,19 @@ jobs:
       STUDIO_DATABRICKS_APP: ${{ vars.STUDIO_DATABRICKS_APP || 'uxstudio-dev' }}
       STUDIO_BUILDER_GROUPS: ${{ vars.STUDIO_BUILDER_GROUPS || 'db-dev-users' }}
     steps:
-      - name: Deploy credentials present?
-        id: creds
-        run: |
-          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_CLIENT_ID" ] || [ -z "$DATABRICKS_CLIENT_SECRET" ]; then
-            echo "::notice::No Databricks deploy credentials yet (DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET); skipping the deploy."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v5
-        if: steps.creds.outputs.ready == 'true'
         with:
           submodules: recursive
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v5
-        if: steps.creds.outputs.ready == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - name: Databricks CLI
-        if: steps.creds.outputs.ready == 'true'
         run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
       - name: Install and set up
-        if: steps.creds.outputs.ready == 'true'
         run: |
           npm ci
           npm run setup
       - name: Deploy
-        if: steps.creds.outputs.ready == 'true'
         run: npm run deploy:databricks --workspace @ux-builder/studio
