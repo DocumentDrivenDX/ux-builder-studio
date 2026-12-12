@@ -260,8 +260,10 @@ organisation's admins) counts at once: for the next request, and for the next ev
 open stream. A change to a *group*, made in the workspace, may take up to ten minutes. That
 is today's behaviour and stays so: the server asks Databricks for a person's groups and
 keeps the answer for ten minutes. With the organisation's own sign-in (OIDC), the groups
-are those of the sign-in, until that session ends. To take access away at once, change the
-sharing or the team in the studio.
+are those of the sign-in, until that session ends. And today an open event stream keeps the
+groups from when it was opened, for as long as it stays open; checking again at each event,
+as above, ends that. To take access away at once, change the sharing or the team in the
+studio.
 
 One module (`server/sharing.ts`) has the two ways to reach the records and nothing else
 differs between the builds. The test that compares the two hosts gets every action above.
