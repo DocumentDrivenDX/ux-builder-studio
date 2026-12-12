@@ -19,7 +19,7 @@
    Who may do what (account.ts for teams and admins):
    - see and use: its owner; a team's members; everyone, for the
      organisation's; an app's editors, for its own kit. Anyone else has a
-     brand kit only at the version an app they use wears (assetFor);
+     brand kit only at the versions the apps they use wear (assetFor);
    - change (new version, rename, move, remove): its owner; a team's
      builders; the organisation's admins; an app's editors, for its own kit.
    An item in use by an app (its draft or a release) can't be removed.
@@ -32,6 +32,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir, mkdirSync, renameSync, rmSync, writeFileSync } from "./files.js";
 import { getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
+import { readAccess } from "./access.js";
 import { AppError, listApps } from "./apps.js";
 import { readReleases, releaseDefinition } from "./releases.js";
 import type { User } from "./auth.js";
@@ -135,7 +136,7 @@ export function mayChange(u: User, a: Asset, apps: AppRights): boolean {
 
 /* Every app whose draft, or one of whose releases, wears the kit (at which version). */
 export type UsedBy = Array<{ id: string; name: string; version: number | null; release?: number }>;
-export function kitUsage(id: string): UsedBy {
+export function kitUsage(apps: AppRights, id: string): UsedBy {
   const out: UsedBy = [];
   for (const a of listApps() as any[]) {
     if (a.brandKit === id) out.push({ id: a.id, name: a.name, version: a.brandKitVersion ?? null });
@@ -145,27 +146,39 @@ export function kitUsage(id: string): UsedBy {
       if (look?.brandKit === id) out.push({ id: a.id, name: a.name, version: look.brandKitVersion ?? null, release: r.release });
     }
   }
-  return out;
+  // A look stored without a version wears the newest one the app's owner may see (what only a group gives them isn't known here).
+  const kit = getAsset(id);
+  return out.map((x) => {
+    if (x.version != null || !kit) return x;
+    const email = readAccess(x.id).owner ?? "";
+    return { ...x, version: versionsFor({ id: email, name: email, email, groups: [], builder: true, solo: isSolo() }, apps, kit, () => out).at(-1)?.version ?? null };
+  });
 }
 /** The same, of the apps and releases this person is shown: they hear of no others. */
-export const usageFor = (u: User, apps: AppRights, id: string) => kitUsage(id).filter((x) => apps.isShown(u, x.id, x.release));
+export const usageFor = (u: User, apps: AppRights, id: string) => kitUsage(apps, id).filter((x) => apps.isShown(u, x.id, x.release));
 
-/** The one way to an item for a person: at this version (the latest, when none is said), or it isn't there. Whoever may read it has every version of it; anyone else, a brand kit at a version worn by an app they are shown, and that version alone. */
-export function assetFor(u: User, apps: AppRights, id: string, version?: number | null): Asset {
-  let a = getAsset(id);
-  if (a && !mayRead(u, a, apps)) {
-    const last = latest(a).version, v = version == null ? last : Number(version);
-    a = a.kind === "brand-kit" && usageFor(u, apps, id).some((x) => (x.version ?? last) === v) ? { ...a, versions: a.versions.filter((x) => x.version === v) } : null;
-  }
-  if (!a) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
-  versionOf(a, version);
-  return a.madeIn && !apps.canUseApp(u, a.madeIn.app) ? { ...a, madeIn: null } : a;
+/* Whoever may read an item has every version of it; anyone else, of a brand kit, those worn by an app they are shown. */
+function versionsFor(u: User, apps: AppRights, a: Asset, worn: () => UsedBy) {
+  if (mayRead(u, a, apps)) return a.versions;
+  const shown = a.kind === "brand-kit" ? worn().filter((x) => apps.isShown(u, x.id, x.release)) : [];
+  return a.versions.filter((v) => shown.some((x) => x.version === v.version));
 }
-/** May they dress this app in the look? `from`: the app it is a variant of, whose own kit it gets a copy of. */
+
+/** The one way to an item for a person: with the versions they may see and no others, or it isn't there. Where no version is said, theirs is the newest of those. */
+export function assetFor(u: User, apps: AppRights, id: string, version?: number | null): Asset {
+  const a = getAsset(id);
+  const versions = a ? versionsFor(u, apps, a, () => kitUsage(apps, id)) : [];
+  if (!a || !versions.length) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
+  const seen = { ...a, versions, ...(a.madeIn && !apps.canUseApp(u, a.madeIn.app) ? { madeIn: null } : {}) };
+  versionOf(seen, version);
+  return seen;
+}
+/** May they dress this app in the look? It keeps the version they see now. `from`: the app it is a variant of, whose own kit it gets a copy of. */
 export function checkWear(u: User, apps: AppRights, appId: string, look: { brandKit?: string; brandKitVersion?: number }, from?: string) {
   if (!look.brandKit) return;
   const a = assetFor(u, apps, look.brandKit, look.brandKitVersion);
   if (a.scope.kind === "app" && a.scope.app !== appId && a.scope.app !== from) throw new AppError(403, "BRAND_KIT_DENIED", `${a.name} is another app's own brand; save it to the library to use it in other apps`);
+  look.brandKitVersion ??= latest(a).version;
 }
 /** May they put something in this scope (make it there, or move it there)? */
 export function mayPlace(u: User, s: Scope, apps: AppRights): boolean {

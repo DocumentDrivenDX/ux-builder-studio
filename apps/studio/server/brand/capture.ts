@@ -8,7 +8,8 @@
    seen. Nothing is sent to any other service, and the browser's only way to
    the network is guard.ts: websites on the public internet, nothing else.
    One reading has one time limit, one amount of data and one stop signal,
-   which ends its browsers and the guard together. */
+   which ends its browsers and the guard together; it is over, with a result
+   or without, only when its browsers are closed. */
 
 import type { chromium as Chromium } from "playwright";
 import { LIMITS, startGuard, type Guard } from "./guard.js";
@@ -93,17 +94,18 @@ const SAFE_ARGS = [
   "--disable-blink-features=AutomationControlled",
 ];
 
-/* A browser, in its own sandbox, until the reading stops. Playwright is loaded when one is needed: a deployed studio has none. */
-async function open({ launch }: Attempt, stop: AbortSignal, guard?: Guard) {
+/* A browser, in its own sandbox, until the reading stops; it has until `by` to start. Playwright is loaded when one is needed: a deployed studio has none. */
+async function open({ launch }: Attempt, stop: AbortSignal, by: number, guard?: Guard) {
   stop.throwIfAborted();
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({
-    ...launch, chromiumSandbox: true, timeout: LIMITS.ms,
+    ...launch, chromiumSandbox: true, timeout: Math.max(1, by - Date.now()),
     ...(guard ? { proxy: { server: guard.url, bypass: "<-loopback>", username: guard.username, password: guard.password } } : {}),
     args: SAFE_ARGS,
     env: Object.fromEntries(ENV.flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : []))),
   }).catch((e: Error) => { throw new CaptureError("BROWSER_UNAVAILABLE", `The studio could not start its browser in its sandbox (${e.message.split("\n")[0]}). Run npm run setup once; on Ubuntu, see docs/getting-started.md. Or start from the organisation's logo file instead.`); });
-  const close = () => browser.close().catch(() => {});
+  let closed: Promise<void> | undefined;
+  const close = () => closed ??= browser.close().catch(() => {});
   stop.addEventListener("abort", close);
   if (stop.aborted) await close();
   return { browser, close };
@@ -116,28 +118,31 @@ export async function capture(input: string): Promise<Capture> {
   const host = new URL(url).hostname;
   const stop = new AbortController();
   const tooMuch = (code: string, what: string) => stop.abort(new CaptureError(code, `${host} ${what}. Try another page of the site, or start from the organisation's logo file instead.`));
+  const by = Date.now() + LIMITS.ms;
   const timer = setTimeout(() => tooMuch("SITE_TOO_SLOW", `took longer than ${Math.round(LIMITS.ms / 1000)} seconds to read`), LIMITS.ms);
-  // Whatever is still waiting when the reading stops is left behind; what it opens late, it closes.
   const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener("abort", () => reject(stop.signal.reason)));
   const read = async () => {
     const guard = await startGuard(stop.signal, () => tooMuch("SITE_TOO_LARGE", `sends more than ${Math.round(LIMITS.bytes / 1048576)} MB`));
     const refusals: string[] = [];
     for (const attempt of ATTEMPTS) {
       let opened;
-      try { opened = await open(attempt, stop.signal, guard); } catch (e) { if (refusals.length) break; throw e; } // a second browser is a bonus
-      const result = await readPage(opened.browser, guard, url);
-      stop.signal.throwIfAborted();
-      if (!("refused" in result)) return result;
-      refusals.push(`${attempt.name}: ${result.refused}`);
-      await opened.close();
+      try { opened = await open(attempt, stop.signal, by, guard); } catch (e) { if (refusals.length) break; throw e; } // a second browser is a bonus
+      try {
+        const result = await readPage(opened.browser, guard, url);
+        stop.signal.throwIfAborted();
+        if (!("refused" in result)) return result;
+        refusals.push(`${attempt.name}: ${result.refused}`);
+      } finally { await opened.close(); }
     }
     throw new CaptureError("SITE_BLOCKED", `${host} turned the studio's browser away (${refusals.join("; ")}). Some sites block automated browsers. Try another page of the site, or start from the organisation's logo file instead.`);
   };
+  const reading = read();
   try {
-    return await Promise.race([stopped, read()]);
+    return await Promise.race([stopped, reading]);
   } finally {
     clearTimeout(timer);
     stop.abort();
+    await reading.catch(() => {}); // it ends once every browser it started is closed
   }
 }
 
@@ -211,7 +216,7 @@ async function readPage(browser: Browser, guard: Guard, url: string): Promise<Ca
    Only where websites are read too; elsewhere the markup has to do. */
 export async function rasteriseSvg(svg: Buffer, size = 480): Promise<Buffer> {
   if (websitesOff()) throw new Error("no browser here");
-  const { browser, close } = await open(ATTEMPTS[0], AbortSignal.timeout(LIMITS.ms));
+  const { browser, close } = await open(ATTEMPTS[0], AbortSignal.timeout(LIMITS.ms), Date.now() + LIMITS.ms);
   try {
     const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     await page.setContent(`<html><body style="margin:0;background:transparent"><img id="logo" style="max-width:${size}px;max-height:${size}px;width:${size}px;height:auto" src="data:image/svg+xml;base64,${svg.toString("base64")}"></body></html>`);

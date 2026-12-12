@@ -126,6 +126,7 @@ export async function startGuard(stop: AbortSignal, full: () => void): Promise<G
     if (!allowed.length) throw fail(true, "it is not on the public internet");
     let last = "";
     for (const address of allowed) {
+      stop.throwIfAborted(); // no connection starts once the reading has stopped
       const s = await connected(address, port, keep).catch((e: Error) => { last = e.message; return null; });
       if (s) { problems.delete(host); s.on("error", () => {}); return s; }
     }
@@ -172,7 +173,10 @@ export async function startGuard(stop: AbortSignal, full: () => void): Promise<G
     client.on("close", () => socket.destroy());
   });
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  stop.addEventListener("abort", () => { server.close(); for (const s of open) s.destroy(); });
+  const end = () => { server.close(); for (const s of open) s.destroy(); };
+  stop.addEventListener("abort", end);
+  if (stop.aborted) end();
+  stop.throwIfAborted();
 
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,

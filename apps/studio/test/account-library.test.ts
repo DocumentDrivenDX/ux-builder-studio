@@ -32,6 +32,9 @@ const LEGACY = join(DATA, "brand", "kits");
 mkdirSync(LEGACY, { recursive: true });
 writeFileSync(join(LEGACY, "old-kit.json"), JSON.stringify({ id: "old-kit", name: "Old kit", createdAt: "2026-01-01T00:00:00.000Z", source: null, designSystem: "material", option: { id: "o1", title: "Calm", description: "", strategy: "brand", settings: {} }, brand: { appearances: { light: { color: {} }, dark: { color: {} } } }, colours: [], findings: [] }));
 
+// Something was kept here before, so this studio is new only because its record says so.
+writeFileSync(join(DATA, "account.json"), JSON.stringify({ admins: [], chosen: false, teams: [] }));
+
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
@@ -97,7 +100,6 @@ test("a builder makes a team and runs it; its members have the roles they're giv
   const r = await priya("POST", "/api/teams", { name: "Litigation tools", description: "Apps for the litigation group", members: [{ principal: `user:${emails.sam}`, role: "builder" }, { principal: "group:corporate", role: "member" }, { principal: "nonsense", role: "admin" }] });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   team = r.body;
-  assert.equal(team.id, "litigation-tools");
   assert.equal(team.myRole, "admin");
   assert.deepEqual(team.members, [{ principal: `user:${emails.priya}`, role: "admin" }, { principal: `user:${emails.sam}`, role: "builder" }, { principal: "group:corporate", role: "member" }], "whoever makes it runs it; an invalid member is dropped");
   assert.equal((await priya("POST", "/api/teams", { name: "litigation TOOLS" })).body.code, "TEAM_EXISTS");
@@ -214,6 +216,28 @@ test("brand kits kept before the library had owners are the organisation's, for 
   assert.equal(old.rights.change, false);
   assert.equal((await alex("GET", "/api/library/old-kit")).body.rights.change, true, "an admin tidies it");
   assert.equal(existsSync(join(LEGACY, "old-kit.json")), false, "the old file is gone once moved");
+});
+
+test("a team made again under an old name is another team", async () => {
+  const make = async () => (await priya("POST", "/api/teams", { name: "Came back" })).body.id;
+  const first = await make();
+  assert.equal((await priya("DELETE", `/api/teams/${first}`)).status, 200);
+  const second = await make();
+  assert.notEqual(second, first);
+  await priya("DELETE", `/api/teams/${second}`);
+});
+
+test("a studio that still has library items or captures isn't new", async () => {
+  const home = process.env.STUDIO_DATA_DIR;
+  const isNew = async (kept?: string) => {
+    process.env.STUDIO_DATA_DIR = join(mkdtempSync(join(tmpdir(), "studio-kept-")), ".data");
+    if (kept) mkdirSync(join(process.env.STUDIO_DATA_DIR, kept, "one"), { recursive: true });
+    const a = (await priya("GET", "/api/account")).body;
+    return a.mayChooseAdmins && !a.damaged;
+  };
+  try {
+    assert.deepEqual([await isNew(), await isNew("library"), await isNew("brand/kits"), await isNew("brand/captures")], [true, false, false, false]);
+  } finally { process.env.STUDIO_DATA_DIR = home; }
 });
 
 test("with the record of admins and teams damaged or gone, only the admins the studio's settings name are admins, and the account says so", async () => {

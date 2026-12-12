@@ -19,7 +19,8 @@ import { validateDefinition, type Verdict } from "./umf.js";
 
 /* An app's look must name a theme ux-builder ships and, if it wears one, a
    brand kit at a version there is for whoever changes it (mayWear: checkWear
-   in library.ts). Asked of every look an app is saved with. */
+   in library.ts, which also writes down the version where the look names none).
+   Asked of every look an app is saved with. */
 type MayWear = (appId: string, look: { brandKit?: string; brandKitVersion?: number }) => void;
 const THEMES: string[] = (manifest as any).themes.map((t: any) => t.name);
 function checkLook(doc: AppDefinition, previous?: AppDefinition, mayWear?: MayWear) {

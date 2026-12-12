@@ -28,10 +28,11 @@
    was marked (no chosen), the people and groups it lists, and nobody else.
 
    An account.json that can't be read, or is missing from a studio that has
-   apps or conversations, makes nobody an admin and nobody part of a team, and
+   anything else people made (KEPT), makes nobody an admin and nobody part of a team, and
    nobody there may choose: an admin from STUDIO_ADMIN_GROUPS starts the record
    again by choosing the admins. */
 
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir, mkdirSync, renameSync, writeFileSync } from "./files.js";
@@ -62,8 +63,11 @@ const readableTeam = (t: any) => !!t && typeof t.id === "string" && typeof t.nam
 
 const has = (folder: string) => { const d = join(dataDir(), folder); return existsSync(d) && readdirSync(d).length > 0; };
 
+/* What people make in a studio: with any of it there, the studio isn't new. */
+const KEPT = ["apps", "conversations", "library", "brand/kits", "brand/captures"];
+
 function read(): Account {
-  if (!existsSync(fileOf()) && !has("apps") && !has("conversations")) return { admins: [], chosen: false, teams: [] };
+  if (!existsSync(fileOf()) && !KEPT.some(has)) return { admins: [], chosen: false, teams: [] };
   try {
     const { admins = [], chosen, teams } = JSON.parse(readFileSync(fileOf(), "utf8"));
     if (Array.isArray(teams) && teams.every(readableTeam) && principals(admins) && [true, false, undefined].includes(chosen)) return { admins, chosen, teams };
@@ -131,7 +135,6 @@ export const mayManageTeam = (u: User, t: Team) => isAdmin(u) || atLeast(teamRol
 /** May they make and change the team's apps and library items? */
 export const mayBuildIn = (u: User, t: Team | string | null | undefined) => u.builder && atLeast(teamRole(u, t), "builder");
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "team";
 const cleanMembers = (v: unknown): TeamMember[] => {
   const out = new Map<string, TeamMember>();
   for (const m of Array.isArray(v) ? v : []) {
@@ -151,11 +154,10 @@ export function createTeam(u: User, { name, description, members }: { name?: unk
   if (!n) throw new AppError(400, "NAME_REQUIRED", "Give the team a name");
   const a = readWhole();
   if (a.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) throw new AppError(409, "TEAM_EXISTS", `There is already a team called ${n}`);
-  let id = slug(n);
-  for (let i = 2; a.teams.some((t) => t.id === id); i++) id = `${slug(n)}-${i}`;
   const me = `user:${u.email}`;
   // Whoever makes the team runs it.
-  const team: Team = { id, name: n, description: String(description ?? "").trim(), members: cleanMembers([{ principal: me, role: "admin" }, ...(Array.isArray(members) ? members : [])]), createdAt: new Date().toISOString(), createdBy: u.email };
+  // Its id is never another team's, not even a lost one's: apps and library items may still name that.
+  const team: Team = { id: randomUUID(), name: n, description: String(description ?? "").trim(), members: cleanMembers([{ principal: me, role: "admin" }, ...(Array.isArray(members) ? members : [])]), createdAt: new Date().toISOString(), createdBy: u.email };
   write({ ...a, teams: [...a.teams, team] });
   return team;
 }

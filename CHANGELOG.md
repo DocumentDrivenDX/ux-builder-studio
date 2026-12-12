@@ -17,8 +17,8 @@ to a group you are in: its members are always admins.
   count as admins. The people and groups your studio listed as admins keep no
   admin rights until one of them chooses the admins (under Organisation,
   Admins); nobody else may choose. Where the list was never changed it holds
-  the builder groups, so builders may choose. If the studio has apps or
-  conversations but no `account.json`, which is so wherever nobody made a team
+  the builder groups, so builders may choose. If the studio has apps,
+  conversations, library items or captures but no `account.json`, which is so wherever nobody made a team
   or changed the admins, only members of `STUDIO_ADMIN_GROUPS` may. In a new
   studio any builder may choose the first admins.
 - **A deployed studio no longer reads websites for a brand.** Start from a logo

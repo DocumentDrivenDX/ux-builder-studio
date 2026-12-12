@@ -113,7 +113,8 @@ designed with, and is offered newer ones rather than changed silently.
 version it wears (`brandKitVersion`, an integer from 1). Kits live in the
 studio's library, kept for a person, a team or the organisation, each with
 numbered versions ([ADR-007](helix/02-design/adr/ADR-007-library-assets-are-scoped-and-versioned.md)).
-A look with no version wears the kit's latest version.
+The studio saves every look with a version; an older look with none wears the
+newest version the app's owner may see.
 
 **Proposal**: `umf.ux` is a studio-registered package today; when ux-builder
 takes it, the look keeps `brandKitVersion` beside `brandKit`, so a renderer

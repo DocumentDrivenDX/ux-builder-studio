@@ -82,7 +82,7 @@ test("using an app shows the version of a kit it wears, and nothing of other ver
   await sam("PUT", `/api/apps/${shared}/access`, { users: ["everyone"] });
   for (const what of ["tokens", "tokens.json", "sources", "sources/logo.svg"]) {
     assert.equal((await casey.raw(`/api/library/${kit}/${what}?version=1`)).status, 200, what);
-    for (const other of ["?version=2", ""]) assert.equal((await casey.raw(`/api/library/${kit}/${what}${other}`)).status, 404, `${what}${other}`);
+    assert.equal((await casey.raw(`/api/library/${kit}/${what}?version=2`)).status, 404, what);
   }
   const seen = (await casey("GET", `/api/library/${kit}/sources?version=1`)).body.kit;
   assert.deepEqual(seen.usedBy.map((x: any) => x.name), ["Shared app"]);
@@ -121,4 +121,29 @@ test("a kit's version is held to the same rule on every way out of the studio an
   await sam("POST", `/api/apps/${from}/operations`, { operations: [{ op: "setLook", args: { brandKit: own.id, brandKitVersion: 1 } }] });
   await sam("PUT", `/api/apps/${from}/access`, { users: ["everyone"] });
   assert.deepEqual(await Promise.all([1, 2].map(async (v) => (await casey("GET", `/api/library/${own.id}/tokens?version=${v}`)).status)), [200, 404]);
+});
+
+test("a look keeps the version of a kit it was saved with, and one stored without a version has the newest its app's owner has", async () => {
+  const app = async (who: typeof sam, name: string, look: object = {}) => (await who("POST", "/api/apps", { name, ...look })).body.definition;
+  const from = (await app(sam, "Where the third kit was made")).id;
+  const choose = async (i: number) => (await sam("POST", `/api/apps/${from}/brand`, { captureId: mine.id, optionId: mine.options[i].id, designSystem: mine.designSystem })).body;
+  const own = await choose(0);
+  await choose(1);
+  const kit = (await sam("POST", "/api/library", { name: "Sam's third kit", scope: { kind: "personal" }, from: { asset: own.id, version: 1 } })).body.id;
+  const open = (who: typeof sam, id: string) => who("PUT", `/api/apps/${id}/access`, { users: ["everyone"] });
+  const sams = await app(sam, "Sam's third app", { brandKit: kit });
+  await open(sam, sams.id);
+  const priyas = await app(priya, "Priya's third app", { brandKit: kit });
+  await open(priya, priyas.id);
+  await sam("POST", `/api/library/${kit}/versions`, { from: { asset: own.id, version: 2 } });
+  assert.deepEqual([sams, priyas].map((d) => d.extensions["umf.ux"].look.brandKitVersion), [1, 1]);
+
+  const file = join(DATA, "apps", priyas.id, "definition.json");
+  const stored = JSON.parse(readFileSync(file, "utf8"));
+  delete stored.extensions["umf.ux"].look.brandKitVersion;
+  writeFileSync(file, JSON.stringify(stored));
+  for (const who of [priya, casey]) {
+    assert.equal((await who("GET", `/api/library/${kit}/tokens?version=2`)).status, 404);
+    assert.equal((await who("GET", `/api/library/${kit}`)).body.version, 1);
+  }
 });

@@ -14,7 +14,7 @@ import { addVersion, allAssets, ASSET_KINDS, assetFor, changeAsset, createAsset,
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown> | unknown) => (req: Request, res: Response, next: NextFunction) => Promise.resolve().then(() => fn(req, res)).catch(next);
 
 /* The apps wearing it, once each, for saying why it can't be removed. */
-const appsWearing = (u: User, rights: AppRights, id: string) => [...new Map(kitUsage(id).map((x) => [x.id, { id: x.id, name: rights.canUseApp(u, x.id) ? x.name : "an app you can't open" }])).values()];
+const appsWearing = (u: User, rights: AppRights, id: string) => [...new Map(kitUsage(rights, id).map((x) => [x.id, { id: x.id, name: rights.canUseApp(u, x.id) ? x.name : "an app you can't open" }])).values()];
 
 /* ---------- what is shown of an item ---------- */
 

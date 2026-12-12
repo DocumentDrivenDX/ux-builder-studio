@@ -19,7 +19,7 @@ import { hexToOklch } from "@ux-builder/engine/node";
 process.env.STUDIO_DATA_DIR = join(mkdtempSync(join(tmpdir(), "studio-brand-")), ".data");
 const { createApi } = await import("../server/api.ts");
 const { firmSite } = await import("./public-site.ts");
-const { isPublicAddress, LIMITS, startGuard } = await import("../server/brand/guard.ts");
+const { isPublicAddress, LIMITS, startGuard, useInternet } = await import("../server/brand/guard.ts");
 const { captureDir, saveCapture } = await import("../server/brand/store.ts");
 const { isRed } = await import("../server/brand/checks.ts");
 
@@ -73,7 +73,8 @@ const INSIDE = (inside.address() as any).port;
 const packets = createSocket("udp4").on("message", () => reached.push("udp"));
 await new Promise<void>((r) => packets.bind(INSIDE, "127.0.0.1", r));
 // The made-up firms' sites are on the public internet, as far as the studio can tell; inside.example is a public name for this machine.
-const SITES = firmSite((sites.address() as any).port, { "inside.example": ["127.0.0.1"] });
+const publicSites = () => firmSite((sites.address() as any).port, { "inside.example": ["127.0.0.1"] });
+const SITES = publicSites();
 const api = createApi({ agent: null }).listen(0, "127.0.0.1");
 await new Promise((r) => api.once("listening", r));
 const API = `http://127.0.0.1:${(api.address() as any).port}`;
@@ -367,6 +368,26 @@ test("the way out takes only the browser it was started for, and ends with the r
   assert.equal(seenHeaders["proxy-authorization"], undefined, "a website never sees the secret");
   stop.abort();
   assert.equal(await ask({ "proxy-authorization": key(guard.password) }), 0);
+});
+
+test("once a reading is stopped, no connection starts", async () => {
+  const stop = new AbortController();
+  let found!: (addresses: string[]) => void, connections = 0;
+  const asked = new Promise<void>((resolve) => useInternet({
+    lookup: () => { resolve(); return new Promise((r) => { found = r; }); },
+    connect: () => { connections++; return connect((sites.address() as any).port, "127.0.0.1"); },
+  }));
+  const guard = await startGuard(stop.signal, () => {});
+  const { hostname: host, port } = new URL(guard.url);
+  const auth = `Basic ${Buffer.from(`${guard.username}:${guard.password}`).toString("base64")}`;
+  get({ host, port, path: "http://firm.example/", headers: { "proxy-authorization": auth }, agent: false }).on("error", () => {});
+  await asked;
+  stop.abort();
+  found(["93.184.215.14", "93.184.215.15"]);
+  await new Promise((r) => setTimeout(r, 50));
+  publicSites();
+  assert.equal(connections, 0);
+  await assert.rejects(startGuard(stop.signal, () => {}), "nor does a way out open");
 });
 
 test("a reading has one time limit and one amount of data, its second try included", async () => {
