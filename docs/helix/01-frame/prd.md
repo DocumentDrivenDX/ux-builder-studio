@@ -128,6 +128,7 @@ No targets are stated in the sources. Hypotheses, for the operator to accept or 
 - Deploy is `npm run deploy:databricks`; it checks that the four resources and the five scopes exist and fails if one is missing (permission levels are not checked).
 - The studio's own records that moved to Batten (today: the gaps list) work in the deployed studio too. Its server runs the same definition with the same engine, as the signed-in person with their groups; a test compares its answers with Batten's, refusals included.
 - The deployed studio does not run Batten's own Databricks host yet: that host admits only people listed by hand, has no groups, needs an operator to make its database roles, and has not been tried on a workspace ([the plan](../02-design/studio-on-batten-plan.md#the-deployed-studio) says what remains to be tried).
+- Who may open, change and share an app is still kept in the studio's files, in both builds. It moves next, once, with teams and admins; the [design](../02-design/studio-on-batten-plan.md#stage-4-sharing) keeps every rule of today and waits for Batten's local host to take callers the studio's server signed in and to keep its rows across builds. The deployed studio loses nothing by waiting.
 
 ## Acceptance Test Sketches
 

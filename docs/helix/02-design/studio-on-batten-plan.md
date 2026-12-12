@@ -150,8 +150,9 @@ workspace. When it works, `records.ts` goes and the paths point at Batten.
    - 27 routes left. None can move alone: each one checks an app's sharing, a team or a
      conversation's owner, and those are still files the old server reads. So sharing
      moves first (stage 4), once, as the only source; the others follow it.
-4. **Hook routes move**, area by area with the records and access rules they depend on,
-   starting with apps, versions and sharing (every other area checks sharing). Built in
+4. **Sharing, then hook routes move**, area by area with the records they depend on,
+   starting with sharing, teams and the admins ([design](#stage-4-sharing)), which every
+   other area checks; then apps and versions. Built in
    Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and
    storage in a bundled app), all draft. Still needed before saving can move: UMF
    validation a hook can run, and redeploying an app's draft data through Batten.
@@ -159,6 +160,131 @@ workspace. When it works, `records.ts` goes and the paths point at Batten.
    apps and actions can change several rows (#35, #36).
 6. **The App Expert and brand capture**, as their Batten gaps close.
 7. **The old server is deleted.**
+
+## Stage 4: sharing
+
+**Status: designed, not built.** The rules need nothing new from Batten. Development
+does: four things Batten's local host lacks ([below](#what-batten-lacks-for-it)) have to
+come first, or a studio in development would lose its sharing or close to people it lets
+in today.
+
+Sharing moves once and is then the only source of who may open, change and share what.
+Nothing keeps a copy beside it. The teams and the organisation's admins move in the same
+step, because three of sharing's rules are about them.
+
+### The records
+
+Three more records in `deploy/studio-records.mjs`. A list of people is one text field:
+principals (`user:<email>`, `group:<id>`, `everyone`) with a space between them. So a
+change of sharing is one row, and so one change on Batten.
+
+| Record | Row | Fields |
+|---|---|---|
+| `sharing` | One per app, its key is the app's id | `owner` (email, may be empty), `editors`, `users`, `team`, `roles` (who has each of the app's roles) |
+| `team` | One per team, its key is never used again | `title`, `description`, `admins`, `builders`, `members`, `created_by`, `created_at` |
+| `organisation` | One | `admins`, `state`: `new` (a builder chooses the first admins), `older` (only those listed may), `chosen`, or `damaged` (nobody may); `moved_at` |
+
+An empty `owner` is an app closed to everyone. That is a row like any other, written on
+purpose; it never comes from a missing one.
+
+### Who may write them
+
+The host decides, from the person signed in and the rows as they are in the same
+transaction. The server adds no rule of its own to a change a person makes.
+
+| Action | Who, and what is refused |
+|---|---|
+| `change-sharing`: editors, users, roles, owner, team, in one change | The owner, the team's admins, the organisation's admins. A new owner: only from the owner or an organisation admin. Into a team: only someone who builds there, or an organisation admin, and only a team there is. An app with no owner: refused until it is given one, which only an organisation admin may do |
+| `change-team` | The team's admins and the organisation's. A team keeps one admin, and a team admin stays one |
+| `choose-admins` | An admin; before any is chosen, whoever `state` says. The list is never empty, and whoever changes it stays on it, unless the studio's setting makes them one |
+| `add-sharing`, `add-team`, `remove-sharing`, `remove-team` | Only the studio's server, as itself, after today's checks. The host still refuses to remove a team that apps name; its library items are the server's to check until the library moves |
+
+A person reads the rows of apps they may use or share; an app with no owner is shown only
+to the organisation's admins. A row they may not read can't be named in a change either:
+the answer is the same as for an app there isn't.
+
+`add-sharing` is the server's own because Batten can't tell a new app from one whose row
+was lost. If a person could add the row, they could become the owner of an app that has
+none.
+
+`STUDIO_ADMIN_GROUPS` is the server's setting. Whoever it names arrives with `admin` on
+their identity.
+
+### How the server reads them
+
+The server checks access in about 25 places, today by reading a file each time.
+
+- **One read per request.** After sign-in, the server reads the three records once, as
+  itself, and every check in that request uses that reading. `readAccess`, `teamRole` and
+  `isAdmin` keep their names and take it from there. Outside a request with a reading
+  they throw, so a path that was missed refuses.
+- **Nothing is kept between requests.** Requests that arrive together may share one read,
+  if it started after the last of them arrived.
+- **Work with no request** (the schedule tick, inbox delivery, each tool call of an App
+  Expert turn) reads again each time it starts something for an app.
+- **Development:** the server calls Batten over HTTP. It reads as itself and sends a
+  person's change as that person.
+- **Deployed:** the same calls go to `records.ts` in the same process, as the person
+  Databricks signed in. The check and the change are in one transaction, under one lock.
+
+One module (`server/sharing.ts`) has the two ways to reach the records and nothing else
+differs between the builds. The test that compares the two hosts gets every action above.
+
+### When something is wrong
+
+| Case | What happens |
+|---|---|
+| Access taken away | The next request no longer has it. An App Expert turn under way stops at its next tool call. An answer already being sent is not called back |
+| The host doesn't answer, answers late, or says something the server can't read | Refused: 503, "The studio can't check who may open this now". Never the last known answer. Schedules don't run, and run at the next tick |
+| A change whose outcome is unknown | The server asks for its outcome with the same key, then reads again. It is shown as done only when the host says so |
+| An app with no row | Closed, as with no file today. An organisation admin sees it and names an owner; the server first adds a row with no owner |
+| A row with no owner | Closed, whatever else the row says |
+| The organisation's row missing in a studio with apps | Nobody is an admin except through the setting, and no team counts, as with a damaged `account.json` today |
+
+### Moving the files over, once
+
+1. At start, if `organisation` has no `moved_at`, the server answers nothing that needs
+   access (503) and reads every app's `access.json` and the `account.json`.
+2. A readable file becomes a row as it is. A missing or damaged one becomes a row with no
+   owner: closed, for an admin to open. A damaged `account.json` becomes `damaged`.
+   Nothing is guessed.
+3. Deployed, all rows and `moved_at` are one transaction. In development each row is one
+   call with a key made from the app's id, and `moved_at` is last, so an interrupted move
+   starts again and ends the same.
+4. Each file is renamed to `access.moved.json` (`account.moved.json`). Nothing reads
+   those for access.
+
+**The way back.** `npm run sharing:export` writes the records as they are now into
+`access.json` and `account.json`, in today's form, and clears `moved_at`. The version
+before then runs on them. It writes from the records, never from the renamed files, which
+would bring back access that was taken away since. An older version started without the
+export finds no files: every app is closed, and nothing is opened by mistake.
+
+### What Batten lacks for it
+
+Tried on Batten's local host, with the first rules above written as a studio app. The
+engine's part, read and change, was also compared with the code of today in 4000 random
+cases (owners, editors, groups, teams, admins chosen or not): the same answer each time.
+
+**Needed before sharing can move in development:**
+
+| What | Smallest request that shows it | Could a declared rule do it? |
+|---|---|---|
+| **A caller vouched for by the studio's server**: a person's id, email, roles and groups, for a person who isn't in the app's sample people | `POST /api/local-session {"actor": "<a person not listed>"}`: 403. The people are fixed when the app is built, so a studio in development with real sign-in (Databricks, the organisation's own) has nobody Batten knows | No. A rule only judges the identity Batten already has |
+| **The app's own server as a caller**, which a page can't be | `snapshot` of all sharing, for the schedule tick, with no person signed in. Batten has such an actor for its own jobs, but not over HTTP. One listed as a sample person can be chosen by any page | No, for the same reason. One piece of work with the row above: a credential the host is started with, for calls that say who they are for |
+| **A store that lasts when the app is rebuilt** | Change one message in the definition, then `batten run` the new bundle on the old store: "needs explicit initialization", and `--init` refuses a store that exists. The studio sets the store aside and starts an empty one: for gaps a nuisance, for sharing every app closed | No. Draft #39 covers a build with the same tables |
+| **The same when a table changes** | Add a field to `sharing`, then the same. Not in #39 | No. To open: additive changes as the studio's `migrate.ts` makes them |
+
+**Not needed; a declared rule or the server does it instead:**
+
+| What | Smallest request | Instead |
+|---|---|---|
+| Several rows in one action (#35, #36) | A team and its members; an owner named for several apps at once | Lists in one row; one call per app, each complete in itself, stopping at the first refusal |
+| Checking how a principal is written | `change-sharing` with `users: "nonsense"`: accepted | It matches nobody, so it opens nothing. The server refuses it for a clear message |
+| Records Batten doesn't have yet: an app's roles, a team's library items | `change-sharing` with a role the app doesn't have | A role nobody declared gives nothing. Removing a team is the server's action until the library moves |
+| More than 1000 rows | The 1001st `add-sharing` succeeds; after it every call on the host fails, also one that would remove a row | `add-sharing` requires fewer than 1000 rows. The limit is the local host's only |
+| More than 16 KB in a request | A list of 450 people: 400 | Groups and teams; or an action that adds one person to the list, worked out by the host |
+| Calls at the same time (#40) | Six reads at once: one answered, five `limit_exceeded` | The server sends its calls one after another and shares a read. One read took 83 ms, so #40 is wanted for speed |
 
 ## Gaps that need draft PRs to Batten
 
@@ -168,7 +294,8 @@ workspace. When it works, `records.ts` goes and the paths point at Batten.
 | TypeScript hooks | #38 (design), #42 (slice 1: `node_hook` on the local host) |
 | A hook records what it worked out (`proceed(inputs)`) | #41 |
 | A bundled app carries its hooks and declared storage | #43 |
-| A lasting local store keeps its rows when the app is rebuilt | #39 |
+| A lasting local store keeps its rows when the app is rebuilt | #39 (same tables); to open (tables that gained a field) |
+| The local host takes a caller the app's own server vouches for: a person it signed in, or the server itself | to open; stage 4 waits for it |
 | The bundled local host serves overlapping calls (it served one at a time) | #40 |
 | Actions that change several rows | #35, #36 (open) |
 | One host serving many apps | to open |
