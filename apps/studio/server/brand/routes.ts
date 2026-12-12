@@ -20,6 +20,7 @@ import { scopeLabel, versionOf, type Asset } from "../library.js";
 import { analyseCapture, analyseLogo } from "./analyse.js";
 import { capture, CaptureError, rasteriseSvg } from "./capture.js";
 import { toDtcg } from "./dtcg.js";
+import { LIMITS } from "./guard.js";
 import { adjustOption, adjustRanges, paletteOptions, type Adjustment } from "./options.js";
 import { captureFile, getCapture, newId, saveCapture, type CaptureRecord, type KitContent } from "./store.js";
 import { DESIGN_SYSTEMS, resolveBoth, type Resolved } from "./tokens.js";
@@ -39,9 +40,16 @@ const ownCapture = (u: User, id: unknown): CaptureRecord => {
   return rec;
 };
 
-/* One capture at a time: each starts a browser. */
+/* One capture at a time: each starts a browser. A few may wait; more are asked to come back. */
 let queue: Promise<unknown> = Promise.resolve();
-const serial = <T>(fn: () => Promise<T>) => { const next = queue.then(fn, fn); queue = next.catch(() => {}); return next; };
+let inLine = 0;
+const serial = <T>(fn: () => Promise<T>) => {
+  if (inLine > LIMITS.waiting) throw new AppError(429, "CAPTURES_BUSY", "The studio is reading several brands already. Try again in a minute");
+  inLine++;
+  const next = queue.then(fn, fn).finally(() => { inLine--; });
+  queue = next.catch(() => {});
+  return next;
+};
 
 /* "Acme | Legal software for…" → "Acme"; a logo file is named after the file. */
 const nameOf = (rec: CaptureRecord) => rec.source === "logo"
@@ -76,7 +84,7 @@ export async function logoBrand(owner: string, filename: string, bytes: Buffer, 
   const isSvg = !isPng && /<svg[\s>]/i.test(bytes.subarray(0, 4096).toString("utf8"));
   if (!isPng && !isSvg) throw new AppError(400, "LOGO_UNSUPPORTED", "The logo must be an SVG or PNG file");
   if (bytes.length > 2 * 1024 * 1024) throw new AppError(413, "LOGO_TOO_LARGE", "The logo is larger than 2 MB");
-  const measured = isSvg ? await serial(() => rasteriseSvg(bytes)).catch(() => bytes) : bytes;
+  const measured = isSvg ? await (async () => serial(() => rasteriseSvg(bytes)))().catch(() => bytes) : bytes;
   const analysis = await analyseLogo(new Uint8Array(measured));
   const title = filename.replace(/\.(svg|png)$/i, "").replace(/[-_]+/g, " ").replace(/\blogo\b/i, "").trim() || "Brand";
   const r: CaptureRecord = { id: newId(), owner, source: "logo", url: `file:${filename}`, finalUrl: `file:${filename}`, title, siteName: null, capturedAt: new Date().toISOString(), hasLogo: true, logoType: isSvg ? "svg" : "png", analysis };
@@ -168,8 +176,9 @@ function sendCaptureFile(res: Response, captureId: string, name: CaptureFile) {
   if (!file) return res.status(404).end();
   // A person's SVG is shown as an image only: nothing in it may run, even opened directly.
   if (name.endsWith(".svg")) res.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+  // Never kept by the browser or anything between: who may see it can change.
   // Sent from memory, not sendFile: the data folder (.data) is a dot-folder, which sendFile refuses.
-  res.type(name.endsWith(".svg") ? "image/svg+xml" : "png").set("cache-control", "private, max-age=31536000, immutable").send(readFileSync(file));
+  res.type(name.endsWith(".svg") ? "image/svg+xml" : "png").set("cache-control", "no-store").send(readFileSync(file));
 }
 export const sendKitSource = (res: Response, a: Asset, version: number | null, name: CaptureFile) =>
   sendCaptureFile(res, (versionOf(a, version).content as KitContent).source?.captureId ?? "", name);
@@ -217,7 +226,7 @@ export function mountBrand(app: express.Express) {
     try {
       res.status(201).json(await captureBrand(u.email, String(url ?? ""), designSystem));
     } catch (e) {
-      if (e instanceof CaptureError) throw new AppError(e.code === "SITE_UNREACHABLE" || e.code === "SITE_BLOCKED" ? 502 : e.code === "BROWSER_UNAVAILABLE" ? 503 : 400, e.code, e.message);
+      if (e instanceof CaptureError) throw new AppError(e.code === "SITE_UNREACHABLE" || e.code === "SITE_BLOCKED" ? 502 : e.code === "SITE_TOO_SLOW" ? 504 : e.code === "BROWSER_UNAVAILABLE" ? 503 : 400, e.code, e.message);
       throw e;
     }
   }));

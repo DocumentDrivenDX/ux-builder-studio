@@ -8,8 +8,9 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createSocket } from "node:dgram";
-import { createServer, type Server } from "node:http";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer, get, type Server } from "node:http";
+import { connect } from "node:net";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hexToOklch } from "@ux-builder/engine/node";
@@ -18,7 +19,9 @@ import { hexToOklch } from "@ux-builder/engine/node";
 process.env.STUDIO_DATA_DIR = join(mkdtempSync(join(tmpdir(), "studio-brand-")), ".data");
 const { createApi } = await import("../server/api.ts");
 const { firmSite } = await import("./public-site.ts");
-const { isPublicAddress } = await import("../server/brand/guard.ts");
+const { isPublicAddress, LIMITS, startGuard } = await import("../server/brand/guard.ts");
+const { browsers } = await import("../server/brand/capture.ts");
+const { captureDir, saveCapture } = await import("../server/brand/store.ts");
 const { isRed } = await import("../server/brand/checks.ts");
 
 const DENIED = "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1>You don't have permission to access this server.<p>Reference #18.4f2a1</p></body></html>";
@@ -39,12 +42,15 @@ const curious = () => {
       pc.createDataChannel("x"); pc.createOffer().then((o) => pc.setLocalDescription(o));
     </script></body></html>`;
 };
+let seenHeaders: Record<string, unknown> = {};
 const sites: Server = createServer((req, res) => {
   let site = String(req.url).split("/")[1];
   // A site that refuses every automated browser, and one that refuses only a browser calling itself headless.
   if (site === "blocked" || (site === "no-headless" && /HeadlessChrome/.test(String(req.headers["user-agent"])))) { res.statusCode = 403; res.setHeader("content-type", "text/html"); return res.end(DENIED); }
   if (site === "no-headless") site = "evergreen";
   if (site === "moved") { res.statusCode = 302; res.setHeader("location", `http://127.0.0.1:${INSIDE}/moved`); return res.end(); }
+  if (site === "slow") return; // never answers
+  if (site === "big") { seenHeaders = req.headers; return res.end(Buffer.alloc(300_000)); }
   if (site === "curious") { res.setHeader("content-type", "text/html"); return res.end(curious()); }
   // A long page: the same site with 3,000 px more below the first screen.
   const tall = site === "tall";
@@ -71,7 +77,7 @@ const SITES = firmSite((sites.address() as any).port, { "inside.example": ["127.
 const api = createApi({ agent: null }).listen(0, "127.0.0.1");
 await new Promise((r) => api.once("listening", r));
 const API = `http://127.0.0.1:${(api.address() as any).port}`;
-after(() => { sites.close(); inside.close(); packets.close(); api.close(); });
+after(() => { sites.close(); sites.closeAllConnections(); inside.close(); packets.close(); api.close(); });
 
 const call = async (method: string, path: string, body?: unknown) => {
   const res = await fetch(API + path, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -98,6 +104,7 @@ test("a green site: its brand colour from buttons, links, theme colour, CSS and 
   assert.equal(green.analysis.fonts.body, "Roboto");
   const shot = await call("GET", green.screenshot);
   assert.equal(shot.status, 200);
+  assert.equal((await fetch(API + green.screenshot)).headers.get("cache-control"), "no-store");
   assert.deepEqual([...new Uint8Array(shot.body).slice(1, 4)], [80, 78, 71], "a PNG screenshot");
   assert.equal(pngHeight(shot.body), green.screenshotHeight, "the screenshot is as tall as the capture says");
 });
@@ -317,10 +324,12 @@ test("a website that cannot be reached is a plain error", async () => {
 });
 
 test("only public addresses count as websites", () => {
-  for (const ip of ["93.184.215.14", "1.1.1.1", "172.15.0.1", "2606:4700:4700::1111"]) assert.equal(isPublicAddress(ip), true, ip);
+  for (const ip of ["93.184.215.14", "1.1.1.1", "172.15.0.1", "2606:4700:4700::1111",
+    // IPv6 carrying a public IPv4 address, in each way there is.
+    "::ffff:93.184.215.14", "64:ff9b::5db8:d70e", "2002:5db8:d70e::1", "2001:0:5db8:d70e:0:0:a247:28f1", "2606:4700::5efe:5db8:d70e"]) assert.equal(isPublicAddress(ip), true, ip);
   for (const ip of [
     "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.31.0.1", "192.168.1.1", "100.64.0.1", "169.254.169.254", "168.63.129.16", "192.0.0.192", "198.18.0.1", "224.0.0.1", "255.255.255.255",
-    "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:1::1", "2001:db8::1", "", "firm.example",
+    "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:1::1", "2001:0:5db8:d70e:0:0:f5ff:fffe", "2606:4700::5efe:a00:1", "2606:4700::200:5efe:c0a8:101", "64:ff9b:1::5db8:d70e", "2001:db8::1", "", "firm.example",
   ]) assert.equal(isPublicAddress(ip), false, ip);
 });
 
@@ -339,4 +348,73 @@ test("a public page is read, and nothing it asks for on this machine is", async 
   const r = await call("POST", "/api/brand/captures", { url: `${SITES}/curious/` });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.deepEqual(reached, []);
+});
+
+test("the way out takes only the browser it was started for, and closes what goes over its limits", async () => {
+  const limits = { ...LIMITS };
+  after(() => { Object.assign(LIMITS, limits); });
+  Object.assign(LIMITS, { bytes: 200_000, connections: 2 });
+  const guard = await startGuard();
+  const { hostname: host, port } = new URL(guard.url);
+  const key = (password: string) => `Basic ${Buffer.from(`${guard.username}:${password}`).toString("base64")}`;
+  const ask = (headers: Record<string, string>, path = "/evergreen/") => new Promise<{ status: number; bytes: number }>((resolve) => {
+    let bytes = 0;
+    const r = get({ host, port, path: SITES + path, headers, agent: false }, (res) => { res.on("data", (d) => (bytes += d.length)).on("close", () => resolve({ status: res.statusCode!, bytes })).on("error", () => {}); });
+    r.on("error", () => resolve({ status: 0, bytes }));
+  });
+  const tunnel = (auth: string) => new Promise<string>((resolve) => {
+    const s = connect(Number(port), host, () => s.write(`CONNECT firm.example:80 HTTP/1.1\r\nHost: firm.example:80\r\n${auth}\r\n`));
+    s.once("data", (d) => { resolve(String(d).split("\r\n")[0]); s.destroy(); }).on("error", () => resolve("closed"));
+  });
+  assert.equal((await ask({})).status, 407);
+  assert.equal((await ask({ "proxy-authorization": key("guess") })).status, 407);
+  assert.match(await tunnel(""), / 407 /);
+  assert.match(await tunnel(`Proxy-Authorization: ${key(guard.password)}\r\n`), / 200 /);
+  // Two connections held open leave no room for a third.
+  const settled = () => new Promise((r) => setTimeout(r, 100)); // the connections before are gone
+  await settled();
+  const held = [0, 1].map(() => connect(Number(port), host));
+  await Promise.all(held.map((s) => new Promise((r) => s.once("connect", r))));
+  assert.equal((await ask({ "proxy-authorization": key(guard.password) })).status, 0);
+  for (const s of held) s.destroy();
+  await settled();
+  const big = await ask({ "proxy-authorization": key(guard.password) }, "/big/");
+  assert.ok(big.bytes < 300_000, `${big.bytes} bytes`);
+  assert.equal(seenHeaders["proxy-authorization"], undefined, "a website never sees the secret");
+  assert.equal(guard.overLimit(), true);
+  assert.notEqual((await ask({ "proxy-authorization": key(guard.password) })).status, 200, "nothing more after the limit");
+  await guard.close();
+});
+
+test("captures take a limited time, and only a few wait their turn", async () => {
+  const limits = { ...LIMITS };
+  Object.assign(LIMITS, { captureMs: 4000, waiting: 1 });
+  const r = await Promise.all([0, 1, 2].map(() => call("POST", "/api/brand/captures", { url: `${SITES}/slow/` })));
+  Object.assign(LIMITS, limits);
+  assert.deepEqual(r.map((x) => [x.status, x.body.code]).sort(), [[429, "CAPTURES_BUSY"], [504, "SITE_TOO_SLOW"], [504, "SITE_TOO_SLOW"]]);
+});
+
+test("a deployed studio reads websites only in a browser with a working sandbox; a logo file still works without one", async () => {
+  const tried: Array<[string | undefined, boolean | undefined]> = [];
+  const host = { launch: async (o: any) => { tried.push([o.channel, o.chromiumSandbox]); if (o.chromiumSandbox) throw new Error("No usable sandbox!"); return { close: async () => {} }; } };
+  const candidates = ["one", "two"].map((channel) => ({ name: channel, launch: { channel } }));
+  const first = async () => { for await (const b of browsers(host as any, candidates)) { await b.close(); return "started"; } };
+  const was = process.env.NODE_ENV;
+  after(() => { if (was === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = was; });
+  process.env.NODE_ENV = "production";
+  await assert.rejects(first(), (e: any) => e.code === "BROWSER_UNAVAILABLE" && /sandbox/.test(e.message) && /logo/.test(e.message));
+  assert.deepEqual(tried, [["one", true], ["two", true]]);
+  delete process.env.NODE_ENV;
+  assert.equal(await first(), "started", "on a developer's own machine it goes on without");
+  process.env.STUDIO_BROWSER = "none";
+  after(() => { delete process.env.STUDIO_BROWSER; });
+  const logo = await call("POST", "/api/brand/captures/logo", { filename: "firm.svg", data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#0b6e4f"/></svg>').toString("base64") });
+  assert.equal(logo.status, 201, JSON.stringify(logo.body));
+});
+
+test("a capture that can't be kept whole leaves nothing behind", () => {
+  const rec: any = { id: "half" };
+  rec.analysis = rec;
+  assert.throws(() => saveCapture(rec, { screenshot: Buffer.from("x"), logo: null }));
+  assert.equal(existsSync(captureDir("half")), false);
 });

@@ -45,7 +45,11 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 
 ### Input Validation
 - The browser that reads websites reaches the public internet only. All its traffic goes through one proxy in the studio (`brand/guard.ts`), which looks each name up, refuses addresses that are not public, and connects to the address it checked (`brand.test.ts`).
-- That browser runs in its own sandbox where the host allows one. Where it does not (many containers), it runs without: a page that took the browser over would then act as the studio's own process, with its files, its environment and the service principal's credentials. There it gets none of the studio's environment and does not compile scripts to machine code, which make that less likely but do not contain it. The log says when there is no sandbox; `STUDIO_BROWSER=sandboxed` refuses to run without one, and `STUDIO_BROWSER=none` turns website reading off. **Unverified**: whether Databricks Apps allows the sandbox.
+- An IPv6 address that carries an IPv4 one is public only if the address it carries is. A network's own translation prefix can't be recognised as one.
+- The proxy serves only the browser it was started for: each reading has its own random secret, asked for on every request and every tunnel, and never passed on to a website.
+- A reading has limits (`LIMITS` in `brand/guard.ts`): its time, the bytes as they cross the network (not as unpacked), its open connections, and how many readings may wait. At the end, or on failure, its connections and browser are closed and nothing half-written is kept.
+- In a deployed studio that browser runs only in a working sandbox of its own. Every browser there is tried; when none starts in one, website reading is off, the person reads why, and a logo file still works. Only on a developer's own machine (`STUDIO_AUTH` `none`, `local` or `databricks-cli`, no bundled browser, not `NODE_ENV=production`) may it go on without, and the log says so; `STUDIO_BROWSER=sandboxed` rules that out there too. `STUDIO_BROWSER=none` turns website reading off. **Unverified**: whether Databricks Apps allows the sandbox.
+- **What rests on the browser's settings, not the operating system**: that the browser uses the proxy at all, for this machine's own addresses too; that it looks no names up itself; that calls (WebRTC) and QUIC don't go around the proxy. It runs as the studio's own user on the studio's own network, and nothing outside it stops it connecting directly. A page is held by these settings, and one that takes over the part of the browser that runs pages by the browser's sandbox; one that gets out of both could reach what the studio can. Closing that needs a container or a network rule for the browser alone. **Gap**.
 - An uploaded SVG is served so nothing in it runs (`brand.test.ts`).
 - A definition may not reach past its connection's host (`connect.test.ts`).
 
@@ -81,7 +85,7 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 ### High-Risk Areas
 1. **Service principal use**: code paths that call the workspace as the app (`host.ts` secret writes and reads, `db.ts` Lakebase, `agent/index.ts` start-up probe, `agent/model.ts` model, and `auth.ts` in `databricks-cli` mode through `serviceToken()`) bypass the person's permissions. Mitigation: ADR-002 and its maintenance list; the model path is changed in an open PR.
 2. **Token handling**: the session holds a person's token (`catalogToken`) and it is persisted. Mitigation: keep server-side (tested); decide whether it should be persisted.
-3. **The browser that reads websites** runs pages chosen by whoever builds (SEC-009). Mitigation: the proxy above, and the sandbox where the host allows one.
+3. **The browser that reads websites** runs pages chosen by whoever builds (SEC-009). Mitigation: the proxy and the sandbox above. What is left rests on the browser's own settings (see Input Validation).
 
 ## Security Architecture Requirements
 

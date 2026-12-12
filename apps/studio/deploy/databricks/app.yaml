@@ -61,8 +61,8 @@ env:
   - name: UMF_SDK_DIR
     value: ".runtime/umf"
   # The browser for website brand capture: a self-contained Chromium unpacked by install.mjs.
-  # It uses its sandbox if the platform allows one; the log says when it runs without
-  # ("brand capture: ... runs without one"). To rule that out, set STUDIO_BROWSER to
-  # "sandboxed" (no sandbox, no website reading) or "none" (no website reading at all).
+  # It runs only in its own sandbox. If the platform doesn't allow one, websites can't be
+  # read (the log says "brand capture is off"); a logo file still works. Setting
+  # STUDIO_BROWSER to "none" turns website reading off.
   - name: STUDIO_CHROMIUM_DIR
     value: ".runtime/chromium"
