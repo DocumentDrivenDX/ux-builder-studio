@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { type NextFunction, type Request, type Response } from "express";
-import { isAdmin } from "../account.js";
+import { mayOpenUnowned } from "../account.js";
 import { AppError } from "../apps.js";
 import { userOf, type User } from "../auth.js";
 import { scopeLabel, versionOf, type Asset } from "../library.js";
@@ -32,10 +32,10 @@ const builder = (req: Request) => {
   if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may read a website's or a logo's brand");
   return u;
 };
-/* The capture, if it is this person's (one from before captures had owners: an admin's). */
+/* The capture, if it is this person's (one from before captures had owners: a chosen admin's). */
 const ownCapture = (u: User, id: unknown): CaptureRecord => {
   const rec = getCapture(String(id ?? ""));
-  if (!rec || !(u.solo || (rec.owner ? rec.owner.toLowerCase() === u.email.toLowerCase() : isAdmin(u)))) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${id}`);
+  if (!rec || !(u.solo || (rec.owner ? rec.owner.toLowerCase() === u.email.toLowerCase() : mayOpenUnowned(u)))) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${id}`);
   return rec;
 };
 
@@ -84,15 +84,15 @@ export async function logoBrand(owner: string, filename: string, bytes: Buffer, 
   return captureView(r, designSystem);
 }
 
-/* A brand kit at one version, as the studio shows it: what it looks like, where it is kept, its versions and the apps wearing it. */
+/* A brand kit at one version, as the studio shows it: what it looks like, where it is kept, its versions (onlyThis: for someone who sees it only through an app that wears it, this one) and the apps wearing it. */
 export type UsedBy = Array<{ id: string; name: string; version: number | null; release?: number }>;
-export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = []) {
+export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = [], onlyThis = false) {
   const v = versionOf(a, version);
   const k = v.content as KitContent;
   const light = (k.brand?.appearances as any)?.light?.color ?? {};
   return {
-    id: a.id, name: a.name, description: a.description, version: v.version, latestVersion: a.versions[a.versions.length - 1].version,
-    versions: a.versions.map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
+    id: a.id, name: a.name, description: a.description, version: v.version, latestVersion: onlyThis ? v.version : a.versions[a.versions.length - 1].version,
+    versions: a.versions.filter((x) => !onlyThis || x === v).map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
     scope: a.scope, kept: scopeLabel(a.scope), madeIn: a.madeIn ?? null, createdAt: a.createdAt, createdBy: a.createdBy,
     source: k.source, designSystem: k.designSystem, option: k.option,
     swatches: { structure: light.structure?.$value, accent: light.accent?.$value, ground: light.ground?.$value, surface: light.surface?.$value },
@@ -127,7 +127,7 @@ export function kitContent(u: User, { captureId, optionId, designSystem, adjust 
 /* Where a kit came from and what was chosen from it: the capture (read-only),
    the option, design system and engine settings. The capture is the record
    of the brand's origin; it is kept even when its kit is removed. */
-export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = []) {
+export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [], onlyThis = false) {
   const kit = versionOf(a, version).content as KitContent;
   const rec = kit.source ? getCapture(kit.source.captureId) : null;
   let settings = kit.option.settings ?? null;
@@ -149,7 +149,7 @@ export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [
     : !rec ? `The capture this kit was made from (${kit.source.captureId}) is no longer in the studio's data folder, so its screenshot and findings can't be shown. The kit's own colours are unaffected.`
     : rec.source !== "logo" && !screenshot ? "The capture's screenshot file is missing from the studio's data folder." : null;
   return {
-    kit: kitSummary(a, version, usedBy),
+    kit: kitSummary(a, version, usedBy, onlyThis),
     chosen: { option: { id: kit.option.id, title: kit.option.title, description: kit.option.description, strategy: kit.option.strategy }, designSystem: kit.designSystem, settings, adjusted: kit.option.adjusted ?? null, findings: kit.findings },
     capture: rec ? {
       id: rec.id, source: rec.source ?? "website", url: rec.url, finalUrl: rec.finalUrl, title: rec.title, name: nameOf(rec), capturedAt: rec.capturedAt,

@@ -42,7 +42,7 @@ admin and a builder, everything is theirs, and teams are not offered.
 ## Requirements
 
 ACC-01. The organisation is the studio deployment: its name comes from `STUDIO_ORG_NAME`, else the sign-in's organisation, and everyone who signs in is a member of it.
-ACC-02. Studio roles are admin, builder and member. Builders are the builder groups (FEAT-001). Admins start as the builder groups and are changed by an admin; `STUDIO_ADMIN_GROUPS` always grants admin, so whoever runs the studio can't be locked out.
+ACC-02. Studio roles are admin, builder and member. Builders are the builder groups (FEAT-001). Admins start as the builder groups and are changed by an admin; until someone changes them the builders stand in, and what belongs to nobody stays closed; `STUDIO_ADMIN_GROUPS` always grants admin, so whoever runs the studio can't be locked out.
 ACC-03. The admin list can't be emptied, and an admin can't remove their own way to be one (unless `STUDIO_ADMIN_GROUPS` grants it).
 ACC-04. With no sign-in, the person is the admin and a builder, owns everything, and teams can't be made.
 ACC-05. A builder or admin makes a team and is its admin. Members are people (by email) or the sign-in's groups, each a team admin, builder or member. Names are unique in the organisation.

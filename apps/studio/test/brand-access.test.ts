@@ -34,7 +34,7 @@ test("only builders read a website's or logo's brand", async () => {
   mine = r.body;
 });
 
-test("a capture is its maker's own; one from before captures had owners is an admin's", async () => {
+test("a capture is its maker's own; one from before captures had owners is a chosen admin's", async () => {
   const choose = { captureId: mine.id, optionId: mine.options[0].id, designSystem: mine.designSystem };
   const theirs = (await priya("POST", "/api/apps", { name: "Priya's app" })).body.definition.id;
   const tries = async (who: typeof sam) => [
@@ -48,8 +48,11 @@ test("a capture is its maker's own; one from before captures had owners is an ad
   const file = join(DATA, "brand", "captures", mine.id, "capture.json");
   const kept = readFileSync(file, "utf8");
   writeFileSync(file, JSON.stringify({ ...JSON.parse(kept), owner: undefined }));
-  assert.deepEqual(await tries(casey), [404, 404, 404]);
-  assert.deepEqual(await tries(priya), [200, 200, 200], "builders are this organisation's admins");
+  for (const who of [sam, priya, casey]) assert.deepEqual(await tries(who), [404, 404, 404], "nobody's, while no admin has been chosen");
+  const admin = (await priya("GET", "/api/me")).body.user.email;
+  assert.equal((await priya("PUT", "/api/account/admins", { admins: [`user:${admin}`] })).status, 200);
+  assert.deepEqual(await tries(priya), [200, 200, 200]);
+  assert.deepEqual(await tries(sam), [404, 404, 404]);
   writeFileSync(file, kept);
 });
 
@@ -63,4 +66,26 @@ test("whoever may see a kit sees where it came from", async () => {
   assert.equal(file.status, 200);
   assert.match(String(file.headers.get("content-security-policy")), /default-src 'none'/);
   assert.equal((await casey.raw(mine.logo)).status, 404, "the capture itself stays Sam's");
+});
+
+test("using an app shows the version of a kit it wears, and nothing of other versions or of apps one can't use", async () => {
+  const app = async (name: string, look: object) => (await sam("POST", "/api/apps", { name, ...look })).body.definition.id;
+  const from = await app("Where it was made", {});
+  const choose = (i: number) => sam("POST", `/api/apps/${from}/brand`, { captureId: mine.id, optionId: mine.options[i].id, designSystem: mine.designSystem });
+  const own = (await choose(0)).body;
+  await choose(1);
+  const kit = (await sam("POST", "/api/library", { name: "Sam's kit", scope: { kind: "personal" }, from: { asset: own.id, version: 1 }, madeIn: { app: from } })).body.id;
+  await sam("POST", `/api/library/${kit}/versions`, { from: { asset: own.id, version: 2 }, note: "Not shown yet" });
+  const shared = await app("Shared app", { brandKit: kit, brandKitVersion: 1 });
+  await app("Private app", { brandKit: kit, brandKitVersion: 2 });
+  await sam("PUT", `/api/apps/${shared}/access`, { users: ["everyone"] });
+  for (const what of ["tokens", "tokens.json", "sources", "sources/logo.svg"]) {
+    assert.equal((await casey.raw(`/api/library/${kit}/${what}?version=1`)).status, 200, what);
+    for (const other of ["?version=2", ""]) assert.equal((await casey.raw(`/api/library/${kit}/${what}${other}`)).status, 404, `${what}${other}`);
+  }
+  const seen = (await casey("GET", `/api/library/${kit}/sources?version=1`)).body.kit;
+  assert.deepEqual(seen.usedBy.map((x: any) => x.name), ["Shared app"]);
+  assert.deepEqual(seen.versions.map((v: any) => v.version), [1]);
+  assert.equal(seen.madeIn, null);
+  assert.equal((await sam("GET", `/api/library/${kit}`)).body.brandKit.usedBy.length, 2);
 });

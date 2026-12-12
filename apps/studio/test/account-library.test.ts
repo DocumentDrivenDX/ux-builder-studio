@@ -13,7 +13,7 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs, type Caller } from "./sign-in.ts";
@@ -52,6 +52,7 @@ test("everyone who signs in is in the organisation; the builder groups start as 
   assert.equal(a.organisation.solo, false);
   assert.deepEqual(a.me.roles, { admin: true, builder: true });
   assert.deepEqual(a.admins, ["group:studio-builders"]);
+  assert.equal(a.adminsChosen, false, "until someone chooses, the builders do the admins' jobs");
   assert.deepEqual(a.teamRoles, ["admin", "builder", "member"]);
   const c = (await casey("GET", "/api/account")).body;
   assert.deepEqual(c.me.roles, { admin: false, builder: false });
@@ -192,4 +193,26 @@ test("brand kits kept before the library had owners are the organisation's, for 
   assert.equal(old.rights.change, false);
   assert.equal((await alex("GET", "/api/library/old-kit")).body.rights.change, true, "an admin tidies it");
   assert.equal(existsSync(join(LEGACY, "old-kit.json")), false, "the old file is gone once moved");
+});
+
+test("with the record of admins and teams damaged, only the admins the studio's settings name are admins, and the account says so", async () => {
+  const file = join(DATA, "account.json");
+  const whole = readFileSync(file, "utf8");
+  after(() => { delete process.env.STUDIO_ADMIN_GROUPS; });
+  for (const damaged of ["", "{}", whole.slice(0, whole.length / 2), JSON.stringify({ ...JSON.parse(whole), admins: "everyone" })]) {
+    delete process.env.STUDIO_ADMIN_GROUPS;
+    writeFileSync(file, damaged);
+    for (const c of [alex, priya]) {
+      const a = (await c("GET", "/api/account")).body;
+      assert.deepEqual([a.me.roles.admin, a.damaged, a.teams], [false, true, []], damaged);
+      assert.equal((await c("PUT", "/api/account/admins", { admins: [`user:${emails.alex}`, `user:${emails.priya}`] })).body.code, "NOT_ADMIN");
+      assert.equal((await c("POST", "/api/teams", { name: "Over it" })).body.code, "ACCOUNT_DAMAGED");
+    }
+    process.env.STUDIO_ADMIN_GROUPS = "partners";
+    assert.equal((await alex("GET", "/api/account")).body.me.roles.admin, true);
+    assert.equal((await priya("GET", "/api/account")).body.me.roles.admin, false);
+  }
+  assert.equal((await alex("PUT", "/api/account/admins", { admins: [`user:${emails.alex}`] })).status, 200);
+  assert.equal((await alex("GET", "/api/account")).body.damaged, undefined, "choosing the admins starts the record again");
+  assert.ok(readdirSync(DATA).some((f) => /^account\.damaged-/.test(f)), "what was left of it is kept");
 });

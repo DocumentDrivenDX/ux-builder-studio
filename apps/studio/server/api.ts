@@ -35,7 +35,7 @@ import { liveStore } from "./catalog/store.js";
 import { CatalogError } from "./catalog/unity.js";
 import { GROUPS, ORG, PEOPLE } from "./org/sample-org.js";
 
-type AgentRoutes = { mount(app: express.Express): void } | null;
+type AgentRoutes = { mount(app: express.Express, rights: AppRights): void } | null;
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
@@ -152,8 +152,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       if (kind === "data-management" && !chosen.some((c) => c.access === "change")) throw new AppError(400, "NOTHING_TO_CHANGE", "A data management app changes at least one table; choose one you may change");
       operations = scaffoldOperations({ kind: kind as Kind, chosen, appName: name, user: u }) as Operation[];
     }
-    const rec = await createAppRecord({ id, name: name ?? definition.extensions["umf.app"].name, description, useCase, theme, brandKit, brandKitVersion: brandKitVersion == null ? undefined : Number(brandKitVersion), designSystem, appearance, definition, by: req.body?.by ?? "person", operations, kind: kind === "own-data" ? "own-data" : undefined });
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(team ? { team: String(team) } : {}) });
+    const rec = await createAppRecord({ id, name: name ?? definition.extensions["umf.app"].name, description, useCase, theme, brandKit, brandKitVersion: brandKitVersion == null ? undefined : Number(brandKitVersion), designSystem, appearance, definition, by: req.body?.by ?? "person", operations, kind: kind === "own-data" ? "own-data" : undefined,
+      access: { owner: u.email, editors: [], users: [], ...(team ? { team: String(team) } : {}) } });
     res.status(201).json(view(rec, u));
   }));
 
@@ -238,9 +238,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const from = mayUse(req, String(req.params.id));
     if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may make apps");
     const { id: newId, name, note, by } = req.body ?? {};
-    let rec: any = await createVariant(String(req.params.id), { newId, name, note, by });
     // It stays in the team the app is in, when its maker builds there; otherwise it is the maker's own.
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(from.team && mayBuildIn(u, from.team) ? { team: from.team } : {}) });
+    const access = { owner: u.email, editors: [], users: [], ...(from.team && mayBuildIn(u, from.team) ? { team: from.team } : {}) };
+    let rec: any = await createVariant(String(req.params.id), { newId, name, note, by, access });
     // The variant gets its own copy of the app's own brand (a library kit is worn as it is).
     const look = rec.definition.extensions?.["umf.ux"]?.look ?? {};
     const copied = copyOwnKit(u, appRights, String(req.params.id), rec.definition.id, look.brandKit, look.brandKitVersion);
@@ -749,7 +749,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   mountCatalog(app);
   mountBrand(app);
   mountAccount(app, { rights: appRights, auth: { mode: auth.config.mode, label: auth.config.label } });
-  agent?.mount(app);
+  agent?.mount(app, appRights);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof AppError) return res.status(err.status).json({ ok: false, code: err.code, message: err.message, details: err.details ?? null });

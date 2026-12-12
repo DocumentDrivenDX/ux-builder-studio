@@ -8,7 +8,7 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs } from "./sign-in.ts";
@@ -183,4 +183,16 @@ test("nothing the studio answers holds a person's access token", async () => {
     assert.ok(!tokens.some((t) => said.includes(t)), path);
   }
   assert.ok(answered > 15, `${answered} of ${paths.length} answered`);
+});
+
+test("only an app from before apps were shared counts as everyone's without a sharing file", async () => {
+  const { id } = (await sam("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Client records");
+  const at = `/api/apps/${encodeURIComponent(id)}`, dir = join(process.env.STUDIO_DATA_DIR!, "apps", id);
+  for (const f of ["access.json", "owner.json"]) rmSync(join(dir, f));
+  assert.equal((await casey("GET", at)).status, 404);
+  assert.equal((await alex("GET", at)).body.code, "SHARING_DAMAGED", "an admin is told");
+  assert.equal((await alex("PUT", `${at}/access`, {})).body.code, "OWNER_REQUIRED");
+  const history = JSON.parse(readFileSync(join(dir, "history.json"), "utf8"));
+  writeFileSync(join(dir, "history.json"), JSON.stringify([{ ...history[0], at: "2026-11-01T00:00:00.000Z" }, ...history.slice(1)]));
+  assert.equal((await casey("GET", at)).status, 200);
 });

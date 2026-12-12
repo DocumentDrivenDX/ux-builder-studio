@@ -38,6 +38,10 @@ export type Team = { id: string; name: string; description: string; members: Arr
 export type Account = {
   organisation: { name: string; signIn: string; mode: string; solo: boolean };
   me: { name: string; email: string; groups: string[]; roles: { admin: boolean; builder: boolean } };
+  /** Someone chose the admins; until then the builders stand in. */
+  adminsChosen: boolean;
+  /** The record of admins and teams can't be read. */
+  damaged?: true;
   teams: Team[];
   teamRoles: TeamRole[];
   admins?: string[];

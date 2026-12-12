@@ -38,6 +38,7 @@ export function AccountPage() {
           ? "You're working on your own: every app and library item here is yours, and you run the studio. Teams and other people's roles come with an organisation's sign-in."
           : `Everyone who signs in with ${org.signIn} is in ${org.name}. Admins run it; builders make apps; members use the apps shared with them. Apps and library items belong to a person or a team.`} />
         {error ? <Notice tone="error" title={error} role="alert" /> : null}
+        <AccountDamaged account={account} />
         <Card title="You">
           <dl className="studio-brand__facts">
             <dt>Signed in as</dt><dd>{me.name}{me.email ? ` (${me.email})` : ""}</dd>
@@ -85,6 +86,16 @@ export function AccountPage() {
         data-non-agent="removing a team is the person's own decision"
       />
     </Page>
+  );
+}
+
+/** Said to everyone while the record of admins and teams can't be read: what a team shared is closed to them. */
+export function AccountDamaged({ account }: { account: Account | null }) {
+  if (!account?.damaged) return null;
+  return (
+    <Notice tone="error" title="The record of this organisation's admins and teams is damaged">
+      Until it is made again nobody is in a team, and only the admins named in the studio's settings (STUDIO_ADMIN_GROUPS) are admins.{account.me.roles.admin ? " Choose the admins under Admins to start the record again, then make the teams again; what is left of the old one is kept in the studio's data folder." : " Ask whoever runs the studio."}
+    </Notice>
   );
 }
 
@@ -149,6 +160,8 @@ function TeamDialog({ open, team, onClose }: { open: boolean; team: Team | null;
 function Admins({ account, onError }: { account: Account; onError(m: string): void }) {
   const [list, setList] = useState<string[]>(account.admins ?? []);
   const [who, setWho] = useState("");
+  // Builders standing in, or a record to start again, give way to the first admins chosen.
+  const { adminsChosen: chosen } = account;
   useEffect(() => setList(account.admins ?? []), [account]);
   const save = async (next: string[]) => {
     try { const r = await api.setAdmins(next); setList(r.admins); refreshAccount(); } catch (e) { onError(message(e)); }
@@ -157,6 +170,9 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
     <Card title="Admins">
       <Stack gap={3}>
         <p className="studio-meta">Admins manage every team, the library kept for everyone, and the sharing of any app (to look after one whose owner has left). The studio's own setting may make some groups admins as well.</p>
+        {!account.adminsChosen && !account.damaged ? (
+          <Notice tone="info" title="No admin has been chosen yet">Until one is, everyone who builds does the admins' jobs. Conversations that belong to nobody, and website captures from before they had owners, stay closed (except to admins the studio's settings name): choosing an admin opens them for the admins. The first person you add and you become the admins, in place of the builders.</Notice>
+        ) : null}
         <ul className="studio-list">
           {list.map((p) => (
             <li key={p}><Cluster gap={2} align="center"><span>{principalLabel(p)}</span><Button variant="text" disabled={list.length < 2} onClick={() => save(list.filter((x) => x !== p))} agent={{ nonAgent: "changing the admins is the person's own decision" }}>Remove</Button></Cluster></li>
@@ -164,7 +180,7 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
         </ul>
         <Cluster gap={2} align="end">
           <TextField label="Add an admin" hint="An email address, or a group from sign-in" value={who} onChange={(e: any) => setWho(e.target.value)} agent={{ nonAgent: "changing the admins is the person's own decision" }} />
-          <Button variant="secondary" disabled={!who.trim()} onClick={() => { const p = toPrincipal(who); setWho(""); if (p && !list.includes(p)) save([...list, p]); }} agent={{ nonAgent: "changing the admins is the person's own decision" }}>Add</Button>
+          <Button variant="secondary" disabled={!who.trim()} onClick={() => { const p = toPrincipal(who); setWho(""); if (p && (!chosen || !list.includes(p))) save(chosen ? [...list, p] : [...new Set([p, `user:${account.me.email}`])]); }} agent={{ nonAgent: "changing the admins is the person's own decision" }}>Add</Button>
         </Cluster>
       </Stack>
     </Card>

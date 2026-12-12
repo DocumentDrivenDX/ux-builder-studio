@@ -32,6 +32,8 @@ env:
     value: "databricks"
   - name: STUDIO_BUILDER_GROUPS
     value: "__BUILDER_GROUPS__"
+  # STUDIO_ADMIN_GROUPS (comma separated) names groups that are always admins. If the
+  # studio's record of its admins is ever damaged, they alone are, and can make it again.
   - name: DATABRICKS_WAREHOUSE_ID
     valueFrom: "sql-warehouse"
   # The studio's records: the local disk does not last, so they are kept in Lakebase.

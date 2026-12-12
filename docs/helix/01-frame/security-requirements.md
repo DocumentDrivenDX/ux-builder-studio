@@ -62,10 +62,12 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 | SEC-003 | The app's service principal is used only for tasks in ADR-002's maintenance list | ADR-002 | High | None; the list is proposed |
 | SEC-004 | An app cannot ask for more than its user has | README | High | `organisation.test.ts` |
 | SEC-005 | A secret is never written to a definition, stored in studio state, or sent to a browser | `host.ts` | High | `connect.test.ts` (definition); rest none |
-| SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: `conversations.test.ts`, and their files `attachments.test.ts`; one with no owner opens for an admin alone |
+| SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: `conversations.test.ts`, and their files `attachments.test.ts`; one with no owner opens for a chosen admin alone |
 | SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | `brand.test.ts` |
 | SEC-010 | Brand captures and kits are owned, so one person cannot open or use another's capture, or delete another's kit; only builders capture | inferred | Medium | Captures: `brand-access.test.ts`. Kits: `account-library.test.ts` |
-| SEC-011 | A damaged `access.json` must not widen access | inferred | Medium | `organisation.test.ts`, `releases.test.ts`: the app is closed, and its owner and the admins are told |
+| SEC-011 | A damaged `access.json` must not widen access | inferred | Medium | `organisation.test.ts`, `releases.test.ts`: the app is closed, and its owner and the admins are told; `schedules.test.ts`: its schedules don't run |
+| SEC-012 | A damaged `account.json` must not make anyone an admin: only the admins named in `STUDIO_ADMIN_GROUPS` count, and the account says it is damaged | review | High | `account-library.test.ts` |
+| SEC-013 | Names of apps, and versions of a brand kit, are shown only to people who may use the app or see the kit | review | Medium | `brand-access.test.ts`, `conversations.test.ts` |
 | SEC-007 | An uploaded SVG cannot run script | `brand.test.ts` | Medium | `brand.test.ts` |
 | SEC-008 | No model provider key leaves the workspace when the model is a serving endpoint | README | Medium | None |
 

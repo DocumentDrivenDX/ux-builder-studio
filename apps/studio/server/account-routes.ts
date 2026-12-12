@@ -4,7 +4,7 @@
 
 import type express from "express";
 import type { NextFunction, Request, Response } from "express";
-import { admins, changeTeam, createTeam, getTeam, isAdmin, listTeams, mayManageTeam, organisationName, isSolo, removeTeam, setAdmins, studioRoles, teamRole, teamsOf, TEAM_ROLES, type Team } from "./account.js";
+import { accountState, admins, changeTeam, createTeam, getTeam, isAdmin, listTeams, mayManageTeam, organisationName, isSolo, removeTeam, setAdmins, studioRoles, teamRole, teamsOf, TEAM_ROLES, type Team } from "./account.js";
 import { readAccess, type AppAccess } from "./access.js";
 import { AppError, listApps } from "./apps.js";
 import { userOf, type User } from "./auth.js";
@@ -29,8 +29,12 @@ export function kitUsage(id: string): UsedBy {
   }
   return out;
 }
+/* The same, of the apps this person may use: they hear of no others. */
+const usageFor = (u: User, rights: AppRights, id: string) => kitUsage(id).filter((x) => rights.canUseApp(u, x.id));
 /* The apps wearing it, once each, for saying why it can't be removed. */
-const appsWearing = (id: string) => [...new Map(kitUsage(id).map((x) => [x.id, { id: x.id, name: x.name }])).values()];
+const appsWearing = (u: User, rights: AppRights, id: string) => [...new Map(kitUsage(id).map((x) => [x.id, { id: x.id, name: rights.canUseApp(u, x.id) ? x.name : "an app you can't open" }])).values()];
+/* Where an item was made, for someone who may use that app. */
+const shown = (u: User, rights: AppRights, a: Asset): Asset => (a.madeIn && !rights.canUseApp(u, a.madeIn.app) ? { ...a, madeIn: null } : a);
 
 /* ---------- what is shown of an item ---------- */
 
@@ -43,7 +47,8 @@ function channelSummary(c: any) {
   return { title: ch.title ?? ch.id, kind: ch.kind, templates: (ch.templates ?? []).map((t: any) => ({ id: t.id, subject: t.subject ?? null, text: t.text })) };
 }
 
-export function assetView(u: User, rights: AppRights, a: Asset, version?: number | null) {
+export function assetView(u: User, rights: AppRights, item: Asset, version?: number | null) {
+  const a = shown(u, rights, item);
   const v = versionOf(a, version);
   const base = {
     id: a.id, kind: a.kind, name: a.name, description: a.description, scope: a.scope, kept: scopeLabel(a.scope), madeIn: a.madeIn ?? null,
@@ -51,7 +56,7 @@ export function assetView(u: User, rights: AppRights, a: Asset, version?: number
     versions: a.versions.map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
     rights: { change: mayChange(u, a, rights) },
   };
-  if (a.kind === "brand-kit") return { ...base, brandKit: kitSummary(a, v.version, kitUsage(a.id)) };
+  if (a.kind === "brand-kit") return { ...base, brandKit: kitSummary(a, v.version, usageFor(u, rights, a.id)) };
   if (a.kind === "connection") return { ...base, connection: connectionSummary(v.content), content: v.content };
   return { ...base, channel: channelSummary(v.content), content: v.content };
 }
@@ -92,6 +97,7 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
       me: { name: u.name, email: u.email, groups: u.groups, roles },
       teams: teams.map((t) => teamView(u, t)),
       teamRoles: TEAM_ROLES,
+      ...accountState(),
       ...(roles.admin ? { admins: admins() } : {}),
     });
   });
@@ -170,28 +176,30 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
   app.delete("/api/library/:id", wrap((req, res) => {
     const u = userOf(req);
     const a = found(u, String(req.params.id));
-    removeAsset(u, rights, a.id, a.kind === "brand-kit" ? appsWearing(a.id) : []);
+    removeAsset(u, rights, a.id, a.kind === "brand-kit" ? appsWearing(u, rights, a.id) : []);
     res.json({ ok: true });
   }));
 
-  /* A kit's tokens: for whoever may see it, or use an app that wears it (an app shared with someone shows its look to them). */
-  const kitFor = (u: User, id: string) => {
+  /* A kit at a version: any, for whoever may see it in the library; for someone who only uses an app that wears it, the version it wears (an app shared with someone shows its look to them). */
+  const kitFor = (req: Request) => {
+    const u = userOf(req), id = String(req.params.id);
     const a = getAsset(id);
     if (!a || a.kind !== "brand-kit") throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${id}`);
-    if (mayRead(u, a, rights) || kitUsage(id).some((x) => rights.canUseApp(u, x.id))) return a;
-    throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${id}`);
+    const whole = mayRead(u, a, rights);
+    const version = versionParam(req) ?? latest(a).version;
+    if (!whole && !usageFor(u, rights, id).some((x) => (x.version ?? latest(a).version) === version)) throw new AppError(404, "BRAND_KIT_NOT_FOUND", `There is no brand kit ${id}`);
+    return { u, a: shown(u, rights, a), version: versionOf(a, version).version, whole };
   };
-  app.get("/api/library/:id/tokens", wrap((req, res) => { res.json(kitTokens(kitFor(userOf(req), String(req.params.id)), versionParam(req))); }));
+  app.get("/api/library/:id/tokens", wrap((req, res) => { const { a, version } = kitFor(req); res.json(kitTokens(a, version)); }));
   app.get("/api/library/:id/tokens.json", wrap((req, res) => {
-    const a = kitFor(userOf(req), String(req.params.id));
-    const v = versionOf(a, versionParam(req));
-    res.set("content-disposition", `attachment; filename="${a.id}-v${v.version}.tokens.json"`).type("application/json").send(JSON.stringify(kitDtcg(a, v.version), null, 2));
+    const { a, version } = kitFor(req);
+    res.set("content-disposition", `attachment; filename="${a.id}-v${version}.tokens.json"`).type("application/json").send(JSON.stringify(kitDtcg(a, version), null, 2));
   }));
   app.get("/api/library/:id/sources", wrap((req, res) => {
-    const a = kitFor(userOf(req), String(req.params.id));
-    res.json(kitSources(a, versionParam(req), kitUsage(a.id)));
+    const { u, a, version, whole } = kitFor(req);
+    res.json(kitSources(a, version, usageFor(u, rights, a.id), !whole));
   }));
-  for (const name of CAPTURE_FILES) app.get(`/api/library/:id/sources/${name}`, wrap((req, res) => sendKitSource(res, kitFor(userOf(req), String(req.params.id)), versionParam(req), name)));
+  for (const name of CAPTURE_FILES) app.get(`/api/library/:id/sources/${name}`, wrap((req, res) => { const { a, version } = kitFor(req); return sendKitSource(res, a, version, name); }));
 
   /* ---------- an app's own brand ---------- */
 
@@ -206,7 +214,7 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
     const r = own
       ? (() => { const x = addVersion(u, rights, own.id, content); if (name !== own.name) changeAsset(u, rights, own.id, { name }); return { asset: getAsset(own.id)!, version: x.version.version }; })()
       : (() => { const x = createAsset(u, rights, { kind: "brand-kit", name, scope: { kind: "app", app: appId }, content }); return { asset: x.asset, version: latest(x.asset).version }; })();
-    res.status(201).json(kitSummary(r.asset, r.version, kitUsage(r.asset.id)));
+    res.status(201).json(kitSummary(r.asset, r.version, usageFor(u, rights, r.asset.id)));
   }));
 }
 

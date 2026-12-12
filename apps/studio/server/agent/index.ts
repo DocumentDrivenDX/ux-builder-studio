@@ -12,10 +12,10 @@ import { historyOf, loadBuiltinTools, startContainerAgentWorker, type AgentTurnP
 import { generateText } from "ai";
 import { pickModel, describeModel } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
-import { ConversationError, conversations, type Scope } from "./conversations.js";
-import { listApps } from "../apps.js";
+import { ConversationError, conversations, scopeFor, type Scope } from "./conversations.js";
+import type { AppRights } from "../library.js";
 import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
-import { isAdmin } from "../account.js";
+import { mayOpenUnowned } from "../account.js";
 import { sessionOf, userOf } from "../auth.js";
 
 /* Each signed-in person is their own user to OUI: their tab joins only their
@@ -49,11 +49,6 @@ const turnPolicy = {
 const running = new Map<string, string>();
 
 /* The app a message is about: the one open in the studio when it was sent. */
-function scopeOf(appId: string | null | undefined): Scope | null {
-  if (!appId) return null;
-  const app = listApps().find((a: any) => a.id === appId);
-  return { id: appId, name: app?.name ?? appId };
-}
 const appOfPath = (path: unknown) => {
   const m = typeof path === "string" ? /^\/apps\/([^/?#]+)/.exec(path) : null;
   return m ? decodeURIComponent(m[1]) : null;
@@ -163,12 +158,13 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     return res.json() as Promise<any>;
   };
 
-  function mount(app: express.Express) {
+  function mount(app: express.Express, { canUseApp }: Pick<AppRights, "canUseApp">) {
+    const scopeOf = (req: express.Request) => (appId: string | null) => scopeFor(appId, (id) => canUseApp(userOf(req), id));
     app.get("/api/agent/session", (req, res) => {
       res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
-    // Each person's conversations are their own; one with no owner is the admins'.
-    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: isAdmin(userOf(req)) });
+    // Each person's conversations are their own; one with no owner is a chosen admin's.
+    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: mayOpenUnowned(userOf(req)) });
     const mine = (req: express.Request, ids: string[]) => {
       const who = reader(req);
       if (ids.some((id) => !conversations.mayOpen(id, who))) throw new ConversationError(404, "NOT_FOUND", "There is no such conversation");
@@ -192,7 +188,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
         conversations.claim(conversationId, userOf(req).email);
-        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
+        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(req)(appOfPath(context?.currentPath)), attachments);
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
@@ -270,7 +266,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       const ids: string[] = req.body?.conversationIds ?? [];
       mine(req, ids);
       if (ids.some((id) => running.has(id) && req.body?.changes?.archived)) throw new ConversationError(409, "RUNNING", "That conversation is still answering");
-      return conversations.update(ids, req.body?.changes ?? {}, scopeOf);
+      return conversations.update(ids, req.body?.changes ?? {}, scopeOf(req));
     }));
     app.post("/api/agent/conversations/delete", async (req, res, next) => {
       try {

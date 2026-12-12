@@ -7,6 +7,7 @@ import { Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { Button, ChoicePicker, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, onChange, type AppKind, type CatalogEntry, type CatalogInfo, type CatalogTree, type LibraryItem } from "../api";
 import { buildTeams, useAccount } from "../account";
+import { AccountDamaged } from "./AccountPage";
 import { navigate } from "../router";
 import { CatalogRoom } from "../rooms/catalog/CatalogRoom";
 import { useSession } from "../session";
@@ -95,6 +96,7 @@ export function HomePage() {
       <CatalogRoom apps={apps ?? []} />
       <Stack gap={6}>
         <PageHeader title="Your apps" description={me?.builder ? "Describe an app to the App Expert, or start one here. Every app is a definition the studio renders: no code to write or deploy." : "The apps shared with you. Studio builders make apps; ask one to share theirs with you."} />
+        <AccountDamaged account={account} />
         {me?.builder ? (
         <Card title="New app">
           <Stack gap={4}>

@@ -16,28 +16,34 @@
      whose owner has left; they don't change apps they can't otherwise.
 
    Apps made before sign-in existed have no sharing file and no owner: every
-   builder may change them, and everyone may use them.
+   builder may change them, and everyone may use them. They are told by when
+   they were made: every app since has had a sharing file from the start.
 
-   An app whose sharing file is there but can't be read (damaged, or missing
+   An app whose sharing file is missing or can't be read (damaged, or without
    what it must say) is closed: nobody may open, change or run it, and its
    owner and the organisation's admins are told why. Sharing it again opens
    it. Who owns it is kept beside the file (owner.json) for that. */
 
 import { existsSync, readFileSync } from "node:fs";
-import { renameSync, writeFileSync } from "./files.js";
+import { mkdirSync, renameSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { User } from "./auth.js";
 import { atLeast, isAdmin, teamRole } from "./account.js";
 
 export type Principal = string;
-export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[]; roles?: Record<string, Principal[]>; team?: string | null; /** The sharing file can't be read: the app is closed. */ damaged?: true };
+export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[]; roles?: Record<string, Principal[]>; team?: string | null; /** The sharing file is missing or can't be read: the app is closed. */ damaged?: true };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = () => join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "apps");
 const fileOf = (appId: string) => join(ROOT(), appId.replace(/[^a-z0-9.-]/gi, "_"), "access.json");
 const LEGACY: AppAccess = { owner: null, editors: ["everyone"], users: ["everyone"] };
 
+/* When the studio began to keep who an app is shared with (its first version that did). */
+const SHARING_SINCE = Date.parse("2026-11-17T18:35:49Z");
+const madeBeforeSharing = (appId: string) => {
+  try { return Date.parse(JSON.parse(readFileSync(join(dirname(fileOf(appId)), "history.json"), "utf8"))[0].at) < SHARING_SINCE; } catch { return false; }
+};
 const ownerFileOf = (appId: string) => join(dirname(fileOf(appId)), "owner.json");
 
 /* Written whole, then moved into place, so a crash never leaves half a file. */
@@ -64,7 +70,7 @@ function ownerOf(appId: string, rest: string): string | null {
 
 export function readAccess(appId: string): AppAccess {
   const f = fileOf(appId);
-  if (!existsSync(f) && !existsSync(ownerFileOf(appId))) return LEGACY;
+  if (!existsSync(f) && !existsSync(ownerFileOf(appId)) && madeBeforeSharing(appId)) return LEGACY;
   let text = "";
   try {
     text = readFileSync(f, "utf8");
@@ -79,6 +85,7 @@ export function readAccess(appId: string): AppAccess {
 }
 
 export function writeAccess(appId: string, access: AppAccess) {
+  mkdirSync(dirname(fileOf(appId)), { recursive: true }); // a new app is shared before the rest of it is written
   write(ownerFileOf(appId), { owner: access.owner });
   write(fileOf(appId), access);
 }

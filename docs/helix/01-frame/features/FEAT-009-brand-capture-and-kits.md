@@ -90,7 +90,7 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
-- A website on the organisation's own network cannot be read; its logo file can be used instead. Captures from before they had owners open for admins only. Kits are scoped by FEAT-021.
+- A website on the organisation's own network cannot be read; its logo file can be used instead. Captures from before they had owners open for chosen admins only. Kits are scoped by FEAT-021.
 - The browser's sandbox depends on the host (see security requirements).
 
 ## Dependencies

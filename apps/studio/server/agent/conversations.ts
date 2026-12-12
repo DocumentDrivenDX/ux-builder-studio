@@ -7,6 +7,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "../files.js";
 import { dirname, join } from "node:path";
+import { listApps } from "../apps.js";
 import { fileURLToPath } from "node:url";
 import type { TurnHistoryMessage } from "@ouispec/agent-worker";
 import type { AttachmentKind, AttachmentRef } from "@ouispec/agent-core";
@@ -129,7 +130,13 @@ function summary(c: Conversation): Summary {
   };
 }
 
-/** Who is asking: their email, and whether they are an admin of the organisation. */
+/** The app a conversation is filed under, with its name: one its person may use, or none. */
+export function scopeFor(appId: string | null | undefined, canUse: (appId: string) => boolean): Scope | null {
+  const app = appId ? listApps().find((a) => a.id === appId) : null;
+  return app && canUse(app.id) ? { id: app.id, name: app.name ?? app.id } : null;
+}
+
+/** Who is asking: their email, and whether they may open what belongs to nobody (account.ts, mayOpenUnowned). */
 export type Reader = { email: string; admin: boolean };
 const opens = (c: Conversation, who: Reader) => (c.owner ? c.owner.toLowerCase() === who.email.toLowerCase() : who.admin);
 

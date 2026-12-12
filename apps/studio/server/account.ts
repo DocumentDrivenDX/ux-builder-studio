@@ -21,8 +21,14 @@
 
    Kept in the studio's data folder (account.json). STUDIO_ADMIN_GROUPS (comma
    separated) always grants admin, so whoever runs the studio can't be locked
-   out; otherwise the admins are the ones listed here, first the builder
-   groups. */
+   out; otherwise the admins are the ones listed here. Until someone chooses
+   them, the builder groups do the admins' jobs, so a studio can be set up;
+   what belongs to nobody (a conversation or website capture with no owner)
+   stays closed until an admin is chosen or named in the setting.
+
+   An account.json that can't be read makes nobody an admin and nobody part of
+   a team: only STUDIO_ADMIN_GROUPS counts then, and the account says so. An
+   admin starts the record again by choosing the admins. */
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +40,7 @@ import type { User } from "./auth.js";
 export type TeamRole = "admin" | "builder" | "member";
 export type TeamMember = { principal: Principal; role: TeamRole };
 export type Team = { id: string; name: string; description: string; members: TeamMember[]; createdAt: string; createdBy: string };
-type Account = { admins: Principal[]; teams: Team[] };
+type Account = { admins: Principal[]; /** Someone chose them; otherwise they are the builder groups, standing in. */ chosen: boolean; teams: Team[]; damaged?: true };
 
 const RANK: Record<TeamRole, number> = { member: 1, builder: 2, admin: 3 };
 export const TEAM_ROLES: TeamRole[] = ["admin", "builder", "member"];
@@ -48,20 +54,37 @@ export const isSolo = () => setup.solo;
 
 const seedAdmins = (): Principal[] => setup.builderGroups.includes("*") ? ["everyone"] : setup.builderGroups.map((g) => `group:${g}`);
 
+const principals = (v: unknown): v is Principal[] => Array.isArray(v) && v.every((p) => typeof p === "string");
+const readableTeam = (t: any) => !!t && typeof t.id === "string" && typeof t.name === "string" && Array.isArray(t.members) && t.members.every((m: any) => typeof m?.principal === "string" && TEAM_ROLES.includes(m.role));
+
 function read(): Account {
   const f = fileOf();
-  if (!existsSync(f)) return { admins: seedAdmins(), teams: [] };
+  const standIns = seedAdmins();
+  if (!existsSync(f)) return { admins: standIns, chosen: false, teams: [] };
   try {
     const a = JSON.parse(readFileSync(f, "utf8"));
-    return { admins: Array.isArray(a.admins) ? a.admins : seedAdmins(), teams: Array.isArray(a.teams) ? a.teams : [] };
-  } catch { return { admins: seedAdmins(), teams: [] }; }
+    if (Array.isArray(a.teams) && a.teams.every(readableTeam) && (a.admins === undefined || principals(a.admins))) {
+      // Records from before this was kept list the builder groups as admins from the first team on, chosen or not.
+      const chosen = !!a.admins && (a.chosen === true || JSON.stringify(a.admins) !== JSON.stringify(standIns));
+      return { admins: chosen ? a.admins : standIns, chosen, teams: a.teams };
+    }
+  } catch { /* damaged, below */ }
+  return { admins: [], chosen: false, teams: [], damaged: true };
 }
-function write(a: Account) {
+function write({ admins, chosen, teams, damaged }: Account) {
   const f = fileOf();
   mkdirSync(dataDir(), { recursive: true });
+  // What is left of a damaged record is kept, for whoever can still read something in it.
+  if (damaged) renameSync(f, join(dataDir(), `account.damaged-${Date.now()}.json`));
   const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(a, null, 2));
+  writeFileSync(tmp, JSON.stringify({ ...(chosen ? { chosen, admins } : {}), teams }, null, 2));
   renameSync(tmp, f);
+}
+/* The record, to change a team in it. */
+function readWhole(): Account {
+  const a = read();
+  if (a.damaged) throw new AppError(423, "ACCOUNT_DAMAGED", "The record of this organisation's admins and teams is damaged, so teams can't be changed until an admin named in the studio's settings (STUDIO_ADMIN_GROUPS) chooses its admins again");
+  return a;
 }
 
 const envAdmins = () => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -73,6 +96,9 @@ export function isAdmin(u: User): boolean {
   if (envAdmins().some((g) => u.groups.includes(g))) return true;
   return read().admins.some((p) => matches(u, p));
 }
+/** May they open what belongs to nobody? An admin someone chose, or the studio's settings name: not a builder standing in. */
+export const mayOpenUnowned = (u: User) => isAdmin(u) && (!!u.solo || read().chosen || envAdmins().some((g) => u.groups.includes(g)));
+export const accountState = () => { const { chosen, damaged } = read(); return { adminsChosen: chosen, ...(damaged ? { damaged } : {}) }; };
 export const studioRoles = (u: User) => ({ admin: isAdmin(u), builder: u.builder });
 export const admins = () => read().admins;
 
@@ -83,7 +109,7 @@ export function setAdmins(u: User, next: unknown) {
   // Whoever changes the list stays able to change it, unless the studio's own setting already makes them an admin.
   if (!list.some((p) => matches(u, p)) && !envAdmins().some((g) => u.groups.includes(g))) throw new AppError(422, "ADMIN_SELF", "You would no longer be an admin: keep yourself, or a group you are in, on the list");
   const a = read();
-  write({ ...a, admins: list });
+  write({ ...a, admins: list, chosen: true });
   return list;
 }
 
@@ -128,7 +154,7 @@ export function createTeam(u: User, { name, description, members }: { name?: unk
   if (!u.builder && !isAdmin(u)) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders and admins may make teams");
   const n = String(name ?? "").trim();
   if (!n) throw new AppError(400, "NAME_REQUIRED", "Give the team a name");
-  const a = read();
+  const a = readWhole();
   if (a.teams.some((t) => t.name.toLowerCase() === n.toLowerCase())) throw new AppError(409, "TEAM_EXISTS", `There is already a team called ${n}`);
   let id = slug(n);
   for (let i = 2; a.teams.some((t) => t.id === id); i++) id = `${slug(n)}-${i}`;
@@ -140,7 +166,7 @@ export function createTeam(u: User, { name, description, members }: { name?: unk
 }
 
 export function changeTeam(u: User, id: string, change: { name?: unknown; description?: unknown; members?: unknown }): Team {
-  const a = read();
+  const a = readWhole();
   const t = a.teams.find((x) => x.id === id);
   if (!t) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${id}`);
   if (!mayManageTeam(u, t)) throw new AppError(403, "NOT_TEAM_ADMIN", `Only ${t.name}'s admins (or the organisation's) may change the team`);
@@ -164,7 +190,7 @@ export function changeTeam(u: User, id: string, change: { name?: unknown; descri
 
 /* A team is removed only when nothing belongs to it: its apps and library items move first. */
 export function removeTeam(u: User, id: string, inUse: { apps: string[]; assets: string[] }) {
-  const a = read();
+  const a = readWhole();
   const t = a.teams.find((x) => x.id === id);
   if (!t) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${id}`);
   if (!mayManageTeam(u, t)) throw new AppError(403, "NOT_TEAM_ADMIN", `Only ${t.name}'s admins (or the organisation's) may remove the team`);
