@@ -30,9 +30,10 @@ mkdirSync(SHOTS, { recursive: true });
 /* Without --reuse the studio under test runs on its own ports (and its own Redis),
    so it can run beside a studio already open on the usual ones. */
 const REUSE = args.includes("--reuse");
+const REDIS_PORT_OVERRIDE = Boolean(process.env.REDIS_PORT?.trim());
 const PORTS = REUSE
-  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: Number(process.env.REDIS_PORT ?? 6379), idp: 8790, catalog: 8791 }
-  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: Number(process.env.REDIS_PORT ?? 6479), idp: 8990, catalog: 8991 };
+  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: Number(process.env.REDIS_PORT?.trim() || 6379), idp: 8790, catalog: 8791 }
+  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: Number(process.env.REDIS_PORT?.trim() || 6479), idp: 8990, catalog: 8991 };
 const WEB = `http://localhost:${PORTS.web}`;
 const API = `http://localhost:${PORTS.api}`;
 
@@ -45,7 +46,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ---------- the studio under test ---------- */
 let server = null;
 if (!REUSE) {
-  for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.idp, PORTS.catalog]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
+  const reservedPorts = [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.idp, PORTS.catalog];
+  if (!REDIS_PORT_OVERRIDE) reservedPorts.push(PORTS.redis);
+  for (const port of reservedPorts) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
   const env = {
     ...process.env, STUDIO_DATA_DIR: join(OUT, "data"),
     STUDIO_WEB_PORT: String(PORTS.web), STUDIO_API_PORT: String(PORTS.api), STUDIO_REALTIME_PORT: String(PORTS.realtime), STUDIO_WORKER_PORT: String(PORTS.worker), REDIS_PORT: String(PORTS.redis),

@@ -28,8 +28,8 @@ const run = (name, cmd, args) => {
   procs.push(p);
 };
 const stop = (code = 0) => { for (const p of procs) if (!p.killed) p.kill("SIGTERM"); process.exit(code); };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
 const battenPort = process.env.STUDIO_BATTEN_PORT ?? "8820";
 run("batten", process.execPath, [join(root, "..", "..", "scripts", "batten-local.mjs"), "--studio", "--port", battenPort]);
 console.log("Starting Batten with the studio's records…");

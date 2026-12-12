@@ -130,7 +130,8 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
    Bun (used to build Batten's local runtime), the GitHub CLI and VS Code:
 
    ```sh
-   brew install git redis gh uv bun
+   brew install git redis gh uv
+   brew install oven-sh/bun/bun
    brew tap databricks/tap && brew install databricks
    brew install --cask visual-studio-code
    ```

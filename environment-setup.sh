@@ -222,7 +222,7 @@ if ! have uv; then
 else ok "uv ($(command -v uv))"; fi
 if ! have bun; then
   if [ "$OS" = mac ]; then
-    pkg "Bun (Batten runtime)" bun bun bun
+    pkg "Bun (Batten runtime)" oven-sh/bun/bun bun bun
   elif ask "Install Bun (Batten runtime) with Bun's installer?"; then
     run bash -c "curl -fsSL https://bun.sh/install | bash"
     export PATH="$HOME/.bun/bin:$PATH"
