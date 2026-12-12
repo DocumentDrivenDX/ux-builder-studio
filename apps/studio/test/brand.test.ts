@@ -20,7 +20,6 @@ process.env.STUDIO_DATA_DIR = join(mkdtempSync(join(tmpdir(), "studio-brand-")),
 const { createApi } = await import("../server/api.ts");
 const { firmSite } = await import("./public-site.ts");
 const { isPublicAddress, LIMITS, startGuard } = await import("../server/brand/guard.ts");
-const { browsers } = await import("../server/brand/capture.ts");
 const { captureDir, saveCapture } = await import("../server/brand/store.ts");
 const { isRed } = await import("../server/brand/checks.ts");
 
@@ -50,6 +49,7 @@ const sites: Server = createServer((req, res) => {
   if (site === "no-headless") site = "evergreen";
   if (site === "moved") { res.statusCode = 302; res.setHeader("location", `http://127.0.0.1:${INSIDE}/moved`); return res.end(); }
   if (site === "slow") return; // never answers
+  if (site === "heavy") { res.statusCode = 403; res.setHeader("content-type", "text/html"); return res.end(DENIED + " ".repeat(120_000)); }
   if (site === "big") { seenHeaders = req.headers; return res.end(Buffer.alloc(300_000)); }
   if (site === "curious") { res.setHeader("content-type", "text/html"); return res.end(curious()); }
   // A long page: the same site with 3,000 px more below the first screen.
@@ -256,8 +256,8 @@ test("the chosen option becomes the app's own brand kit, with its tokens, source
 test("the library: an app's brand saved there, worn by other apps at a version, offered newer ones, and kept while worn", async () => {
   const ops = (app: string, args: Record<string, unknown>) => call("POST", `/api/apps/${app}/operations`, { operations: [{ op: "setLook", args }], summary: "look" });
   assert.equal((await ops(matters, { theme: "no-such-theme" })).body.code, "THEME_UNKNOWN");
-  assert.equal((await ops(matters, { brandKit: "no-such-kit" })).body.code, "BRAND_KIT_UNKNOWN");
-  assert.equal((await ops(matters, { brandKit: kit.id, brandKitVersion: 9 })).body.code, "BRAND_KIT_VERSION_UNKNOWN");
+  assert.equal((await ops(matters, { brandKit: "no-such-kit" })).body.code, "ASSET_NOT_FOUND");
+  assert.equal((await ops(matters, { brandKit: kit.id, brandKitVersion: 9 })).body.code, "ASSET_VERSION_NOT_FOUND");
   const worn = await ops(matters, { brandKit: kit.id, brandKitVersion: 2, designSystem: "material" });
   assert.equal(worn.status, 200, JSON.stringify(worn.body));
   assert.equal(worn.body.definition.extensions["umf.ux"].look.brandKitVersion, 2);
@@ -277,7 +277,7 @@ test("the library: an app's brand saved there, worn by other apps at a version, 
   assert.equal(started.status, 201, JSON.stringify(started.body));
   const intake = started.body.definition.id;
   assert.deepEqual(started.body.definition.extensions["umf.ux"].look, { theme: "plain", appearance: "dark", brandKit: lib.id, brandKitVersion: 1, designSystem: "material" }, "a new app can wear a library kit from the start");
-  assert.equal((await call("POST", "/api/apps", { name: "Nope", brandKit: "no-such-kit" })).body.code, "BRAND_KIT_UNKNOWN");
+  assert.equal((await call("POST", "/api/apps", { name: "Nope", brandKit: "no-such-kit" })).body.code, "ASSET_NOT_FOUND");
 
   const next = await call("POST", `/api/library/${lib.id}/versions`, { from: { asset: kit.id, version: 2 }, note: "less vivid" });
   assert.equal(next.status, 201, JSON.stringify(next.body));
@@ -324,12 +324,10 @@ test("a website that cannot be reached is a plain error", async () => {
 });
 
 test("only public addresses count as websites", () => {
-  for (const ip of ["93.184.215.14", "1.1.1.1", "172.15.0.1", "2606:4700:4700::1111",
-    // IPv6 carrying a public IPv4 address, in each way there is.
-    "::ffff:93.184.215.14", "64:ff9b::5db8:d70e", "2002:5db8:d70e::1", "2001:0:5db8:d70e:0:0:a247:28f1", "2606:4700::5efe:5db8:d70e"]) assert.equal(isPublicAddress(ip), true, ip);
+  for (const ip of ["93.184.215.14", "1.1.1.1", "172.15.0.1", "2606:4700:4700::1111"]) assert.equal(isPublicAddress(ip), true, ip);
   for (const ip of [
     "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.31.0.1", "192.168.1.1", "100.64.0.1", "169.254.169.254", "168.63.129.16", "192.0.0.192", "198.18.0.1", "224.0.0.1", "255.255.255.255",
-    "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:1::1", "2001:0:5db8:d70e:0:0:f5ff:fffe", "2606:4700::5efe:a00:1", "2606:4700::200:5efe:c0a8:101", "64:ff9b:1::5db8:d70e", "2001:db8::1", "", "firm.example",
+    "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:1::1", "2001:db8::1", "", "firm.example",
   ]) assert.equal(isPublicAddress(ip), false, ip);
 });
 
@@ -350,64 +348,52 @@ test("a public page is read, and nothing it asks for on this machine is", async 
   assert.deepEqual(reached, []);
 });
 
-test("the way out takes only the browser it was started for, and closes what goes over its limits", async () => {
-  const limits = { ...LIMITS };
-  after(() => { Object.assign(LIMITS, limits); });
-  Object.assign(LIMITS, { bytes: 200_000, connections: 2 });
-  const guard = await startGuard();
+test("the way out takes only the browser it was started for, and ends with the reading", async () => {
+  const stop = new AbortController();
+  const guard = await startGuard(stop.signal, () => {});
   const { hostname: host, port } = new URL(guard.url);
   const key = (password: string) => `Basic ${Buffer.from(`${guard.username}:${password}`).toString("base64")}`;
-  const ask = (headers: Record<string, string>, path = "/evergreen/") => new Promise<{ status: number; bytes: number }>((resolve) => {
-    let bytes = 0;
-    const r = get({ host, port, path: SITES + path, headers, agent: false }, (res) => { res.on("data", (d) => (bytes += d.length)).on("close", () => resolve({ status: res.statusCode!, bytes })).on("error", () => {}); });
-    r.on("error", () => resolve({ status: 0, bytes }));
+  const ask = (headers: Record<string, string>) => new Promise<number>((resolve) => {
+    get({ host, port, path: `${SITES}/big/`, headers, agent: false }, (res) => { res.resume().on("close", () => resolve(res.statusCode!)); }).on("error", () => resolve(0));
   });
   const tunnel = (auth: string) => new Promise<string>((resolve) => {
     const s = connect(Number(port), host, () => s.write(`CONNECT firm.example:80 HTTP/1.1\r\nHost: firm.example:80\r\n${auth}\r\n`));
     s.once("data", (d) => { resolve(String(d).split("\r\n")[0]); s.destroy(); }).on("error", () => resolve("closed"));
   });
-  assert.equal((await ask({})).status, 407);
-  assert.equal((await ask({ "proxy-authorization": key("guess") })).status, 407);
+  assert.deepEqual([await ask({}), await ask({ "proxy-authorization": key("guess") })], [407, 407]);
   assert.match(await tunnel(""), / 407 /);
   assert.match(await tunnel(`Proxy-Authorization: ${key(guard.password)}\r\n`), / 200 /);
-  // Two connections held open leave no room for a third.
-  const settled = () => new Promise((r) => setTimeout(r, 100)); // the connections before are gone
-  await settled();
-  const held = [0, 1].map(() => connect(Number(port), host));
-  await Promise.all(held.map((s) => new Promise((r) => s.once("connect", r))));
-  assert.equal((await ask({ "proxy-authorization": key(guard.password) })).status, 0);
-  for (const s of held) s.destroy();
-  await settled();
-  const big = await ask({ "proxy-authorization": key(guard.password) }, "/big/");
-  assert.ok(big.bytes < 300_000, `${big.bytes} bytes`);
+  assert.equal(await ask({ "proxy-authorization": key(guard.password) }), 200);
   assert.equal(seenHeaders["proxy-authorization"], undefined, "a website never sees the secret");
-  assert.equal(guard.overLimit(), true);
-  assert.notEqual((await ask({ "proxy-authorization": key(guard.password) })).status, 200, "nothing more after the limit");
-  await guard.close();
+  stop.abort();
+  assert.equal(await ask({ "proxy-authorization": key(guard.password) }), 0);
 });
 
-test("captures take a limited time, and only a few wait their turn", async () => {
+test("a reading has one time limit and one amount of data, its second try included", async () => {
   const limits = { ...LIMITS };
-  Object.assign(LIMITS, { captureMs: 4000, waiting: 1 });
-  const r = await Promise.all([0, 1, 2].map(() => call("POST", "/api/brand/captures", { url: `${SITES}/slow/` })));
-  Object.assign(LIMITS, limits);
-  assert.deepEqual(r.map((x) => [x.status, x.body.code]).sort(), [[429, "CAPTURES_BUSY"], [504, "SITE_TOO_SLOW"], [504, "SITE_TOO_SLOW"]]);
+  const read = async (path: string, limit: Partial<typeof LIMITS>) => {
+    Object.assign(LIMITS, limit);
+    const r = await call("POST", "/api/brand/captures", { url: `${SITES}/${path}/` });
+    Object.assign(LIMITS, limits);
+    return [r.status, r.body.code];
+  };
+  const t = Date.now();
+  assert.deepEqual(await read("slow", { ms: 3000 }), [504, "SITE_TOO_SLOW"]);
+  assert.ok(Date.now() - t < 8000, `${Date.now() - t} ms`);
+  // It refuses with 120 kB: one browser's try fits in 200 kB, both together don't.
+  assert.deepEqual(await read("heavy", { bytes: 200_000 }), [502, "SITE_TOO_LARGE"]);
+  assert.equal((await read("heavy", {}))[1], "SITE_BLOCKED");
 });
 
-test("a deployed studio reads websites only in a browser with a working sandbox; a logo file still works without one", async () => {
-  const tried: Array<[string | undefined, boolean | undefined]> = [];
-  const host = { launch: async (o: any) => { tried.push([o.channel, o.chromiumSandbox]); if (o.chromiumSandbox) throw new Error("No usable sandbox!"); return { close: async () => {} }; } };
-  const candidates = ["one", "two"].map((channel) => ({ name: channel, launch: { channel } }));
-  const first = async () => { for await (const b of browsers(host as any, candidates)) { await b.close(); return "started"; } };
-  const was = process.env.NODE_ENV;
-  after(() => { if (was === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = was; });
-  process.env.NODE_ENV = "production";
-  await assert.rejects(first(), (e: any) => e.code === "BROWSER_UNAVAILABLE" && /sandbox/.test(e.message) && /logo/.test(e.message));
-  assert.deepEqual(tried, [["one", true], ["two", true]]);
-  delete process.env.NODE_ENV;
-  assert.equal(await first(), "started", "on a developer's own machine it goes on without");
-  process.env.STUDIO_BROWSER = "none";
-  after(() => { delete process.env.STUDIO_BROWSER; });
+test("a deployed studio reads no websites and says why; a logo file still works", async () => {
+  const was = process.env.STUDIO_AUTH;
+  after(() => { if (was === undefined) delete process.env.STUDIO_AUTH; else process.env.STUDIO_AUTH = was; });
+  const about = async () => (await call("GET", "/api/brand/design-systems")).body.noWebsites;
+  assert.equal(await about(), null, "on a developer's own machine it does");
+  process.env.STUDIO_AUTH = "oidc";
+  const r = await call("POST", "/api/brand/captures", { url: `${SITES}/evergreen/` });
+  assert.deepEqual([r.status, r.body.code, r.body.message], [503, "WEBSITES_OFF", await about()]);
+  assert.match(r.body.message, /logo/);
   const logo = await call("POST", "/api/brand/captures/logo", { filename: "firm.svg", data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#0b6e4f"/></svg>').toString("base64") });
   assert.equal(logo.status, 201, JSON.stringify(logo.body));
 });

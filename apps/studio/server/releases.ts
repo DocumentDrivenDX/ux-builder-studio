@@ -196,7 +196,7 @@ export function setReleaseGroups(id: string, groups: Partial<ReleaseGroups>, val
 /* ---------- who gets which release ---------- */
 
 export function channelsOpenTo(user: User, access: AppAccess, state: ReleaseState): Channel[] {
-  if (access.damaged) return []; // closed, to the release groups too
+  if (!access.owner) return []; // closed, to the release groups too
   const inAlpha = canEdit(user, access) || state.groups.alpha.some((p) => matches(user, p));
   const inBeta = inAlpha || state.groups.beta.some((p) => matches(user, p));
   const inGa = inBeta || canUse(user, access);

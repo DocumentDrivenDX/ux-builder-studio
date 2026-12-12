@@ -39,7 +39,7 @@ const refused = async (ops: any[]) => {
 const short = { "<": [{ sum: [{ filter: [{ rows: ["entry"] }, { "==": [{ var: "row.person_id" }, { var: "outer.id" }] }] }, "hours"] }, 40] };
 
 test("an app declares a channel, a notify step and a schedule", async () => {
-  await createAppRecord({ id: ID, name: "Reminders", kind: "own-data" });
+  await createAppRecord({ id: ID, name: "Reminders", kind: "own-data", access: { owner: "ada@example.com", editors: [], users: [] } });
   const built: any = await applyOperations(ID, [
     { op: "addRole", args: { id: "admin", name: "Administrator" } },
     { op: "addRecord", args: { id: "person", fields: [{ name: "name" }, { name: "email", type: "email" }] } },

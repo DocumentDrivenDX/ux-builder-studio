@@ -56,7 +56,6 @@ execFileSync(
     // Not in a deployed studio: the embedded database (Lakebase is used), the browser for brand capture, pg's optional native driver.
     "--external:@electric-sql/pglite",
     "--external:playwright",
-    "--external:playwright-core",
     "--external:pg-native",
     // Native: installed by npm in the app, for its platform (pictures attached in conversations).
     "--external:sharp",
@@ -87,15 +86,12 @@ writeFileSync(
   join(out, "app.yaml"),
   readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8").replaceAll("__APP_URL__", appUrl.replace(/\/$/, "")).replaceAll("__BUILDER_GROUPS__", builderGroups).replaceAll("__MODEL__", model).replaceAll("__SECRET_SCOPE__", process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps"),
 );
-// The browser for website brand capture is installed by npm in the app (not bundled: far over the 10 MB file limit), at exact versions.
-const CHROMIUM_PACKAGE = "158.0.0";
 const versionOf = (pkg) => JSON.parse(readFileSync(join(studio, "..", "..", "node_modules", pkg, "package.json"), "utf8")).version;
-const playwrightVersion = versionOf("playwright-core");
 // sharp makes the model's rendition of an attached picture; npm installs its native build for the app's platform.
 const sharpVersion = versionOf("sharp");
 writeFileSync(
   join(out, "package.json"),
-  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": CHROMIUM_PACKAGE, sharp: sharpVersion } }, null, 2) + "\n",
+  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { sharp: sharpVersion } }, null, 2) + "\n",
 );
 
 /* Databricks Apps refuses a file over 10 MB. */

@@ -18,6 +18,7 @@
       "closes the dialog": 2,
       "giving an app to someone else is an admin's own decision": 1,
       "making a team is the person's own decision": 1,
+      "naming an app's owner is an admin's own decision": 3,
       "part of changing a team's members": 5,
       "part of giving an app to another team": 1,
       "part of giving an app to someone else": 1,
@@ -27,7 +28,7 @@
       "saves who owns the app": 1
     },
     "src/pages/HomePage.tsx": {
-      "sharing is the app owner's own decision": 1
+      "whose an app is, is an admin's own decision": 1
     },
     "src/pages/LibraryPage.tsx": {
       "adding a library item to an app is the person's own decision": 1,

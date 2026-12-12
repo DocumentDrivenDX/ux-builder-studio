@@ -15,7 +15,7 @@ import { systemPrompt } from "./knowledge.js";
 import { ConversationError, conversations, scopeFor, type Scope } from "./conversations.js";
 import type { AppRights } from "../library.js";
 import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
-import { mayOpenUnowned } from "../account.js";
+import { isAdmin } from "../account.js";
 import { sessionOf, userOf } from "../auth.js";
 
 /* Each signed-in person is their own user to OUI: their tab joins only their
@@ -163,8 +163,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     app.get("/api/agent/session", (req, res) => {
       res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
-    // Each person's conversations are their own; one with no owner is a chosen admin's.
-    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: mayOpenUnowned(userOf(req)) });
+    // Each person's conversations are their own; one with no owner is the admins'.
+    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: isAdmin(userOf(req)) });
     const mine = (req: express.Request, ids: string[]) => {
       const who = reader(req);
       if (ids.some((id) => !conversations.mayOpen(id, who))) throw new ConversationError(404, "NOT_FOUND", "There is no such conversation");

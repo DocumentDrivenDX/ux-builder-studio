@@ -1,30 +1,23 @@
-/* The way out for the browser that reads websites. Anyone who builds may give
-   the studio an address, and the page at that address decides what else the
-   browser asks for, so the browser has no way to the network but this one: a
-   proxy on this machine, started for one reading and closed with it.
+/* The way out for the browser that reads websites, on a developer's own
+   machine only (a deployed studio reads none: capture.ts). Anyone who builds
+   may give an address, and the page there decides what else the browser asks
+   for, so the browser has no way to the network but this one: a proxy on this
+   machine, started for one reading and ended with it.
 
    For every connection (the page, its redirects, images, scripts, frames,
    requests and sockets, its manifest) the proxy looks the name up itself,
    keeps only addresses on the public internet, and connects to the very
    address it checked. The browser never looks a name up, so a name can't mean
-   one address when it is checked and another when it is used.
+   one address when it is checked and another when it is used. Public means:
+   not this machine, not a network it is on, not a private, link-local (cloud
+   metadata) or reserved range, in IPv4 or IPv6.
 
-   Public means: not this machine, not a network it is on, not a private,
-   link-local (cloud metadata) or reserved range, in IPv4 or IPv6, nor an IPv6
-   address that carries such an IPv4 one.
+   Every request and every tunnel must bring a secret made for this reading.
 
-   Only the browser it was started for may use it: every request and every
-   tunnel must bring a secret made for this one reading.
-
-   What this does not do. The browser is made to use this way out, and no
-   other, by its own settings (capture.ts): the proxy, no names looked up, no
-   calls or QUIC outside the proxy. The operating system doesn't enforce that:
-   the browser runs as the studio's own user, on the studio's own network. A
-   page that only does what pages can do stays inside these settings. One that
-   takes over the part of the browser that runs pages is still held by the
-   browser's sandbox, which is why a deployed studio needs one. One that gets
-   out of the sandbox too could reach whatever the studio can. Closing that
-   needs the host: a container or a network rule for the browser alone. */
+   What this does not do. That the browser uses this way out and no other
+   rests on its own settings (capture.ts), not on the operating system: a page
+   that broke out of the browser and its sandbox could reach what the person's
+   own programs can. */
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { promises as dns } from "node:dns";
@@ -33,17 +26,8 @@ import { BlockList, connect, isIP, type AddressInfo, type Socket } from "node:ne
 import { networkInterfaces } from "node:os";
 import type { Duplex } from "node:stream";
 
-/** What one reading may use, and how many may wait for theirs. */
-export const LIMITS = {
-  /** A reading from start to end, in every browser it tries. */
-  captureMs: 90_000,
-  /** Readings waiting while one runs. */
-  waiting: 5,
-  /** What passes through one browser's way out, both directions together. */
-  bytes: 100 * 1024 * 1024,
-  /** The browser's connections to it at once (Chromium itself keeps to 32 for a proxy). */
-  connections: 64,
-};
+/** What one reading may use, every browser it tries included: time, and bytes to and from websites. */
+export const LIMITS = { ms: 90_000, bytes: 100 * 1024 * 1024 };
 
 /* ---------- which addresses are public ---------- */
 
@@ -58,27 +42,10 @@ const NOT_PUBLIC_4 = list("ipv4", [
   "168.63.129.16/32", // Azure's platform address: public in form, the host's own in fact
 ]);
 /* Global IPv6 is 2000::/3 alone; that leaves out ::1, private and link-local
-   addresses. Within it, the ranges kept for protocols and documentation. */
+   addresses, and IPv4 ones written as IPv6. Within it, the ranges that carry
+   an IPv4 address inside (Teredo, 6to4) and those kept for documentation. */
 const GLOBAL_6 = list("ipv6", ["2000::/3"]);
-const NOT_PUBLIC_6 = list("ipv6", ["2001::/23", "2001:db8::/32", "3fff::/20"]);
-
-/* The IPv4 addresses an IPv6 one carries: where it really leads, in part or whole. */
-function carried(address: string): { v4: string[]; only: boolean } {
-  // As the URL standard writes it: hexadecimal groups, the longest run of zeros as "::".
-  const [head, tail] = new URL(`http://[${address}]`).hostname.slice(1, -1).split("::");
-  const groups = (s?: string) => (s ? s.split(":").map((x) => parseInt(x, 16)) : []);
-  const h = groups(head), t = groups(tail);
-  const g = tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill(0), ...t];
-  const v4 = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
-  const zeros = (from: number, to: number) => g.slice(from, to).every((x) => x === 0);
-  const last = v4(g[6], g[7]);
-  if (zeros(0, 5) && (g[5] === 0xffff || g[5] === 0)) return { v4: [last], only: true }; // IPv4 written as IPv6
-  if (g[0] === 0x64 && g[1] === 0xff9b && zeros(2, 6)) return { v4: [last], only: true }; // NAT64
-  if (g[0] === 0x2002) return { v4: [v4(g[1], g[2])], only: true }; // 6to4
-  if (g[0] === 0x2001 && g[1] === 0) return { v4: [v4(g[2], g[3]), v4(g[6] ^ 0xffff, g[7] ^ 0xffff)], only: true }; // Teredo: its server, and its client's address inverted
-  if ((g[4] === 0 || g[4] === 0x200) && g[5] === 0x5efe) return { v4: [last], only: false }; // ISATAP, within any network
-  return { v4: [], only: false };
-}
+const NOT_PUBLIC_6 = list("ipv6", ["2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"]);
 
 /* The networks this machine is on, whatever their addresses look like: an internal IPv6 network often has global ones. */
 function ownNetworks() {
@@ -94,11 +61,6 @@ export function isPublicAddress(address: string): boolean {
   const kind = isIP(address);
   if (!kind || address.includes("%")) return false;
   const type = kind === 4 ? "ipv4" : "ipv6";
-  if (kind === 6) {
-    const { v4, only } = carried(address);
-    if (!v4.every(isPublicAddress)) return false;
-    if (only) return true;
-  }
   if (kind === 4 ? NOT_PUBLIC_4.check(address, type) : !GLOBAL_6.check(address, type) || NOT_PUBLIC_6.check(address, type)) return false;
   return !ownNetworks().check(address, type);
 }
@@ -129,29 +91,23 @@ const connected = (address: string, port: number, keep: (s: Socket) => Socket) =
 
 /** Why a host could not be opened: it isn't public, or it can't be reached. */
 export type Problem = { notPublic: boolean; message: string };
-export type Guard = { url: string; username: string; password: string; /** It carried all it may: it carries nothing more. */ overLimit(): boolean; problem(host: string): Problem | undefined; close(): Promise<void> };
+export type Guard = { url: string; username: string; password: string; problem(host: string): Problem | undefined };
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "").toLowerCase();
 
-export async function startGuard(): Promise<Guard> {
+/** Runs until `stop`, which ends every connection; `full` is told when the reading has had all the bytes it may. */
+export async function startGuard(stop: AbortSignal, full: () => void): Promise<Guard> {
   const problems = new Map<string, Problem>();
   const open = new Set<Duplex>();
-  let closed = false, bytes = 0;
-  const over = () => bytes > LIMITS.bytes;
-  const closeAll = () => { for (const s of open) s.destroy(); };
+  let bytes = 0;
   const keep = <S extends Duplex>(s: S) => {
     open.add(s);
     s.once("close", () => open.delete(s));
-    if (closed) s.destroy();
+    if (stop.aborted) s.destroy();
     return s;
   };
-  /* What goes to and comes from websites counts; over the limit, every connection ends. */
-  const count = (s: Socket) => {
-    s.on("data", (d) => { bytes += d.length; if (over()) closeAll(); });
-    const write = s.write.bind(s);
-    s.write = ((d: any, ...rest: any[]) => { bytes += d.length; if (over()) { closeAll(); return false; } return (write as any)(d, ...rest); }) as typeof s.write;
-    return s;
-  };
+  /* What goes to and comes from websites. */
+  const count = (...streams: NodeJS.ReadableStream[]) => { for (const s of streams) s.on("data", (d) => { bytes += d.length; if (bytes > LIMITS.bytes) full(); }); };
 
   const username = "studio", password = randomBytes(24).toString("base64url");
   const secret = Buffer.from(`Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`);
@@ -163,7 +119,6 @@ export async function startGuard(): Promise<Guard> {
 
   const reach = async (name: string, port: number): Promise<Socket> => {
     const host = bare(name);
-    if (over()) throw new Error("the site sent more than the studio reads");
     const fail = (notPublic: boolean, message: string) => { problems.set(host, { notPublic, message }); return new Error(message); };
     const addresses = await internet.lookup(host).catch(() => []);
     if (!addresses.length) throw fail(false, "there is no website of that name");
@@ -186,7 +141,7 @@ export async function startGuard(): Promise<Guard> {
     let socket: Socket;
     try { socket = await reach(url.hostname, Number(url.port || 80)); } catch { res.writeHead(status(url.hostname)).end(); return; }
     if (res.destroyed) { socket.destroy(); return; }
-    count(socket);
+    count(socket, req);
     const { "proxy-connection": _p, "proxy-authorization": _a, ...asked } = req.headers;
     const headers = { ...asked, host: url.host, connection: "close" };
     const out = request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => socket }, (from: IncomingMessage) => {
@@ -199,7 +154,6 @@ export async function startGuard(): Promise<Guard> {
     res.on("close", () => socket.destroy());
     req.pipe(out);
   });
-  server.maxConnections = LIMITS.connections;
   server.on("connection", (s) => { keep(s); });
   // https and web sockets: the browser's own encrypted connection, through to the address checked here.
   server.on("connect", async (req: IncomingMessage, client: Duplex, head: Buffer) => {
@@ -210,7 +164,7 @@ export async function startGuard(): Promise<Guard> {
     let socket: Socket;
     try { socket = await reach(to[1], Number(to[2])); } catch { return client.end(`HTTP/1.1 ${status(to[1])} Refused\r\n\r\n`); }
     if (client.destroyed) return void socket.destroy();
-    count(socket);
+    count(socket, client);
     client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
     if (head.length) socket.write(head);
     socket.pipe(client).pipe(socket);
@@ -218,12 +172,11 @@ export async function startGuard(): Promise<Guard> {
     client.on("close", () => socket.destroy());
   });
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  stop.addEventListener("abort", () => { server.close(); for (const s of open) s.destroy(); });
 
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     username, password,
-    overLimit: over,
     problem: (host) => problems.get(bare(host)),
-    close: () => new Promise((resolve) => { closed = true; server.close(() => resolve()); closeAll(); }),
   };
 }

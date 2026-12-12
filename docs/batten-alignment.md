@@ -26,7 +26,7 @@ CONTRACT-014). Nothing of Batten's is copied into the studio.
 | Data catalog, read as each person | **Batten** `batten.data.catalog/1` (governed data) | Each `umf.app` source becomes a governed-data source: `catalog.schema.table`, read or write, and its catalog columns. The studio reads Unity Catalog with each person's own token, as Batten's provider does | In use |
 | Sign-in and groups | **Batten** `batten.identity/1`; Databricks forwarded identity (Batten's `DatabricksIdentities`, Tether) | The studio reads the same forwarded identity in `auth.ts`, with the person's workspace groups | Overlaps. Batten's Databricks host admits listed users only; group claims are not built in Batten |
 | AI model | **Batten** `batten.model/1` | The studio's own need (`model`, alias `app-expert`). The App Expert calls Databricks model serving as the signed-in person through OUI, with streaming and tools | The studio keeps OUI's model path: Batten's version 1 is text only, with no streaming or tool use |
-| Headless browser | **Batten** `batten.browser/1` (CONTRACT-025, ADR-019), designed; local provider `batten.chromium` | The studio's own need (`browser`, source `brand`, PNG). Website brand capture runs Chromium inside the studio's Databricks App today | See the decision below |
+| Headless browser | **Batten** `batten.browser/1` (CONTRACT-025, ADR-019), designed; local provider `batten.chromium` | The studio's own need (`browser`, source `brand`, PNG). Website brand capture runs on a developer's own machine only | See the decision below |
 | Services between apps | **Batten** CONTRACT-009 service binding | Not used yet: studio apps don't call one another | Use CONTRACT-009 once they do, never a studio-only model |
 | Schedules and notifications | **Batten** `batten.jobs.schedules/1` (CONTRACT-020), `batten.notify/1` (CONTRACT-022); runs as CONTRACT-021 says | Apps declare `schedules` and `channels` in `umf.app`, and send with a `notify` action step; the app's needs document carries them as `schedules` and `channels` requirements in Batten's settings schemas. The studio is the host that binds them: `schedules.ts` fires each app's newest release (idempotent per firing, catch-up none or latest, pause, access rechecked at firing) as the app with the schedule's role ([ADR-006](helix/02-design/adr/ADR-006-scheduled-runs-act-as-the-app.md)); `notifications.ts` delivers to each person's Inbox, to people the app knows, idempotent by firing and held to a rate per recipient | In use. Template text is the app's here, where Batten has the operator bind it; this host binds no mail relay or chat service yet, so both kinds reach the Inbox. Batten's Databricks host refuses notification channels until it has a durable send ledger, and doesn't build owner confirmation of a schedule; the studio's publishing is that confirmation. Background runs started by an action (`batten.jobs.runs/1`) are not used |
 | Multi-step flows | **UMF** `umf.actions.saga`; Batten ADR-020 (UMF workflow declarations) | Not used yet. Approval chains are single actions with preconditions | When a flow needs compensation |
@@ -60,11 +60,9 @@ CONTRACT-014). Nothing of Batten's is copied into the studio.
    would need either host-wide bindings or a binding per app written when an
    app is published to an environment.
 2. **Website capture and `batten.browser/1`.**
-   - ADR-019 records headless Chromium on Databricks Apps as not yet verified.
-     The studio runs it there today (a self-contained Chromium build, its own
-     fonts configuration, software rendering), which shows the place works.
-   - The studio's launch is not sandboxed, and CONTRACT-025 requires a
-     sandbox. So this is evidence for a Databricks provider, not one.
+   - The studio reads websites on a developer's own machine only, and starts
+     no browser where it is deployed. So it has nothing to show yet for a
+     Databricks provider, which ADR-019 records as not yet verified.
    - CONTRACT-025 version 1 renders only hosts an operator has approved. Brand
      capture renders whatever public website a person types. Batten would need
      a source kind for a person-supplied public URL, behind the same

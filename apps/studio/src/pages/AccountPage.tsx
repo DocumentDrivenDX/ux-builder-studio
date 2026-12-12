@@ -71,7 +71,7 @@ export function AccountPage() {
             </Stack>
           </Card>
         ) : null}
-        {me.roles.admin && !org.solo ? <Admins account={account} onError={setError} /> : null}
+        {account.mayChooseAdmins && !org.solo ? <Admins account={account} onError={setError} /> : null}
         {me.roles.admin && !org.solo ? <AllApps account={account} onError={setError} /> : null}
       </Stack>
       <TeamDialog open={creating || !!editing} team={editing} onClose={() => { setCreating(false); setEditing(null); }} />
@@ -93,7 +93,7 @@ export function AccountPage() {
 export function AccountDamaged({ account }: { account: Account | null }) {
   if (!account?.damaged) return null;
   return (
-    <Notice tone="error" title="The record of this organisation's admins and teams is damaged">
+    <Notice tone="error" title="The record of this organisation's admins and teams is damaged or missing">
       Until it is made again nobody is in a team, and only the admins named in the studio's settings (STUDIO_ADMIN_GROUPS) are admins.{account.me.roles.admin ? " Choose the admins under Admins to start the record again, then make the teams again; what is left of the old one is kept in the studio's data folder." : " Ask whoever runs the studio."}
     </Notice>
   );
@@ -160,8 +160,6 @@ function TeamDialog({ open, team, onClose }: { open: boolean; team: Team | null;
 function Admins({ account, onError }: { account: Account; onError(m: string): void }) {
   const [list, setList] = useState<string[]>(account.admins ?? []);
   const [who, setWho] = useState("");
-  // Builders standing in, or a record to start again, give way to the first admins chosen.
-  const { adminsChosen: chosen } = account;
   useEffect(() => setList(account.admins ?? []), [account]);
   const save = async (next: string[]) => {
     try { const r = await api.setAdmins(next); setList(r.admins); refreshAccount(); } catch (e) { onError(message(e)); }
@@ -171,7 +169,7 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
       <Stack gap={3}>
         <p className="studio-meta">Admins manage every team, the library kept for everyone, and the sharing of any app (to look after one whose owner has left). The studio's own setting may make some groups admins as well.</p>
         {!account.adminsChosen && !account.damaged ? (
-          <Notice tone="info" title="No admin has been chosen yet">Until one is, everyone who builds does the admins' jobs. Conversations that belong to nobody, and website captures from before they had owners, stay closed (except to admins the studio's settings name): choosing an admin opens them for the admins. The first person you add and you become the admins, in place of the builders.</Notice>
+          <Notice tone="info" title="No admin has been chosen yet">Anyone who builds may choose the first: the person you add and you become the admins. Until then, apps with no owner, conversations that belong to nobody and the library kept for everyone wait for one.</Notice>
         ) : null}
         <ul className="studio-list">
           {list.map((p) => (
@@ -180,7 +178,7 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
         </ul>
         <Cluster gap={2} align="end">
           <TextField label="Add an admin" hint="An email address, or a group from sign-in" value={who} onChange={(e: any) => setWho(e.target.value)} agent={{ nonAgent: "changing the admins is the person's own decision" }} />
-          <Button variant="secondary" disabled={!who.trim()} onClick={() => { const p = toPrincipal(who); setWho(""); if (p && (!chosen || !list.includes(p))) save(chosen ? [...list, p] : [...new Set([p, `user:${account.me.email}`])]); }} agent={{ nonAgent: "changing the admins is the person's own decision" }}>Add</Button>
+          <Button variant="secondary" disabled={!who.trim()} onClick={() => { const p = toPrincipal(who); setWho(""); if (p && !list.includes(p)) save(list.length ? [...list, p] : [...new Set([p, `user:${account.me.email}`])]); }} agent={{ nonAgent: "changing the admins is the person's own decision" }}>Add</Button>
         </Cluster>
       </Stack>
     </Card>
@@ -189,13 +187,33 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
 
 /* Every app, who owns it and which team it belongs to: an admin can give one to someone else or another team. */
 function AllApps({ account, onError }: { account: Account; onError(m: string): void }) {
-  type Row = { id: string; name: string; owner: string | null; damaged?: boolean; team: string | null; teamName: string | null };
+  type Row = { id: string; name: string; owner: string | null; team: string | null; teamName: string | null };
   const [apps, setApps] = useState<Row[] | null>(null);
   const [moving, setMoving] = useState<Row | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [owner, setOwner] = useState("");
+  const unowned = (apps ?? []).filter((a) => !a.owner);
   const load = () => api.accountApps().then((r) => setApps(r.apps), (e) => onError(message(e)));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Card title="Every app">
+      {unowned.length ? (
+        <Notice tone="info" title={`${unowned.length === 1 ? "1 app has" : `${unowned.length} apps have`} no owner`}>
+          <Stack gap={3}>
+            <p>Nobody can open or run them until you say whose they are: they were made before apps had owners, or the record of it is lost. Their new owner shares them again.</p>
+            <ul className="studio-list">
+              {unowned.map((a) => (
+                <li key={a.id}><label><input type="checkbox" checked={picked.includes(a.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, a.id] : p.filter((x) => x !== a.id)))} data-non-agent="naming an app's owner is an admin's own decision" /> {a.name}</label></li>
+              ))}
+            </ul>
+            <Cluster gap={2} align="end">
+              <Button variant="text" onClick={() => setPicked(unowned.map((a) => a.id))} agent={{ nonAgent: "naming an app's owner is an admin's own decision" }}>Select all</Button>
+              <TextField label="Their owner" hint="An email address" value={owner} onChange={(e: any) => setOwner(e.target.value)} agent={{ nonAgent: "naming an app's owner is an admin's own decision" }} />
+              <Button variant="secondary" disabled={!picked.length || !owner.trim()} onClick={() => api.nameOwner(picked, owner.trim()).then(() => { setPicked([]); load(); }, (e) => onError(message(e)))} agent={{ nonAgent: "naming an app's owner is an admin's own decision" }}>Name the owner</Button>
+            </Cluster>
+          </Stack>
+        </Notice>
+      ) : null}
       {apps === null ? <p className="studio-meta">Loading…</p> : !apps.length ? <p className="studio-meta">No apps yet.</p> : (
         <table className="studio-table">
           <thead><tr><th scope="col">App</th><th scope="col">Owner</th><th scope="col">Team</th><th scope="col" aria-label="Actions" /></tr></thead>
@@ -203,7 +221,7 @@ function AllApps({ account, onError }: { account: Account; onError(m: string): v
             {apps.map((a) => (
               <tr key={a.id}>
                 <td><a className="studio-link" data-non-agent="the catalog room's open-app action opens apps" href={`/apps/${encodeURIComponent(a.id)}`} onClick={(e) => { e.preventDefault(); navigate(`/apps/${encodeURIComponent(a.id)}`); }}>{a.name}</a></td>
-                <td>{a.damaged ? `${a.owner ?? "Not known"} (closed: its sharing is damaged; Change opens it again)` : a.owner ?? "Nobody (anyone who builds may share it)"}</td>
+                <td>{a.owner ?? "None: closed until you name one"}</td>
                 <td>{a.teamName ?? "None"}</td>
                 <td><Button variant="text" onClick={() => setMoving(a)} agent={{ nonAgent: "giving an app to someone else is an admin's own decision" }}>Change</Button></td>
               </tr>

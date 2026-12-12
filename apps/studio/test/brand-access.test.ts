@@ -34,7 +34,7 @@ test("only builders read a website's or logo's brand", async () => {
   mine = r.body;
 });
 
-test("a capture is its maker's own; one from before captures had owners is a chosen admin's", async () => {
+test("a capture is its maker's own; one from before captures had owners is an admin's", async () => {
   const choose = { captureId: mine.id, optionId: mine.options[0].id, designSystem: mine.designSystem };
   const theirs = (await priya("POST", "/api/apps", { name: "Priya's app" })).body.definition.id;
   const tries = async (who: typeof sam) => [
@@ -59,6 +59,7 @@ test("a capture is its maker's own; one from before captures had owners is a cho
 test("whoever may see a kit sees where it came from", async () => {
   const id = (await sam("POST", "/api/apps", { name: "Sam's app" })).body.definition.id;
   const kit = (await sam("POST", `/api/apps/${id}/brand`, { captureId: mine.id, optionId: mine.options[0].id, designSystem: mine.designSystem })).body;
+  await sam("POST", `/api/apps/${id}/operations`, { operations: [{ op: "setLook", args: { brandKit: kit.id, brandKitVersion: kit.version } }] });
   assert.equal((await casey("GET", `/api/library/${kit.id}/sources`)).status, 404);
   await sam("PUT", `/api/apps/${id}/access`, { users: ["everyone"] });
   const seen = (await casey("GET", `/api/library/${kit.id}/sources`)).body;
@@ -88,4 +89,36 @@ test("using an app shows the version of a kit it wears, and nothing of other ver
   assert.deepEqual(seen.versions.map((v: any) => v.version), [1]);
   assert.equal(seen.madeIn, null);
   assert.equal((await sam("GET", `/api/library/${kit}`)).body.brandKit.usedBy.length, 2);
+});
+
+test("a kit's version is held to the same rule on every way out of the studio and into an app", async () => {
+  const app = async (name: string, rest: object = {}) => (await sam("POST", "/api/apps", { name, ...rest })).body.definition.id;
+  const from = await app("Where the look was made");
+  const choose = async (i: number) => (await sam("POST", `/api/apps/${from}/brand`, { captureId: mine.id, optionId: mine.options[i].id, designSystem: mine.designSystem })).body;
+  const own = await choose(0);
+  await choose(1);
+  const kit = (await sam("POST", "/api/library", { name: "Sam's second kit", scope: { kind: "personal" }, from: { asset: own.id, version: 1 } })).body.id;
+  await sam("POST", `/api/library/${kit}/versions`, { from: { asset: own.id, version: 2 } });
+  const shared = await app("Shared with Priya", { brandKit: kit, brandKitVersion: 1 });
+  await sam("PUT", `/api/apps/${shared}/access`, { users: ["everyone"] });
+  // Priya builds, and uses one app that wears version 1: that version she has, everywhere; the next one nowhere.
+  const hers = (await priya("POST", "/api/apps", { name: "Priya's look" })).body.definition;
+  const look = (version: number) => ({ brandKit: kit, brandKitVersion: version });
+  const imported = (version: number) => { const d = structuredClone(hers); d.id = `app.imported-${version}`; Object.assign(d.extensions["umf.ux"].look, look(version)); return d; };
+  const ways: Record<string, (v: number) => Promise<{ status: number; body: any }>> = {
+    item: (v) => priya("GET", `/api/library/${kit}?version=${v}`),
+    copy: (v) => priya("POST", "/api/library", { name: `Copy ${v}`, scope: { kind: "personal" }, from: { asset: kit, version: v } }),
+    wear: (v) => priya("POST", `/api/apps/${hers.id}/operations`, { operations: [{ op: "setLook", args: look(v) }] }),
+    "another version of what it wears": (v) => priya("POST", `/api/apps/${hers.id}/operations`, { operations: [{ op: "setLook", args: { brandKitVersion: v } }, { op: "setShell", args: { title: `v${v}` } }] }),
+    "new app": (v) => priya("POST", "/api/apps", { name: `New ${v}`, ...look(v) }),
+    import: (v) => priya("POST", "/api/apps", { definition: imported(v) }),
+  };
+  const got: Record<string, unknown> = {};
+  for (const [way, go] of Object.entries(ways)) got[way] = [(await go(1)).status < 300, (await go(2)).status];
+  assert.deepEqual(got, Object.fromEntries(Object.keys(ways).map((way) => [way, [true, 404]])));
+  assert.deepEqual((await ways.item(1)).body.versions.map((v: any) => v.version), [1]);
+  // Someone who only uses an app sees its own brand as the app wears it, not what is being made next.
+  await sam("POST", `/api/apps/${from}/operations`, { operations: [{ op: "setLook", args: { brandKit: own.id, brandKitVersion: 1 } }] });
+  await sam("PUT", `/api/apps/${from}/access`, { users: ["everyone"] });
+  assert.deepEqual(await Promise.all([1, 2].map(async (v) => (await casey("GET", `/api/library/${own.id}/tokens?version=${v}`)).status)), [200, 404]);
 });

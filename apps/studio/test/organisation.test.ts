@@ -138,10 +138,9 @@ test("each person's conversations and apps are their own", async () => {
   assert.deepEqual((await casey("GET", "/api/apps")).body.apps, []);
 });
 
-test("an app whose sharing can't be read is closed to everyone, and says so to its owner and the admins, who can share it again", async () => {
+test("an app whose sharing is missing or can't be read is closed to everyone until an admin names its owner, for several at once", async () => {
   const { id, access } = (await sam("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Client records");
   assert.equal(access.mine, true);
-  // Alex alone is an admin here, so Sam is told as the owner.
   const admin = (await alex("GET", "/api/me")).body.user.email;
   assert.equal((await alex("PUT", "/api/account/admins", { admins: [`user:${admin}`] })).status, 200);
   const at = `/api/apps/${encodeURIComponent(id)}`;
@@ -149,21 +148,34 @@ test("an app whose sharing can't be read is closed to everyone, and says so to i
   assert.equal((await sam("PUT", `${at}/access`, { users: ["everyone"] })).status, 200);
   assert.equal((await casey("GET", at)).status, 200);
   const whole = readFileSync(file, "utf8");
-  for (const damaged of ["", whole.slice(0, whole.length / 2), "{}", "null", JSON.stringify({ ...JSON.parse(whole), users: "everyone" })]) {
-    writeFileSync(file, damaged);
-    assert.equal((await casey("GET", at)).status, 404, damaged);
+  for (const damaged of [null, "", whole.slice(0, whole.length / 2), "{}", "null", JSON.stringify({ ...JSON.parse(whole), users: "everyone" })]) {
+    if (damaged === null) rmSync(file);
+    else writeFileSync(file, damaged);
+    for (const who of [casey, sam]) assert.equal((await who("GET", at)).status, 404, String(damaged));
     assert.ok(!(await casey("GET", "/api/apps")).body.apps.some((a: any) => a.id === id));
-    for (const who of [sam, alex]) {
-      const r = await who("GET", at);
-      assert.equal(r.body.code, "SHARING_DAMAGED", `${damaged}: ${JSON.stringify(r.body).slice(0, 200)}`);
-      assert.equal((await who("GET", "/api/apps")).body.apps.find((a: any) => a.id === id)?.access.damaged, true);
-    }
+    assert.equal((await alex("GET", at)).body.code, "OWNER_UNKNOWN", "an admin is told");
+    assert.equal((await alex("GET", "/api/apps")).body.apps.find((a: any) => a.id === id)?.access.owner, null);
     assert.equal((await priya("PUT", `${at}/access`, { users: ["everyone"] })).status, 404, "another builder can't open it");
   }
-  const again = await sam("PUT", `${at}/access`, {});
-  assert.deepEqual([again.status, again.body.access.users, again.body.access.editors], [200, [], []], "shared again, it is its owner's alone");
-  assert.equal((await sam("GET", at)).status, 200);
+  // However old it is.
+  const history = join(process.env.STUDIO_DATA_DIR!, "apps", id, "history.json");
+  writeFileSync(history, JSON.stringify(JSON.parse(readFileSync(history, "utf8")).map((h: any) => ({ ...h, at: "2026-01-01T00:00:00.000Z" }))));
   assert.equal((await casey("GET", at)).status, 404);
+  // An admin sees which apps have no owner, and names one for several at once.
+  const other = (await priya("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Matter dashboard").id;
+  const others = join(process.env.STUDIO_DATA_DIR!, "apps", other, "access.json");
+  const kept = readFileSync(others, "utf8");
+  rmSync(others);
+  const unowned = async () => (await alex("GET", "/api/account/apps")).body.apps.filter((a: any) => !a.owner).map((a: any) => a.id).sort();
+  assert.deepEqual(await unowned(), [id, other].sort());
+  const owner = (await sam("GET", "/api/me")).body.user.email;
+  assert.equal((await sam("PUT", "/api/account/apps", { apps: [id], owner })).body.code, "NOT_ADMIN");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id, other], owner: "nobody" })).body.code, "OWNER_INVALID");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id, other], owner })).status, 200);
+  assert.deepEqual(await unowned(), []);
+  for (const a of [id, other]) assert.deepEqual([(await sam("GET", `/api/apps/${encodeURIComponent(a)}`)).status, (await casey("GET", `/api/apps/${encodeURIComponent(a)}`)).status], [200, 404], "it is its new owner's alone");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id], owner: "someone@else.example" })).body.code, "APP_HAS_OWNER");
+  writeFileSync(others, kept);
 });
 
 test("nothing the studio answers holds a person's access token", async () => {
@@ -183,16 +195,4 @@ test("nothing the studio answers holds a person's access token", async () => {
     assert.ok(!tokens.some((t) => said.includes(t)), path);
   }
   assert.ok(answered > 15, `${answered} of ${paths.length} answered`);
-});
-
-test("only an app from before apps were shared counts as everyone's without a sharing file", async () => {
-  const { id } = (await sam("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Client records");
-  const at = `/api/apps/${encodeURIComponent(id)}`, dir = join(process.env.STUDIO_DATA_DIR!, "apps", id);
-  for (const f of ["access.json", "owner.json"]) rmSync(join(dir, f));
-  assert.equal((await casey("GET", at)).status, 404);
-  assert.equal((await alex("GET", at)).body.code, "SHARING_DAMAGED", "an admin is told");
-  assert.equal((await alex("PUT", `${at}/access`, {})).body.code, "OWNER_REQUIRED");
-  const history = JSON.parse(readFileSync(join(dir, "history.json"), "utf8"));
-  writeFileSync(join(dir, "history.json"), JSON.stringify([{ ...history[0], at: "2026-11-01T00:00:00.000Z" }, ...history.slice(1)]));
-  assert.equal((await casey("GET", at)).status, 200);
 });

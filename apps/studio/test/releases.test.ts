@@ -153,7 +153,7 @@ test("channels: alpha people and editors get alpha, everyone the app is shared w
   assert.deepEqual(releaseFor(ana as any, access, state), { channel: "alpha", release: 2 });
   assert.deepEqual(releaseFor(bo as any, access, state), { channel: "ga", release: 1 });
   assert.equal(releaseFor({ ...bo, email: "x@example.com", groups: [] } as any, access, state), null, "not shared, not in a group: nothing");
-  assert.equal(releaseFor(ana as any, { ...access, damaged: true }, state), null, "nor anything, when the app's sharing can't be read");
+  assert.equal(releaseFor(ana as any, { ...access, owner: null }, state), null, "nor anything, when the app has no owner");
   await setChannels(ID, { ga: null });
   assert.equal(releaseFor(bo as any, access, readReleases(ID)), null, "nothing on GA yet");
   await assert.rejects(setChannels(ID, { beta: 9 }), (e: any) => e.code === "RELEASE_NOT_FOUND");

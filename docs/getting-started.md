@@ -480,6 +480,7 @@ with every step passed.
 | `vendor/ux-builder` or `vendor/batten` is empty, or setup fails on a patch | Run `git submodule update --init --recursive`, then `npm run setup` again |
 | `node: command not found`, or Node older than 22 | Open a new terminal, then `nvm use 22` |
 | The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `npx playwright install-deps chromium` |
+| Reading a website's brand says the browser could not start in its sandbox (Ubuntu 23.10 or later) | Ubuntu stops programs from making one. Allow it with `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0` (until the next restart), or start from a logo file |
 | The App Expert says it is a scripted builder | No model is set up: use `npm run dev:databricks`, or add your own key to `apps/studio/.env` ([your own key](#optional-your-own-claude-or-openai-key)) and restart |
 | The App Expert says the key was rejected, or the account has no credit | Check the key in `apps/studio/.env` (no spaces or quotes around it), and its account's billing; then restart the studio |
 | `You are not signed in to Databricks profile dbw-dev-eus2` | Run `databricks auth login --profile dbw-dev-eus2`, then start the studio again |

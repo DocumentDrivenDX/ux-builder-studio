@@ -136,7 +136,7 @@ export function scopeFor(appId: string | null | undefined, canUse: (appId: strin
   return app && canUse(app.id) ? { id: app.id, name: app.name ?? app.id } : null;
 }
 
-/** Who is asking: their email, and whether they may open what belongs to nobody (account.ts, mayOpenUnowned). */
+/** Who is asking: their email, and whether they are an admin, who may open what belongs to nobody. */
 export type Reader = { email: string; admin: boolean };
 const opens = (c: Conversation, who: Reader) => (c.owner ? c.owner.toLowerCase() === who.email.toLowerCase() : who.admin);
 

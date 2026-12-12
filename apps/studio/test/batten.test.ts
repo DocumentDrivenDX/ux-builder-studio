@@ -76,12 +76,13 @@ test("the studio's own application and host documents are valid Batten documents
   }
 });
 
-test("each host binds every requirement of the studio, and pins the studio's exact application bytes", () => {
+test("each host binds what the studio requires, and nothing it doesn't ask for, and pins the studio's exact application bytes", () => {
   const pin = { id: "ux-builder-studio", sha256: sha256(read(studioApplication)) };
-  const required = json(studioApplication).extensions["batten.application"].requires.map((r: any) => r.id).sort();
+  const asks = json(studioApplication).extensions["batten.application"].requires;
   for (const h of hosts) {
     const host = json(h.path).extensions["batten.host"];
-    assert.deepEqual(host.bindings.map((b: any) => b.requirement).sort(), required, `${h.name} binds exactly the studio's requirements`);
+    const bound = host.bindings.map((b: any) => b.requirement);
+    assert.deepEqual(asks.filter((r: any) => bound.includes(r.id) || r.required !== false).map((r: any) => r.id).sort(), bound.sort(), h.name);
     for (const b of host.bindings) assert.deepEqual(b.consumer, pin, `${h.name}/${b.requirement}: consumer is the studio's application document (update the pin after changing it)`);
   }
 });

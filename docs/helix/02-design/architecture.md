@@ -101,7 +101,7 @@ a direct platform service (`databricks.*`):
 | storage | `uxbs.objects.local` | `uxbs.objects.volumes` |
 | model | `uxbs.model-provider` | `databricks.model-serving` |
 | connections | `uxbs.machine-network` | `databricks.apps.egress` |
-| browser | `playwright.chromium` | `sparticuz.chromium` |
+| browser | `playwright.chromium` | none: websites are read on a developer's own machine only |
 
 Batten's providers are Python and run in Batten's host; the studio is a Node process, so it
 carries its own copies of the contracts it uses (`server/objects.ts` says so). Batten's

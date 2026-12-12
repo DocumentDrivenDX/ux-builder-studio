@@ -13,14 +13,13 @@
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { type NextFunction, type Request, type Response } from "express";
-import { mayOpenUnowned } from "../account.js";
+import { isAdmin } from "../account.js";
 import { AppError } from "../apps.js";
 import { userOf, type User } from "../auth.js";
-import { scopeLabel, versionOf, type Asset } from "../library.js";
+import { latest, scopeLabel, versionOf, type Asset, type UsedBy } from "../library.js";
 import { analyseCapture, analyseLogo } from "./analyse.js";
-import { capture, CaptureError, rasteriseSvg } from "./capture.js";
+import { capture, CaptureError, rasteriseSvg, websitesOff } from "./capture.js";
 import { toDtcg } from "./dtcg.js";
-import { LIMITS } from "./guard.js";
 import { adjustOption, adjustRanges, paletteOptions, type Adjustment } from "./options.js";
 import { captureFile, getCapture, newId, saveCapture, type CaptureRecord, type KitContent } from "./store.js";
 import { DESIGN_SYSTEMS, resolveBoth, type Resolved } from "./tokens.js";
@@ -33,23 +32,16 @@ const builder = (req: Request) => {
   if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may read a website's or a logo's brand");
   return u;
 };
-/* The capture, if it is this person's (one from before captures had owners: a chosen admin's). */
+/* The capture, if it is this person's (one from before captures had owners: the admins'). */
 const ownCapture = (u: User, id: unknown): CaptureRecord => {
   const rec = getCapture(String(id ?? ""));
-  if (!rec || !(u.solo || (rec.owner ? rec.owner.toLowerCase() === u.email.toLowerCase() : mayOpenUnowned(u)))) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${id}`);
+  if (!rec || !(u.solo || (rec.owner ? rec.owner.toLowerCase() === u.email.toLowerCase() : isAdmin(u)))) throw new AppError(404, "CAPTURE_NOT_FOUND", `There is no capture ${id}`);
   return rec;
 };
 
-/* One capture at a time: each starts a browser. A few may wait; more are asked to come back. */
+/* One capture at a time: each starts a browser. */
 let queue: Promise<unknown> = Promise.resolve();
-let inLine = 0;
-const serial = <T>(fn: () => Promise<T>) => {
-  if (inLine > LIMITS.waiting) throw new AppError(429, "CAPTURES_BUSY", "The studio is reading several brands already. Try again in a minute");
-  inLine++;
-  const next = queue.then(fn, fn).finally(() => { inLine--; });
-  queue = next.catch(() => {});
-  return next;
-};
+const serial = <T>(fn: () => Promise<T>) => { const next = queue.then(fn, fn); queue = next.catch(() => {}); return next; };
 
 /* "Acme | Legal software for…" → "Acme"; a logo file is named after the file. */
 const nameOf = (rec: CaptureRecord) => rec.source === "logo"
@@ -84,7 +76,7 @@ export async function logoBrand(owner: string, filename: string, bytes: Buffer, 
   const isSvg = !isPng && /<svg[\s>]/i.test(bytes.subarray(0, 4096).toString("utf8"));
   if (!isPng && !isSvg) throw new AppError(400, "LOGO_UNSUPPORTED", "The logo must be an SVG or PNG file");
   if (bytes.length > 2 * 1024 * 1024) throw new AppError(413, "LOGO_TOO_LARGE", "The logo is larger than 2 MB");
-  const measured = isSvg ? await (async () => serial(() => rasteriseSvg(bytes)))().catch(() => bytes) : bytes;
+  const measured = isSvg ? await rasteriseSvg(bytes).catch(() => bytes) : bytes;
   const analysis = await analyseLogo(new Uint8Array(measured));
   const title = filename.replace(/\.(svg|png)$/i, "").replace(/[-_]+/g, " ").replace(/\blogo\b/i, "").trim() || "Brand";
   const r: CaptureRecord = { id: newId(), owner, source: "logo", url: `file:${filename}`, finalUrl: `file:${filename}`, title, siteName: null, capturedAt: new Date().toISOString(), hasLogo: true, logoType: isSvg ? "svg" : "png", analysis };
@@ -92,15 +84,14 @@ export async function logoBrand(owner: string, filename: string, bytes: Buffer, 
   return captureView(r, designSystem);
 }
 
-/* A brand kit at one version, as the studio shows it: what it looks like, where it is kept, its versions (onlyThis: for someone who sees it only through an app that wears it, this one) and the apps wearing it. */
-export type UsedBy = Array<{ id: string; name: string; version: number | null; release?: number }>;
-export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = [], onlyThis = false) {
+/* A brand kit at one version, as the studio shows it: what it looks like, where it is kept, its versions and the apps wearing it. */
+export function kitSummary(a: Asset, version?: number | null, usedBy: UsedBy = []) {
   const v = versionOf(a, version);
   const k = v.content as KitContent;
   const light = (k.brand?.appearances as any)?.light?.color ?? {};
   return {
-    id: a.id, name: a.name, description: a.description, version: v.version, latestVersion: onlyThis ? v.version : a.versions[a.versions.length - 1].version,
-    versions: a.versions.filter((x) => !onlyThis || x === v).map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
+    id: a.id, name: a.name, description: a.description, version: v.version, latestVersion: latest(a).version,
+    versions: a.versions.map((x) => ({ version: x.version, at: x.at, by: x.by, note: x.note ?? null })),
     scope: a.scope, kept: scopeLabel(a.scope), madeIn: a.madeIn ?? null, createdAt: a.createdAt, createdBy: a.createdBy,
     source: k.source, designSystem: k.designSystem, option: k.option,
     swatches: { structure: light.structure?.$value, accent: light.accent?.$value, ground: light.ground?.$value, surface: light.surface?.$value },
@@ -135,7 +126,7 @@ export function kitContent(u: User, { captureId, optionId, designSystem, adjust 
 /* Where a kit came from and what was chosen from it: the capture (read-only),
    the option, design system and engine settings. The capture is the record
    of the brand's origin; it is kept even when its kit is removed. */
-export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [], onlyThis = false) {
+export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = []) {
   const kit = versionOf(a, version).content as KitContent;
   const rec = kit.source ? getCapture(kit.source.captureId) : null;
   let settings = kit.option.settings ?? null;
@@ -157,7 +148,7 @@ export function kitSources(a: Asset, version?: number | null, usedBy: UsedBy = [
     : !rec ? `The capture this kit was made from (${kit.source.captureId}) is no longer in the studio's data folder, so its screenshot and findings can't be shown. The kit's own colours are unaffected.`
     : rec.source !== "logo" && !screenshot ? "The capture's screenshot file is missing from the studio's data folder." : null;
   return {
-    kit: kitSummary(a, version, usedBy, onlyThis),
+    kit: kitSummary(a, version, usedBy),
     chosen: { option: { id: kit.option.id, title: kit.option.title, description: kit.option.description, strategy: kit.option.strategy }, designSystem: kit.designSystem, settings, adjusted: kit.option.adjusted ?? null, findings: kit.findings },
     capture: rec ? {
       id: rec.id, source: rec.source ?? "website", url: rec.url, finalUrl: rec.finalUrl, title: rec.title, name: nameOf(rec), capturedAt: rec.capturedAt,
@@ -217,8 +208,10 @@ export function kitDtcg(a: Asset, version?: number | null) {
   return toDtcg({ ...(v.content as KitContent), name: a.name }, kitProvenance(a, v.version));
 }
 
+const STATUS: Record<string, number> = { SITE_UNREACHABLE: 502, SITE_BLOCKED: 502, SITE_TOO_LARGE: 502, SITE_TOO_SLOW: 504, BROWSER_UNAVAILABLE: 503, WEBSITES_OFF: 503 };
+
 export function mountBrand(app: express.Express) {
-  app.get("/api/brand/design-systems", (_req, res) => { res.json({ designSystems: DESIGN_SYSTEMS }); });
+  app.get("/api/brand/design-systems", (_req, res) => { res.json({ designSystems: DESIGN_SYSTEMS, noWebsites: websitesOff() }); });
 
   app.post("/api/brand/captures", wrap(async (req, res) => {
     const u = builder(req);
@@ -226,7 +219,7 @@ export function mountBrand(app: express.Express) {
     try {
       res.status(201).json(await captureBrand(u.email, String(url ?? ""), designSystem));
     } catch (e) {
-      if (e instanceof CaptureError) throw new AppError(e.code === "SITE_UNREACHABLE" || e.code === "SITE_BLOCKED" ? 502 : e.code === "SITE_TOO_SLOW" ? 504 : e.code === "BROWSER_UNAVAILABLE" ? 503 : 400, e.code, e.message);
+      if (e instanceof CaptureError) throw new AppError(STATUS[e.code] ?? 400, e.code, e.message);
       throw e;
     }
   }));

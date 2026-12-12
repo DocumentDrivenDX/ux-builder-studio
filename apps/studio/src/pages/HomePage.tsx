@@ -34,6 +34,7 @@ export function HomePage() {
   // How it should look, decided before anything is built.
   const [lookFrom, setLookFrom] = useState<"website" | "logo" | "kit" | "theme">("website");
   const [website, setWebsite] = useState("");
+  const [noWebsites, setNoWebsites] = useState<string | null>(null);
   const [kits, setKits] = useState<LibraryItem[]>([]);
   const [kit, setKit] = useState("");
   const [themes, setThemes] = useState<Array<{ value: string; label: string }>>([]);
@@ -47,6 +48,7 @@ export function HomePage() {
     const load = () => api.apps().then((r) => setApps(r.apps), (e) => setError(String(e?.message ?? e)));
     load();
     api.library("brand-kit").then((r) => { setKits(r.items); setKit((k) => k || r.items[0]?.id || ""); }).catch(() => {});
+    api.designSystems().then((r) => setNoWebsites(r.noWebsites)).catch(() => {});
     api.themes().then((r) => setThemes(r.themes.map((t) => ({ value: t.name, label: t.title })))).catch(() => {});
     api.catalog().then((c) => { setCatalog(c); if (c.available && canReadCatalog) api.catalogTree().then((r) => setTree(r.tree)).catch(() => setTree([])); }).catch(() => {});
     if (query.get("kind")) window.history.replaceState(null, "", "/");
@@ -81,7 +83,7 @@ export function HomePage() {
       });
       const at = `/apps/${encodeURIComponent(v.definition.id)}`;
       // The brand step opens first, already reading the website.
-      if (lookFrom === "website" && website.trim()) navigate(`${at}?panel=brand&brand=${encodeURIComponent(website.trim())}`);
+      if (lookFrom === "website" && !noWebsites && website.trim()) navigate(`${at}?panel=brand&brand=${encodeURIComponent(website.trim())}`);
       else if (lookFrom === "logo" || lookFrom === "website") navigate(`${at}?panel=brand`);
       else navigate(at);
     } catch (e: any) {
@@ -137,7 +139,9 @@ export function HomePage() {
               <ChoicePicker label="How should it look?" value={lookFrom} onChange={(v: string) => setLookFrom(v as typeof lookFrom)}
                 options={[{ value: "website", label: "Our website's brand" }, { value: "logo", label: "Our logo" }, { value: "kit", label: "A brand kit" }, { value: "theme", label: "A built-in theme" }]}
                 agent={{ id: "new-app.look-from", description: "Where the new app's look comes from: the organisation's website, its logo, a brand kit in the library, or a built-in theme" }} />
-              {lookFrom === "website" ? (
+              {lookFrom === "website" && noWebsites ? (
+                <p className="studio-meta">{noWebsites} The app opens on its Brand and style section, where you add it.</p>
+              ) : lookFrom === "website" ? (
                 <TextField label="Website" hint="The studio reads its colours, fonts and style, then shows three options to choose from" placeholder="www.example.com" value={website} onChange={(e: any) => setWebsite(e.target.value)}
                   agent={{ id: "new-app.website", description: "The organisation's website, whose brand the new app takes" }} />
               ) : lookFrom === "logo" ? (
@@ -173,7 +177,7 @@ export function HomePage() {
               <section key={g.key} aria-labelledby={`apps-${g.key}`}>
                 <h2 id={`apps-${g.key}`} className="studio-group-title">{g.title}</h2>
                 <Grid columns={{ compact: 1, medium: 2, expanded: 3 }} gap={4}>
-                  {g.apps.map((a) => a.access?.damaged ? <ClosedApp key={a.id} app={a} solo={!!me?.solo} /> : (
+                  {g.apps.map((a) => a.access && !a.access.owner ? <ClosedApp key={a.id} app={a} solo={!!me?.solo} /> : (
                     <Card key={a.id} title={a.name} actions={a.access && !a.access.edit
                       ? <Button variant="secondary" onClick={() => navigate(`/run/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "using an app is the person's own; the App Expert opens apps to change them" }}>Use</Button>
                       : <Button variant="secondary" onClick={() => navigate(`/apps/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "opening an app is the catalog room's open-app action" }}>Open</Button>}>
@@ -202,21 +206,12 @@ export function HomePage() {
   );
 }
 
-/* An app closed because the record of who may use it is damaged. Only its owner and the admins see this. */
+/* An app with no owner is closed. Only the admins see this; on your own, it is yours to take. */
 function ClosedApp({ app, solo }: { app: CatalogEntry; solo: boolean }) {
-  const [problem, setProblem] = useState<string | null>(null);
-  // On your own, every app is yours.
-  const mine = solo || !!app.access?.mine;
-  const owner = app.access?.owner;
-  // Sharing it with nobody is enough: it is its owner's again, to share as before.
-  const reopen = () => api.share(app.id, {}).then(() => window.location.reload(), (e) => setProblem(e?.body?.message ?? String(e?.message ?? e)));
+  const open = () => (solo ? api.share(app.id, {}).then(() => window.location.reload()) : navigate("/account"));
   return (
-    <Card title={app.name} actions={owner || mine ? <Button variant="secondary" onClick={reopen} agent={{ nonAgent: "sharing is the app owner's own decision" }}>Open it again</Button> : undefined}>
-      <Stack gap={2}>
-        <Notice tone="error" title="Closed to everyone">The record of who may use this app is damaged. Nothing else of it is lost.</Notice>
-        <p className="studio-meta">{owner || mine ? `Opening it again makes it ${mine ? "yours" : `${owner}'s`} alone, to share as before.` : "Its owner isn't known either: an admin names one under Account, Every app."}</p>
-        {problem ? <Notice tone="error" title={problem} role="alert" /> : null}
-      </Stack>
+    <Card title={app.name} actions={<Button variant="secondary" onClick={open} agent={{ nonAgent: "whose an app is, is an admin's own decision" }}>{solo ? "Make it yours" : "Name its owner"}</Button>}>
+      <Notice tone="error" title="Closed to everyone">There is no record of who owns this app. Nothing else of it is lost.</Notice>
     </Card>
   );
 }

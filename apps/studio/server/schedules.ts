@@ -19,7 +19,7 @@
      keyed by app, schedule and instant), so a second studio process, or a
      restart mid-tick, can't fire it twice. A firing missed while the studio
      was down is skipped (catch_up none) or fired once (latest);
-   - access is checked again at every firing: an archived app, one closed because its sharing is damaged, a release that
+   - access is checked again at every firing: an archived app, one closed because it has no owner, a release that
      no longer has the schedule, or a role or action the release no longer
      has, fires nothing;
    - what a run sends goes through notifications.ts, idempotent by the run.
@@ -130,7 +130,7 @@ export async function tick(now = Date.now()): Promise<number> {
   let fired = 0;
   for (const { id: appId } of listApps()) {
     const release = scheduledRelease(appId);
-    if (release == null || isArchived(appId) || readAccess(appId).damaged) continue;
+    if (release == null || isArchived(appId) || !readAccess(appId).owner) continue;
     let doc: AppDefinition;
     try {
       doc = releaseDefinition(appId, release);

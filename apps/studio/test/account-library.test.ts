@@ -1,6 +1,6 @@
 /* The account and the library, with the sample organisation signed in.
-   - Studio roles: admins run the organisation (seeded from the builder
-     groups), builders make apps, members use them; an admin can't lock
+   - Studio roles: admins run the organisation (a builder
+     chooses the first), builders make apps, members use them; an admin can't lock
      everyone out.
    - Teams: whoever makes one runs it; its builders change its apps, its
      members use them, and nobody else sees them. A team with apps or library
@@ -13,7 +13,7 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs, type Caller } from "./sign-in.ts";
@@ -45,18 +45,25 @@ const signIn = (person: string) => signInAs(API, idpPort, person);
 
 let alex: Caller, priya: Caller, sam: Caller, jordan: Caller, casey: Caller;
 const emails: Record<string, string> = {};
-test("everyone who signs in is in the organisation; the builder groups start as its admins", async () => {
+test("everyone who signs in is in the organisation; until an admin is chosen, a builder may choose one and nothing more", async () => {
   [alex, priya, sam, jordan, casey] = await Promise.all(["alex", "priya", "sam", "jordan", "casey"].map(signIn));
   for (const [n, c] of Object.entries({ alex, priya, sam, jordan, casey })) emails[n] = (await c("GET", "/api/account")).body.me.email;
   const a = (await alex("GET", "/api/account")).body;
   assert.equal(a.organisation.solo, false);
-  assert.deepEqual(a.me.roles, { admin: true, builder: true });
-  assert.deepEqual(a.admins, ["group:studio-builders"]);
-  assert.equal(a.adminsChosen, false, "until someone chooses, the builders do the admins' jobs");
+  assert.deepEqual([a.me.roles, a.mayChooseAdmins, a.adminsChosen], [{ admin: false, builder: true }, true, false]);
+  assert.equal((await alex("GET", "/api/account/apps")).body.code, "NOT_ADMIN");
   assert.deepEqual(a.teamRoles, ["admin", "builder", "member"]);
   const c = (await casey("GET", "/api/account")).body;
   assert.deepEqual(c.me.roles, { admin: false, builder: false });
+  assert.equal(c.mayChooseAdmins, false);
   assert.equal(c.admins, undefined, "only admins see who the admins are");
+  // Admins listed without the mark that someone chose them (a file from before it was kept) are not admins.
+  const file = join(DATA, "account.json");
+  const whole = readFileSync(file, "utf8");
+  writeFileSync(file, JSON.stringify({ admins: [`user:${emails.sam}`], teams: [] }));
+  const s = (await sam("GET", "/api/account")).body;
+  assert.deepEqual([s.me.roles.admin, s.mayChooseAdmins, s.adminsChosen, s.damaged], [false, true, false, undefined]);
+  writeFileSync(file, whole);
 });
 
 test("admins choose the admins, and can't leave the organisation without one or lock themselves out", async () => {
@@ -195,16 +202,17 @@ test("brand kits kept before the library had owners are the organisation's, for 
   assert.equal(existsSync(join(LEGACY, "old-kit.json")), false, "the old file is gone once moved");
 });
 
-test("with the record of admins and teams damaged, only the admins the studio's settings name are admins, and the account says so", async () => {
+test("with the record of admins and teams damaged or gone, only the admins the studio's settings name are admins, and the account says so", async () => {
   const file = join(DATA, "account.json");
   const whole = readFileSync(file, "utf8");
   after(() => { delete process.env.STUDIO_ADMIN_GROUPS; });
-  for (const damaged of ["", "{}", whole.slice(0, whole.length / 2), JSON.stringify({ ...JSON.parse(whole), admins: "everyone" })]) {
+  for (const damaged of [null, "", "{}", whole.slice(0, whole.length / 2), JSON.stringify({ ...JSON.parse(whole), admins: "everyone" })]) {
     delete process.env.STUDIO_ADMIN_GROUPS;
-    writeFileSync(file, damaged);
+    if (damaged === null) rmSync(file);
+    else writeFileSync(file, damaged);
     for (const c of [alex, priya]) {
       const a = (await c("GET", "/api/account")).body;
-      assert.deepEqual([a.me.roles.admin, a.damaged, a.teams], [false, true, []], damaged);
+      assert.deepEqual([a.me.roles.admin, a.mayChooseAdmins, a.damaged, a.teams], [false, false, true, []], String(damaged));
       assert.equal((await c("PUT", "/api/account/admins", { admins: [`user:${emails.alex}`, `user:${emails.priya}`] })).body.code, "NOT_ADMIN");
       assert.equal((await c("POST", "/api/teams", { name: "Over it" })).body.code, "ACCOUNT_DAMAGED");
     }

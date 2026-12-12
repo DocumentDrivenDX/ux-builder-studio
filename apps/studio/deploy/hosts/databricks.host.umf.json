@@ -151,19 +151,6 @@
             "sha256": "5954d8514e9ad4751f84e03b72c196e1fb27fe9737765783e181050922729332"
           },
           "title": "Calls from apps to other services"
-        },
-        {
-          "requirement": "browser",
-          "provider": "sparticuz.chromium",
-          "placement": "child-process",
-          "ownership": "owned",
-          "resource": "env:STUDIO_CHROMIUM_DIR",
-          "settings": {},
-          "consumer": {
-            "id": "ux-builder-studio",
-            "sha256": "5954d8514e9ad4751f84e03b72c196e1fb27fe9737765783e181050922729332"
-          },
-          "title": "A headless browser, for website brand capture with screenshots"
         }
       ]
     }

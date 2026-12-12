@@ -44,12 +44,9 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 - Website capture sends nothing to any other service; the browser opens only the website (FEAT-009). A capture is its maker's own; whoever may see a kit made from it sees its source through the kit.
 
 ### Input Validation
-- The browser that reads websites reaches the public internet only. All its traffic goes through one proxy in the studio (`brand/guard.ts`), which looks each name up, refuses addresses that are not public, and connects to the address it checked (`brand.test.ts`).
-- An IPv6 address that carries an IPv4 one is public only if the address it carries is. A network's own translation prefix can't be recognised as one.
-- The proxy serves only the browser it was started for: each reading has its own random secret, asked for on every request and every tunnel, and never passed on to a website.
-- A reading has limits (`LIMITS` in `brand/guard.ts`): its time, the bytes as they cross the network (not as unpacked), its open connections, and how many readings may wait. At the end, or on failure, its connections and browser are closed and nothing half-written is kept.
-- In a deployed studio that browser runs only in a working sandbox of its own. Every browser there is tried; when none starts in one, website reading is off, the person reads why, and a logo file still works. Only on a developer's own machine (`STUDIO_AUTH` `none`, `local` or `databricks-cli`, no bundled browser, not `NODE_ENV=production`) may it go on without, and the log says so; `STUDIO_BROWSER=sandboxed` rules that out there too. `STUDIO_BROWSER=none` turns website reading off. **Unverified**: whether Databricks Apps allows the sandbox.
-- **What rests on the browser's settings, not the operating system**: that the browser uses the proxy at all, for this machine's own addresses too; that it looks no names up itself; that calls (WebRTC) and QUIC don't go around the proxy. It runs as the studio's own user on the studio's own network, and nothing outside it stops it connecting directly. A page is held by these settings, and one that takes over the part of the browser that runs pages by the browser's sandbox; one that gets out of both could reach what the studio can. Closing that needs a container or a network rule for the browser alone. **Gap**.
+- A deployed studio reads no websites and starts no browser: the page says why, and a logo file does instead. Only a developer's own machine reads them (`STUDIO_AUTH` unset, `none`, `local` or `databricks-cli`, and not `NODE_ENV=production`; `brand.test.ts`).
+- There, the browser runs in its own sandbox or not at all, and reaches the public internet only, through one proxy in the studio (`brand/guard.ts`) that looks each name up, refuses addresses that are not public, connects to the address it checked, and asks for a secret made for each reading. That the browser uses the proxy and nothing else rests on the browser's own settings, not on the operating system.
+- One reading, its second try included, has one time limit, one amount of data and one stop signal that ends its browser, the proxy and what is still waiting. The amount is counted as it crosses the network, not as unpacked.
 - An uploaded SVG is served so nothing in it runs (`brand.test.ts`).
 - A definition may not reach past its connection's host (`connect.test.ts`).
 
@@ -66,12 +63,12 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 | SEC-003 | The app's service principal is used only for tasks in ADR-002's maintenance list | ADR-002 | High | None; the list is proposed |
 | SEC-004 | An app cannot ask for more than its user has | README | High | `organisation.test.ts` |
 | SEC-005 | A secret is never written to a definition, stored in studio state, or sent to a browser | `host.ts` | High | `connect.test.ts` (definition); rest none |
-| SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: `conversations.test.ts`, and their files `attachments.test.ts`; one with no owner opens for a chosen admin alone |
-| SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | `brand.test.ts` |
+| SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: `conversations.test.ts`, and their files `attachments.test.ts`; one with no owner opens for an admin alone |
+| SEC-009 | A deployed studio must not open websites; on a developer's own machine, brand capture must not fetch internal addresses | inferred; decided 2026-12-12 | High | `brand.test.ts` |
 | SEC-010 | Brand captures and kits are owned, so one person cannot open or use another's capture, or delete another's kit; only builders capture | inferred | Medium | Captures: `brand-access.test.ts`. Kits: `account-library.test.ts` |
-| SEC-011 | A damaged `access.json` must not widen access | inferred | Medium | `organisation.test.ts`, `releases.test.ts`: the app is closed, and its owner and the admins are told; `schedules.test.ts`: its schedules don't run |
-| SEC-012 | A damaged `account.json` must not make anyone an admin: only the admins named in `STUDIO_ADMIN_GROUPS` count, and the account says it is damaged | review | High | `account-library.test.ts` |
-| SEC-013 | Names of apps, and versions of a brand kit, are shown only to people who may use the app or see the kit | review | Medium | `brand-access.test.ts`, `conversations.test.ts` |
+| SEC-011 | An app whose `access.json` is missing or damaged must be closed to everyone, its schedules included, until an admin names its owner, however old it is | decided 2026-12-12 | High | `organisation.test.ts`, `releases.test.ts`, `schedules.test.ts` |
+| SEC-012 | Nobody is an admin unless `account.json` says someone chose them (`chosen: true`) or `STUDIO_ADMIN_GROUPS` names them. Until then a builder may choose the first admin and nothing more. A damaged file, or none in a studio that has apps or conversations, gives builders not even that | decided 2026-12-12 | High | `account-library.test.ts` |
+| SEC-013 | Names of apps, and each version of a brand kit, are only for people who may use the app or have that version: one rule (`assetFor` in `library.ts`) for every route that returns a kit and every change that puts one in an app | review | Medium | `brand-access.test.ts`, `conversations.test.ts` |
 | SEC-007 | An uploaded SVG cannot run script | `brand.test.ts` | Medium | `brand.test.ts` |
 | SEC-008 | No model provider key leaves the workspace when the model is a serving endpoint | README | Medium | None |
 
@@ -85,7 +82,7 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 ### High-Risk Areas
 1. **Service principal use**: code paths that call the workspace as the app (`host.ts` secret writes and reads, `db.ts` Lakebase, `agent/index.ts` start-up probe, `agent/model.ts` model, and `auth.ts` in `databricks-cli` mode through `serviceToken()`) bypass the person's permissions. Mitigation: ADR-002 and its maintenance list; the model path is changed in an open PR.
 2. **Token handling**: the session holds a person's token (`catalogToken`) and it is persisted. Mitigation: keep server-side (tested); decide whether it should be persisted.
-3. **The browser that reads websites** runs pages chosen by whoever builds (SEC-009). Mitigation: the proxy and the sandbox above. What is left rests on the browser's own settings (see Input Validation).
+3. **The browser that reads websites** opens pages other people wrote (SEC-009). Mitigation: none is started in a deployed studio. On a developer's own machine, the sandbox and the proxy above.
 
 ## Security Architecture Requirements
 

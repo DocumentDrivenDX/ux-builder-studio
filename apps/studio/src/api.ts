@@ -4,7 +4,7 @@ import type { ActionResult, AppDefinition, DataClient, Identity, Snapshot } from
 export type Diagnostic = { code: string; path: string; message: string; severity: "error" | "warning" };
 export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[]; warnings: Diagnostic[] };
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Array<{ op: string }> };
-export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null; /** Closed: the record of who may use it is damaged; sharing it again opens it. */ damaged?: boolean };
+export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null; };
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
 export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; brandKitVersion?: number | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
 
@@ -38,9 +38,10 @@ export type Team = { id: string; name: string; description: string; members: Arr
 export type Account = {
   organisation: { name: string; signIn: string; mode: string; solo: boolean };
   me: { name: string; email: string; groups: string[]; roles: { admin: boolean; builder: boolean } };
-  /** Someone chose the admins; until then the builders stand in. */
+  /** Someone chose the admins; until then there are none, and a builder may choose the first. */
   adminsChosen: boolean;
-  /** The record of admins and teams can't be read. */
+  mayChooseAdmins: boolean;
+  /** The record of admins and teams can't be read, or is missing. */
   damaged?: true;
   teams: Team[];
   teamRoles: TeamRole[];
@@ -184,7 +185,7 @@ export const api = {
   clearSecret: (id: string, secret: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`),
   deployment: (id: string) => call<{ schema: string; steps: Array<{ id: string; kind: string; sql: string }>; digest: string }>("GET", `/api/apps/${encodeURIComponent(id)}/deployment`),
   agentSession: () => call<{ realtimeUrl: string | null; token: string; model: string; description: string }>("GET", "/api/agent/session"),
-  designSystems: () => call<{ designSystems: DesignSystemInfo[] }>("GET", "/api/brand/design-systems"),
+  designSystems: () => call<{ designSystems: DesignSystemInfo[]; /** Why this studio reads no websites, if it doesn't. */ noWebsites: string | null }>("GET", "/api/brand/design-systems"),
   captureBrand: (url: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures", { url, designSystem }),
   brandCapture: (id: string, designSystem?: string) => call<BrandCapture>("GET", `/api/brand/captures/${encodeURIComponent(id)}${designSystem ? `?designSystem=${encodeURIComponent(designSystem)}` : ""}`),
   brandFromLogo: (filename: string, data: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures/logo", { filename, data, designSystem }),
@@ -196,7 +197,9 @@ export const api = {
   brandKitDownload: (id: string, version?: number | null) => `/api/library/${encodeURIComponent(id)}/tokens.json${version ? `?version=${version}` : ""}`,
   account: () => call<Account>("GET", "/api/account"),
   setAdmins: (admins: string[]) => call<{ admins: string[] }>("PUT", "/api/account/admins", { admins }),
-  accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; damaged?: boolean; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
+  accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
+  /** Name the owner of apps that have none. */
+  nameOwner: (apps: string[], owner: string) => call<{ ok: true }>("PUT", "/api/account/apps", { apps, owner }),
   createTeam: (input: { name: string; description?: string; members?: Team["members"] }) => call<Team>("POST", "/api/teams", input),
   changeTeam: (id: string, input: { name?: string; description?: string; members?: Team["members"] }) => call<Team>("PUT", `/api/teams/${encodeURIComponent(id)}`, input),
   removeTeam: (id: string) => call<{ ok: true }>("DELETE", `/api/teams/${encodeURIComponent(id)}`),

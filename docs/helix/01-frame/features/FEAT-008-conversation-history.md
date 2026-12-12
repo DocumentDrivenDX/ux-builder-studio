@@ -60,7 +60,7 @@ HIS-03. Search must match every word, in the title or a message, and give an exc
 #### Tidy
 
 HIS-04. A person must be able to rename, archive and delete their conversations; a conversation still answering must not be archived or deleted.
-HIS-05. A person must see and open only their own conversations. One with no owner (from before sign-in) opens for an admin someone chose (or the studio's settings name) alone, and becomes theirs if they go on with it.
+HIS-05. A person must see and open only their own conversations. One with no owner (from before sign-in) opens for an admin alone, and becomes theirs if they go on with it.
 
 ### Non-Functional Requirements
 

@@ -37,6 +37,8 @@ jobs:
         run: |
           npm run setup
           npx playwright install-deps chromium
+          # The studio's browser runs only in its own sandbox, which Ubuntu's default setting stops.
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
       - name: Type check, tests, assistant manifest
         run: npm run check
       - name: End-to-end walkthrough (recorded assistant)

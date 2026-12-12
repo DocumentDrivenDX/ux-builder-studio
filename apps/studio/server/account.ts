@@ -19,18 +19,19 @@
    On your own (no sign-in, or the studio on this machine as you) you are the
    admin and a builder, and teams never get in the way: there is only you.
 
-   Kept in the studio's data folder (account.json). STUDIO_ADMIN_GROUPS (comma
-   separated) always grants admin, so whoever runs the studio can't be locked
-   out; otherwise the admins are the ones listed here. Until someone chooses
-   them, the builder groups do the admins' jobs, so a studio can be set up;
-   what belongs to nobody (a conversation or website capture with no owner)
-   stays closed until an admin is chosen or named in the setting.
+   Kept in the studio's data folder (account.json), started with the studio.
+   STUDIO_ADMIN_GROUPS (comma separated) always grants admin, so whoever runs
+   the studio can't be locked out; otherwise the admins are the ones chosen
+   here, which the file says in so many words (chosen: true). Until then there
+   are none: any builder may choose the first, and that is all they may do as
+   one.
 
-   An account.json that can't be read makes nobody an admin and nobody part of
-   a team: only STUDIO_ADMIN_GROUPS counts then, and the account says so. An
-   admin starts the record again by choosing the admins. */
+   An account.json that can't be read, or is missing from a studio that has
+   apps or conversations, makes nobody an admin and nobody part of a team, and
+   no builder may choose: an admin from STUDIO_ADMIN_GROUPS starts the record
+   again by choosing the admins. */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir, mkdirSync, renameSync, writeFileSync } from "./files.js";
 import { matches, validPrincipal, type Principal } from "./access.js";
@@ -40,42 +41,40 @@ import type { User } from "./auth.js";
 export type TeamRole = "admin" | "builder" | "member";
 export type TeamMember = { principal: Principal; role: TeamRole };
 export type Team = { id: string; name: string; description: string; members: TeamMember[]; createdAt: string; createdBy: string };
-type Account = { admins: Principal[]; /** Someone chose them; otherwise they are the builder groups, standing in. */ chosen: boolean; teams: Team[]; damaged?: true };
+type Account = { admins: Principal[]; /** Someone chose them; until then there are none. */ chosen: boolean; teams: Team[]; damaged?: true };
 
 const RANK: Record<TeamRole, number> = { member: 1, builder: 2, admin: 3 };
 export const TEAM_ROLES: TeamRole[] = ["admin", "builder", "member"];
 const fileOf = () => join(dataDir(), "account.json");
 
-/* What the studio was started with: whether it is one person's, and the builder groups (which seed the admins). */
-let setup: { solo: boolean; builderGroups: string[]; name: string } = { solo: true, builderGroups: ["studio-builders"], name: "This studio" };
-export function configureAccount(s: { solo: boolean; builderGroups: string[]; name: string }) { setup = s; }
+/* What the studio was started with: whether it is one person's, and its name. A new studio's record starts here, so one that is missing later is known to be lost. */
+let setup = { solo: true, name: "This studio" };
+export function configureAccount(s: typeof setup) {
+  setup = s;
+  if (!existsSync(fileOf()) && !read().damaged) write({ admins: [], chosen: false, teams: [] });
+}
 export const organisationName = () => setup.name;
 export const isSolo = () => setup.solo;
-
-const seedAdmins = (): Principal[] => setup.builderGroups.includes("*") ? ["everyone"] : setup.builderGroups.map((g) => `group:${g}`);
 
 const principals = (v: unknown): v is Principal[] => Array.isArray(v) && v.every((p) => typeof p === "string");
 const readableTeam = (t: any) => !!t && typeof t.id === "string" && typeof t.name === "string" && Array.isArray(t.members) && t.members.every((m: any) => typeof m?.principal === "string" && TEAM_ROLES.includes(m.role));
 
+const has = (folder: string) => { const d = join(dataDir(), folder); return existsSync(d) && readdirSync(d).length > 0; };
+
 function read(): Account {
-  const f = fileOf();
-  const standIns = seedAdmins();
-  if (!existsSync(f)) return { admins: standIns, chosen: false, teams: [] };
+  const none: Account = { admins: [], chosen: false, teams: [] };
+  if (!existsSync(fileOf()) && !has("apps") && !has("conversations")) return none;
   try {
-    const a = JSON.parse(readFileSync(f, "utf8"));
-    if (Array.isArray(a.teams) && a.teams.every(readableTeam) && (a.admins === undefined || principals(a.admins))) {
-      // Records from before this was kept list the builder groups as admins from the first team on, chosen or not.
-      const chosen = !!a.admins && (a.chosen === true || JSON.stringify(a.admins) !== JSON.stringify(standIns));
-      return { admins: chosen ? a.admins : standIns, chosen, teams: a.teams };
-    }
-  } catch { /* damaged, below */ }
-  return { admins: [], chosen: false, teams: [], damaged: true };
+    const a = JSON.parse(readFileSync(fileOf(), "utf8"));
+    if (Array.isArray(a.teams) && a.teams.every(readableTeam) && (a.chosen !== true || principals(a.admins))) return a.chosen === true ? a : { ...none, teams: a.teams };
+  } catch { /* damaged, or lost */ }
+  return { ...none, damaged: true };
 }
 function write({ admins, chosen, teams, damaged }: Account) {
   const f = fileOf();
   mkdirSync(dataDir(), { recursive: true });
   // What is left of a damaged record is kept, for whoever can still read something in it.
-  if (damaged) renameSync(f, join(dataDir(), `account.damaged-${Date.now()}.json`));
+  if (damaged && existsSync(f)) renameSync(f, join(dataDir(), `account.damaged-${Date.now()}.json`));
   const tmp = `${f}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify({ ...(chosen ? { chosen, admins } : {}), teams }, null, 2));
   renameSync(tmp, f);
@@ -83,31 +82,27 @@ function write({ admins, chosen, teams, damaged }: Account) {
 /* The record, to change a team in it. */
 function readWhole(): Account {
   const a = read();
-  if (a.damaged) throw new AppError(423, "ACCOUNT_DAMAGED", "The record of this organisation's admins and teams is damaged, so teams can't be changed until an admin named in the studio's settings (STUDIO_ADMIN_GROUPS) chooses its admins again");
+  if (a.damaged) throw new AppError(423, "ACCOUNT_DAMAGED", "The record of this organisation's admins and teams is damaged or missing, so teams can't be changed until an admin named in the studio's settings (STUDIO_ADMIN_GROUPS) chooses its admins again");
   return a;
 }
 
-const envAdmins = () => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const envAdmin = (u: User) => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",").some((g) => g.trim() && u.groups.includes(g.trim()));
 
 /* ---------- studio roles ---------- */
 
-export function isAdmin(u: User): boolean {
-  if (u.solo) return true;
-  if (envAdmins().some((g) => u.groups.includes(g))) return true;
-  return read().admins.some((p) => matches(u, p));
-}
-/** May they open what belongs to nobody? An admin someone chose, or the studio's settings name: not a builder standing in. */
-export const mayOpenUnowned = (u: User) => isAdmin(u) && (!!u.solo || read().chosen || envAdmins().some((g) => u.groups.includes(g)));
+export const isAdmin = (u: User) => !!u.solo || envAdmin(u) || read().admins.some((p) => matches(u, p));
+/** An admin, or any builder while no admin has been chosen. */
+export const mayChooseAdmins = (u: User) => { const a = read(); return isAdmin(u) || (u.builder && !a.chosen && !a.damaged); };
 export const accountState = () => { const { chosen, damaged } = read(); return { adminsChosen: chosen, ...(damaged ? { damaged } : {}) }; };
 export const studioRoles = (u: User) => ({ admin: isAdmin(u), builder: u.builder });
 export const admins = () => read().admins;
 
 export function setAdmins(u: User, next: unknown) {
-  if (!isAdmin(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins may change who its admins are");
+  if (!mayChooseAdmins(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins may change who its admins are");
   const list = [...new Set((Array.isArray(next) ? next : []).map(String).filter(validPrincipal))];
   if (!list.length) throw new AppError(422, "ADMINS_REQUIRED", "The organisation needs at least one admin");
   // Whoever changes the list stays able to change it, unless the studio's own setting already makes them an admin.
-  if (!list.some((p) => matches(u, p)) && !envAdmins().some((g) => u.groups.includes(g))) throw new AppError(422, "ADMIN_SELF", "You would no longer be an admin: keep yourself, or a group you are in, on the list");
+  if (!list.some((p) => matches(u, p)) && !envAdmin(u)) throw new AppError(422, "ADMIN_SELF", "You would no longer be an admin: keep yourself, or a group you are in, on the list");
   const a = read();
   write({ ...a, admins: list, chosen: true });
   return list;
