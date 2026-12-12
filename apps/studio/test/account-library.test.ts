@@ -45,7 +45,7 @@ const signIn = (person: string) => signInAs(API, idpPort, person);
 
 let alex: Caller, priya: Caller, sam: Caller, jordan: Caller, casey: Caller;
 const emails: Record<string, string> = {};
-test("everyone who signs in is in the organisation; until an admin is chosen, a builder may choose one and nothing more", async () => {
+test("everyone who signs in is in the organisation; in a new studio any builder may choose the first admin, and nothing more", async () => {
   [alex, priya, sam, jordan, casey] = await Promise.all(["alex", "priya", "sam", "jordan", "casey"].map(signIn));
   for (const [n, c] of Object.entries({ alex, priya, sam, jordan, casey })) emails[n] = (await c("GET", "/api/account")).body.me.email;
   const a = (await alex("GET", "/api/account")).body;
@@ -57,12 +57,26 @@ test("everyone who signs in is in the organisation; until an admin is chosen, a 
   assert.deepEqual(c.me.roles, { admin: false, builder: false });
   assert.equal(c.mayChooseAdmins, false);
   assert.equal(c.admins, undefined, "only admins see who the admins are");
-  // Admins listed without the mark that someone chose them (a file from before it was kept) are not admins.
+});
+
+test("in a record from before choosing was marked, only those it lists may choose the admins, and are none yet", async () => {
   const file = join(DATA, "account.json");
   const whole = readFileSync(file, "utf8");
+  const choose = (c: Caller, who: string) => c("PUT", "/api/account/admins", { admins: [`user:${emails[who]}`] });
+  const standing = async (c: Caller) => { const a = (await c("GET", "/api/account")).body; return [a.me.roles.admin, a.mayChooseAdmins, a.adminsChosen]; };
   writeFileSync(file, JSON.stringify({ admins: [`user:${emails.sam}`], teams: [] }));
-  const s = (await sam("GET", "/api/account")).body;
-  assert.deepEqual([s.me.roles.admin, s.mayChooseAdmins, s.adminsChosen, s.damaged], [false, true, false, undefined]);
+  assert.deepEqual(await standing(priya), [false, false, false], "a builder who isn't listed");
+  assert.equal((await choose(priya, "priya")).body.code, "NOT_ADMIN");
+  // Making a team writes the record again, and changes nothing of this.
+  assert.equal((await priya("POST", "/api/teams", { name: "Before any admin" })).status, 201);
+  assert.equal((await choose(priya, "priya")).body.code, "NOT_ADMIN");
+  assert.deepEqual(await standing(sam), [false, true, false]);
+  assert.equal((await sam("GET", "/api/account/apps")).body.code, "NOT_ADMIN");
+  assert.equal((await choose(sam, "sam")).status, 200);
+  assert.deepEqual(await standing(sam), [true, true, true]);
+  // One that lists nobody leaves it to the studio's settings.
+  writeFileSync(file, JSON.stringify({ teams: [] }));
+  assert.deepEqual(await standing(priya), [false, false, false]);
   writeFileSync(file, whole);
 });
 

@@ -38,7 +38,7 @@ export type Team = { id: string; name: string; description: string; members: Arr
 export type Account = {
   organisation: { name: string; signIn: string; mode: string; solo: boolean };
   me: { name: string; email: string; groups: string[]; roles: { admin: boolean; builder: boolean } };
-  /** Someone chose the admins; until then there are none, and a builder may choose the first. */
+  /** Someone chose the admins; until then there are none, and mayChooseAdmins says who may choose the first. */
   adminsChosen: boolean;
   mayChooseAdmins: boolean;
   /** The record of admins and teams can't be read, or is missing. */

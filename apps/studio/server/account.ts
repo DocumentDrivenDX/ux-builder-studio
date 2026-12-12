@@ -23,12 +23,13 @@
    STUDIO_ADMIN_GROUPS (comma separated) always grants admin, so whoever runs
    the studio can't be locked out; otherwise the admins are the ones chosen
    here, which the file says in so many words (chosen: true). Until then there
-   are none: any builder may choose the first, and that is all they may do as
-   one.
+   are none, and some may choose the first, which is all they may do as one:
+   in a new studio (chosen: false) any builder; in a record from before this
+   was marked (no chosen), the people and groups it lists, and nobody else.
 
    An account.json that can't be read, or is missing from a studio that has
    apps or conversations, makes nobody an admin and nobody part of a team, and
-   no builder may choose: an admin from STUDIO_ADMIN_GROUPS starts the record
+   nobody there may choose: an admin from STUDIO_ADMIN_GROUPS starts the record
    again by choosing the admins. */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -41,7 +42,7 @@ import type { User } from "./auth.js";
 export type TeamRole = "admin" | "builder" | "member";
 export type TeamMember = { principal: Principal; role: TeamRole };
 export type Team = { id: string; name: string; description: string; members: TeamMember[]; createdAt: string; createdBy: string };
-type Account = { admins: Principal[]; /** Someone chose them; until then there are none. */ chosen: boolean; teams: Team[]; damaged?: true };
+type Account = { /** Admins once chosen; before that, who may choose them. */ admins: Principal[]; /** Someone chose them; false in a new studio, missing in a record from before this was marked. */ chosen?: boolean; teams: Team[]; damaged?: true };
 
 const RANK: Record<TeamRole, number> = { member: 1, builder: 2, admin: 3 };
 export const TEAM_ROLES: TeamRole[] = ["admin", "builder", "member"];
@@ -62,13 +63,12 @@ const readableTeam = (t: any) => !!t && typeof t.id === "string" && typeof t.nam
 const has = (folder: string) => { const d = join(dataDir(), folder); return existsSync(d) && readdirSync(d).length > 0; };
 
 function read(): Account {
-  const none: Account = { admins: [], chosen: false, teams: [] };
-  if (!existsSync(fileOf()) && !has("apps") && !has("conversations")) return none;
+  if (!existsSync(fileOf()) && !has("apps") && !has("conversations")) return { admins: [], chosen: false, teams: [] };
   try {
-    const a = JSON.parse(readFileSync(fileOf(), "utf8"));
-    if (Array.isArray(a.teams) && a.teams.every(readableTeam) && (a.chosen !== true || principals(a.admins))) return a.chosen === true ? a : { ...none, teams: a.teams };
+    const { admins = [], chosen, teams } = JSON.parse(readFileSync(fileOf(), "utf8"));
+    if (Array.isArray(teams) && teams.every(readableTeam) && principals(admins) && [true, false, undefined].includes(chosen)) return { admins, chosen, teams };
   } catch { /* damaged, or lost */ }
-  return { ...none, damaged: true };
+  return { admins: [], teams: [], damaged: true };
 }
 function write({ admins, chosen, teams, damaged }: Account) {
   const f = fileOf();
@@ -76,7 +76,7 @@ function write({ admins, chosen, teams, damaged }: Account) {
   // What is left of a damaged record is kept, for whoever can still read something in it.
   if (damaged && existsSync(f)) renameSync(f, join(dataDir(), `account.damaged-${Date.now()}.json`));
   const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ ...(chosen ? { chosen, admins } : {}), teams }, null, 2));
+  writeFileSync(tmp, JSON.stringify({ chosen, admins, teams }, null, 2));
   renameSync(tmp, f);
 }
 /* The record, to change a team in it. */
@@ -90,12 +90,12 @@ const envAdmin = (u: User) => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",")
 
 /* ---------- studio roles ---------- */
 
-export const isAdmin = (u: User) => !!u.solo || envAdmin(u) || read().admins.some((p) => matches(u, p));
-/** An admin, or any builder while no admin has been chosen. */
-export const mayChooseAdmins = (u: User) => { const a = read(); return isAdmin(u) || (u.builder && !a.chosen && !a.damaged); };
-export const accountState = () => { const { chosen, damaged } = read(); return { adminsChosen: chosen, ...(damaged ? { damaged } : {}) }; };
+export const isAdmin = (u: User) => !!u.solo || envAdmin(u) || admins().some((p) => matches(u, p));
+/** An admin; before any is chosen, a builder in a new studio, or whoever an older record lists. */
+export const mayChooseAdmins = (u: User) => { const a = read(); return isAdmin(u) || (a.chosen === false ? u.builder : a.admins.some((p) => matches(u, p))); };
+export const accountState = () => { const { chosen, damaged } = read(); return { adminsChosen: !!chosen, ...(damaged ? { damaged } : {}) }; };
 export const studioRoles = (u: User) => ({ admin: isAdmin(u), builder: u.builder });
-export const admins = () => read().admins;
+export const admins = () => { const a = read(); return a.chosen ? a.admins : []; };
 
 export function setAdmins(u: User, next: unknown) {
   if (!mayChooseAdmins(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins may change who its admins are");

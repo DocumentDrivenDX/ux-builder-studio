@@ -169,7 +169,7 @@ function Admins({ account, onError }: { account: Account; onError(m: string): vo
       <Stack gap={3}>
         <p className="studio-meta">Admins manage every team, the library kept for everyone, and the sharing of any app (to look after one whose owner has left). The studio's own setting may make some groups admins as well.</p>
         {!account.adminsChosen && !account.damaged ? (
-          <Notice tone="info" title="No admin has been chosen yet">Anyone who builds may choose the first: the person you add and you become the admins. Until then, apps with no owner, conversations that belong to nobody and the library kept for everyone wait for one.</Notice>
+          <Notice tone="info" title="No admin has been chosen yet">You may choose the first: the person you add and you become the admins. Until then, apps with no owner, conversations that belong to nobody and the library kept for everyone wait for one.</Notice>
         ) : null}
         <ul className="studio-list">
           {list.map((p) => (
