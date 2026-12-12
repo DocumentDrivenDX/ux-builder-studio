@@ -185,9 +185,9 @@ so one change on Batten.
 
 | Record | Row | Fields |
 |---|---|---|
-| `sharing` | One per app, its key is the app's id | `owner` (email, may be empty), `editors`, `users`, `team`, `roles` (who has each of the app's roles), `revision` (goes up by one with each change), `generation` (the move that wrote the row) |
+| `sharing` | One per app, its key is the app's id | `owner` (email, may be empty), `editors`, `users`, `team`, `roles` (who has each of the app's roles), `revision` (goes up by one with each change, and never starts again within a generation), `generation` (the move that wrote the row) |
 | `team` | One per team, its key is never used again | `title`, `description`, `admins`, `builders`, `members`, `created_by`, `created_at`, `revision`, `generation` |
-| `organisation` | One | `admins`, `state`: `new` (a builder chooses the first admins), `older` (only those listed may), `chosen`, or `damaged` (nobody may); `revision`, `generation` |
+| `organisation` | One | `admins`, `state`: `new` (a builder chooses the first admins), `older` (only those listed may), `chosen`, or `damaged` (nobody may); `source` (`records`, or `moving` while a move is under way); `revision`, `generation` (the current one) |
 
 An empty `owner` is an app closed to everyone. That is a row like any other, written on
 purpose; it never comes from a missing one.
@@ -204,6 +204,12 @@ around it included, so part of an entry never counts as one.
   opens it again. It is never repaired, left out or split, so it can't open the app for
   anyone. A damaged entry in a team means that team counts for nobody. One among the
   organisation's admins makes `state` `damaged`.
+- **`everyone` is never in a team**, in any of its lists, as today (`cleanMembers` in
+  `account.ts`). A team's admin could otherwise open all of the team's apps to the whole
+  organisation. A file that says so when it is moved holds a damaged entry, so that team
+  counts for nobody. A change that says so is refused. And a rule that looks in a team's
+  lists never counts `everyone`, whatever the row says. An app is shared with everyone by
+  its own `users`.
 - **A person whose own email or group id holds a quote or a backslash** matches no list.
 
 ### Who may write them
@@ -214,7 +220,7 @@ transaction. The server adds no rule of its own to a change a person makes.
 | Action | Who, and what is refused |
 |---|---|
 | `change-sharing`: editors, users, roles, owner, team, in one change | The owner, the team's admins, the organisation's admins. A new owner: only from the owner or an organisation admin. Into a team: only someone who builds there, or an organisation admin, and only a team there is. An app with no owner: refused until it is given one, which only an organisation admin may do |
-| `change-team` | The team's admins and the organisation's. A team keeps one admin, and a team admin stays one |
+| `change-team` | The team's admins and the organisation's. A team keeps one admin, and a team admin stays one. `everyone` in any of its lists: refused, whoever asks |
 | `choose-admins` | An admin; before any is chosen, whoever `state` says. The list is never empty, and whoever changes it stays on it, unless the studio's setting makes them one |
 | `add-sharing`, `add-team`, `remove-sharing`, `remove-team` | Only the studio's server, as itself, after today's checks. The host still refuses to remove a team that apps name; its library items are the server's to check until the library moves |
 
@@ -222,9 +228,28 @@ A person reads the rows of apps they may use or share; an app with no owner is s
 to the organisation's admins. A row they may not read can't be named in a change either:
 the answer is the same as for an app there isn't.
 
-Each change names the `revision` it was made from, and is refused when the row has moved
-on. So a change that arrives late, or is sent again, can't bring back access that somebody
-else has taken away since.
+**A change made from something old is refused.** Every change, the server's own too, names
+the `generation` and the `revision` it was made from. In the transaction that writes it,
+the host requires that:
+
+- the records are the source (`organisation.source` is `records`);
+- the generation named is the current one, and the row's;
+- the revision named is the row's.
+
+So a change that arrives late, or is sent again, can't bring back access that somebody else
+has taken away since: not in the same move, and not after going back and moving forward
+again, when a row's revision may be the same number as before.
+
+- **The revision never starts again within a generation.** `remove-sharing` keeps the row,
+  closed and with its next revision. An app made later with the same id takes that row
+  over. Such rows count towards the 1000; a later move leaves them out.
+- **A receipt belongs to one generation.** The generation is one of the change's inputs and
+  is kept with the receipt. A key from another generation is refused, and never answered
+  with what happened then.
+- **On the files too.** The release that can stop ([below](#moving-the-files-over)) sends
+  the page the generation and the file's digest, and refuses a change that doesn't name
+  both as they are now. So a page opened before a move can't change the files after
+  going back.
 
 `add-sharing` is the server's own because Batten can't tell a new app from one whose row
 was lost. If a person could add the row, they could become the owner of an app that has
@@ -293,13 +318,18 @@ Somebody takes a person's access away, and the host doesn't say whether it did.
    never shows the name as gone, and never says "Saved".
 3. **"Try again" sends the same change with the same key.** The page also does so by itself
    while the panel is open, every thirty seconds. If somebody changed the sharing in the
-   meantime, the revision no longer fits: the change is refused, and the panel shows the
-   list as it is now, to decide again.
+   meantime, or the studio moved, the revision or the generation no longer fits: the
+   change is refused, and the panel shows the list as it is now, to decide again.
 4. **After closing the panel or reloading**, the app's card shows "A removal is not
    confirmed" to the person who asked for it. The server keeps the request (app, name, key,
-   who, when) until the host says what happened to it.
-5. **It ends** when the host confirms the change, or a fresh reading shows the person
-   gone. Only then is it shown as done.
+   who, when) until the host says what happened to it, or a move makes it too old.
+5. **It ends with a fresh reading.** The host's answer to a key says only what happened
+   when that change was made; somebody may have given the access again since. So after
+   every removal, confirmed at once or later, the panel reads the sharing as it is now
+   before it says who has access. It says "Removed" when the person is no longer in that
+   list. If they can still open the app another way (their team, a group, everyone), it
+   says which. If they were added again, it says that. If the reading fails, it says that
+   it can't tell.
 
 While the host doesn't answer at all, nobody can open the app, the removed person
 included, because a check that can't be made refuses. The other cases, adding a person or a
@@ -309,8 +339,18 @@ new owner, are shown and sent again the same way.
 
 There is one handover, the same in both directions. At any moment one side is the source,
 and only that side may write. `sharing-source.json` in the data folder says which:
-`files`, `records`, or `moving` (neither may write), with the number of the move, its
-`generation`. Deployed, the server waits until the database has that file before it goes
+`files`, `records`, or `moving` (neither may write). It is the journal of the moves, and
+holds:
+
+| Entry | What |
+|---|---|
+| `source` | `files`, `records` or `moving` |
+| `generation` | The number of the move. Each start takes the next number, and none is used twice |
+| `direction` | While moving: `to-records` or `to-files` |
+| `last` | The last complete source: which side, and its generation. It changes only when a move hands over |
+
+A move always reads from `last`, so one that was interrupted, in either direction, starts
+again from the same complete source. Deployed, the server waits until the database has that file before it goes
 on, as for every file below (`files.ts` copies a file only after it changed on disk).
 
 **First, a release that can stop.** The release before the move still works on the files,
@@ -333,24 +373,31 @@ deletes apps, only while that says `files`. It is also the release to go back to
    that they are away. From here a release from before all this finds no files, and keeps
    every app closed.
 5. **Hand over.** The source becomes `records`. Only now may the records be changed, and
-   only now does the new side let anybody in.
+   only now does the new side let anybody in. `last` becomes the records of this
+   generation, in the same write.
 
 Until step 5 is done and durable, the new side serves nobody and the files are the source.
 An interrupted move starts again at step 1 with a new generation, from the files,
 wherever their names got to: nothing can have changed them, because neither side could
 write. To give up instead, the files get their names back, that is checked, and the source
-becomes `files`.
+becomes `files` again, as `last` says.
 
 **Going back** runs the same way, with `npm run sharing:back`:
 
-1. **Stop the writers.** The source becomes `moving`, with a new generation; the server
-   sends no more changes, and the host refuses them.
-2. **Export everything** from the records as they are now, never from the files put away:
+1. **Stop the writers.** The source becomes `moving`, with a new generation and the
+   direction `to-files`. `organisation.source` becomes `moving` too, so the host refuses
+   every change, also one sent earlier that arrives now.
+2. **Export everything** from the records of the generation in `last`, as they are now, never from the files put away:
    those would bring back access taken away since. The new files are written to a folder of
    their own, where no release looks for them.
 3. **Verify** them against the records, read back from the database where there is one.
 4. **Put them in place**, all of them, and check that in the same way.
-5. **Hand over.** The source becomes `files`, and the release before may start.
+5. **Hand over.** The source becomes `files`, `last` becomes the files of this generation,
+   and the release before may start.
+
+An interrupted one starts again at step 1 and exports the same records, which nobody could
+change. To give up instead, the new files are removed, that is checked, and the source
+becomes `records` again, with the generation in `last`.
 
 It must not be started before step 5: the command says when that is. If somebody does so
 all the same, it sees `moving`, changes nothing and lets nobody in.
@@ -365,7 +412,8 @@ If `sharing-source.json` is missing while there are rows or files put away, or c
 read, the studio doesn't guess: it stays closed and says what to check.
 
 **To be tested when this is built:** stopping the process after each step, in both
-directions, and starting either release then. No access taken away before may come back,
+directions, and starting either release then; and a change held back since before a move,
+sent after going back and moving forward again. No access taken away before may come back,
 and nobody may be let in who wasn't before.
 
 ### What Batten lacks for it
@@ -374,7 +422,11 @@ Tried on Batten's local host, with the first rules above written as a studio app
 engine's part, read and change, was also compared with the code of today in 4000 random
 cases (owners, editors, groups, teams, admins chosen or not), with lists kept as above and
 damaged entries in a fifth of them: the same answer each time, and closed for a damaged
-one. Not tried yet: the `revision` and `generation` fields, and the handover.
+one. The cases include teams whose lists say `everyone` (in a file, in a row, and in a
+change), and changes that name an earlier revision or generation or arrive while a move is
+under way: nobody got in through such a team, and every such change was refused. Not tried
+yet: those checks on a running Batten host, removed rows that stay, receipts by generation,
+and the handover.
 
 **Needed before sharing can move in development:**
 

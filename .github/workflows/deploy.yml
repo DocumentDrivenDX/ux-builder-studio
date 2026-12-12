@@ -36,16 +36,12 @@ jobs:
       - name: Deploy credentials present?
         id: creds
         env:
-          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+          READY: ${{ secrets.DATABRICKS_HOST != '' && secrets.DATABRICKS_CLIENT_ID != '' && secrets.DATABRICKS_CLIENT_SECRET != '' }}
         run: |
-          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_CLIENT_ID" ] || [ -z "$DATABRICKS_CLIENT_SECRET" ]; then
+          if [ "$READY" != true ]; then
             echo "::notice::No Databricks deploy credentials yet (DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET); skipping the deploy."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: ready
@@ -53,25 +49,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       STUDIO_DATABRICKS_APP: ${{ vars.STUDIO_DATABRICKS_APP || 'uxstudio-dev' }}
       STUDIO_BUILDER_GROUPS: ${{ vars.STUDIO_BUILDER_GROUPS || 'db-dev-users' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           submodules: recursive
           ref: ${{ github.event.workflow_run.head_sha }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The installer of one version (1.31.0), which installs that version.
       - name: Databricks CLI
-        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
+        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/f4149eb6f0fc4dea80433c0bbdc4b543dbcb9848/install.sh | sudo sh
       - name: Install and set up
         run: |
           npm ci
           npm run setup
       - name: Deploy
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
         run: npm run deploy:databricks --workspace @ux-builder/studio

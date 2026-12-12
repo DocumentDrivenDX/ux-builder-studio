@@ -11,6 +11,8 @@
 # from its own settings: DATABRICKS_HOST (or --profile, or
 # DATABRICKS_CONFIG_PROFILE) and BUNDLE_VAR_warehouse_id. For example:
 #   BUNDLE_VAR_warehouse_id=<warehouse> databricks bundle validate --profile <profile>
+# Without a host or a profile the CLI uses its DEFAULT profile, whichever
+# workspace that is: always name one.
 # It also needs the folder of a build (npm run build:databricks).
 # Without the warehouse the CLI stops and names the variable.
 bundle:

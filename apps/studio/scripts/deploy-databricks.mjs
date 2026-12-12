@@ -13,7 +13,9 @@
    5. starts the app's compute if it is stopped, and deploys.
 
    STUDIO_DATABRICKS_APP names the app (default uxstudio-dev). The build's own
-   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through. */
+   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through; the
+   workspace's credentials don't. The app's address is never printed: it holds
+   the workspace's id, and CI's logs are public. */
 
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -21,7 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const name = process.env.STUDIO_DATABRICKS_APP ?? "uxstudio-dev";
-const cli = (args, opts = {}) => execFileSync("databricks", args, { encoding: "utf8", stdio: opts.inherit ? "inherit" : ["ignore", "pipe", "inherit"], timeout: opts.timeout ?? 120_000 });
+const cli = (args, opts = {}) => execFileSync("databricks", args, { encoding: "utf8", stdio: ["ignore", opts.quiet ? "ignore" : "pipe", "inherit"], timeout: opts.timeout ?? 120_000 });
 const json = (args) => JSON.parse(cli([...args, "-o", "json"]));
 
 // The repository names no workspace, and the CLI would take its default one: say which, rather than deploy somewhere else.
@@ -31,6 +33,8 @@ if (!process.env.DATABRICKS_HOST && !process.env.DATABRICKS_CONFIG_PROFILE) {
 }
 
 const app = json(["apps", "get", name]);
+// Nothing here prints it; should the CLI do so in an error, GitHub hides it (the runner reads this line and doesn't show it).
+if (process.env.GITHUB_ACTIONS && app.url) console.log(`::add-mask::${new URL(app.url).host}`);
 const have = new Set((app.resources ?? []).map((r) => r.name));
 const missing = ["sql-warehouse", "postgres", "model", "files"].filter((r) => !have.has(r));
 if (missing.length) throw new Error(`App ${name} lacks resource(s) ${missing.join(", ")}: add them (see deploy/databricks/app.yaml) before deploying`);
@@ -59,10 +63,10 @@ try {
   console.warn(`Secret scope ${scope} left as it is (${String(e?.message ?? e).split("\n")[0]}); it only needs setting up once, by someone who may manage it.`);
 }
 
-console.log(`Building for ${app.url}`);
+console.log(`Building for ${name}`);
 execFileSync(process.execPath, [join(studio, "scripts", "build-databricks.mjs")], {
   stdio: "inherit",
-  env: { ...process.env, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
+  env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("DATABRICKS_"))), STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
 });
 
 const me = json(["current-user", "me"]).userName;
@@ -73,9 +77,9 @@ cli(["workspace", "import-dir", join(studio, ".deploy", "databricks"), target, "
 
 if (app.compute_status?.state !== "ACTIVE") {
   console.log(`Starting ${name}'s compute (${app.compute_status?.state})`);
-  cli(["apps", "start", name], { inherit: true, timeout: 900_000 });
+  cli(["apps", "start", name], { quiet: true, timeout: 900_000 });
 }
 console.log(`Deploying ${name}`);
-cli(["apps", "deploy", name, "--source-code-path", target], { inherit: true, timeout: 1_200_000 });
+cli(["apps", "deploy", name, "--source-code-path", target], { quiet: true, timeout: 1_200_000 });
 const after = json(["apps", "get", name]);
-console.log(`${name}: ${after.app_status?.state} (${after.app_status?.message ?? ""}) at ${after.url}`);
+console.log(`${name}: ${after.app_status?.state} (${String(after.app_status?.message ?? "").replace(/https?:\/\/\S+/g, "<address>")}). Its address: databricks apps get ${name}`);
