@@ -13,6 +13,13 @@ import { fileURLToPath } from "node:url";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/deploy-databricks.mjs", import.meta.url));
 const RESOURCES = ["sql-warehouse", "postgres", "model", "files"];
+/* What databricks.yml asks for of each: the least the studio works with (deploy/databricks/app.yaml says what for). */
+const ASKS: Record<string, string[]> = {
+  "sql-warehouse": ["sql_warehouse:", 'id: "${var.warehouse_id}"', "permission: CAN_USE"],
+  postgres: ["postgres:", 'branch: "${var.lakebase_branch}"', 'database: "${var.lakebase_database}"', "permission: CAN_CONNECT_AND_CREATE"],
+  model: ["serving_endpoint:", 'name: "${var.serving_endpoint}"', "permission: CAN_QUERY"],
+  files: ["uc_securable:", "securable_type: VOLUME", 'securable_full_name: "${var.files_volume}"', "permission: WRITE_VOLUME"],
+};
 const SCOPES = ["sql", "catalog.catalogs:read", "catalog.schemas:read", "catalog.tables:read", "serving.serving-endpoints"];
 
 /* Run the deploy against an app with these resources and scopes. The stand-in
@@ -49,9 +56,10 @@ test("a deploy to an app that lacks a resource or a scope names it and changes n
   }
 });
 
-test("databricks.yml declares every resource and scope the deploy asks for, and no more", () => {
+test("databricks.yml declares every resource and scope the deploy asks for, with the permission each needs, and no more", () => {
   const yml = readFileSync(new URL("../../../databricks.yml", import.meta.url), "utf8");
-  const part = (from: RegExp, item: RegExp) => [...yml.split(from)[1].split(/\n {0,6}\S/)[0].matchAll(item)].map((m) => m[1]);
-  assert.deepEqual(part(/\n {6}user_api_scopes:/, /^ {8}- (\S+)$/gm), SCOPES);
-  assert.deepEqual(part(/\n {6}resources:/, /^ {8}- name: (\S+)$/gm).sort(), [...RESOURCES].sort());
+  const part = (from: RegExp) => yml.split(from)[1].split(/\n {0,6}\S/)[0];
+  assert.deepEqual([...part(/\n {6}user_api_scopes:/).matchAll(/^ {8}- (\S+)$/gm)].map((m) => m[1]), SCOPES);
+  const declared = part(/\n {6}resources:/).split(/^ {8}- name: /m).slice(1).map((r) => r.split("\n").map((l) => l.trim()).filter(Boolean));
+  assert.deepEqual(Object.fromEntries(declared.map(([name, ...asks]) => [name, asks])), ASKS);
 });

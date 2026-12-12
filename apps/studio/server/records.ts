@@ -18,7 +18,7 @@ import express, { type ErrorRequestHandler, type Express, type NextFunction, typ
 import { indexDefinition } from "@ux-builder/app-definition";
 import { execute } from "@ux-builder/app-definition/postgres-worker";
 import { studioRecords } from "../deploy/studio-records.mjs";
-import type { Auth, User } from "./auth.js";
+import { publicUrl, type Auth, type User } from "./auth.js";
 import { database, ident, personRole, pgStore, type Executor } from "./db.js";
 import { appliedSteps, applyMigration, planMigration } from "./migrate.js";
 import { compileDeployment } from "./umf.js";
@@ -122,10 +122,12 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 export function mountRecords(app: Express, auth: Auth) {
   const denied = (res: Response) => res.status(403).json({ status: "denied", code: "denied" });
   const signedIn = (req: Request) => auth.resolve(req).then((s) => s?.user ?? null, (e) => { if (e?.code === "SIGNED_OUT") return null; throw e; });
-  // Only the studio's own page may change anything (the browser says where a request comes from).
+  // Only the studio's own page may change anything. As on Batten's host, a change has to come from exactly the
+  // address people open the studio at; a browser that says it comes from another website is refused as well.
+  const own = new URL(publicUrl()).origin;
   const ownPage: express.RequestHandler = (req, res, next) => {
     const from = req.get("sec-fetch-site");
-    if (from && from !== "same-origin" && from !== "none") return void res.status(403).json({ code: "denied" });
+    if (req.get("origin") !== own || (from && from !== "same-origin")) return void res.status(403).json({ code: "denied" });
     next();
   };
 

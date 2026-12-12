@@ -95,7 +95,7 @@ All the sign-in settings:
 | `STUDIO_AUTH=none` | No sign-in and no catalog: one local owner, building apps on their own data. The default otherwise |
 | `STUDIO_AUTH=local` | The made-up organisation the automated tests use |
 | `STUDIO_AUTH=databricks` | Running as a Databricks App: people as the workspace signed them in, their groups from the workspace, and Unity Catalog read with their forwarded token (see below) |
-| `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there |
+| `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there, and a deployed studio takes changes to its own records only from exactly this address |
 
 ## Run it as a Databricks App
 

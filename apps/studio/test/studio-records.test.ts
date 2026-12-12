@@ -5,8 +5,9 @@
    requests go to both here, refusals included, and the answers have to be the
    same, so the two can't drift apart.
 
-   The studio server's part always runs. Batten's part runs when its local
-   runtime is built (npm run batten:local -- --setup). */
+   The studio server's part always runs. Batten's part needs its local runtime
+   (npm run batten:local -- --setup): without one it is skipped on a developer's
+   machine, and fails in the checks. */
 
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -19,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { apply, exportBytes } from "@ux-builder/app-definition";
 import { prepareLocalApp } from "../../../packages/app-definition/src/local-postgres-program.mjs";
 import { STUDIO_PEOPLE, studioRecords } from "../deploy/studio-records.mjs";
+import { PEOPLE } from "../server/org/sample-org.js";
 import { signInAs } from "./sign-in.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -59,12 +61,13 @@ async function studioServer(): Promise<Host> {
   const cookies = new Map<string, string>();
   return async (person, method, path, body, headers) => {
     if (person && !cookies.has(person)) cookies.set(person, (await signInAs(base, idpPort, person)).cookie);
-    return answer(await fetch(base + path, { method, body, headers: { "content-type": "application/json", origin: base, ...(person ? { cookie: cookies.get(person)! } : {}), ...headers } }));
+    return answer(await fetch(base + path, { method, body, headers: sent({ "content-type": "application/json", origin: base, ...(person ? { cookie: cookies.get(person)! } : {}), ...headers }) }));
   };
 }
 
 /* Batten's local host with the studio's records, on the stores given. With `definition`, as a build of that definition. */
 async function battenHost(stores: string, definition?: string): Promise<Host & { stop(): Promise<void> }> {
+  if (!runnable) assert.fail(NOT_BUILT);
   const port = await freePort();
   const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port), ...(definition ? ["--file", definition] : [])], {
     env: { ...process.env, STUDIO_BATTEN_STORES: stores },
@@ -87,7 +90,7 @@ async function battenHost(stores: string, definition?: string): Promise<Host & {
       assert.equal(res.status, 200, `signing in ${person}`);
       cookies.set(person, res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));
     }
-    return answer(await fetch(base + path, { method, body, headers: { "content-type": "application/json", origin: base, ...(person ? { cookie: cookies.get(person)! } : {}), ...headers } }));
+    return answer(await fetch(base + path, { method, body, headers: sent({ "content-type": "application/json", origin: base, ...(person ? { cookie: cookies.get(person)! } : {}), ...headers }) }));
   };
   return Object.assign(ask, { stop });
 }
@@ -97,11 +100,16 @@ const newStores = () => {
   after(() => rmSync(stores, { recursive: true, force: true }));
   return stores;
 };
-const needsBatten = runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)";
+/* On a developer's machine Batten's part is skipped when its runtime isn't built. In the checks (CI) it runs, and so fails, without one. */
+const NOT_BUILT = "Batten's local runtime isn't built (npm run batten:local -- --setup)";
+const needsBatten = runnable || process.env.CI ? false : NOT_BUILT;
 
 const CASEY = "casey.brooks@harborvale.example";
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const gap = { need: "Send a weekly email", why: "Apps can't send email yet", service: "notify" };
+
+/* Headers to send: an empty one is left out. */
+const sent = (h: Record<string, string>) => Object.fromEntries(Object.entries(h).filter(([, v]) => v));
 
 /* The same requests for either host, each with what it has to answer: the HTTP
    status, the outcome and its code. */
@@ -124,6 +132,9 @@ const ASKED: Asked[] = [
   ["nobody signed in, changing", null, "note-gap", { inputs: { id: ID(8), ...gap }, key: ID(109) }, [403, "denied", "denied"]],
   ["nobody signed in, reading", null, "snapshot", { inputs: {} }, [403, "denied", "denied"]],
   ["another website's page", "casey", "note-gap", { inputs: { id: ID(9), ...gap }, key: ID(110) }, [403, "", "denied"], { origin: "http://elsewhere.example", "sec-fetch-site": "cross-site" }],
+  ["another website, with nothing else said", "casey", "note-gap", { inputs: { id: ID(9), ...gap }, key: ID(110) }, [403, "", "denied"], { origin: "http://elsewhere.example" }],
+  ["a page with no website of its own", "casey", "note-gap", { inputs: { id: ID(9), ...gap }, key: ID(110) }, [403, "", "denied"], { origin: "null" }],
+  ["a change that doesn't say where it comes from", "casey", "note-gap", { inputs: { id: ID(9), ...gap }, key: ID(110) }, [403, "", "denied"], { origin: "" }],
   ["reading with inputs", "casey", "snapshot", { inputs: { person: "owner" } }, [400, "invalid", "invalid"]],
   ["a phase there isn't", "casey", "note-gap", { inputs: {}, key: ID(111), phase: "undo" }, [400, "invalid"]],
   ["more than a request holds", "casey", "note-gap", { inputs: {}, as: "owner" }, [400, "invalid"]],
@@ -149,16 +160,29 @@ async function ask(host: Host) {
   }
   for (const person of [null, "casey", "alex"]) {
     const r = await host(person, "GET", "/api/session");
-    answers[`session of ${person}`] = { status: r.status, roles: r.body.actor && r.body.actor.roles, email: r.body.actor && r.body.actor.email };
+    const a = r.body.actor;
+    answers[`session of ${person}`] = { status: r.status, actor: a && { id: a.id, name: a.name, email: a.email, roles: a.roles, groups: [...(a.attributes?.groups ?? [])].sort() } };
   }
   return answers;
 }
 
 test("the deployed studio's server and Batten's host answer the same requests alike, refusals included", { timeout: 300_000 }, async (t) => {
-  const ours = await ask(await studioServer());
+  const studio = await studioServer();
+  const ours = await ask(studio);
   assert.deepEqual(ours["a person who doesn't build reads"].body.result.records.gap, [], "a person who doesn't build sees no gaps");
   assert.deepEqual(ours["a builder reads"].body.result.records.gap.map((g: any) => [g.id, g.by]), [[ID(1), CASEY], [ID(3), CASEY]], "only what was accepted, each noted by the person signed in");
-  assert.deepEqual(ours["session of null"], { status: 200, roles: null, email: null });
+  assert.deepEqual(ours["session of null"], { status: 200, actor: null });
+  // The page asks the records' host who is signed in and signs in again unless it is the person /api/me names (src/batten.ts).
+  for (const person of ["casey", "alex"]) {
+    const me = (await studio(person, "GET", "/api/me")).body.user;
+    const { actor } = ours[`session of ${person}`];
+    assert.deepEqual([actor.id, actor.email, actor.groups], [me.id, me.email, [...me.groups].sort()], `${person} is the same person to both`);
+  }
+  // Batten's host knows the sample organisation's people from the studio's list, so that list has to be the same people.
+  assert.deepEqual(STUDIO_PEOPLE.filter((p) => p.id !== "owner").map(({ id, name, email, attributes }) => ({ id, name, email, ...attributes })), PEOPLE.map(({ id, name, email, groups }) => ({ id, name, email, groups })));
+  // The studio also refuses a browser that says the request comes from another website, whatever its origin says.
+  const elsewhere = await studio("casey", "POST", "/api/operations/note-gap", JSON.stringify({ inputs: { id: ID(9), ...gap }, key: ID(110) }), { "sec-fetch-site": "cross-site" });
+  assert.deepEqual([elsewhere.status, elsewhere.body], [403, { code: "denied" }]);
   await t.test("on a running Batten host", { skip: needsBatten }, async () => {
     assert.deepEqual(await ask(await battenHost(newStores())), ours);
   });
