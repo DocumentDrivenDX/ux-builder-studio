@@ -9,4 +9,4 @@ Steps:
 5. Notifications → Person: mail or chat
 6. Person → Batten host: in-app inbox
 
-Not shown: Gaps: sending from a declared action needs effects (CONTRACT-030); several row changes in one action is Batten #35 and #36; an in-app inbox is not a Batten construct (it could be records plus realtime).
+Not shown: Gaps: sending from a declared action needs effects (CONTRACT-030); several row changes in one action is in Batten (#35, #36), not used by the studio yet; an in-app inbox is not a Batten construct (it could be records plus realtime).

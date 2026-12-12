@@ -7,8 +7,7 @@ ddx:
 
 # How Batten is an app's backend
 
-> Written from Batten's integration branch (`claude/platform-catalog-proposal-3d503a`,
-> the branch PR #11 stacks on): `packages/batten/src/batten/capabilities/_hooks.py`,
+> Written from Batten's `main` (`a8ae3a9`, 2026-12-12): `packages/batten/src/batten/capabilities/_hooks.py`,
 > `docs/services.json`, CONTRACT-003, CONTRACT-015, CONTRACT-030, ADR-009, SD-002 and
 > SD-003. The studio's side comes from `apps/studio/server/*` and
 > `packages/app-definition`. [Architecture](architecture.md) says what the studio runs
@@ -139,8 +138,7 @@ release.
 
 | Limit | Effect on us |
 |---|---|
-| Hooks are Python only. | The studio's logic is JavaScript (see below). |
-| The local host's HTTP route opens no execution scope, so it refuses a hooked operation (`no_scope`). Hooks run there only from background runs. | With Vite calling a local Batten host, no hook would run on a browser's call yet. The Databricks host already opens a scope for each call. |
+| TypeScript hooks run on the local host only (#42). They reach calls out, storage and jobs, not the model, the browser, notifications or realtime, and need Node 25 for their network to be closed. | The studio's logic is JavaScript: the hooks it needs first can be written, for development only. |
 | Hooks can't wrap an execution with request-scoped selection, which Batten's generated table binding has. | Whether an operation can take a hook depends on how the host serves its tables. Check it for the studio's profile. |
 | On Databricks, a background run can't start from a hook until a durable permission ledger exists. | Runs start only from schedules or an operator there. |
 | The bundled Node worker has no capabilities and can't be started as a run. | Batten runs our JavaScript, but only as pure row logic. |
@@ -153,7 +151,8 @@ remaining gaps on Batten are declarations Batten has not built yet, not hooks:
 
 - calling a connection and importing its answer, and sending a message from an action
   (effects, CONTRACT-030, proposed);
-- an action that changes several rows (Batten #35 design, #36 first slice);
+- an action that changes several rows: Batten's local host does it (#35, #36); the
+  studio doesn't prepare apps for that profile yet;
 - an in-app inbox (records plus realtime, or a Batten construct).
 
 **The studio itself is different.** It is a builder. Saving a version means applying
@@ -215,7 +214,7 @@ call capabilities.
 **Gaps:** migrations with data steps, alpha/beta/GA channels, one host serving many
 apps, and the platform-assets call a hook would make. Bundles already run on the local
 host and on Databricks Apps (Batten #13). A release whose actions make several changes
-needs Batten #35 and #36.
+needs the studio to prepare it for Batten's profile `/2` (#35, #36).
 
 ### The App Expert and its files
 
@@ -256,7 +255,7 @@ person to set a secret's value from the app: values are the operator's to bind.
 *How would a schedule and its messages run on Batten?* [Text version](../visuals/area-schedules-batten.md) · [Source](../visuals/src/area-schedules-batten.json)
 
 **Gaps:** sending from a declared action needs effects (CONTRACT-030). Several row
-changes in one action is Batten #35 and #36. An in-app inbox is not a Batten construct;
+changes in one action is in Batten (#35, #36), not used by the studio yet. An in-app inbox is not a Batten construct;
 it could be records plus realtime.
 
 ### Brand capture
@@ -320,9 +319,10 @@ studio should need no hooks at all.
    CONTRACT-003's digest and dependency rules apply, and no new third-party library is
    allowed without approval.
 
-A second, smaller PR is needed either way: the local host's HTTP route should open an
-execution scope for each call, as the Databricks host already does, so hooks run on
-browser calls locally. Without it, neither A nor B works from Vite.
+**Since built in Batten.** B's first slice is merged (#42), with hooks in a bundled app
+(#43) and inputs a hook worked out (#41). So is the second, smaller change either way
+needed: the local host's HTTP route opens an execution scope for each call (#37), so hooks
+run on browser calls locally. The studio uses none of it yet.
 
 ## Getting there locally
 
@@ -336,8 +336,8 @@ listed above and gets a draft PR to Batten.
 
 The steps, in order:
 
-1. Move `vendor/batten` to the integration branch tip.
-2. Open the two hook PRs above (local HTTP scope; TypeScript hooks).
+1. Done: `vendor/batten` is on Batten's `main`.
+2. Done: the two hook changes above are merged (local HTTP scope; TypeScript hooks).
 3. Write the studio's own UMF document and host profile, and start the host with
    `npm run dev`.
 4. Move each part of the studio onto Batten operations, simplest first: plain records

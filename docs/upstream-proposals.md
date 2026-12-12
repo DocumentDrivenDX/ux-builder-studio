@@ -37,8 +37,14 @@ carry forward, duplicate with children), with values the host works out.
 handler profile `umf.app 0.1.0` (`handler: steps:<action id>`), with its
 steps in the `umf.app` extension and its write and read frames declared as
 usual ([ADR-003](helix/02-design/adr/ADR-003-action-steps-as-a-handler-profile.md)).
-Batten's local host applies exactly one effect per action, so these apps are
-refused there today (`npm run batten:local` reports it).
+The studio prepares apps for the local host's profile `/1`, which applies exactly
+one effect per action, so these apps are refused there today (`npm run
+batten:local` reports it).
+
+**In Batten since 2026-12-09** (#35, #36): profile `umf.app.local-postgres/2`
+applies an ordered list of effects in one transaction. The studio's worker already
+returns such a list. What is left is on the studio's side: preparing apps for `/2`
+and testing their steps there.
 
 **Proposal**: Batten's host runs a handler profile it is given an executor
 for, inside the action's transaction and frames. The studio's engine

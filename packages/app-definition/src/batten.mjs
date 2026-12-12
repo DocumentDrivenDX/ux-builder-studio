@@ -149,7 +149,7 @@ export function battenRequirements(doc) {
   }
   const stepped = [...idx.actions.values()].filter((a) => isStepsAction(a) && !singleChange(idx, a));
   if (stepped.length) {
-    gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they change several rows, or every row a condition keeps (umf.app action steps); this studio runs them, but Batten's hosts apply one row change per action (the umf.app.local-postgres/1 program) until they run umf.app steps");
+    gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they change several rows, or every row a condition keeps (umf.app action steps); this studio runs them, but it prepares apps for the profile of Batten's hosts that applies one row change per action (umf.app.local-postgres/1)");
   }
   const dataSteps = Array.isArray(idx.app.dataSteps) ? idx.app.dataSteps : [];
   if (dataSteps.length) {
@@ -157,7 +157,7 @@ export function battenRequirements(doc) {
   }
   const grouped = [...idx.roles.values()].filter((r) => (r.groups ?? []).length);
   if (grouped.length) {
-    gap(`Roles given to groups (${grouped.map((r) => r.title ?? r.id).join(", ")})`, "a Batten environment can name groups, but Batten's Databricks host admits only users it lists one by one; group claims are not built");
+    gap(`Roles given to groups (${grouped.map((r) => r.title ?? r.id).join(", ")})`, "Batten's Databricks host gives a person the roles of their workspace groups only when that person is also listed one by one; a group lets nobody in, and it is named there by its id");
   }
   return { requires, gaps };
 }

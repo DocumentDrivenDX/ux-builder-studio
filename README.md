@@ -190,15 +190,15 @@ schema. The studio's host profiles are `batten.host` documents. UMF validates
 all of them against the packages Batten publishes, read from `vendor/batten`
 and bundled into the deployed studio, so nothing of Batten's is copied here.
 
-`vendor/batten` is pinned to the head of Batten's open pull request #11 (the
-service inventory), on its branch `claude/platform-catalog-proposal-3d503a`.
-Once #11 merges, move it to Batten's `main`:
+`vendor/batten` is pinned to a commit of Batten's `main`: `a8ae3a9`, 2026-12-12.
+Batten has no release since `v0.1.0-alpha.1`, so there is no version to pin. To
+move it:
 
 ```sh
 git -C vendor/batten fetch origin main && git -C vendor/batten checkout origin/main
-git config -f .gitmodules submodule.vendor/batten.branch main
+npm run batten:local -- --setup   # Batten's local runtime, for the tests that run it
 npm run check
-git add .gitmodules vendor/batten && git commit
+git add vendor/batten && git commit
 ```
 
 ### Run an app on Batten's local host
@@ -219,9 +219,13 @@ the studio's renderer). Then it runs `batten run` on `http://127.0.0.1:8820/`
 sample people.
 
 - **Stores.** Each build gets its own store under `apps/studio/.batten/<app>/`.
-  A changed app starts fresh; an unchanged one reuses its store.
-- **First run.** The first run builds Batten's local runtime in
-  `vendor/batten/.cache` with Batten's own prepare script. That needs `uv` and
+  A changed app starts fresh; an unchanged one reuses its store. The studio's own
+  records (`npm run dev`) keep one store across builds, as long as their tables
+  stay the same. A build that changes the tables sets the old store aside, whole,
+  and starts a new one.
+- **First run.** The first run after `vendor/batten` moves builds Batten's local
+  runtime and its authoring tools in `vendor/batten/.cache`, with Batten's own
+  prepare script. That needs `uv` and
   `bun`; the script installs a uv-managed Python 3.11. Homebrew's
   `python@3.11` fails on current macOS, because its XML module is linked
   against an older system libexpat. Rebuild with `--setup`.
@@ -232,8 +236,8 @@ sample people.
   - catalog sources and connections;
   - more than one module.
 
-  Batten's local host applies one row change per action and reads at most
-  1000 rows.
+  The studio prepares apps for the local host's profile `/1`: one row change per
+  action, and at most 1000 rows read of each record.
 
 ## Checks
 

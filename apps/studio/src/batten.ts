@@ -45,9 +45,9 @@ function session(me: Me): Promise<void> {
   return signing;
 }
 
-/* Batten refuses a call that arrives while the host is serving as many as it may
-   (unavailable / limit_exceeded) before running it, so the same call, with the same
-   key, is sent again after a short wait. */
+/* Batten's local host serves four calls at once. It refuses one more (unavailable /
+   limit_exceeded) before running it, so the same call, with the same key, is sent
+   again after a short wait. */
 const BUSY_RETRIES = [100, 250, 500, 1000];
 const busy = (data: any) => data?.status === "unavailable" && data?.code === "limit_exceeded";
 

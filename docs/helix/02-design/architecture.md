@@ -131,13 +131,13 @@ request to Batten; the status column says which exist):
 | `batten.browser`: render a public address a person types (and, only if PDFs must be made with no person present, a document the application supplies, which is out of CONTRACT-025 version 1) | Playwright Chromium in the studio server: brand capture | To open |
 | `batten.model`: streaming and tool use (version 1 is text only) | OUI's agent worker calls the model | To open |
 | Live data migrations with data steps | `migrate.ts`, `data-steps.ts` | To open ([proposal 1](../../upstream-proposals.md)) |
-| Several row changes in one action | The studio's engine | [#35](https://github.com/DocumentDrivenDX/batten/pull/35) design, [#36](https://github.com/DocumentDrivenDX/batten/pull/36) slice 1 |
+| Several row changes in one action | The studio's engine | Merged: [#35](https://github.com/DocumentDrivenDX/batten/pull/35), [#36](https://github.com/DocumentDrivenDX/batten/pull/36). The studio doesn't prepare apps for it yet |
 | Destroying an app's assets | `lifecycle.ts` purge | To open ([proposal 3](../../upstream-proposals.md)) |
 | Usage records for an app's host | `usage.ts` | To open ([proposal 4](../../upstream-proposals.md)) |
-| Groups as principals on the Databricks host | `auth.ts` reads groups from SCIM | To open |
+| Groups that let people in on the Databricks host (a group there only adds roles to a person already listed, [#62](https://github.com/DocumentDrivenDX/batten/pull/62)) | `auth.ts` reads groups from SCIM | To open |
 
-The vendored Batten (`vendor/batten`) is pinned behind the tip of its integration branch
-(pull request #11's branch); the inventory above is read from that branch.
+The vendored Batten (`vendor/batten`) is pinned to a commit of its `main`, `a8ae3a9`
+(2026-12-12); the inventory above is read from it.
 
 ## Level 3: Identity and credentials (the part ADR-002 governs)
 

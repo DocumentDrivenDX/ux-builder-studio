@@ -11,4 +11,4 @@ Steps:
 7. Platform assets → Batten host (the app): put release n on alpha, beta or GA
 8. Batten host (the app) → Studio UI: people use release n on Batten
 
-Not shown: Gaps: migrations with data steps, alpha/beta/GA channels, one host serving many apps, and the platform-assets call a hook would make. Bundles already run on the local host and on Databricks Apps (Batten #13), and a release whose actions make several changes needs Batten #35 and #36.
+Not shown: Gaps: migrations with data steps, alpha/beta/GA channels, one host serving many apps, and the platform-assets call a hook would make. Bundles already run on the local host and on Databricks Apps (Batten #13), and a release whose actions make several changes needs the studio to prepare it for Batten's profile /2 (#35, #36, merged).

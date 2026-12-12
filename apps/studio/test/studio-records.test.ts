@@ -11,12 +11,12 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exportBytes } from "@ux-builder/app-definition";
+import { apply, exportBytes } from "@ux-builder/app-definition";
 import { prepareLocalApp } from "../../../packages/app-definition/src/local-postgres-program.mjs";
 import { STUDIO_PEOPLE, studioRecords } from "../deploy/studio-records.mjs";
 import { signInAs } from "./sign-in.ts";
@@ -63,17 +63,15 @@ async function studioServer(): Promise<Host> {
   };
 }
 
-async function battenHost(): Promise<Host> {
+/* Batten's local host with the studio's records, on the stores given. With `definition`, as a build of that definition. */
+async function battenHost(stores: string, definition?: string): Promise<Host & { stop(): Promise<void> }> {
   const port = await freePort();
-  const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
-  const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port)], {
+  const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port), ...(definition ? ["--file", definition] : [])], {
     env: { ...process.env, STUDIO_BATTEN_STORES: stores },
     stdio: ["ignore", "ignore", "pipe"],
   });
-  after(async () => {
-    if (host.exitCode === null) { host.kill("SIGTERM"); await new Promise((r) => host.once("exit", r)); }
-    rmSync(stores, { recursive: true, force: true });
-  });
+  const stop = async () => { if (host.exitCode === null) { host.kill("SIGTERM"); await new Promise((r) => host.once("exit", r)); } };
+  after(stop);
   let errors = "";
   host.stderr.on("data", (d) => { errors += d; });
   const base = `http://127.0.0.1:${port}`;
@@ -83,7 +81,7 @@ async function battenHost(): Promise<Host> {
     if (!up) await new Promise((r) => setTimeout(r, 500));
   }
   const cookies = new Map<string, string>();
-  return async (person, method, path, body, headers) => {
+  const ask: Host = async (person, method, path, body, headers) => {
     if (person && !cookies.has(person)) {
       const res = await fetch(`${base}/api/local-session`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ actor: person }) });
       assert.equal(res.status, 200, `signing in ${person}`);
@@ -91,7 +89,15 @@ async function battenHost(): Promise<Host> {
     }
     return answer(await fetch(base + path, { method, body, headers: { "content-type": "application/json", origin: base, ...(person ? { cookie: cookies.get(person)! } : {}), ...headers } }));
   };
+  return Object.assign(ask, { stop });
 }
+
+const newStores = () => {
+  const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
+  after(() => rmSync(stores, { recursive: true, force: true }));
+  return stores;
+};
+const needsBatten = runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)";
 
 const CASEY = "casey.brooks@harborvale.example";
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -153,7 +159,39 @@ test("the deployed studio's server and Batten's host answer the same requests al
   assert.deepEqual(ours["a person who doesn't build reads"].body.result.records.gap, [], "a person who doesn't build sees no gaps");
   assert.deepEqual(ours["a builder reads"].body.result.records.gap.map((g: any) => [g.id, g.by]), [[ID(1), CASEY], [ID(3), CASEY]], "only what was accepted, each noted by the person signed in");
   assert.deepEqual(ours["session of null"], { status: 200, roles: null, email: null });
-  await t.test("on a running Batten host", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)" }, async () => {
-    assert.deepEqual(await ask(await battenHost()), ours);
+  await t.test("on a running Batten host", { skip: needsBatten }, async () => {
+    assert.deepEqual(await ask(await battenHost(newStores())), ours);
   });
+});
+
+/* A new build of the records: the same tables, a field under another title. And one whose gaps have a field more. */
+const newTitle = () => JSON.parse(JSON.stringify(studioRecords()).replaceAll("What was needed", "What is missing"));
+const newField = () => apply(studioRecords(), "addField", { record: "gap", field: { name: "seen", type: "text", title: "Seen by", required: false } });
+
+test("gaps on Batten's host: calls that overlap are answered, and the rows outlive a new build with the same tables", { skip: needsBatten, timeout: 300_000 }, async () => {
+  const stores = newStores();
+  const definition = join(stores, "records.umf.json");
+  const note = (host: Host, n: number, need = gap.need) => host("casey", "POST", "/api/operations/note-gap", JSON.stringify({ inputs: { id: ID(n), ...gap, need }, key: ID(200 + n) }));
+  const read = (host: Host) => host("alex", "POST", "/api/operations/snapshot", JSON.stringify({ inputs: {} }));
+  const ids = (r: any) => r.body.result.records.gap.map((g: any) => g.id);
+
+  const first = await battenHost(stores);
+  await read(first); // sign both people in first, so only the calls overlap
+  await note(first, 1);
+  const together = await Promise.all([note(first, 2), read(first), note(first, 3), read(first)]);
+  assert.deepEqual(together.map((r) => [r.status, r.body.status, r.body.code]), Array(4).fill([200, "succeeded", null]));
+  await first.stop();
+
+  writeFileSync(definition, exportBytes(newTitle()));
+  const second = await battenHost(stores, definition);
+  assert.deepEqual(ids(await read(second)), [ID(1), ID(2), ID(3)], "what was noted before the new build");
+  assert.equal((await note(second, 4, "")).body.result.message, "Enter what is missing", "it is the new build that runs");
+  assert.equal((await note(second, 1)).body.result.status, "recovered", "a call sent again after the new build is still applied once");
+  await second.stop();
+
+  // Batten's local store can't change its tables yet: the old one is set aside whole, never deleted.
+  writeFileSync(definition, exportBytes(newField()));
+  const third = await battenHost(stores, definition);
+  assert.deepEqual(ids(await read(third)), []);
+  assert.equal(readdirSync(join(stores, "studio.records")).filter((f) => /^store\.\d+$/.test(f)).length, 1, "the store with the gaps is kept beside the new one");
 });

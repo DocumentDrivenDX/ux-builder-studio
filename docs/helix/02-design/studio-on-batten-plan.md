@@ -52,8 +52,8 @@ It keeps its state in four places:
 | Sign-in, session, health, themes, directory, events, design systems, assistant session and limits | Host | — | Databricks sign-in is the host's (`DatabricksIdentities`) |
 | Notices, gaps, inbox, schedule pause/resume, audits, versions and sharing reads, release channels and groups, conversation create/list/rename/archive | Plain | — | none |
 | Account, teams, library reads and renames | Plain, with three invariants as hooks (last admin, team in use, kit in use) | — | none |
-| Saving a change, restoring a version, variants, deployment SQL, reset | Hook | compute (engine, UMF) | TypeScript hooks (#38); UMF validation a hook can call |
-| Running the draft and live app: snapshot, actions, checks | Hook, then each app becomes its own Batten app | compute, egress, secrets, notify | One host serving many apps; actions that change several rows (#35, #36) |
+| Saving a change, restoring a version, variants, deployment SQL, reset | Hook | compute (engine, UMF) | UMF validation a hook can call |
+| Running the draft and live app: snapshot, actions, checks | Hook, then each app becomes its own Batten app | compute, egress, secrets, notify | One host serving many apps. Actions that change several rows are in Batten (#35, #36); the studio has to prepare apps for them |
 | Publishing: plan, publish, migrations, data steps | Hook calling platform assets | compute | Migrations with data steps |
 | Archive, restore, purge, delete | Hook | compute, secrets | Destroy/purge in platform assets |
 | Activity and usage | Hook (aggregation) | compute | Usage records |
@@ -112,14 +112,18 @@ are not carried over.
 **Why not Batten's own Databricks host yet.** A Databricks App offers Python as well as
 Node, so a second process could start. But that host:
 
-- lets in only the people named one by one in its deployment document, and has no groups,
-  where the studio lets in whoever the workspace signs in;
+- lets in only the people named one by one in its deployment document, where the studio
+  lets in whoever the workspace signs in. A workspace group can add roles to a person who
+  is named there (#62); it lets nobody in;
 - needs an operator to make its database roles first. Their names are fixed, so one
   database branch holds one Batten app;
 - needs PostgreSQL 18 and its own pinned Python packages in the app's bundle;
-- has, by its own documents, not yet served a request on a workspace.
+- has served requests on a workspace (2026-12-09), by its own documents, but not yet an
+  app's operations on its own tables: the installation of those tables is refused on
+  Lakebase today.
 
-What remains to be tried there, with a real workspace: both processes inside one app;
+What remains to be tried there, with a real workspace, once Batten can install an app's
+tables on Lakebase: both processes inside one app;
 the studio's server passing on who is signed in and the page's origin; making the
 database roles as the app's own service principal; and a list of people that follows the
 workspace. When it works, `records.ts` goes and the paths point at Batten.
@@ -127,10 +131,10 @@ workspace. When it works, `records.ts` goes and the paths point at Batten.
 ## Order of work
 
 1. **Done:**
-   - `vendor/batten` moved to the integration branch tip; Batten's local runtime rebuilt
-     and checked by serving a studio app;
-   - draft PR #37 (hooks run on HTTP calls to the local host);
-   - draft PR #38 (TypeScript hooks design, SD-007).
+   - `vendor/batten` on Batten's `main` (`a8ae3a9`, 2026-12-12), with the local runtime
+     built from it;
+   - merged in Batten: hooks run on HTTP calls to the local host (#37); TypeScript hooks,
+     designed (#38) and their first slice (#42).
 2. **Done: the studio's records as a Batten app.**
    - `apps/studio/deploy/studio-records.mjs` defines them with the App Expert's typed
      operations. `npm run batten:local -- --studio` serves them from one lasting store,
@@ -154,17 +158,18 @@ workspace. When it works, `records.ts` goes and the paths point at Batten.
    starting with sharing, teams and the admins ([design](#stage-4-sharing)), which every
    other area checks; then apps and versions. Built in
    Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and
-   storage in a bundled app), all draft. Still needed before saving can move: UMF
+   storage in a bundled app), all merged. Still needed before saving can move: UMF
    validation a hook can run, and redeploying an app's draft data through Batten.
 5. **Each app on its own Batten host** (draft and live), once one host can serve many
-   apps and actions can change several rows (#35, #36).
+   apps and the studio prepares actions that change several rows for Batten's profile
+   `/2` (#35, #36, merged).
 6. **The App Expert and brand capture**, as their Batten gaps close.
 7. **The old server is deleted.**
 
 ## Stage 4: sharing
 
 **Status: designed, not built.** The rules need nothing new from Batten. Development
-does: four things Batten's local host lacks ([below](#what-batten-lacks-for-it)) have to
+does: three things Batten's local host lacks ([below](#what-batten-lacks-for-it)) have to
 come first, or a studio in development would lose its sharing or close to people it lets
 in today.
 
@@ -272,32 +277,43 @@ cases (owners, editors, groups, teams, admins chosen or not): the same answer ea
 |---|---|---|
 | **A caller vouched for by the studio's server**: a person's id, email, roles and groups, for a person who isn't in the app's sample people | `POST /api/local-session {"actor": "<a person not listed>"}`: 403. The people are fixed when the app is built, so a studio in development with real sign-in (Databricks, the organisation's own) has nobody Batten knows | No. A rule only judges the identity Batten already has |
 | **The app's own server as a caller**, which a page can't be | `snapshot` of all sharing, for the schedule tick, with no person signed in. Batten has such an actor for its own jobs, but not over HTTP. One listed as a sample person can be chosen by any page | No, for the same reason. One piece of work with the row above: a credential the host is started with, for calls that say who they are for |
-| **A store that lasts when the app is rebuilt** | Change one message in the definition, then `batten run` the new bundle on the old store: "needs explicit initialization", and `--init` refuses a store that exists. The studio sets the store aside and starts an empty one: for gaps a nuisance, for sharing every app closed | No. Draft #39 covers a build with the same tables |
-| **The same when a table changes** | Add a field to `sharing`, then the same. Not in #39 | No. To open: additive changes as the studio's `migrate.ts` makes them |
+| **A store that keeps its rows when a table gains a field** | Add a field to `sharing`, then `batten run --readmit` the new bundle on the old store: refused, because the release changes the tables. The studio sets the store aside and starts an empty one: for gaps a nuisance, for sharing every app closed | No. Asked for: additive changes, as the studio's `migrate.ts` makes them |
+
+A store now keeps its rows when the app is rebuilt with the same tables (#39, merged);
+`apps/studio/test/studio-records.test.ts` shows it for the gaps.
 
 **Not needed; a declared rule or the server does it instead:**
 
 | What | Smallest request | Instead |
 |---|---|---|
-| Several rows in one action (#35, #36) | A team and its members; an owner named for several apps at once | Lists in one row; one call per app, each complete in itself, stopping at the first refusal |
+| Several rows in one action (in Batten since #36, in a profile the studio doesn't use yet) | A team and its members; an owner named for several apps at once | Lists in one row; one call per app, each complete in itself, stopping at the first refusal |
 | Checking how a principal is written | `change-sharing` with `users: "nonsense"`: accepted | It matches nobody, so it opens nothing. The server refuses it for a clear message |
 | Records Batten doesn't have yet: an app's roles, a team's library items | `change-sharing` with a role the app doesn't have | A role nobody declared gives nothing. Removing a team is the server's action until the library moves |
 | More than 1000 rows | The 1001st `add-sharing` succeeds; after it every call on the host fails, also one that would remove a row | `add-sharing` requires fewer than 1000 rows. The limit is the local host's only |
 | More than 16 KB in a request | A list of 450 people: 400 | Groups and teams; or an action that adds one person to the list, worked out by the host |
-| Calls at the same time (#40) | Six reads at once: one answered, five `limit_exceeded` | The server sends its calls one after another and shares a read. One read took 83 ms, so #40 is wanted for speed |
+| More than four calls at the same time | The host answers four at once (#40, merged) and refuses a fifth with `limit_exceeded` | The server shares a read between requests, and sends a refused call again, as the page does |
 
 ## Gaps that need draft PRs to Batten
 
+Merged, and on Batten's `main`, which `vendor/batten` is pinned to (`a8ae3a9`; no release
+holds them yet):
+
+| What | PR | Used by the studio |
+|---|---|---|
+| A lasting local store keeps its rows when the app is rebuilt with the same tables | #39 | Yes: the studio's own records |
+| The bundled local host answers calls that overlap, four at a time | #40 | Yes |
+| Hooks on HTTP calls to the local host | #37 | Not yet |
+| TypeScript hooks on the local host | #38 (design), #42 | Not yet |
+| A hook records what it worked out (`proceed(inputs)`) | #41 | Not yet |
+| A bundled app carries its hooks and declared storage | #43 | Not yet |
+| Actions that change several rows, in one transaction | #35 (design), #36 | Not yet: the studio prepares apps for profile `/1`. `/2` also records receipts differently, so a `/1` store can't be used with it, and the studio's worker hasn't been tried on it |
+
+Open:
+
 | Gap | PR |
 |---|---|
-| Hooks on HTTP calls to the local host | #37 |
-| TypeScript hooks | #38 (design), #42 (slice 1: `node_hook` on the local host) |
-| A hook records what it worked out (`proceed(inputs)`) | #41 |
-| A bundled app carries its hooks and declared storage | #43 |
-| A lasting local store keeps its rows when the app is rebuilt | #39 (same tables); to open (tables that gained a field) |
-| The local host takes a caller the app's own server vouches for: a person it signed in, or the server itself | to open; stage 4 waits for it |
-| The bundled local host serves overlapping calls (it served one at a time) | #40 |
-| Actions that change several rows | #35, #36 (open) |
+| A lasting local store keeps its rows when a table gains a field | Asked for; stage 4 waits for it |
+| The local host takes a caller the app's own server vouches for: a person it signed in, or the server itself | Asked for; stage 4 waits for it |
 | One host serving many apps | to open |
 | Migrations with data steps | to open |
 | Destroy/purge in platform assets | to open |
@@ -309,7 +325,7 @@ cases (owners, editors, groups, teams, admins chosen or not): the same answer ea
 
 Each "to open" row gets its draft PR when the stage that needs it starts.
 
-### What the moved gaps lose until their PRs land
+### What the moved gaps lose
 
 - **Who noted a gap, and when:** worked out when the action runs, from the person
   Batten signed in and the worker's clock (the action's `compute`). An action whose
@@ -319,5 +335,7 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
   route did. Only builders read gaps.
 - **How many are kept:** the old file kept 2000. The record has no limit; the page
   shows the newest 200.
-- **Restarts:** until #39 is in `vendor/batten`, a rebuild that changes the engine
-  sets the store aside and starts a new one. The old store is kept, not deleted.
+- **Restarts:** a rebuild keeps the rows as long as the records' tables stay the same. One
+  that changes the tables sets the store aside and starts a new one, and so does the first
+  start on this Batten with a store made by an older one. The old store is kept, not
+  deleted.
