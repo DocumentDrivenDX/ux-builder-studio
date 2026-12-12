@@ -110,6 +110,12 @@ test("effects fold to one per row, and the limits refuse whole", () => {
   const tooMany = multiReply(idx, { outcome: { ok: true, changed: [] }, effects: many });
   assert.equal(tooMany.outcome.ok, false);
   assert.deepEqual([tooMany.effects, tooMany.messages], [[], []]);
+  const tooManyTogether = multiReply(idx, {
+    outcome: { ok: true, changed: [], notifications: [{ step: "s", channel: "reminders", template: "t", to: ["p1"] }] },
+    effects: many.slice(0, 256),
+  } as any);
+  assert.equal(tooManyTogether.outcome.code, "TOO_MANY_ROWS");
+  assert.deepEqual([tooManyTogether.effects, tooManyTogether.messages], [[], []]);
   const notifications = [{ step: "s", channel: "reminders", template: "t", to: Array.from({ length: 257 }, (_, i) => `p${i}`) }];
   assert.equal(multiReply(idx, { outcome: { ok: true, notifications }, effects: [] }).outcome.code, "TOO_MANY_ROWS");
 });
@@ -176,7 +182,10 @@ test("a selector reply passes Batten's own checks", () => {
       const [[op, args]] = Object.entries(effect.where) as any;
       const terms = op === "and" ? args : [effect.where];
       const indexed = new Set([record.key, ...(record.indexed ?? [])]);
-      assert.ok(terms.some((t: any) => ["eq", "in"].includes(Object.keys(t)[0]) && indexed.has(Object.values(t)[0]![0])));
+      assert.ok(terms.some((t: any) => {
+        const operands = Object.values(t)[0] as unknown[];
+        return ["eq", "in"].includes(Object.keys(t)[0]) && indexed.has(operands[0] as string);
+      }));
       assert.ok(Number.isInteger(effect.limit) && effect.limit >= 1 && effect.limit <= 1000);
       assert.ok(Object.keys(effect.values ?? {}).every((f) => record.fields.includes(f) && f !== record.key));
       assert.equal("message_id" in effect, false);

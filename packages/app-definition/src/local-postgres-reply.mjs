@@ -9,7 +9,6 @@
    chooses a message id or a causation id: the host derives both from the call. */
 
 export const MAX_EFFECTS = 256;
-export const MAX_MESSAGES = 256;
 
 const refusal = (code, message) => ({ outcome: { ok: false, code, message }, effects: [], messages: [] });
 
@@ -80,8 +79,7 @@ export function multiReply(idx, { outcome, effects }) {
   const { notifications, ...rest } = outcome;
   const folded = foldEffects(idx, effects);
   const messages = messagesFrom(notifications);
-  if (folded.length > MAX_EFFECTS) return refusal("TOO_MANY_ROWS", `This would change ${folded.length} rows at once; an action changes at most ${MAX_EFFECTS}`);
-  if (messages.length > MAX_MESSAGES) return refusal("TOO_MANY_ROWS", `This would send ${messages.length} messages at once; an action sends at most ${MAX_MESSAGES}`);
+  if (folded.length + messages.length > MAX_EFFECTS) return refusal("TOO_MANY_ROWS", `This would return ${folded.length} effects and ${messages.length} messages at once; an action returns at most ${MAX_EFFECTS} effects and messages`);
   return { outcome: rest, effects: folded, messages };
 }
 
