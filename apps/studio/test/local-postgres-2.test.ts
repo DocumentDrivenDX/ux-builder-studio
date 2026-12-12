@@ -58,6 +58,7 @@ test("one-change apps stay on profile /1, with no channels or deferred keys", ()
 test("a multi-change action with messages prepares as /2 with channels and deferred keys", () => {
   const prepared: any = prepareLocalApp(multiSource);
   assert.equal(prepared.format, "umf.app.local-postgres/2");
+  assert.equal(prepared.max_messages_per_action, 256);
   assert.deepEqual(prepared.channels, { reminders: { resource: "reminders", mode: "queue", subscriptions: ["work"], profile: "json" } });
   assert.deepEqual(prepared.operations, ["remind-and-note"]);
   const fks = prepared.physical.modules[0].extensions["umf.tables"].tables.flatMap((t: any) => t.foreignKeys);

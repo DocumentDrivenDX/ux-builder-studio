@@ -59,6 +59,7 @@ export function prepareLocalApp(source) {
   const indexed = multi ? indexedFields(idx) : new Map();
   return {
     format: multi ? "umf.app.local-postgres/2" : "umf.app.local-postgres/1",
+    ...(multi ? { max_messages_per_action: 256 } : {}),
     sourceSha256: createHash("sha256").update(source).digest("hex"),
     physical: withTables(document, { deferred: multi, indexed }),
     seed: sampleRows(idx).map(({ record, rows }) => ({ record: { element: record }, rows })),
