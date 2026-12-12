@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Deploy UX Builder Studio to a Databricks App that already exists, with the
-   Databricks CLI signed in (DATABRICKS_CONFIG_PROFILE chooses the profile):
+   Databricks CLI signed in. DATABRICKS_CONFIG_PROFILE chooses the profile, or
+   DATABRICKS_HOST the workspace (as in CI); without either it stops:
 
    1. checks the app has its resources (sql-warehouse, postgres, model, files) and
       user authorization (deploy/databricks/app.yaml lists them);
@@ -22,6 +23,12 @@ const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const name = process.env.STUDIO_DATABRICKS_APP ?? "uxstudio-dev";
 const cli = (args, opts = {}) => execFileSync("databricks", args, { encoding: "utf8", stdio: opts.inherit ? "inherit" : ["ignore", "pipe", "inherit"], timeout: opts.timeout ?? 120_000 });
 const json = (args) => JSON.parse(cli([...args, "-o", "json"]));
+
+// The repository names no workspace, and the CLI would take its default one: say which, rather than deploy somewhere else.
+if (!process.env.DATABRICKS_HOST && !process.env.DATABRICKS_CONFIG_PROFILE) {
+  console.error("Which workspace? Set DATABRICKS_CONFIG_PROFILE (a Databricks CLI profile you are signed in with), or DATABRICKS_HOST (the workspace's address) with its credentials.");
+  process.exit(1);
+}
 
 const app = json(["apps", "get", name]);
 const have = new Set((app.resources ?? []).map((r) => r.name));

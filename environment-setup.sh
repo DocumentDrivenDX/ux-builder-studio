@@ -21,8 +21,8 @@ set -u
 # ---------- settings ----------
 NODE_MAJOR=22
 NVM_VERSION="v0.40.3"
-DATABRICKS_PROFILE="dbw-dev-eus2"
-DATABRICKS_HOST="https://adb-7405619521761591.11.azuredatabricks.net"
+# The Databricks workspace is yours to name (DATABRICKS_CONFIG_PROFILE and DATABRICKS_HOST): in the environment,
+# or in apps/studio/.env.databricks-like, which git ignores. Step 6 reads them.
 
 REPO_URL="https://github.com/DocumentDrivenDX/ux-builder-studio.git"
 CHECK_ONLY=0
@@ -274,13 +274,24 @@ if have gh; then
   elif interactive && ask "Sign in to GitHub now (opens a browser)?"; then run gh auth login --hostname github.com --git-protocol https --web
   else warn "GitHub: not signed in"; todo "gh auth login"; fi
 fi
+# A setting from the environment, or from the studio's settings file (<...> is a placeholder of its example).
+setting() {
+  local v="${!1:-}" f="$REPO_DIR/apps/studio/.env.databricks-like"
+  [ -z "$v" ] && [ -f "$f" ] && v="$(sed -n "s/^$1=//p" "$f" | tail -n1 | tr -d "\"'")"
+  case "$v" in "<"*">") v="" ;; esac
+  printf '%s' "$v"
+}
 if have databricks; then
-  if databricks auth token --profile "$DATABRICKS_PROFILE" >/dev/null 2>&1; then
+  DATABRICKS_PROFILE="$(setting DATABRICKS_CONFIG_PROFILE)"; DATABRICKS_WORKSPACE="$(setting DATABRICKS_HOST)"
+  if [ -z "$DATABRICKS_PROFILE" ] || [ -z "$DATABRICKS_WORKSPACE" ]; then
+    warn "Databricks: no workspace named yet"
+    todo "Set DATABRICKS_CONFIG_PROFILE, DATABRICKS_HOST and DATABRICKS_WAREHOUSE_ID in apps/studio/.env.databricks-like (your team knows the values), then run this again to sign in"
+  elif databricks auth token --profile "$DATABRICKS_PROFILE" >/dev/null 2>&1; then
     ok "Databricks: signed in as $(databricks auth describe --profile "$DATABRICKS_PROFILE" -o json 2>/dev/null | grep -Eo '"username" *: *"[^"]+"' | head -n1 | sed 's/.*: *"//; s/"$//') (profile $DATABRICKS_PROFILE)"
   elif interactive && ask "Sign in to Databricks now (opens a browser)?"; then
-    run databricks auth login --profile "$DATABRICKS_PROFILE" --host "$DATABRICKS_HOST"
+    run databricks auth login --profile "$DATABRICKS_PROFILE" --host "$DATABRICKS_WORKSPACE"
   else
-    warn "Databricks: not signed in (profile $DATABRICKS_PROFILE)"; todo "databricks auth login --profile $DATABRICKS_PROFILE --host $DATABRICKS_HOST"
+    warn "Databricks: not signed in (profile $DATABRICKS_PROFILE)"; todo "databricks auth login --profile $DATABRICKS_PROFILE --host $DATABRICKS_WORKSPACE"
   fi
 fi
 

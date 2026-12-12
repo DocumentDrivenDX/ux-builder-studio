@@ -47,8 +47,8 @@ recorded build (a time tracker), which is what the tests use.
 ### On Databricks, as you
 
 ```sh
-cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; defaults suit dbw-dev-eus2
-databricks auth login --profile dbw-dev-eus2                                     # once, or when it has expired
+cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; fill in each <...>
+databricks auth login --profile <your profile> --host <workspace address>        # once, or when it has expired
 npm run dev:databricks --workspace @ux-builder/studio
 ```
 

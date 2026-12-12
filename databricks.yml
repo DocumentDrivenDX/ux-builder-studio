@@ -6,6 +6,13 @@
 # script deploys (uxstudio-dev) and the folder its build writes. The Databricks
 # CLI reads this file on every command run from the repo: a file that does not
 # parse breaks the deploy, so validate it after any change.
+#
+# This repository is public, so the workspace is not named here. The CLI reads it
+# from its own settings: DATABRICKS_HOST (or --profile, or
+# DATABRICKS_CONFIG_PROFILE) and BUNDLE_VAR_warehouse_id. For example:
+#   BUNDLE_VAR_warehouse_id=<warehouse> databricks bundle validate --profile <profile>
+# It also needs the folder of a build (npm run build:databricks).
+# Without the warehouse the CLI stops and names the variable.
 bundle:
   name: ux-builder-studio
 
@@ -14,7 +21,7 @@ variables:
     description: The Databricks App's name (the deploy script's STUDIO_DATABRICKS_APP)
     default: uxstudio-dev
   warehouse_id:
-    description: SQL warehouse for catalog queries, run as each person
+    description: SQL warehouse for catalog queries, run as each person (set BUNDLE_VAR_warehouse_id)
   serving_endpoint:
     description: Model serving endpoint for the App Expert, for example databricks-claude-opus-5-5
   lakebase_database:
@@ -61,10 +68,7 @@ resources:
 targets:
   dev:
     default: true
-    workspace:
-      host: https://adb-7405619521761591.11.azuredatabricks.net
     variables:
-      warehouse_id: 2ad65b4df5cd3a9e
       serving_endpoint: databricks-claude-opus-5-5
       lakebase_branch: projects/uxstudio-dev/branches/production
       lakebase_database: projects/uxstudio-dev/branches/production/databases/databricks-postgres

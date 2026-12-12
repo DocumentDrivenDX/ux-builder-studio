@@ -36,10 +36,13 @@ const ok = (cmd, args) => spawnSync(cmd, args, { stdio: "ignore" }).status === 0
 const fromFile = existsSync(settingsFile)
   ? Object.fromEntries(readFileSync(settingsFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "")]))
   : {};
-if (!existsSync(settingsFile)) say("No .env.databricks-like: using the defaults (copy .env.databricks-like.example to change them)");
 const env = { ...process.env };
-for (const [k, v] of Object.entries(fromFile)) if (env[k] === undefined) env[k] = v;
-env.DATABRICKS_CONFIG_PROFILE ??= "dbw-dev-eus2";
+for (const [k, v] of Object.entries(fromFile)) if (env[k] === undefined && v && !/^<.*>$/.test(v)) env[k] = v; // <...> is a placeholder of the example
+const unset = [
+  !env.DATABRICKS_CONFIG_PROFILE && "DATABRICKS_CONFIG_PROFILE (the Databricks CLI profile you sign in with)",
+  !env.DATABRICKS_WAREHOUSE_ID && (env.STUDIO_CATALOG ?? "unity") === "unity" && "DATABRICKS_WAREHOUSE_ID (the SQL warehouse the data catalog is read through; or STUDIO_CATALOG=none to work without one)",
+].filter(Boolean);
+if (unset.length) fail(`Set ${unset.join(" and ")} in apps/studio/.env.databricks-like${existsSync(settingsFile) ? "" : " (copy .env.databricks-like.example)"}. Your team knows the values.`);
 env.STUDIO_MODEL ??= "databricks:databricks-claude-opus-5-5";
 env.STUDIO_AUTH ??= "databricks-cli";
 
@@ -50,7 +53,7 @@ try {
   host = JSON.parse(execFileSync("databricks", ["auth", "describe", "--profile", env.DATABRICKS_CONFIG_PROFILE, "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })).details?.host;
   execFileSync("databricks", ["auth", "token", "--profile", env.DATABRICKS_CONFIG_PROFILE, "-o", "json"], { stdio: ["ignore", "pipe", "ignore"] });
 } catch {
-  fail(`You are not signed in to Databricks profile ${env.DATABRICKS_CONFIG_PROFILE}. Run: databricks auth login --profile ${env.DATABRICKS_CONFIG_PROFILE}`);
+  fail(`You are not signed in to Databricks profile ${env.DATABRICKS_CONFIG_PROFILE}. Run: databricks auth login --profile ${env.DATABRICKS_CONFIG_PROFILE}${env.DATABRICKS_HOST ? ` --host ${env.DATABRICKS_HOST}` : ""}`);
 }
 env.DATABRICKS_HOST ??= host;
 if (!env.DATABRICKS_HOST) fail(`Profile ${env.DATABRICKS_CONFIG_PROFILE} names no workspace host; set DATABRICKS_HOST in .env.databricks-like`);
@@ -79,7 +82,7 @@ if (pgPort && !(await listening(pgPort))) {
   }
 }
 say(`Database: ${env.DATABASE_URL ? env.DATABASE_URL.replace(/:[^:@/]*@/, ":***@") : "embedded, in apps/studio/.data"}`);
-say(env.DATABRICKS_WAREHOUSE_ID ? `Data catalog: Unity Catalog, read as you through warehouse ${env.DATABRICKS_WAREHOUSE_ID}` : "Data catalog: none (set DATABRICKS_WAREHOUSE_ID to read Unity Catalog as you)");
+say(env.DATABRICKS_WAREHOUSE_ID && env.STUDIO_CATALOG !== "none" ? `Data catalog: Unity Catalog, read as you through warehouse ${env.DATABRICKS_WAREHOUSE_ID}` : `Data catalog: ${env.STUDIO_CATALOG}`);
 
 /* 3. The studio, as npm run dev runs it. */
 const child = spawn(process.execPath, [join(root, "scripts", "dev.mjs")], { cwd: root, env, stdio: "inherit" });
