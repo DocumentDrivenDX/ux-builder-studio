@@ -40,7 +40,7 @@ deploy, so a missing grant is found at deploy and not by a person in production.
 
 ## Problem Statement
 
-- **Current situation**: `npm run deploy:databricks` checks the app's resources (`sql-warehouse`, `postgres`, `model`) and user authorization scopes, builds, uploads the source with `databricks workspace import-dir`, and runs `databricks apps deploy`. The platform side (the app, its resources and scopes) is created outside this repository. `docs/previews-and-deployments.md` is a proposal.
+- **Current situation**: `npm run deploy:databricks` checks the app's resources (`sql-warehouse`, `postgres`, `model`, `files`) and user authorization scopes, builds, uploads the source with `databricks workspace import-dir`, and runs `databricks apps deploy`. The platform side (the app, its resources and scopes) is created outside this repository. `docs/previews-and-deployments.md` is a proposal.
 - **Pain points**: the first deployment failed at runtime on a missing grant (ADR-002, FEAT-002).
 - **Desired outcome**: the platform side is declared here (PRD P0.6; `databricks.yml` at the repo root declares the app, its resources and its scopes, and `databricks bundle validate` checks it) and the scope list includes what the person's calls need.
 
@@ -59,8 +59,8 @@ deploy, so a missing grant is found at deploy and not by a person in production.
 
 #### Check
 
-DEP-01. The deploy must fail when the app has no resource named `sql-warehouse`, `postgres` or `model`, naming it. **Gap**: permission levels (CAN_USE, CAN_CONNECT_AND_CREATE, CAN_QUERY) are declared in `app.yaml` comments but not checked.
-DEP-02. The deploy must fail when the app lacks a required user authorization scope (`sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, and the serving-endpoint scope once FEAT-002 needs it), naming it.
+DEP-01. The deploy must fail when the app has no resource named `sql-warehouse`, `postgres`, `model` or `files`, naming it, before it changes anything in the workspace. **Gap**: permission levels (CAN_USE, CAN_CONNECT_AND_CREATE, CAN_QUERY, WRITE_VOLUME) are declared in `app.yaml` comments but not checked.
+DEP-02. The deploy must fail when the app lacks a required user authorization scope (`sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`), naming it, before it changes anything in the workspace.
 
 #### Build
 
@@ -78,7 +78,7 @@ DEP-06. On Databricks, the studio's own state must be in Lakebase, not on the ap
 
 ### Non-Functional Requirements
 
-- **Verifiability**: **Gap**: the deploy script's checks have no test (PRD acceptance sketch P0.6).
+- **Verifiability**: `deploy.test.ts` runs the deploy script's refusals against a stand-in command line, and holds `databricks.yml` to the same resources and scopes. **Gap**: no deploy has run from CI, so the steps after the checks are untested.
 - **Observability**: **Gap**: server errors for the model and the browser are not logged where an operator reads them.
 
 ## User Stories

@@ -15,14 +15,14 @@ import { apply, createApp } from "../../../packages/app-definition/src/index.mjs
 
 export const STUDIO_RECORDS_ID = "studio.records";
 
-/* The studio's local people, with the same ids the studio's own sign-in gives them. */
+/* The studio's local people, with the ids and groups the studio's own sign-in gives them. */
 export const STUDIO_PEOPLE = [
   { id: "owner", name: "Studio owner", email: "owner@localhost", roles: ["builder"], note: "A studio with no sign-in" },
-  { id: "alex", name: "Alex Morgan", email: "alex.morgan@harborvale.example", roles: ["builder"], note: "Sample organisation: managing partner" },
-  { id: "priya", name: "Priya Shah", email: "priya.shah@harborvale.example", roles: ["builder"], note: "Sample organisation: litigation associate" },
-  { id: "sam", name: "Sam Okafor", email: "sam.okafor@harborvale.example", roles: ["builder"], note: "Sample organisation: finance operations" },
-  { id: "jordan", name: "Jordan Lee", email: "jordan.lee@harborvale.example", roles: ["builder"], note: "Sample organisation: head of people" },
-  { id: "casey", name: "Casey Brooks", email: "casey.brooks@harborvale.example", roles: ["person"], note: "Sample organisation: not a builder" },
+  { id: "alex", name: "Alex Morgan", email: "alex.morgan@harborvale.example", roles: ["builder"], attributes: { groups: ["partners", "studio-builders"] }, note: "Sample organisation: managing partner" },
+  { id: "priya", name: "Priya Shah", email: "priya.shah@harborvale.example", roles: ["builder"], attributes: { groups: ["litigation", "studio-builders"] }, note: "Sample organisation: litigation associate" },
+  { id: "sam", name: "Sam Okafor", email: "sam.okafor@harborvale.example", roles: ["builder"], attributes: { groups: ["finance", "data-stewards", "studio-builders"] }, note: "Sample organisation: finance operations" },
+  { id: "jordan", name: "Jordan Lee", email: "jordan.lee@harborvale.example", roles: ["builder"], attributes: { groups: ["hr", "studio-builders"] }, note: "Sample organisation: head of people" },
+  { id: "casey", name: "Casey Brooks", email: "casey.brooks@harborvale.example", roles: ["person"], attributes: { groups: ["corporate"] }, note: "Sample organisation: not a builder" },
 ];
 
 const steps = [

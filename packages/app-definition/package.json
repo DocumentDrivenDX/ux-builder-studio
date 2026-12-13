@@ -10,7 +10,8 @@
     "./vocabularies/*": "./vocabularies/*",
     "./package.json": "./package.json",
     "./postgres-action": "./src/postgres-action.mjs",
-    "./postgres-tables": "./src/postgres-tables.mjs"
+    "./postgres-tables": "./src/postgres-tables.mjs",
+    "./postgres-worker": "./src/postgres-worker.mjs"
   },
   "files": [
     "src",

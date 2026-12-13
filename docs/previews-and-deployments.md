@@ -39,7 +39,7 @@ document never changes between them; each environment answers its needs.
 | An environment says | Example (Synaptiq dev) | Why it belongs to the environment |
 | --- | --- | --- |
 | Provider | A Databricks App per published app | A client may want a different host |
-| Where | Workspace dbw-dev-eus2 | Each client has its own workspace |
+| Where | The team's development workspace | Each client has its own workspace |
 | Resources | Lakebase database, SQL warehouse, secret scope, model serving endpoint | Bound from the app's declared needs |
 | Who can open the app | Group `db-dev-users` | Every organisation has its own groups |
 | Who manages it | The app's owners | |

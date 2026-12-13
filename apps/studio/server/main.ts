@@ -19,6 +19,7 @@ import { createConnection } from "node:net";
 import { loadUmf } from "./umf.js";
 import { database, describeDatabase } from "./db.js";
 import { createApi } from "./api.js";
+import { prepareRecords } from "./records.js";
 import { startOrganisation } from "./organisation.js";
 import { flushFiles, pendingFiles, restoreFiles } from "./files.js";
 import { createStudioServer } from "./proxy.js";
@@ -69,6 +70,8 @@ server.listen(API_PORT, LISTEN_HOST, async () => {
   console.log(`studio: http://${LISTEN_HOST}:${API_PORT} (UMF ${version}, ${await describeDatabase()}, ready in ${Date.now() - t0} ms)`);
   // Apps' schedules fire from here (STUDIO_SCHEDULES=off leaves them stopped).
   startScheduler();
+  // With a built page the studio's own records are served from here too; their tables are made now, so the first person doesn't wait.
+  if (process.env.STUDIO_WEB_DIR) prepareRecords().catch((e) => console.error(`records: not ready (${e?.message ?? e}); tried again when they are asked for`));
 });
 
 /* Stop: no new requests, keep every change to the studio's files, then close

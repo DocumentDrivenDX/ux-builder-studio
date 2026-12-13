@@ -47,8 +47,8 @@ recorded build (a time tracker), which is what the tests use.
 ### On Databricks, as you
 
 ```sh
-cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; defaults suit dbw-dev-eus2
-databricks auth login --profile dbw-dev-eus2                                     # once, or when it has expired
+cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; fill in each <...>
+databricks auth login --profile <your profile> --host <workspace address>        # once, or when it has expired
 npm run dev:databricks --workspace @ux-builder/studio
 ```
 
@@ -95,7 +95,7 @@ All the sign-in settings:
 | `STUDIO_AUTH=none` | No sign-in and no catalog: one local owner, building apps on their own data. The default otherwise |
 | `STUDIO_AUTH=local` | The made-up organisation the automated tests use |
 | `STUDIO_AUTH=databricks` | Running as a Databricks App: people as the workspace signed them in, their groups from the workspace, and Unity Catalog read with their forwarded token (see below) |
-| `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there |
+| `STUDIO_PUBLIC_URL` | The address people open the studio at (default `http://localhost:5173`); sign-in returns there, and a deployed studio takes changes to its own records only from exactly this address |
 
 ## Run it as a Databricks App
 
@@ -104,13 +104,14 @@ Unity Catalog is the data catalog (read as each person, through the app's user
 authorization), Lakebase is the database, and the App Expert uses a model
 serving endpoint in the workspace, so no model key leaves it.
 
-The app needs three resources and five user authorization scopes:
+The app needs four resources and five user authorization scopes:
 
 | Resource | What | Permission |
 |---|---|---|
 | `sql-warehouse` | A SQL warehouse, for catalog queries | CAN_USE |
 | `postgres` | A Lakebase database: apps' tables, and the studio's own records (the app's disk does not last) | CAN_CONNECT_AND_CREATE; its Postgres role also needs CREATEROLE, for the roles each app's row-level security uses |
 | `model` | A model serving endpoint, such as `databricks-claude-opus-5-5` | CAN_QUERY |
+| `files` | A Unity Catalog volume, for the files people attach in conversations | WRITE_VOLUME |
 
 Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`.
 
@@ -189,15 +190,15 @@ schema. The studio's host profiles are `batten.host` documents. UMF validates
 all of them against the packages Batten publishes, read from `vendor/batten`
 and bundled into the deployed studio, so nothing of Batten's is copied here.
 
-`vendor/batten` is pinned to the head of Batten's open pull request #11 (the
-service inventory), on its branch `claude/platform-catalog-proposal-3d503a`.
-Once #11 merges, move it to Batten's `main`:
+`vendor/batten` is pinned to a commit of Batten's `main`: `a8ae3a9`, 2026-12-12.
+Batten has no release since `v0.1.0-alpha.1`, so there is no version to pin. To
+move it:
 
 ```sh
 git -C vendor/batten fetch origin main && git -C vendor/batten checkout origin/main
-git config -f .gitmodules submodule.vendor/batten.branch main
+npm run batten:local -- --setup   # Batten's local runtime, for the tests that run it
 npm run check
-git add .gitmodules vendor/batten && git commit
+git add vendor/batten && git commit
 ```
 
 ### Run an app on Batten's local host
@@ -218,9 +219,13 @@ the studio's renderer). Then it runs `batten run` on `http://127.0.0.1:8820/`
 sample people.
 
 - **Stores.** Each build gets its own store under `apps/studio/.batten/<app>/`.
-  A changed app starts fresh; an unchanged one reuses its store.
-- **First run.** The first run builds Batten's local runtime in
-  `vendor/batten/.cache` with Batten's own prepare script. That needs `uv` and
+  A changed app starts fresh; an unchanged one reuses its store. The studio's own
+  records (`npm run dev`) keep one store across builds, as long as their tables
+  stay the same. A build that changes the tables sets the old store aside, whole,
+  and starts a new one.
+- **First run.** The first run after `vendor/batten` moves builds Batten's local
+  runtime and its authoring tools in `vendor/batten/.cache`, with Batten's own
+  prepare script. That needs `uv` and
   `bun`; the script installs a uv-managed Python 3.11. Homebrew's
   `python@3.11` fails on current macOS, because its XML module is linked
   against an older system libexpat. Rebuild with `--setup`.
@@ -231,8 +236,8 @@ sample people.
   - catalog sources and connections;
   - more than one module.
 
-  Batten's local host applies one row change per action and reads at most
-  1000 rows.
+  The studio prepares apps for the local host's profile `/1`: one row change per
+  action, and at most 1000 rows read of each record.
 
 ## Checks
 

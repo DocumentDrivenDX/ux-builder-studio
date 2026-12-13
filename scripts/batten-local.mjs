@@ -3,11 +3,12 @@
    publishing to Databricks.
 
      npm run batten:local -- <app id> [--release <n>] [--file <app.umf.json>] [--port 8820] [--setup]
-     npm run batten:local -- --studio [--port 8820]
+     npm run batten:local -- --studio [--file <records.umf.json>] [--port 8820]
 
-   --studio runs the studio's own records (apps/studio/deploy/studio-records.mjs)
-   from one lasting store, apps/studio/.batten/studio.records/store, which each
-   new build is re-admitted on (see below); npm run dev starts it this way.
+   --studio runs the studio's own records (apps/studio/deploy/studio-records.mjs,
+   or the build of them in --file) from one lasting store,
+   apps/studio/.batten/studio.records/store, which each new build with the same
+   tables is re-admitted on (see below); npm run dev starts it this way.
 
    It packages the app as Batten packages a studio app (vendor/batten
    examples/time-tracker README, "Package the entire Studio app"; bundle format
@@ -24,14 +25,18 @@
    digest at initialization. This script built them from this checkout, so it
    prints the manifest's digest and passes it: a new build is a new digest, so
    each change to the app runs in a fresh local store under
-   apps/studio/.batten/<app>/<digest>; the same build reuses its store.
+   apps/studio/.batten/<app>/<digest>; the same build reuses its store. Batten
+   makes a store's tables from an install plan it is told the digest of too:
+   Batten's own script compiles it from the bundle (its authoring tools).
 
-   Batten's local runtime is built once (--setup, or automatically when it is
-   missing): Batten's own prepare script, run with a uv-managed Python 3.11.
+   Batten's local runtime is built once for each commit of vendor/batten
+   (--setup, or automatically when it is missing or another commit's): Batten's
+   own prepare script, run with a uv-managed Python 3.11.
 
-   What Batten can't run yet (its local host applies one row change per action
-   and has no migration phases) is refused before anything starts, with the
-   same gaps the app's Batten needs document lists. */
+   What can't run there yet is refused before anything starts, with the same
+   gaps the app's Batten needs document lists: Batten's local host has no
+   migration phases, and the studio prepares apps for its profile /1, which
+   applies one row change per action (docs/batten-alignment.md says why). */
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -45,6 +50,9 @@ import { prepareLocalApp } from "../packages/app-definition/src/local-postgres-p
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BATTEN = join(ROOT, "vendor/batten");
 const RUNTIME = join(BATTEN, ".cache/approval-runtime/bin/batten");
+// Batten's authoring tools (UMF's table compiler), in an environment of their own as Batten asks: the runtime starts without them.
+const AUTHORING = join(BATTEN, ".cache/authoring-runtime");
+const BUILT_FROM = join(BATTEN, ".cache/studio-runtime.commit");
 const APPS = join(process.env.STUDIO_DATA_DIR ?? join(ROOT, "apps/studio/.data"), "apps");
 const STORES = process.env.STUDIO_BATTEN_STORES ?? join(ROOT, "apps/studio/.batten");
 
@@ -72,6 +80,8 @@ function parseArgs(argv) {
 }
 
 /* Batten's local runtime: its prepare script, with a Python 3.11 that uv manages. */
+const battenCommit = () => execFileSync("git", ["-C", BATTEN, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const built = () => existsSync(RUNTIME) && existsSync(BUILT_FROM) && readFileSync(BUILT_FROM, "utf8") === battenCommit();
 function setup() {
   if (!existsSync(join(BATTEN, "pyproject.toml"))) fail("vendor/batten is missing: run `git submodule update --init vendor/batten`");
   for (const tool of ["uv", "bun"]) if (!has(tool)) fail(`${tool} is needed to build Batten's local runtime (brew install ${tool === "bun" ? "oven-sh/bun/bun" : "uv"})`);
@@ -79,10 +89,34 @@ function setup() {
   execFileSync("uv", ["python", "install", "3.11"], { stdio: "inherit" });
   const python = execFileSync("uv", ["python", "find", "--managed-python", "3.11"], { encoding: "utf8" }).trim();
   execFileSync(python, ["scripts/prepare_approval.py"], { cwd: BATTEN, stdio: "inherit" });
+  // The authoring extra of the wheels just built, with Batten's own install step, pins and links.
+  execFileSync(python, ["-c", `
+import sys
+from pathlib import Path
+sys.path.insert(0, "scripts")
+import prepare_approval as batten
+cache = Path.cwd() / ".cache"
+wheels = cache / "approval-wheels"
+host = [str(wheels / f"novirhyza_{name.replace('-', '_')}-{version}-py3-none-any.whl")
+        for name in batten.PACKAGES
+        for version in [batten.tomllib.loads((Path("packages") / name / "pyproject.toml").read_text())["project"]["version"]]]
+batten.install(Path.cwd(), Path(sys.argv[1]), wheels, cache / "approval-constraints.txt", host, (), ("novirhyza-batten-local[authoring]",))
+`, AUTHORING], { cwd: BATTEN, stdio: "inherit" });
+  writeFileSync(BUILT_FROM, battenCommit());
+}
+
+/* The install plan Batten makes a store's tables from, with its digest and the digest of the tables
+   it makes (what Batten keeps beside a store, tables.sha256, to judge a later build by). */
+function installPlan(bab) {
+  const path = `${bab}.postgres-install.json`;
+  const python = join(AUTHORING, "bin/python");
+  execFileSync(python, ["scripts/prepare_postgres_install.py", bab, path], { cwd: BATTEN, stdio: ["ignore", "ignore", "inherit"] });
+  const tables = execFileSync(python, ["-c", "import json, sys; from batten.umf_postgres.local.prepared import tables_digest; print(tables_digest(json.load(open(sys.argv[1]))['statements']))", path], { cwd: BATTEN, encoding: "utf8" }).trim();
+  return { path, digest: sha256(readFileSync(path)), tables };
 }
 
 async function loadApp({ app, release, file, studio }) {
-  if (studio) return (await import("../apps/studio/deploy/studio-records.mjs")).studioRecords();
+  if (studio && !file) return (await import("../apps/studio/deploy/studio-records.mjs")).studioRecords();
   if (file) return JSON.parse(readFileSync(resolve(file), "utf8"));
   if (!app) {
     const ids = existsSync(APPS) ? readdirSync(APPS).filter((d) => existsSync(join(APPS, d, "definition.json"))) : [];
@@ -140,7 +174,7 @@ function build(doc, { lasting = false } = {}) {
 }
 
 const args = parseArgs(process.argv.slice(2));
-if (args.setup || !existsSync(RUNTIME)) setup();
+if (args.setup || !built()) setup();
 if (args.setup && !args.app && !args.file && !args.studio) process.exit(0);
 if (!has("bun")) fail("bun is needed to bundle the app (brew install oven-sh/bun/bun)");
 const doc = await loadApp(args);
@@ -148,20 +182,21 @@ const { bab, digest, store, prepared } = build(doc, { lasting: !!args.studio });
 // A store Batten finished initializing records the admitted digest; one it didn't (an interrupted --init) is ours to remove.
 let fresh = !existsSync(join(store, "prepared.sha256"));
 if (fresh) rmSync(store, { recursive: true, force: true });
-/* A lasting store admitted for an earlier build: Batten re-admits this build on it when
-   the tables are unchanged (batten run --readmit, Batten PR #39), keeping its rows. A
-   Batten without --readmit, or a build that changes the tables, can't keep them: the old
-   store is set aside (never deleted) and a new one starts from the sample rows. */
+/* A lasting store admitted for an earlier build: Batten re-admits this build on it, keeping
+   its rows, when the tables are the same (batten run --readmit). A build that changes the
+   tables can't keep them, because Batten's local store has no migrations; nor can a store
+   from a Batten that didn't note its tables. That store is set aside (never deleted) and a
+   new one starts from the sample rows. */
+const plan = fresh || readFileSync(join(store, "prepared.sha256"), "utf8") !== digest ? installPlan(bab) : null;
 let readmit = false;
-if (!fresh && readFileSync(join(store, "prepared.sha256"), "utf8") !== digest) {
-  const supported = spawnSync(RUNTIME, ["run", "--help"], { encoding: "utf8" }).stdout.includes("--readmit");
-  const tablesKnown = existsSync(join(store, "tables.sha256"));
-  if (supported && tablesKnown) readmit = true;
+if (!fresh && plan) {
+  const noted = join(store, "tables.sha256");
+  if (existsSync(noted) && readFileSync(noted, "utf8") === plan.tables) readmit = true;
   else {
     const aside = `${store}.${Date.now()}`;
     renameSync(store, aside);
     fresh = true;
-    console.warn(`batten:local: ${supported ? "this store predates Batten's table record" : "this Batten has no --readmit (Batten PR #39)"}, so the store can't take the new build.
+    console.warn(`batten:local: ${existsSync(join(aside, "tables.sha256")) ? "this build changes the tables, and Batten's local store can't migrate yet" : "this store is from a Batten that kept no record of its tables"}, so it can't take the new build.
   The old store is kept at ${aside}; a new one starts from the sample rows.`);
   }
 }
@@ -171,6 +206,6 @@ console.log(`${doc.id}${args.release ? ` release ${args.release}` : args.file ? 
   store    ${store}${fresh ? " (new: Batten provisions it and seeds the sample rows)" : readmit ? " (kept: this build re-admitted on it)" : " (reused)"}
   people   ${prepared.actors.map((a) => `${a.name} (${a.roles.join(", ")})`).join("; ")}
   open     http://127.0.0.1:${args.port}/`);
-const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : readmit ? ["--readmit", "--prepared-sha256", digest] : [])], { stdio: "inherit" });
+const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(plan ? [readmit ? "--readmit" : "--init", "--prepared-sha256", digest, "--postgres-install", plan.path, "--postgres-install-sha256", plan.digest] : [])], { stdio: "inherit" });
 child.on("exit", (code) => process.exit(code ?? 0));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

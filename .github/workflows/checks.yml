@@ -39,6 +39,13 @@ jobs:
           npx playwright install-deps chromium
           # The studio's browser runs only in its own sandbox, which Ubuntu's default setting stops.
           sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - uses: oven-sh/setup-bun@v2
+      # The tests of the studio's own records run on Batten's local host.
+      - name: Build Batten's local runtime
+        run: npm run batten:local -- --setup
       - name: Type check, tests, assistant manifest
         run: npm run check
       - name: End-to-end walkthrough (recorded assistant)

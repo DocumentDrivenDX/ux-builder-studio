@@ -6,11 +6,12 @@
      node scripts/export-app.mjs --studio <url> --id app.timesheets --to ../../examples/apps/timesheets.umf.json 
 
    It exports the draft (the current version). Signing in is as
-   for build-app.mjs: the Databricks CLI's token against a Databricks App. */
+   for build-app.mjs: the Databricks CLI's token against a Databricks App
+   (DATABRICKS_CONFIG_PROFILE names the profile). */
 
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { studioToken } from "./studio-token.mjs";
 
 const arg = (name, fallback = null) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
 const studio = (arg("studio") ?? "http://127.0.0.1:5273").replace(/\/$/, "");
@@ -20,7 +21,7 @@ if (!id || !to) {
   console.error("usage: node scripts/export-app.mjs --studio <url> --id <app id> --to <file.umf.json>");
   process.exit(2);
 }
-const token = process.env.STUDIO_TOKEN ?? (/databricksapps\.com/.test(studio) ? JSON.parse(execFileSync("databricks", ["auth", "token", "-o", "json"], { encoding: "utf8" })).access_token : null);
+const token = studioToken(studio)();
 const get = async (path) => {
   const res = await fetch(`${studio}${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
   const body = await res.json().catch(() => ({}));

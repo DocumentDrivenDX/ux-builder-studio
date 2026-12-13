@@ -15,6 +15,7 @@ import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, e
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
+import { mountRecords } from "./records.js";
 import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
 import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
@@ -55,7 +56,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
      secrets for the app. */
   const sampleHandlers = connectorHandlers({ mode: "sample" });
   const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose) });
-  if (webDir) serveWeb(app, webDir);
+  if (webDir) {
+    serveWeb(app, webDir);
+    // No Vite, and so no Batten host, in front of a built page: the studio's own records are answered here (records.ts).
+    mountRecords(app, auth);
+  }
   app.use(express.json({ limit: "4mb" }));
 
   app.get("/api/health", wrap(async (_req, res) => {

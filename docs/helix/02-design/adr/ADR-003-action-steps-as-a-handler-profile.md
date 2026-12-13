@@ -40,8 +40,8 @@ rows already in live data. One engine (`carryOut`) runs both.
 **Good**: every action is still a `umf.actions` action, authorized and framed the
 same way. A host that knows the profile runs it; one that doesn't refuses it.
 
-**Trade-offs**: Batten's local host applies one row change per action, so apps
-with steps don't run there yet. The profile is the studio's until UMF adopts it.
+**Trade-offs**: the studio prepares apps for the local host's profile that applies
+one row change per action, so apps with steps don't run there yet. The profile is the studio's until UMF adopts it.
 
 **Next**: propose the profile to UMF (as part of moving `umf.app` there) and its
 execution to Batten.

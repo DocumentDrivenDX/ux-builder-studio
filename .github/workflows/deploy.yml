@@ -1,4 +1,5 @@
-# Deploy main to the studio's Databricks App after the checks pass.
+# Deploy main to the studio's Databricks App after the checks pass, and only
+# then: it can't be started by hand.
 #
 # Signs in as a Databricks service principal (OAuth machine-to-machine), from
 # the repository's Actions secrets:
@@ -7,7 +8,8 @@
 #   DATABRICKS_CLIENT_SECRET  its OAuth secret
 # and optional Actions variables STUDIO_DATABRICKS_APP (default uxstudio-dev)
 # and STUDIO_BUILDER_GROUPS (default db-dev-users). The service principal needs
-# CAN MANAGE on the app. Until the secrets exist, the job says so and skips.
+# CAN MANAGE on the app. Until the secrets exist, "ready" says so and "deploy"
+# is shown as skipped.
 name: Deploy
 
 on:
@@ -15,7 +17,6 @@ on:
     workflows: [Checks]
     types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: deploy-databricks
@@ -25,44 +26,50 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+  ready:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
-      STUDIO_DATABRICKS_APP: ${{ vars.STUDIO_DATABRICKS_APP || 'uxstudio-dev' }}
-      STUDIO_BUILDER_GROUPS: ${{ vars.STUDIO_BUILDER_GROUPS || 'db-dev-users' }}
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.creds.outputs.ready }}
     steps:
       - name: Deploy credentials present?
         id: creds
+        env:
+          READY: ${{ secrets.DATABRICKS_HOST != '' && secrets.DATABRICKS_CLIENT_ID != '' && secrets.DATABRICKS_CLIENT_SECRET != '' }}
         run: |
-          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_CLIENT_ID" ] || [ -z "$DATABRICKS_CLIENT_SECRET" ]; then
+          if [ "$READY" != true ]; then
             echo "::notice::No Databricks deploy credentials yet (DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET); skipping the deploy."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
-        if: steps.creds.outputs.ready == 'true'
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      STUDIO_DATABRICKS_APP: ${{ vars.STUDIO_DATABRICKS_APP || 'uxstudio-dev' }}
+      STUDIO_BUILDER_GROUPS: ${{ vars.STUDIO_BUILDER_GROUPS || 'db-dev-users' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           submodules: recursive
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v5
-        if: steps.creds.outputs.ready == 'true'
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The installer of one version (1.31.0), which installs that version.
       - name: Databricks CLI
-        if: steps.creds.outputs.ready == 'true'
-        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
+        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/f4149eb6f0fc4dea80433c0bbdc4b543dbcb9848/install.sh | sudo sh
       - name: Install and set up
-        if: steps.creds.outputs.ready == 'true'
         run: |
           npm ci
           npm run setup
       - name: Deploy
-        if: steps.creds.outputs.ready == 'true'
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
         run: npm run deploy:databricks --workspace @ux-builder/studio

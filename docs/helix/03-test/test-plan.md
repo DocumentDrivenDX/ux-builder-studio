@@ -66,7 +66,6 @@ The sample organisation, Harbor & Vale LLP (fictional), with people, groups and 
 
 ## Known Gaps
 
-- No test that the deploy script refuses a missing resource or scope.
 - No test that start-up makes no workspace call as the app.
 - No test that a non-builder cannot edit an existing app.
 - No observability test: there is no error logging to test (RISK-003).
