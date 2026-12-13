@@ -11,13 +11,14 @@
    it is paused; the run is recorded with what it sent. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.STUDIO_PG_MEMORY = "1";
 process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "studio-schedules-"));
 const { applyOperations, createAppRecord, getApp } = await import("../server/apps.ts");
+const { writeAccess } = await import("../server/access.ts");
 const { publish } = await import("../server/releases.ts");
 const { appStore, liveSchemaFor } = await import("../server/db.ts");
 const { inboxOf } = await import("../server/notifications.ts");
@@ -38,7 +39,7 @@ const refused = async (ops: any[]) => {
 const short = { "<": [{ sum: [{ filter: [{ rows: ["entry"] }, { "==": [{ var: "row.person_id" }, { var: "outer.id" }] }] }, "hours"] }, 40] };
 
 test("an app declares a channel, a notify step and a schedule", async () => {
-  await createAppRecord({ id: ID, name: "Reminders", kind: "own-data" });
+  await createAppRecord({ id: ID, name: "Reminders", kind: "own-data", access: { owner: "ada@example.com", editors: [], users: [] } });
   const built: any = await applyOperations(ID, [
     { op: "addRole", args: { id: "admin", name: "Administrator" } },
     { op: "addRecord", args: { id: "person", fields: [{ name: "name" }, { name: "email", type: "email" }] } },
@@ -122,4 +123,14 @@ test("published, it fires on the live data at its instant, once, and not while p
   assert.equal(await tick(at("2026-12-18T21:30:00Z")), 0);
   assert.equal(await tick(at("2026-12-25T21:00:05Z")), 1);
   assert.equal(indexDefinition(definition).app.schedules.length, 1);
+});
+
+test("an app closed because its sharing is damaged runs no schedule until it is shared again", async () => {
+  const file = join(process.env.STUDIO_DATA_DIR!, "apps", ID, "access.json");
+  await setPaused(ID, "friday-reminder", false, "ada@example.com");
+  await tick(at("2027-01-15T20:59:00Z"));
+  writeFileSync(file, "");
+  assert.equal(await tick(at("2027-01-15T21:00:20Z")), 0);
+  writeAccess(ID, { owner: "ada@example.com", editors: [], users: [] });
+  assert.equal(await tick(at("2027-01-15T21:00:30Z")), 1);
 });

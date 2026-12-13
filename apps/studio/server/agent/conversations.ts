@@ -7,6 +7,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "../files.js";
 import { dirname, join } from "node:path";
+import { listApps } from "../apps.js";
 import { fileURLToPath } from "node:url";
 import type { TurnHistoryMessage } from "@ouispec/agent-worker";
 import type { AttachmentKind, AttachmentRef } from "@ouispec/agent-core";
@@ -129,16 +130,33 @@ function summary(c: Conversation): Summary {
   };
 }
 
+/** The app a conversation is filed under, with its name: one its person may use, or none. */
+export function scopeFor(appId: string | null | undefined, canUse: (appId: string) => boolean): Scope | null {
+  const app = appId ? listApps().find((a) => a.id === appId) : null;
+  return app && canUse(app.id) ? { id: app.id, name: app.name ?? app.id } : null;
+}
+
+/** Who is asking: their email, and whether they are an admin, who may open what belongs to nobody. */
+export type Reader = { email: string; admin: boolean };
+const opens = (c: Conversation, who: Reader) => (c.owner ? c.owner.toLowerCase() === who.email.toLowerCase() : who.admin);
+
 export const conversations = {
   create(id: string, owner: string | null = null) {
     const t = now();
     save({ conversationId: id, title: null, createdAt: t, updatedAt: t, lastActiveAt: t, archivedAt: null, scope: null, owner, entries: [] });
   },
 
-  /** Whether a person may see a conversation: their own, or one from before sign-in. */
-  mayOpen(id: string, owner: string) {
+  /** Whether a person may see a conversation: their own, or, for an admin, one nobody owns (from before sign-in). One that doesn't exist yet is anyone's to start (claim). */
+  mayOpen(id: string, who: Reader) {
     const c = load(id);
-    return !c || !c.owner || c.owner.toLowerCase() === owner.toLowerCase();
+    return !c || opens(c, who);
+  },
+
+  /** The person is about to write in a conversation they may open: it is theirs, if it is new or had no owner. */
+  claim(id: string, owner: string) {
+    const c = load(id);
+    if (!c) return this.create(id, owner);
+    if (!c.owner) save({ ...c, owner });
   },
 
   /** The person's message starts a turn. The conversation is filed under the app it is about, when there is one. */
@@ -197,7 +215,7 @@ export const conversations = {
     save(c);
   },
 
-  list({ limit = 50, offset = 0, scopeId, status = "active", search, owner }: { limit?: number; offset?: number; scopeId?: string | null; status?: "active" | "archived" | "all"; search?: string; owner?: string }) {
+  list({ limit = 50, offset = 0, scopeId, status = "active", search, who }: { limit?: number; offset?: number; scopeId?: string | null; status?: "active" | "archived" | "all"; search?: string; who?: Reader }) {
     mkdirSync(ROOT, { recursive: true });
     const words = (search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const all: Summary[] = [];
@@ -206,7 +224,7 @@ export const conversations = {
       const c = load(f.slice(0, -5));
       // A conversation the person never wrote in is not history.
       if (!c || !firstUser(c)) continue;
-      if (owner && c.owner && c.owner.toLowerCase() !== owner.toLowerCase()) continue;
+      if (who && !opens(c, who)) continue;
       if (status === "active" && c.archivedAt) continue;
       if (status === "archived" && !c.archivedAt) continue;
       if (scopeId !== undefined && (c.scope?.id ?? null) !== scopeId) continue;

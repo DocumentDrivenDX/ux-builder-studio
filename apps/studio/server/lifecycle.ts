@@ -174,12 +174,12 @@ export function purgeApp(id: string, { confirm, by }: { confirm: string; by: str
     await (await import("./schedules.js")).forgetSchedules(id);
     (await import("./library.js")).forgetAppAssets(id);
     const unfiled = conversations.unscope(id);
+    emitChange(id, 0, "definition"); // told while the studio still knows who may hear of it; they look once it is gone
     rmSync(dirOf(id), { recursive: true, force: true });
     const entry = { at: new Date().toISOString(), app: id, name: definition.extensions?.["umf.app"]?.name ?? id, by, idleDays: p.idleDays, schemas: dropped.schemas, roles: dropped.roles.length, kept: dropped.kept };
     const log = join(dataDir(), "lifecycle.jsonl");
     const before = existsSync(log) ? readFileSync(log, "utf8") : "";
     writeFileSync(log, before + JSON.stringify(entry) + "\n");
-    emitChange(id, 0, "definition");
     return { app: id, schemas: dropped.schemas, roles: dropped.roles, kept: dropped.kept, secrets: secrets.length, conversations: unfiled };
   });
 }

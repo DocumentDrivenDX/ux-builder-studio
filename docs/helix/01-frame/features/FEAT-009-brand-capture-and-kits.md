@@ -41,7 +41,7 @@ studio's theme rules, with no manual colour work.
 ## Problem Statement
 
 - **Current situation**: implemented (`server/brand`, `brand.test.ts`). Capture runs a headless Chromium on the machine running the studio; the only network request is the browser opening the website.
-- **Desired outcome**: the same on every host. The deployed app installs Chromium (npm installs `@sparticuz/chromium` from the bundle's `package.json`, written by `build-databricks.mjs`; `deploy/databricks/install.mjs` unpacks it at deploy time into `STUDIO_CHROMIUM_DIR`, set in `app.yaml`), so website capture works there, screenshots included.
+- **Desired outcome**: a brand from a logo file on every host, and from a website on a developer's own machine. A deployed studio reads no websites (SEC-009).
 
 ## Functional Areas
 
@@ -59,6 +59,10 @@ studio's theme rules, with no manual colour work.
 
 BRD-01. The system must capture a brand from a website address or an uploaded logo.
 BRD-02. When a website cannot be reached, the system must report a plain error; when it refuses every browser, report that and not analyse it.
+BRD-08. Only builders may capture, and a capture must be its maker's own. Whoever may see a kit made from one must still see where it came from.
+BRD-09. The browser must reach the public internet only, whatever the address typed or the page asks for; an address that is not public must be refused with a plain error.
+BRD-10. A deployed studio must read no websites: the brand step and the new-app form must say why and take a logo file instead.
+BRD-11. One reading must have one time limit and one amount of data, a second try included; a person over either must be told what to do.
 BRD-03. An uploaded SVG must be served so that nothing in it runs.
 
 #### Options
@@ -88,7 +92,8 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
-- Capture opens any http(s) address, internal ones included, and brand captures are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements). Kits are scoped by FEAT-021.
+- A website on the organisation's own network cannot be read; its logo file can be used instead. Captures from before they had owners open for admins only. Kits are scoped by FEAT-021.
+- On a developer's own machine the browser needs to be able to make its sandbox; without it no website is read.
 
 ## Dependencies
 

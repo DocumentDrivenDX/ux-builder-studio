@@ -41,7 +41,7 @@ given it.
 
 ## Problem Statement
 
-- **Current situation**: implemented (`access.ts`); apps made before sign-in existed have no owner, so every builder may change them and everyone may use them.
+- **Current situation**: implemented (`access.ts`).
 - **Desired outcome**: the same, with the legacy case written down.
 
 ## Functional Areas
@@ -73,8 +73,8 @@ SHR-06. On live data, a person's roles must be the groups the definition names t
 
 ### Non-Functional Requirements
 
-- **Security**: an app not shared with a person is not found for them (404; `organisation.test.ts:108`). **Gap**: nothing tests that conversations are private (HIS-05).
-- **Reliability**: a corrupt `access.json` falls back to the legacy no-owner rule, so everyone may use the app (`access.ts:30`). **Gap**: nothing tests or alerts on it.
+- **Security**: an app not shared with a person is not found for them (404; `organisation.test.ts:108`). Conversations are private too (HIS-05).
+- **Reliability**: an app whose `access.json` is missing or can't be read is closed to everyone, release groups and schedules included, however old it is. Admins see every such app on the Organisation page and name an owner for several at once (`organisation.test.ts`). A new app's sharing is written before the app shows anywhere, and one that could not be written whole can be made again.
 
 ## User Stories
 
@@ -82,7 +82,7 @@ SHR-06. On live data, a person's roles must be the groups the definition names t
 
 ## Edge Cases and Error Handling
 
-- **App with no owner (made before sign-in)**: every builder may change it and everyone may use it.
+- **App with no owner (made before apps were shared, or its `access.json` lost or damaged)**: closed to everyone until an admin names its owner, whose alone it then is.
 - **Someone asks for another person's conversation**: it is not found (404; `agent/index.ts`). Whether apps behave the same is not stated in the sources.
 
 ## Constraints and Assumptions

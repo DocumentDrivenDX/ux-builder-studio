@@ -216,6 +216,9 @@ test("a turn reads only its own conversation's files, and only as the person who
   assert.equal((await store.describe([file.id], mine)).length, 1);
   assert.deepEqual(await store.describe([file.id], { ...mine, conversationId: "conv-grace" }), [], "not another conversation's");
   assert.deepEqual(await store.describe([file.id], { ...mine, userId: userOf("grace@example.org") }), [], "not another person's");
+  conversations.create("conv-nobody");
+  conversations.addFile("conv-nobody", file);
+  assert.deepEqual(await store.describe([file.id], { ...mine, conversationId: "conv-nobody" }), [], "not one nobody owns");
   const refused: any = await store.load(file.id, { ...mine, userId: userOf("grace@example.org") }, "image");
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, "refused");
@@ -240,7 +243,7 @@ test("a message carries its files by reference; removing one marks it removed; d
   conversations.appendUser("conv-ada", "t1", "", null, refs);
   const history = conversations.historyFor("conv-ada", "t2");
   assert.deepEqual((history[0] as any).attachments.map((a: any) => a.id), [files[0].id, files[2].id]);
-  assert.match(conversations.list({ owner: ada }).conversations.find((c) => c.conversationId === "conv-ada")!.preview!, /^Attached whiteboard\.jpg, /);
+  assert.match(conversations.list({ who: { email: ada, admin: false } }).conversations.find((c) => c.conversationId === "conv-ada")!.preview!, /^Attached whiteboard\.jpg, /);
   await detach("conv-ada", files[0].id);
   const restored: any = conversations.get("conv-ada").messages[0];
   assert.equal(restored.attachments[0].removed, true, "the message still says what was attached, and that it was removed");

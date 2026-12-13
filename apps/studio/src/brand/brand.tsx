@@ -36,6 +36,8 @@ type Brand = {
   busy: "capturing" | "options" | "adjusting" | "saving" | null;
   error: string | null;
   designSystems: DesignSystemInfo[];
+  /** Why this studio reads no websites, if it doesn't. */
+  noWebsites: string | null;
   /** The library's brand kits the person may use (never other apps' own). */
   kits: BrandKit[];
   /** The kit the app wears, at the version it wears, if any: its own, or the library's. */
@@ -105,6 +107,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<Brand["busy"]>(null);
   const [error, setError] = useState<string | null>(null);
   const [designSystems, setDesignSystems] = useState<DesignSystemInfo[]>([]);
+  const [noWebsites, setNoWebsites] = useState<string | null>(null);
   const [kits, setKits] = useState<BrandKit[]>([]);
   const [appearance, setAppearance] = useState<Appearance>("system");
   const [live, setLive] = useState<Record<string, LiveAdjust>>({});
@@ -133,7 +136,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
 
   const refreshKits = useCallback(async () => { setKits((await api.library("brand-kit")).items.filter((i) => i.brandKit).map((i) => ({ ...i.brandKit!, mayChange: i.rights.change }))); }, []);
   useEffect(() => {
-    api.designSystems().then((r) => setDesignSystems(r.designSystems)).catch(() => {});
+    api.designSystems().then((r) => { setDesignSystems(r.designSystems); setNoWebsites(r.noWebsites); }).catch(() => {});
     refreshKits().catch(() => {});
   }, [refreshKits]);
 
@@ -193,7 +196,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
   }, [s, refreshKits]);
 
   const value = useMemo<Brand>(() => ({
-    url, setUrl, capture, options, busy, error, designSystems, kits, current, appearance, setAppearance, live, sourcesOf,
+    url, setUrl, capture, options, busy, error, designSystems, noWebsites, kits, current, appearance, setAppearance, live, sourcesOf,
     showSources(id, version = null) {
       if (id && !kits.some((k) => k.id === id) && current?.id !== id) return { ok: false, code: "UNKNOWN_KIT", message: `No brand kit ${id}; the app wears ${current?.id ?? "none"}, and the library has ${kits.map((k) => k.id).join(", ") || "none"}` };
       setSourcesOf(id ? { id, version: version ?? (current?.id === id ? current.version : null) } : null);
@@ -321,7 +324,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     async stopUsingKit(by = "person") {
       return setLook({ brandKit: "" }, "Stopped using the brand kit", by);
     },
-  }), [url, capture, options, adjusted, busy, error, designSystems, kits, current, appearance, live, sourcesOf, setLook, refreshKits, setCapture, settle, remake, appId, s]);
+  }), [url, capture, options, adjusted, busy, error, designSystems, noWebsites, kits, current, appearance, live, sourcesOf, setLook, refreshKits, setCapture, settle, remake, appId, s]);
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>;
 }

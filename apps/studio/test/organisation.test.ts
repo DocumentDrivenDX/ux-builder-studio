@@ -8,7 +8,7 @@ process.env.STUDIO_PG_MEMORY = "1";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs } from "./sign-in.ts";
@@ -23,7 +23,8 @@ process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
-const api = createApi({ agent: null, auth: org.auth }).listen(apiPort, "127.0.0.1");
+const studio = createApi({ agent: null, auth: org.auth });
+const api = studio.listen(apiPort, "127.0.0.1");
 await new Promise((r) => api.once("listening", r));
 const API = `http://127.0.0.1:${apiPort}`;
 after(async () => { api.close(); await org.close(); });
@@ -135,4 +136,63 @@ test("each person's conversations and apps are their own", async () => {
   const mine = (await priya("GET", "/api/apps")).body.apps.map((a: any) => a.name).sort();
   assert.deepEqual(mine, ["Client records", "Matter dashboard"]);
   assert.deepEqual((await casey("GET", "/api/apps")).body.apps, []);
+});
+
+test("an app whose sharing is missing or can't be read is closed to everyone until an admin names its owner, for several at once", async () => {
+  const { id, access } = (await sam("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Client records");
+  assert.equal(access.mine, true);
+  const admin = (await alex("GET", "/api/me")).body.user.email;
+  assert.equal((await alex("PUT", "/api/account/admins", { admins: [`user:${admin}`] })).status, 200);
+  const at = `/api/apps/${encodeURIComponent(id)}`;
+  const file = join(process.env.STUDIO_DATA_DIR!, "apps", id, "access.json");
+  assert.equal((await sam("PUT", `${at}/access`, { users: ["everyone"] })).status, 200);
+  assert.equal((await casey("GET", at)).status, 200);
+  const whole = readFileSync(file, "utf8");
+  for (const damaged of [null, "", whole.slice(0, whole.length / 2), "{}", "null", JSON.stringify({ ...JSON.parse(whole), users: "everyone" })]) {
+    if (damaged === null) rmSync(file);
+    else writeFileSync(file, damaged);
+    for (const who of [casey, sam]) assert.equal((await who("GET", at)).status, 404, String(damaged));
+    assert.ok(!(await casey("GET", "/api/apps")).body.apps.some((a: any) => a.id === id));
+    assert.equal((await alex("GET", at)).body.code, "OWNER_UNKNOWN", "an admin is told");
+    assert.equal((await alex("GET", "/api/apps")).body.apps.find((a: any) => a.id === id)?.access.owner, null);
+    assert.equal((await priya("PUT", `${at}/access`, { users: ["everyone"] })).status, 404, "another builder can't open it");
+  }
+  // However old it is.
+  const history = join(process.env.STUDIO_DATA_DIR!, "apps", id, "history.json");
+  writeFileSync(history, JSON.stringify(JSON.parse(readFileSync(history, "utf8")).map((h: any) => ({ ...h, at: "2026-01-01T00:00:00.000Z" }))));
+  assert.equal((await casey("GET", at)).status, 404);
+  // An admin sees which apps have no owner, and names one for several at once.
+  const other = (await priya("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Matter dashboard").id;
+  const others = join(process.env.STUDIO_DATA_DIR!, "apps", other, "access.json");
+  const kept = readFileSync(others, "utf8");
+  rmSync(others);
+  const unowned = async () => (await alex("GET", "/api/account/apps")).body.apps.filter((a: any) => !a.owner).map((a: any) => a.id).sort();
+  assert.deepEqual(await unowned(), [id, other].sort());
+  const owner = (await sam("GET", "/api/me")).body.user.email;
+  assert.equal((await sam("PUT", "/api/account/apps", { apps: [id], owner })).body.code, "NOT_ADMIN");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id, other], owner: "nobody" })).body.code, "OWNER_INVALID");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id, other], owner })).status, 200);
+  assert.deepEqual(await unowned(), []);
+  for (const a of [id, other]) assert.deepEqual([(await sam("GET", `/api/apps/${encodeURIComponent(a)}`)).status, (await casey("GET", `/api/apps/${encodeURIComponent(a)}`)).status], [200, 404], "it is its new owner's alone");
+  assert.equal((await alex("PUT", "/api/account/apps", { apps: [id], owner: "someone@else.example" })).body.code, "APP_HAS_OWNER");
+  writeFileSync(others, kept);
+});
+
+test("nothing the studio answers holds a person's access token", async () => {
+  const tokens = (JSON.parse(readFileSync(join(process.env.STUDIO_DATA_DIR!, "sessions.json"), "utf8")) as any[]).map((s) => s.catalogToken).filter(Boolean);
+  assert.ok(tokens.length >= 4, "everyone signed in has one");
+  const id = (await alex("GET", "/api/apps")).body.apps.find((a: any) => a.name === "Matter dashboard").id;
+  const paths: string[] = (studio as any).router.stack.filter((l: any) => l.route?.methods.get && typeof l.route.path === "string").map((l: any) => l.route.path);
+  assert.ok(paths.includes("/api/me") && paths.length > 30, `${paths.length} routes`);
+  let answered = 0;
+  for (const path of paths.filter((p) => !/^\/api\/auth\//.test(p))) {
+    const url = path.replace("/apps/:id", `/apps/${encodeURIComponent(id)}`).replace(":version", "1").replace(/:\w+/g, "harbor.practice.matters");
+    const r = await alex.raw(url);
+    // A stream of changes never ends: its opening is enough.
+    const body = r.headers.get("content-type")?.includes("event-stream") ? (await r.body?.cancel(), "") : await r.text();
+    if (r.ok) answered++;
+    const said = JSON.stringify([...r.headers]) + body;
+    assert.ok(!tokens.some((t) => said.includes(t)), path);
+  }
+  assert.ok(answered > 15, `${answered} of ${paths.length} answered`);
 });

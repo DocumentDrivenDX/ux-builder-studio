@@ -6,28 +6,28 @@
    app's Postgres schema is redeployed from UMF's SQL. */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "./files.js";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { apply, createApp, makeVariant, OpError, OPERATION_SCHEMAS, putScreen, setLook, setNavigation, summarize } from "@ux-builder/app-definition";
 import Ajv from "ajv";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
-import { assetExists } from "./library.js";
+import { NOBODYS, writeAccess, type AppAccess } from "./access.js";
 import { deployApp, schemaExists } from "./db.js";
 import { validateDefinition, type Verdict } from "./umf.js";
 
 /* An app's look must name a theme ux-builder ships and, if it wears one, a
-   brand kit (its own, or the library's) at a version it has; otherwise it
-   would render unstyled. Whether the person may use that kit is the
-   operations route's question (api.ts). */
+   brand kit at a version there is for whoever changes it (mayWear: checkWear
+   in library.ts, which also writes down the version where the look names none).
+   Asked of every look an app is saved with. */
+type MayWear = (appId: string, look: { brandKit?: string; brandKitVersion?: number }) => void;
 const THEMES: string[] = (manifest as any).themes.map((t: any) => t.name);
-function checkLook(doc: AppDefinition, previous?: AppDefinition) {
+function checkLook(doc: AppDefinition, previous?: AppDefinition, mayWear?: MayWear) {
   const look = doc.extensions?.["umf.ux"]?.look ?? {};
   if (previous && JSON.stringify(previous.extensions?.["umf.ux"]?.look ?? {}) === JSON.stringify(look)) return;
   if (look.theme && !THEMES.includes(look.theme)) throw new AppError(422, "THEME_UNKNOWN", `There is no theme ${look.theme}; choose one of ${THEMES.join(", ")}; nothing was saved`);
-  if (look.brandKit && !assetExists(look.brandKit)) throw new AppError(422, "BRAND_KIT_UNKNOWN", `There is no brand kit ${look.brandKit}; nothing was saved`);
-  if (look.brandKit && look.brandKitVersion != null && !assetExists(look.brandKit, look.brandKitVersion)) throw new AppError(422, "BRAND_KIT_VERSION_UNKNOWN", `Brand kit ${look.brandKit} has no version ${look.brandKitVersion}; nothing was saved`);
+  mayWear?.(doc.id, look);
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -60,7 +60,8 @@ export const onAppChange = (l: (e: { appId: string; version: number; kind: Chang
   listeners.add(l);
   return () => listeners.delete(l);
 };
-export const emitChange = (appId: string, version: number, kind: ChangeKind) => listeners.forEach((l) => l({ appId, version, kind }));
+/* A listener's trouble is its own: the change is made, whoever could not be told. */
+export const emitChange = (appId: string, version: number, kind: ChangeKind) => listeners.forEach((l) => { try { l({ appId, version, kind }); } catch (e) { console.warn(`change of ${appId} not passed on: ${(e as Error)?.message ?? e}`); } });
 
 /* One change at a time per app: each change reads the current version and
    saves the next, so two at once must not both build on the same version. */
@@ -115,11 +116,15 @@ export async function getApp(id: string): Promise<AppRecord> {
   return { definition, verdict: await validateDefinition(definition), version: history.at(-1)?.version ?? 0, history };
 }
 
-async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at">, { previous }: { previous?: AppDefinition } = {}) {
+/* An app is there once its definition is: that is written last, so a new app that
+   could not be written whole is not there, and can be made again. Its sharing
+   (access, for a new app) is written before anything that shows it. */
+async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at">, { previous, access, mayWear }: { previous?: AppDefinition; access?: AppAccess; mayWear?: MayWear } = {}) {
+  checkLook(doc, previous, mayWear);
   const verdict = await validateDefinition(doc);
   if (!verdict.valid) throw new AppError(422, "DEFINITION_INVALID", `The change would make the app invalid (${verdict.errors.length} problem${verdict.errors.length === 1 ? "" : "s"}); nothing was saved`, { errors: verdict.errors, warnings: verdict.warnings });
   const dir = dirOf(doc.id);
-  const history: VersionMeta[] = existsSync(join(dir, "history.json")) ? read(join(dir, "history.json")) : [];
+  const history: VersionMeta[] = previous && existsSync(join(dir, "history.json")) ? read(join(dir, "history.json")) : [];
   const version = (history.at(-1)?.version ?? 0) + 1;
   const entry: VersionMeta = { version, at: new Date().toISOString(), ...meta };
   const dataChanged = !previous || dataHash(previous) !== dataHash(doc) || !(await schemaExists(doc.id));
@@ -128,9 +133,11 @@ async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at"
     if (e?.code === "DEPLOYMENT_BLOCKED") throw new AppError(422, "DEPLOYMENT_BLOCKED", `${e.message}; nothing was saved`, { errors: (e.diagnostics ?? []).filter((x: any) => x.severity !== "warning"), warnings: [] });
     throw e;
   });
+  if (access) writeAccess(doc.id, access);
   write(join(dir, "versions", `${String(version).padStart(4, "0")}.json`), doc);
-  write(join(dir, "definition.json"), doc);
   write(join(dir, "history.json"), [...history, entry]);
+  write(join(dir, "definition.json.tmp"), doc);
+  renameSync(join(dir, "definition.json.tmp"), join(dir, "definition.json"));
   emitChange(doc.id, version, "definition");
   return { definition: doc, verdict, version, history: [...history, entry], redeployed: dataChanged };
 }
@@ -138,8 +145,15 @@ async function save(doc: AppDefinition, meta: Omit<VersionMeta, "version" | "at"
 /* A new app's look can be decided before it is built: a theme, or a brand kit from the library (on its design system), and a default appearance. */
 export type StartingLook = { theme?: string; brandKit?: string; brandKitVersion?: number; designSystem?: string; appearance?: "system" | "light" | "dark" };
 
-export async function createAppRecord({ id, name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, definition, by = "person", operations = [], kind }: { id?: string; name: string; description?: string; useCase?: string; definition?: AppDefinition; by?: string; operations?: Operation[]; kind?: "own-data" } & StartingLook) {
-  const appId = definition?.id ?? id ?? `app.${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+type NewApp = { id?: string; name: string; description?: string; useCase?: string; definition?: AppDefinition; by?: string; operations?: Operation[]; kind?: "own-data"; /** Who it is for, from the start (nobody, when not said). */ access?: AppAccess; mayWear?: MayWear } & StartingLook;
+
+/* One at a time per id, so of two at once only the first makes the app and says whose it is. */
+export function createAppRecord(app: NewApp) {
+  const id = app.definition?.id ?? app.id ?? `app.${app.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  return serialized(id, () => createAppRecordNow(id, app));
+}
+
+async function createAppRecordNow(appId: string, { name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, definition, by = "person", operations = [], kind, access = NOBODYS, mayWear }: NewApp) {
   if (existsSync(join(dirOf(appId), "definition.json"))) throw new AppError(409, "APP_EXISTS", `An app ${appId} already exists`);
   let doc = definition ?? starterDefinition({ id: appId, name, description, useCase, theme });
   if (!definition && (brandKit || appearance)) doc = setLook(doc, { ...(brandKit ? { brandKit, designSystem, ...(brandKitVersion ? { brandKitVersion } : {}) } : {}), ...(appearance ? { appearance } : {}) }) as AppDefinition;
@@ -153,18 +167,17 @@ export async function createAppRecord({ id, name, description, useCase, theme, b
       throw e;
     }
   }
-  checkLook(doc);
-  return save(doc, { by, summary: definition ? `Imported ${name}` : operations.length ? `Created ${name} from the data catalog` : `Created ${name}`, operations });
+  return save(doc, { by, summary: definition ? `Imported ${name}` : operations.length ? `Created ${name} from the data catalog` : `Created ${name}`, operations }, { access, mayWear });
 }
 
 /* Apply operations in order to the current definition; save once, if the
    result is valid. Returns the new record, or throws AppError with the first
    operation that could not be applied or the validation problems. */
-export function applyOperations(id: string, operations: Operation[], options: { by?: string; summary?: string } = {}) {
+export function applyOperations(id: string, operations: Operation[], options: { by?: string; summary?: string; mayWear?: MayWear } = {}) {
   return serialized(id, () => applyOperationsNow(id, operations, options));
 }
 
-async function applyOperationsNow(id: string, operations: Operation[], { by = "person", summary }: { by?: string; summary?: string } = {}) {
+async function applyOperationsNow(id: string, operations: Operation[], { by = "person", summary, mayWear }: { by?: string; summary?: string; mayWear?: MayWear } = {}) {
   if (!Array.isArray(operations) || operations.length === 0) throw new AppError(400, "NO_OPERATIONS", "Give at least one operation");
   const current = await getApp(id);
   let doc = current.definition;
@@ -180,18 +193,21 @@ async function applyOperationsNow(id: string, operations: Operation[], { by = "p
     }
   }
   if (doc.id !== id) throw new AppError(422, "APP_ID_CHANGED", "Operations may not change an app's id; create a variant instead");
-  checkLook(doc, current.definition);
   // Nothing different: no new version, so the history only holds real changes.
   if (JSON.stringify(doc) === JSON.stringify(current.definition)) return { ...current, redeployed: false, unchanged: true as const };
-  return save(doc, { by, summary: summary ?? operations.map((o) => o.op).join(", "), operations }, { previous: current.definition });
+  return save(doc, { by, summary: summary ?? operations.map((o) => o.op).join(", "), operations }, { previous: current.definition, mayWear });
 }
 
-export async function createVariant(id: string, { newId, name, note, by = "person" }: { newId?: string; name?: string; note?: string; by?: string }) {
+export function createVariant(id: string, variant: { newId?: string; name?: string; note?: string; by?: string; access?: AppAccess; mayWear?: MayWear }) {
+  const variantId = variant.newId ?? `${id}-variant-${Date.now().toString(36)}`;
+  return serialized(variantId, () => createVariantNow(id, variantId, variant));
+}
+
+async function createVariantNow(id: string, variantId: string, { name, note, by = "person", access = NOBODYS, mayWear }: { name?: string; note?: string; by?: string; access?: AppAccess; mayWear?: MayWear }) {
   const base = await getApp(id);
-  const variantId = newId ?? `${id}-variant-${Date.now().toString(36)}`;
   if (existsSync(join(dirOf(variantId), "definition.json"))) throw new AppError(409, "APP_EXISTS", `An app ${variantId} already exists`);
   const doc = makeVariant(base.definition, { id: variantId, name, note }) as AppDefinition;
-  return save(doc, { by, summary: `Variant of ${base.definition.extensions["umf.app"].name}${note ? `: ${note}` : ""}`, operations: [] });
+  return save(doc, { by, summary: `Variant of ${base.definition.extensions["umf.app"].name}${note ? `: ${note}` : ""}`, operations: [] }, { access, mayWear });
 }
 
 export async function getVersion(id: string, version: number) {
@@ -200,14 +216,14 @@ export async function getVersion(id: string, version: number) {
   return read<AppDefinition>(file);
 }
 
-export function restoreVersion(id: string, version: number, by = "person") {
-  return serialized(id, () => restoreVersionNow(id, version, by));
+export function restoreVersion(id: string, version: number, by = "person", mayWear?: MayWear) {
+  return serialized(id, () => restoreVersionNow(id, version, by, mayWear));
 }
 
-async function restoreVersionNow(id: string, version: number, by = "person") {
+async function restoreVersionNow(id: string, version: number, by: string, mayWear?: MayWear) {
   const current = await getApp(id);
   const doc = await getVersion(id, version);
-  return save(doc, { by, summary: `Restored version ${version}`, operations: [] }, { previous: current.definition });
+  return save(doc, { by, summary: `Restored version ${version}`, operations: [] }, { previous: current.definition, mayWear });
 }
 
 export async function resetData(id: string) {
@@ -228,8 +244,8 @@ export function deleteApp(id: string) {
       throw new AppError(409, "APP_PUBLISHED", "This app has releases people use, with live data; it can't be removed");
     }
     const { definition } = await getApp(id);
+    emitChange(id, 0, "definition"); // told while the studio still knows who may hear of it; they look once it is gone
     rmSync(dir, { recursive: true, force: true });
-    emitChange(id, 0, "definition");
     return definition;
   });
 }

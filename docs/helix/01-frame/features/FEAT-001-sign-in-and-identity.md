@@ -75,7 +75,7 @@ ID-06. The system must provide the modes `oidc`, `databricks`, `databricks-cli`,
 
 ### Non-Functional Requirements
 
-- **Security**: a session's token must not be sent to the browser or logged. Tokens are kept on the server's disk (`sessions.json`, mode 0600) for OIDC and local sessions and, with `STUDIO_STATE=database`, copied into the database; Databricks-mode sessions are not stored. **Gap**: no test shows that no route returns one.
+- **Security**: a session's token must not be sent to the browser or logged. Tokens are kept on the server's disk (`sessions.json`, mode 0600) for OIDC and local sessions and, with `STUDIO_STATE=database`, copied into the database; Databricks-mode sessions are not stored. No route returns one (`organisation.test.ts`).
 
 ## User Stories
 

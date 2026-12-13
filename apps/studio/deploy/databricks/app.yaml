@@ -32,6 +32,8 @@ env:
     value: "databricks"
   - name: STUDIO_BUILDER_GROUPS
     value: "__BUILDER_GROUPS__"
+  # STUDIO_ADMIN_GROUPS (comma separated) names groups that are always admins. If the
+  # studio's record of its admins is ever damaged or lost, they alone are, and can make it again.
   - name: DATABRICKS_WAREHOUSE_ID
     valueFrom: "sql-warehouse"
   # The studio's records: the local disk does not last, so they are kept in Lakebase.
@@ -58,6 +60,3 @@ env:
     value: ".runtime/valkey/bin/valkey-server"
   - name: UMF_SDK_DIR
     value: ".runtime/umf"
-  # The browser for website brand capture: a self-contained Chromium unpacked by install.mjs.
-  - name: STUDIO_CHROMIUM_DIR
-    value: ".runtime/chromium"

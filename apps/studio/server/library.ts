@@ -18,7 +18,8 @@
 
    Who may do what (account.ts for teams and admins):
    - see and use: its owner; a team's members; everyone, for the
-     organisation's; anyone who may use the app, for an app's own kit;
+     organisation's; an app's editors, for its own kit. Anyone else has a
+     brand kit only at the versions the apps they use wear (assetFor);
    - change (new version, rename, move, remove): its owner; a team's
      builders; the organisation's admins; an app's editors, for its own kit.
    An item in use by an app (its draft or a release) can't be removed.
@@ -31,7 +32,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir, mkdirSync, renameSync, rmSync, writeFileSync } from "./files.js";
 import { getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
-import { AppError } from "./apps.js";
+import { readAccess } from "./access.js";
+import { AppError, listApps } from "./apps.js";
+import { readReleases, releaseDefinition } from "./releases.js";
 import type { User } from "./auth.js";
 
 export type AssetKind = "brand-kit" | "connection" | "channel";
@@ -51,8 +54,8 @@ export type Asset = {
   madeIn?: { app: string; name: string } | null;
   versions: AssetVersion[];
 };
-/** What the library asks of the studio about apps: who may use or change one. */
-export type AppRights = { canUseApp(u: User, appId: string): boolean; canEditApp(u: User, appId: string): boolean };
+/** What the library asks of the studio about apps: who may use or change one, and who is shown its draft, or a release of it. */
+export type AppRights = { canUseApp(u: User, appId: string): boolean; canEditApp(u: User, appId: string): boolean; isShown(u: User, appId: string, release?: number): boolean };
 
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const dir = () => join(dataDir(), "library");
@@ -110,21 +113,16 @@ export function versionOf(a: Asset, version?: number | null): AssetVersion {
   if (!v) throw new AppError(404, "ASSET_VERSION_NOT_FOUND", `${a.name} has no version ${version}; it has ${a.versions.map((x) => x.version).join(", ")}`);
   return v;
 }
-export const assetExists = (id: string, version?: number | null) => {
-  const a = getAsset(id);
-  return !!a && (version == null || a.versions.some((v) => v.version === Number(version)));
-};
-
 /* ---------- who may do what ---------- */
 
 const mine = (u: User, owner: string) => u.solo ? true : !!owner && owner.toLowerCase() === u.email.toLowerCase();
 
 export function mayRead(u: User, a: Asset, apps: AppRights): boolean {
   switch (a.scope.kind) {
-    case "personal": return mine(u, a.scope.owner) || isAdmin(u) && !a.scope.owner;
+    case "personal": return mine(u, a.scope.owner) || (!a.scope.owner && isAdmin(u));
     case "team": return !!teamRole(u, a.scope.team) || isAdmin(u);
     case "organisation": return true;
-    case "app": return apps.canUseApp(u, a.scope.app);
+    case "app": return apps.canEditApp(u, a.scope.app);
   }
 }
 export function mayChange(u: User, a: Asset, apps: AppRights): boolean {
@@ -134,6 +132,53 @@ export function mayChange(u: User, a: Asset, apps: AppRights): boolean {
     case "organisation": return isAdmin(u);
     case "app": return apps.canEditApp(u, a.scope.app);
   }
+}
+
+/* Every app whose draft, or one of whose releases, wears the kit (at which version). */
+export type UsedBy = Array<{ id: string; name: string; version: number | null; release?: number }>;
+export function kitUsage(apps: AppRights, id: string): UsedBy {
+  const out: UsedBy = [];
+  for (const a of listApps() as any[]) {
+    if (a.brandKit === id) out.push({ id: a.id, name: a.name, version: a.brandKitVersion ?? null });
+    for (const r of readReleases(a.id).releases) {
+      let look: any = null;
+      try { look = releaseDefinition(a.id, r.release).extensions?.["umf.ux"]?.look; } catch { /* a release whose file is gone wears nothing */ }
+      if (look?.brandKit === id) out.push({ id: a.id, name: a.name, version: look.brandKitVersion ?? null, release: r.release });
+    }
+  }
+  // A look stored without a version wears the newest one the app's owner may see (what only a group gives them isn't known here).
+  const kit = getAsset(id);
+  return out.map((x) => {
+    if (x.version != null || !kit) return x;
+    const email = readAccess(x.id).owner ?? "";
+    return { ...x, version: versionsFor({ id: email, name: email, email, groups: [], builder: true, solo: isSolo() }, apps, kit, () => out).at(-1)?.version ?? null };
+  });
+}
+/** The same, of the apps and releases this person is shown: they hear of no others. */
+export const usageFor = (u: User, apps: AppRights, id: string) => kitUsage(apps, id).filter((x) => apps.isShown(u, x.id, x.release));
+
+/* Whoever may read an item has every version of it; anyone else, of a brand kit, those worn by an app they are shown. */
+function versionsFor(u: User, apps: AppRights, a: Asset, worn: () => UsedBy) {
+  if (mayRead(u, a, apps)) return a.versions;
+  const shown = a.kind === "brand-kit" ? worn().filter((x) => apps.isShown(u, x.id, x.release)) : [];
+  return a.versions.filter((v) => shown.some((x) => x.version === v.version));
+}
+
+/** The one way to an item for a person: with the versions they may see and no others, or it isn't there. Where no version is said, theirs is the newest of those. */
+export function assetFor(u: User, apps: AppRights, id: string, version?: number | null): Asset {
+  const a = getAsset(id);
+  const versions = a ? versionsFor(u, apps, a, () => kitUsage(apps, id)) : [];
+  if (!a || !versions.length) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
+  const seen = { ...a, versions, ...(a.madeIn && !apps.canUseApp(u, a.madeIn.app) ? { madeIn: null } : {}) };
+  versionOf(seen, version);
+  return seen;
+}
+/** May they dress this app in the look? It keeps the version they see now. `from`: the app it is a variant of, whose own kit it gets a copy of. */
+export function checkWear(u: User, apps: AppRights, appId: string, look: { brandKit?: string; brandKitVersion?: number }, from?: string) {
+  if (!look.brandKit) return;
+  const a = assetFor(u, apps, look.brandKit, look.brandKitVersion);
+  if (a.scope.kind === "app" && a.scope.app !== appId && a.scope.app !== from) throw new AppError(403, "BRAND_KIT_DENIED", `${a.name} is another app's own brand; save it to the library to use it in other apps`);
+  look.brandKitVersion ??= latest(a).version;
 }
 /** May they put something in this scope (make it there, or move it there)? */
 export function mayPlace(u: User, s: Scope, apps: AppRights): boolean {
@@ -189,10 +234,14 @@ export function createAsset(u: User, apps: AppRights, input: { kind: AssetKind; 
   return { asset, existing: false };
 }
 
+const changeable = (u: User, apps: AppRights, id: string) => {
+  const name = assetFor(u, apps, id).name, a = getAsset(id)!;
+  if (!mayChange(u, a, apps)) throw new AppError(403, "LIBRARY_DENIED", `You may use ${name}, but not change it`);
+  return a;
+};
+
 export function addVersion(u: User, apps: AppRights, id: string, content: unknown, note?: string): { asset: Asset; version: AssetVersion; existing: boolean } {
-  const a = getAsset(id);
-  if (!a || !mayRead(u, a, apps)) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
-  if (!mayChange(u, a, apps)) throw new AppError(403, "LIBRARY_DENIED", `You may use ${a.name}, but not change it`);
+  const a = changeable(u, apps, id);
   const hash = hashOf(content);
   if (latest(a).hash === hash) return { asset: a, version: latest(a), existing: true };
   const at = new Date().toISOString();
@@ -203,9 +252,7 @@ export function addVersion(u: User, apps: AppRights, id: string, content: unknow
 }
 
 export function changeAsset(u: User, apps: AppRights, id: string, change: { name?: unknown; description?: unknown; scope?: Scope }): Asset {
-  const a = getAsset(id);
-  if (!a || !mayRead(u, a, apps)) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
-  if (!mayChange(u, a, apps)) throw new AppError(403, "LIBRARY_DENIED", `You may use ${a.name}, but not change it`);
+  const a = changeable(u, apps, id);
   const next: Asset = { ...a, updatedAt: new Date().toISOString() };
   if (change.name !== undefined) {
     const n = String(change.name).trim();
@@ -223,9 +270,7 @@ export function changeAsset(u: User, apps: AppRights, id: string, change: { name
 }
 
 export function removeAsset(u: User, apps: AppRights, id: string, usedBy: Array<{ id: string; name: string }>) {
-  const a = getAsset(id);
-  if (!a || !mayRead(u, a, apps)) throw new AppError(404, "ASSET_NOT_FOUND", `There is no library item ${id}`);
-  if (!mayChange(u, a, apps)) throw new AppError(403, "LIBRARY_DENIED", `You may use ${a.name}, but not remove it`);
+  const a = changeable(u, apps, id);
   if (usedBy.length) throw new AppError(409, "ASSET_IN_USE", `${a.name} is worn by ${usedBy.map((x) => x.name).join(", ")}; give ${usedBy.length === 1 ? "it" : "them"} another look first`);
   rmSync(fileOf(id));
 }

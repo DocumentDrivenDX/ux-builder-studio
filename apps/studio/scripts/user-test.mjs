@@ -8,7 +8,8 @@
    node scripts/user-test.mjs [--out <dir>] [--reuse] [--scripted]
      --reuse     use a studio already running on localhost:5173 (default: start a
                  fresh one on its own ports, on an empty data folder inside the
-                 results folder, beside any studio already running)
+                 results folder, beside any studio already running); the brand
+                 step then needs that studio started the way this one starts its own
      --scripted  the fresh studio uses the scripted builder, whatever .env says */
 
 import { spawn } from "node:child_process";
@@ -42,12 +43,23 @@ const { chromium } = require("playwright");
 const listening = (port) => new Promise((r) => { const s = createConnection({ port, host: "127.0.0.1" }); s.once("connect", () => { s.end(); r(true); }); s.once("error", () => r(false)); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* A made-up firm's website (fixtures/sites) for the brand step, served here. The studio reads public
+   websites only, so the studio under test is started with firm.example as one (scripts/user-test-server.ts). */
+const sites = createServer((req, res) => {
+  try { res.setHeader("content-type", "text/html"); res.end(readFileSync(join(studio, "fixtures", "sites", String(req.url).split("/")[1], "index.html"))); }
+  catch { res.statusCode = 404; res.end(); }
+});
+await new Promise((r) => sites.listen(0, "127.0.0.1", r));
+const SITE = "http://firm.example/evergreen/";
+process.on("exit", () => sites.close());
+
 /* ---------- the studio under test ---------- */
 let server = null;
 if (!REUSE) {
   for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.redis, PORTS.idp, PORTS.catalog]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
   const env = {
     ...process.env, STUDIO_DATA_DIR: join(OUT, "data"),
+    STUDIO_DEV_SERVER: "scripts/user-test-server.ts", USER_TEST_SITE_PORT: String(sites.address().port),
     STUDIO_WEB_PORT: String(PORTS.web), STUDIO_API_PORT: String(PORTS.api), STUDIO_REALTIME_PORT: String(PORTS.realtime), STUDIO_WORKER_PORT: String(PORTS.worker), REDIS_PORT: String(PORTS.redis),
     // People sign in through the sample organisation's identity provider, and apps can read its data catalog.
     STUDIO_AUTH: "local", STUDIO_IDP_PORT: String(PORTS.idp), STUDIO_CATALOG_PORT: String(PORTS.catalog), STUDIO_PUBLIC_URL: WEB,
@@ -73,14 +85,6 @@ let session = null;
 let LIVE = false;
 let finalReply = "";
 
-/* A made-up firm's website (fixtures/sites), served here, for the brand step. */
-const sites = createServer((req, res) => {
-  try { res.setHeader("content-type", "text/html"); res.end(readFileSync(join(studio, "fixtures", "sites", String(req.url).split("/")[1], "index.html"))); }
-  catch { res.statusCode = 404; res.end(); }
-});
-await new Promise((r) => sites.listen(0, "127.0.0.1", r));
-const SITE = `http://127.0.0.1:${sites.address().port}/evergreen/`;
-process.on("exit", () => sites.close());
 
 /* ---------- the test ---------- */
 const results = [];
