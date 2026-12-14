@@ -16,3 +16,4 @@ export { STEPS_PROFILE, MAX_STEP_ROWS, STEP_FAILURES, stepsHandlerId, isStepsAct
 export { parseWhen, firingsBetween, nextFirings, dueFiring, describeWhen, validTimeZone, wallClock, ScheduleError } from "./schedule.mjs";
 export { channelsOf, templateOf, placeholders, renderMessage, messageValue, recipientsOf, CHANNEL_KINDS, MAX_VALUES, MAX_VALUE_LENGTH, MAX_RECIPIENTS } from "./notify.mjs";
 export { prdOf, prdMarkdown, PRIORITIES } from "./prd.mjs";
+export { describeChanges } from "./changes.mjs";

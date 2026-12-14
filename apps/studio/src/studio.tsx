@@ -77,6 +77,8 @@ type Studio = {
   setPerson(id: string): void;
   location: Location | undefined;
   setLocation(l: Location | undefined): void;
+  /** Regions the preview marks as just changed (the change card's Show me), on one screen of one version. */
+  highlight: { version: number; screen: string; regions: Record<string, "added" | "changed"> } | null;
   appearance: "system" | "light" | "dark";
   apply(operations: Array<{ op: string; args?: unknown }>, summary: string, by?: string): Promise<ApplyResult>;
   variant(name: string, note?: string, by?: string): Promise<{ ok: boolean; id?: string; message?: string }>;
@@ -92,6 +94,11 @@ type Studio = {
 };
 
 const StudioContext = createContext<Studio | null>(null);
+/* "Show me" on the App Expert's change card: where a change can be seen. */
+export const SHOW_CHANGE = "studio:show-change";
+export type ShowChange = { appId: string; version: number; show: { screen: string; regions: Record<string, "added" | "changed"> } | null; panel: Panel | null };
+export const showChange = (d: ShowChange) => window.dispatchEvent(new CustomEvent(SHOW_CHANGE, { detail: d }));
+
 export const useStudio = () => {
   const s = useContext(StudioContext);
   if (!s) throw new Error("useStudio outside StudioProvider");
@@ -108,6 +115,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
   const [personId, setPersonId] = useState<string | null>(null);
   const [location, setLocation] = useState<Location | undefined>(undefined);
   const [previewKey, setPreviewKey] = useState(0);
+  const [highlight, setHighlight] = useState<Studio["highlight"]>(null);
   const version = useRef(0);
 
   const reload = useCallback(async () => {
@@ -133,6 +141,24 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
     });
   }, [appId, reload]);
 
+  // The change card's Show me (ChatPanel, outside this tree): the preview on the changed screen with the change marked, or the panel that holds it.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const d = (e as CustomEvent<ShowChange>).detail;
+      if (!d || d.appId !== appId) return;
+      if (d.show) {
+        setTab("preview");
+        setLocation({ screen: d.show.screen });
+        setHighlight({ version: version.current, screen: d.show.screen, regions: d.show.regions });
+      } else if (d.panel) {
+        setPanelState(d.panel);
+        setTab("configuration");
+      }
+    };
+    window.addEventListener(SHOW_CHANGE, show);
+    return () => window.removeEventListener(SHOW_CHANGE, show);
+  }, [appId]);
+
   const { me } = useSession();
   const live = !!(view?.definition.extensions?.["umf.app"]?.sources ?? []).length;
   const people: Identity[] = useMemo(() => previewPeople(view, me), [view, me]);
@@ -142,7 +168,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
   const value = useMemo<Studio>(() => ({
     appId, view, error, tab, setTab, panel, setPanel, people, person, previewKey, live,
     setPerson: (id) => { setPersonId(id); setLocation(undefined); },
-    location, setLocation, appearance,
+    location, setLocation, appearance, highlight,
     reload,
     async apply(operations, summary, by = "person") {
       try {
@@ -182,7 +208,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
     },
     noticeDraft,
     setNoticeDraft,
-  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, reload, previewKey, live, noticeDraft]);
+  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, highlight, reload, previewKey, live, noticeDraft]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

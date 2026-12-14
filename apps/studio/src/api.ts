@@ -32,6 +32,10 @@ export type NoticeInput = { tone?: NoticeTone; title?: string; message?: string;
 export type AppKind = "reporting" | "data-management" | "own-data";
 export type AppAccess = { owner: string | null; editors: string[]; users: string[]; roles?: Record<string, string[]>; team?: string | null };
 
+/* What changed between two versions, in plain words (packages/app-definition changes.mjs), and where the preview shows it. */
+export type ChangeItem = { change: "added" | "changed" | "removed"; what: string; area: string; screen?: string; region?: string };
+export type VersionChanges = { from: number; to: number; items: ChangeItem[]; show: { screen: string; regions: Record<string, "added" | "changed"> } | null };
+
 /* The account (server/account.ts): the organisation, studio roles and teams. */
 export type TeamRole = "admin" | "builder" | "member";
 export type Team = { id: string; name: string; description: string; members: Array<{ principal: string; role: TeamRole }>; createdAt: string; createdBy: string; myRole: TeamRole | null; mayManage: boolean; apps: number; library: number };
@@ -171,6 +175,7 @@ export const api = {
     call<{ entries: AuditEntry[] }>("GET", `/api/apps/${encodeURIComponent(id)}/${where === "live" ? "live" : "runtime"}/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`),
   apply: (id: string, operations: Array<{ op: string; args?: unknown }>, summary?: string, by = "person") => call<AppView & { redeployed: boolean; checks: ChecksAfterChange | null; unchanged?: true }>("POST", `/api/apps/${encodeURIComponent(id)}/operations`, { operations, summary, by }),
   variant: (id: string, input: { name: string; note?: string; by?: string }) => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/variants`, input),
+  changes: (id: string, from: number, to: number) => call<VersionChanges>("GET", `/api/apps/${encodeURIComponent(id)}/changes?from=${from}&to=${to}`),
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
   checks: (id: string, only?: string[]) => call<CheckRun>("POST", `/api/apps/${encodeURIComponent(id)}/checks`, only ? { only } : {}),

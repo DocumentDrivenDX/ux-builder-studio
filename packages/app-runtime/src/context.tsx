@@ -18,6 +18,8 @@ export interface AppContextValue {
   navigate(to: Location): void;
   reload(): Promise<void>;
   emit(event: AppEvent): void;
+  /** Regions the host marks as just added or changed (a builder's "Show me"), by region id. */
+  highlight?: Record<string, "added" | "changed">;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
 import { Button, Card, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
-import { api } from "../api";
+import { api, type VersionChanges } from "../api";
+import { showChange, type Panel } from "../studio";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
@@ -45,6 +46,21 @@ function toolTitle(name: string, args: any) {
 /* OUI's built-in tools that ask the person something (they end the turn). */
 const ASKS = new Set(["present_options", "confirm_action", "request_user_decision"]);
 
+/* A change the App Expert saved in a turn: the version before, the version it made, and its checks then. */
+type Applied = { previous: number | null; version: number; checks: { ran: number; failed: number } | null };
+const APPLY = "app_apply_operations";
+function appliedBy(tc: any): Applied | null {
+  const isApply = tc.name === APPLY || (tc.name === "ui_act" && tc.arguments?.action === APPLY);
+  if (!isApply || tc.status === "running") return null;
+  const parsed = typeof tc.result === "string" ? (() => { try { return JSON.parse(tc.result); } catch { return null; } })() : tc.result;
+  const r = parsed && typeof parsed === "object" ? parsed : null;
+  // Live, the action's answer is { ok, data }; a reopened conversation keeps { result: data }.
+  let d = r;
+  while (d && typeof d.version !== "number" && (d.data || d.result)) d = d.data ?? d.result;
+  if (!d || r?.ok === false || typeof d.version !== "number" || d.unchanged) return null;
+  return { previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null };
+}
+
 function toConversation(messages: any[]) {
   const out: any[] = [];
   let turn: any = null;
@@ -60,9 +76,10 @@ function toConversation(messages: any[]) {
     }
     if (m.role === "staff") continue;
     if (!turn) {
-      turn = { id: `t-${m.id}`, role: "assistant", status: "done", parts: [] };
+      turn = { id: `t-${m.id}`, role: "assistant", status: "done", parts: [], applied: [] as Applied[] };
       out.push(turn);
     }
+    if (m.role === "tool" && m.toolCall) { const a = appliedBy(m.toolCall); if (a) turn.applied.push(a); }
     if (m.role === "tool" && m.toolCall && ASKS.has(m.toolCall.name)) {
       // OUI's way to ask the person (present_options and the like): the question reads as
       // part of the reply, and its answers are buttons under the conversation.
@@ -139,6 +156,44 @@ function sessionMarkdown(messages: any[], session: AgentSession) {
   return lines.join("\n");
 }
 
+/* The change card that ends a turn which changed the app (O5 in the product
+   assessment): what was added, changed or removed, whether the checks still
+   pass, Show me (the preview on the changed screen, the change marked) and
+   Undo (back to the version before the turn). Built from the turn's own saved
+   versions, so a reopened conversation shows it too. */
+type CardState = { changes?: VersionChanges; failed?: string; undone?: number; refused?: string };
+const AREA_PANEL: Record<string, Panel> = { data: "data", samples: "data", actions: "actions", rules: "rules", checks: "rules", schedules: "schedules", backlog: "backlog", look: "brand", overview: "overview", people: "overview", screens: "screens" };
+const CHANGE_WORD = { added: "Added", changed: "Changed", removed: "Removed" } as const;
+const SHOWN = 8;
+export function rangeOf(applied: Applied[]) {
+  if (!applied.length) return null;
+  const to = applied.at(-1)!.version;
+  const from = applied[0].previous ?? applied[0].version - 1;
+  return from < to ? { from, to, checks: applied.at(-1)!.checks } : null;
+}
+function changeCard(range: { from: number; to: number; checks: Applied["checks"] }, st: CardState | undefined) {
+  const versions = range.to - range.from > 1 ? `versions ${range.from + 1} to ${range.to}` : `version ${range.to}`;
+  const body: any[] = [{ type: "TextBlock", text: st?.undone ? `Undone: back to version ${range.from}` : `Done: ${versions}`, weight: "Bolder", size: "Medium", wrap: true }];
+  if (st?.undone) body.push({ type: "TextBlock", text: `The app is as it was before this change (saved as version ${st.undone}). Versions keeps both, so nothing is lost.`, wrap: true });
+  else if (st?.failed) body.push({ type: "TextBlock", text: `Couldn't say what changed: ${st.failed}`, wrap: true });
+  else if (!st?.changes) body.push({ type: "TextBlock", text: "Working out what changed…", wrap: true, isSubtle: true });
+  else {
+    const items = st.changes.items;
+    body.push({ type: "FactSet", facts: items.slice(0, SHOWN).map((x) => ({ title: CHANGE_WORD[x.change], value: x.what })) });
+    if (items.length > SHOWN) body.push({ type: "TextBlock", text: `…and ${items.length - SHOWN} more (Versions lists every change).`, wrap: true, isSubtle: true });
+  }
+  if (!st?.undone) {
+    const c = range.checks;
+    body.push({ type: "TextBlock", wrap: true, text: !c ? "Checks: this app has none yet." : c.failed ? `Checks: ${c.failed} of ${c.ran} fail.` : `Checks: all ${c.ran} pass.` });
+  }
+  if (st?.refused) body.push({ type: "TextBlock", text: st.refused, wrap: true, color: "Attention" });
+  const actions = st?.undone ? [] : [
+    { type: "Action.Execute", title: "Show me", verb: "show", data: { from: range.from, to: range.to } },
+    { type: "Action.Execute", title: "Undo this change", verb: "undo", style: "destructive", data: { from: range.from, to: range.to, "ux-builder": { consequence: `The app goes back to version ${range.from}, as it was before this change. Versions keeps this change too, so you can bring it back.` } } },
+  ];
+  return { type: "AdaptiveCard", version: "1.5", body, actions };
+}
+
 /* Ways to start, for where the person is: a new app from the catalog, or more
    work on the app that is open. Shown while the conversation is empty. */
 const START_NEW = [
@@ -185,13 +240,63 @@ function LiveChat({ session }: { session: AgentSession }) {
   const busy = pending != null || state === "working" || !!agent.isProcessing || !!agent.isStreaming;
   const thumbs = useThumbnails();
   const [previewing, setPreviewing] = useState<PreviewFile | null>(null);
+  const [cards, setCards] = useState<Record<string, CardState>>({});
+  const turns = useMemo(() => thumbs.messages(toConversation(agent.messages ?? [])), [agent.messages, thumbs]);
+  // Each finished turn that saved versions of the open app gets its change card.
+  const ranges = useMemo(() => {
+    const out = new Map<string, { from: number; to: number; checks: Applied["checks"] }>();
+    if (!appId) return out;
+    turns.forEach((t: any, i: number) => {
+      if (t.role !== "assistant" || (busy && i === turns.length - 1)) return;
+      const r = rangeOf(t.applied ?? []);
+      if (r) out.set(t.id, r);
+    });
+    return out;
+  }, [turns, busy, appId]);
+  const keyOf = (r: { from: number; to: number }) => `${appId}:${r.from}:${r.to}`;
+  useEffect(() => {
+    for (const r of ranges.values()) {
+      const k = keyOf(r);
+      if (cards[k]) continue;
+      setCards((c) => ({ ...c, [k]: {} }));
+      api.changes(appId!, r.from, r.to).then(
+        (changes) => setCards((c) => ({ ...c, [k]: { ...c[k], changes } })),
+        (e) => setCards((c) => ({ ...c, [k]: { ...c[k], failed: String(e?.body?.message ?? e?.message ?? e) } })),
+      );
+    }
+  }, [ranges, appId]);
+  const onCardAction = async ({ messageId, action }: any) => {
+    const r = ranges.get(messageId);
+    if (!r || !appId) return;
+    const k = keyOf(r);
+    const st = cards[k];
+    if (action?.verb === "show") {
+      const first = st?.changes?.items[0];
+      showChange({ appId, version: r.to, show: st?.changes?.show ?? null, panel: st?.changes?.show ? null : AREA_PANEL[first?.area ?? "overview"] ?? "versions" });
+    } else if (action?.verb === "undo") {
+      try {
+        const now = await api.app(appId);
+        if (now.version !== r.to) {
+          setCards((c) => ({ ...c, [k]: { ...c[k], refused: `Not undone: version ${now.version} came after this change, and undoing would lose it too. Restore an earlier version under Versions, or ask the App Expert.` } }));
+          return;
+        }
+        const back = await api.restore(appId, r.from, "person");
+        setCards((c) => ({ ...c, [k]: { ...c[k], undone: back.version, refused: undefined } }));
+      } catch (e: any) {
+        setCards((c) => ({ ...c, [k]: { ...c[k], refused: `Not undone: ${String(e?.body?.message ?? e?.message ?? e)}` } }));
+      }
+    }
+  };
   const conversation = useMemo(() => {
-    const out = thumbs.messages(toConversation(agent.messages ?? []));
+    const out = turns.map((t: any) => {
+      const r = ranges.get(t.id);
+      return r ? { ...t, parts: [...t.parts, { type: "adaptive-card", id: `change-${r.to}`, card: changeCard(r, cards[keyOf(r)]) }] } : t;
+    });
     const last = out.at(-1);
     // An assistant reply in progress before its first word or step.
     if (busy && (!last || last.role === "user")) out.push({ id: "pending-reply", role: "assistant", status: "streaming", parts: [] });
     return out;
-  }, [agent.messages, busy, thumbs]);
+  }, [turns, ranges, cards, busy]);
   // A conversation is filed under the app it worked on: the one open when a turn
   // ends (a build that starts in the catalog ends in the new app).
   const wasBusy = useRef(false);
@@ -272,6 +377,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"
         onOpenFile={(f: PreviewFile) => setPreviewing(f)}
+        onCardAction={onCardAction}
       />
       )}
       <FilePreview file={previewing} load={thumbs.fileOf} onClose={() => setPreviewing(null)} />

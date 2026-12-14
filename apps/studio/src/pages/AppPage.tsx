@@ -197,7 +197,7 @@ function Builder() {
         ) : client ? (
           <>
           {!s.live && s.person ? <Inbox appId={def.id} live={false} as={s.person.id} /> : null}
-          <AppView key={`${def.id}:${s.view.version}:${s.person?.id}`} definition={def} client={client} tokens={kitTokens} location={s.location} onLocationChange={s.setLocation} adapt="container" data-non-agent="the preview is the app itself; the agent drives it through the app room's set-preview action" />
+          <AppView key={`${def.id}:${s.view.version}:${s.person?.id}`} definition={def} client={client} tokens={kitTokens} location={s.location} onLocationChange={s.setLocation} highlight={s.highlight && s.highlight.version === s.view.version && s.highlight.screen === s.location?.screen ? s.highlight.regions : undefined} adapt="container" data-non-agent="the preview is the app itself; the agent drives it through the app room's set-preview action" />
           </>
         ) : (
           <Notice tone="info" title="Add sample people to preview the app">The preview signs in as one of the app's sample people.</Notice>

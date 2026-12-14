@@ -9,7 +9,7 @@
 import { join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-import { connectorHandlers, indexDefinition, prdOf, readSnapshot, runAction, runActionEach, runChecks, summarize } from "@ux-builder/app-definition";
+import { connectorHandlers, describeChanges, indexDefinition, prdOf, readSnapshot, runAction, runActionEach, runChecks, summarize } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, emitChange, getApp, getVersion, listApps, onAppChange, resetData, restoreVersion, type Operation } from "./apps.js";
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
@@ -224,6 +224,15 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.get("/api/apps/:id/versions/:version", wrap(async (req, res) => {
     mayUse(req, String(req.params.id));
     res.json({ definition: await getVersion(String(req.params.id), Number(req.params.version)) });
+  }));
+  // What changed from one version to another, in plain words (the App Expert's change card).
+  app.get("/api/apps/:id/changes", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    const from = Number(req.query.from), to = Number(req.query.to);
+    if (!Number.isInteger(to) || to < 1 || !Number.isInteger(from) || from >= to) throw new AppError(400, "BAD_RANGE", "Give from and to, two versions with from before to");
+    if (from < 1) return res.json({ from, to, items: [{ change: "added", what: "the app", area: "overview" }], show: null });
+    res.json({ from, to, ...describeChanges(await getVersion(id, from), await getVersion(id, to)) });
   }));
   app.post("/api/apps/:id/versions/:version/restore", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));

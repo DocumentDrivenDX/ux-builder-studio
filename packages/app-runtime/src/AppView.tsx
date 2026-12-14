@@ -31,6 +31,8 @@ export interface AppViewProps {
   tokens?: { light: Record<string, string>; dark: Record<string, string> } | null;
   /** "window" (default) adapts to the window; "container" to the element (its parent then needs a height). */
   adapt?: "window" | "container";
+  /** Regions of the screen shown to mark as just added or changed, by region id (a builder's "Show me"). */
+  highlight?: Record<string, "added" | "changed">;
   /** Hosts may pass attributes the view does not use (data-*, …); they are ignored. */
   [attribute: string]: unknown;
 }
@@ -99,7 +101,7 @@ function useSnapshot(client: DataClient) {
 
 /* ---------- the frame ---------- */
 
-function AppFrame({ definition, client, location: controlled, onLocationChange, onEvent, adapt = "window" }: AppViewProps) {
+function AppFrame({ definition, client, location: controlled, onLocationChange, onEvent, adapt = "window", highlight }: AppViewProps) {
   const idx = useMemo(() => indexOf(definition), [definition]);
   const ux = (idx.ux ?? {}) as UxExtension;
   const identity = client.identity;
@@ -134,8 +136,8 @@ function AppFrame({ definition, client, location: controlled, onLocationChange, 
 
   const reloadNow = useCallback(async () => { await reload(); }, [reload]);
   const ctx: AppContextValue = useMemo(
-    () => ({ rt, client, loading, location: location ?? { screen: "" }, navigate, reload: reloadNow, emit }),
-    [rt, client, loading, location, navigate, reloadNow, emit],
+    () => ({ rt, client, loading, location: location ?? { screen: "" }, navigate, reload: reloadNow, emit, highlight }),
+    [rt, client, loading, location, navigate, reloadNow, emit, highlight],
   );
 
   const navItems = navigationFor(ux, identity);

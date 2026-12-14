@@ -485,3 +485,25 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 .app-rt-grid__entry-facts dd { margin: 0; }
 .app-rt-grid__entry-actions { display: flex; flex-wrap: wrap; gap: var(--piq-space-2); }
 .app-rt-grid__entry-note { margin: var(--piq-space-3) 0 0; color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
+
+/* A region the host marks as just added or changed (the studio's "Show me"). */
+.app-rt-marked {
+  position: relative;
+  border-radius: var(--piq-radius-card);
+  outline: 2px solid var(--app-rt-marked, var(--piq-color-status-positive));
+  outline-offset: var(--piq-space-2);
+  scroll-margin: var(--piq-space-6);
+}
+.app-rt-marked[data-change="changed"] { --app-rt-marked: var(--piq-color-accent); }
+.app-rt-marked__tag {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--piq-space-2) - 0.9em);
+  inset-inline-end: 0;
+  padding: 0 var(--piq-space-2);
+  border-radius: var(--piq-radius-control);
+  background: var(--app-rt-marked, var(--piq-color-status-positive));
+  color: var(--piq-color-surface);
+  font-size: var(--piq-font-size-small);
+  font-weight: 600;
+  line-height: 1.6;
+}

@@ -2,7 +2,7 @@
    and its regions in order. The pattern is a hint; the regions decide what
    renders. A collection or form that opens the screen carries the heading
    itself, so the screen has exactly one level-1 heading. */
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Breadcrumbs, Button, Skeleton } from "@ux-builder/ui";
 import { ErrorScreen, Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { hrefOf, useApp } from "./context";
@@ -13,7 +13,7 @@ import { RegionView } from "./regions";
 import { findRow, placementVisible, regionVisible, resolveNavigate, screenById, scopeWith, text, type Scope } from "./runtime";
 
 export function ScreenView({ screen, param }: { screen: Screen; param?: string }) {
-  const { rt, loading, navigate } = useApp();
+  const { rt, loading, navigate, highlight } = useApp();
   const paramRec = screen.param ? rt.idx.record(screen.param.record) : undefined;
   const row = paramRec ? findRow(rt, paramRec.id, param) : undefined;
 
@@ -70,18 +70,34 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
           // Charts side by side: two or more in a row sit two across from the medium size up.
           if (run.length > 1) return (
             <Grid key={run[0].r.id} columns={{ compact: 1, medium: 2 }} gap={4}>
-              {run.map(({ r }) => <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back} />)}
+              {run.map(({ r }) => {
+                const view = <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back} />;
+                return highlight?.[r.id] ? <Marked key={r.id} change={highlight[r.id]}>{view}</Marked> : view;
+              })}
             </Grid>
           );
           const { r, i } = run[0];
-          return (
+          const view = (
             <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back}
               header={i === 0 && hostsHeader ? { title, breadcrumbs, actions, secondaryActions: secondary } : undefined}
               page={i === 0 && formPage ? { title: typeof title === "string" ? title : "", description, breadcrumbs } : undefined} />
           );
+          return highlight?.[r.id] ? <Marked key={r.id} change={highlight[r.id]}>{view}</Marked> : view;
         })}
       </Stack>
     </Page>
+  );
+}
+
+/* A region the host marks as just added or changed: outlined, labelled, and scrolled into view. */
+function Marked({ change, children }: { change: "added" | "changed"; children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  useEffect(() => { at.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, []);
+  return (
+    <div ref={at} className="app-rt-marked" data-change={change}>
+      <span className="app-rt-marked__tag">{change === "added" ? "New" : "Changed"}</span>
+      {children}
+    </div>
   );
 }
 
