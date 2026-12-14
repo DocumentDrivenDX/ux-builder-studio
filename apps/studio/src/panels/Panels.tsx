@@ -148,21 +148,23 @@ export function RulesPanel() {
   const [run, setRun] = useState<CheckRun | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => { setRun(null); }, [view?.version]);
-  if (!view) return null;
-  const { errors, warnings, renderable } = view.verdict;
-  const checks = list(view.definition.extensions?.["umf.app"]?.checks);
-  const people = new Map(list(view.definition.extensions?.["umf.app"]?.samples?.identities).map((p: any) => [p.id, p.name]));
+  const checkCount = list(view?.definition.extensions?.["umf.app"]?.checks).length;
   const runChecks = async () => {
     setBusy(true);
     try { setRun(await api.checks(appId)); setFailed(null); } catch (e: any) { setFailed(String(e?.message ?? e)); } finally { setBusy(false); }
   };
+  // Every version's checks run as soon as it is shown, so this panel and Releases always tell the same story.
+  useEffect(() => { setRun(null); if (view && checkCount) void runChecks(); }, [appId, view?.version, checkCount]);
+  if (!view) return null;
+  const { errors, warnings, renderable } = view.verdict;
+  const checks = list(view.definition.extensions?.["umf.app"]?.checks);
+  const people = new Map(list(view.definition.extensions?.["umf.app"]?.samples?.identities).map((p: any) => [p.id, p.name]));
   return (
     <Stack gap={3}>
       {renderable && !warnings.length ? <Notice tone="success" title="UMF validated this version">Every reference resolves, the UX rules hold, and the app renders.</Notice> : null}
       {errors.map((d, i) => <Notice key={`e${i}`} tone="error" title={d.message}>{d.code} at {d.path || "/"}</Notice>)}
       {warnings.map((d, i) => <Notice key={`w${i}`} tone="warning" title={d.message}>{d.code} at {d.path || "/"}</Notice>)}
-      <Card title={checks.length ? `Checks (${checks.length})` : "Checks"} actions={checks.length ? <Button variant="secondary" disabled={busy} onClick={runChecks} agent={{ id: "checks.run", description: "Run the app's checks on its sample data; each check's result shows in the Rules panel" }}>{busy ? "Running…" : "Run checks"}</Button> : undefined}>
+      <Card title={checks.length ? `Checks (${checks.length})` : "Checks"} actions={checks.length ? <Button variant="secondary" disabled={busy} onClick={runChecks} agent={{ id: "checks.run", description: "Run the app's checks on its sample data; each check's result shows in the Rules panel" }}>{busy ? "Running…" : run ? "Run again" : "Run checks"}</Button> : undefined}>
         <Stack gap={3}>
           {!checks.length ? <p className="studio-meta">No checks yet. Checks say how the app must behave (who sees what, what each rule refuses, each workflow from start to end); they run on the sample data before every release. Ask the assistant to write them.</p> : null}
           {failed ? <Notice tone="error" title="The checks could not run">{failed}</Notice> : null}
@@ -179,7 +181,7 @@ export function RulesPanel() {
                   id: c.id,
                   title: c.title,
                   steps: `${list(c.steps).length}, as ${[...new Set(list(c.steps).map((s: any) => people.get(s.as) ?? s.as))].join(", ")}`,
-                  result: !r ? "Not run" : r.ok ? "Passes" : `Step ${(last?.index ?? 0) + 1} fails: ${last?.message ?? ""}`,
+                  result: !r ? (busy ? "Running…" : "Not run") : r.ok ? "Passes" : `Step ${(last?.index ?? 0) + 1} fails: ${last?.message ?? ""}`,
                 };
               })}
             />

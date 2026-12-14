@@ -18,6 +18,11 @@ const ROLE_ABOUT = "Team admins manage the team; builders change its apps and li
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
 /* A principal as people read it: user:a@b → a@b, group:x → the x group. */
 export const principalLabel = (p: string) => (p === "everyone" ? "Everyone who signs in" : p.startsWith("user:") ? p.slice(5) : p.startsWith("group:") ? `the ${p.slice(6)} group` : p);
+/* Who is in the organisation, said for how people sign in. */
+export const whoIsIn = (org: Account["organisation"]) =>
+  org.mode === "databricks-cli" ? "You're signed in through the Databricks CLI on this computer, as the workspace knows you. Run as a Databricks App, everyone who signs in to the workspace is in this organisation."
+  : org.mode === "databricks" ? "Everyone who signs in to the workspace is in this organisation."
+  : `Everyone who signs in with ${org.signIn} is in ${org.name}.`;
 /* What a person types (an email or a group name) as a principal. */
 const toPrincipal = (s: string) => { const t = s.trim(); return !t ? "" : /^(user|group):/.test(t) || t === "everyone" ? t : t.includes("@") ? `user:${t}` : `group:${t}`; };
 
@@ -36,7 +41,7 @@ export function AccountPage() {
       <Stack gap={5}>
         <PageHeader title={org.solo ? "Your studio" : org.name} description={org.solo
           ? "You're working on your own: every app and library item here is yours, and you run the studio. Teams and other people's roles come with an organisation's sign-in."
-          : `Everyone who signs in with ${org.signIn} is in ${org.name}. Admins run it; builders make apps; members use the apps shared with them. Apps and library items belong to a person or a team.`} />
+          : `${whoIsIn(org)} Admins run it; builders make apps; members use the apps shared with them. Apps and library items belong to a person or a team.`} />
         {error ? <Notice tone="error" title={error} role="alert" /> : null}
         <Card title="You">
           <dl className="studio-brand__facts">

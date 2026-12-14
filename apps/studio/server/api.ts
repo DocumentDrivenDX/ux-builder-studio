@@ -49,7 +49,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   configureAccount({
     solo: auth.config.mode === "none",
     builderGroups: auth.config.builderGroups,
-    name: process.env.STUDIO_ORG_NAME ?? (auth.config.mode === "local" ? ORG.name : auth.config.mode === "none" ? "Your studio" : auth.config.label),
+    adminGroups: auth.config.adminGroups ?? [],
+    name: process.env.STUDIO_ORG_NAME ?? (auth.config.mode === "local" ? ORG.name : auth.config.mode === "none" ? "Your studio" : auth.config.organisation ?? auth.config.label),
   });
   /* Connections (umf.connect): on sample data an operation answers with its
      sample and never calls out; a release calls the service with this host's

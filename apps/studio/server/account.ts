@@ -22,7 +22,8 @@
    Kept in the studio's data folder (account.json). STUDIO_ADMIN_GROUPS (comma
    separated) always grants admin, so whoever runs the studio can't be locked
    out; otherwise the admins are the ones listed here, first the builder
-   groups. */
+   groups and the sign-in's admin groups. Everyone who signs in is never an
+   admin; with no admin at all, the first person to sign in becomes one. */
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,20 +41,27 @@ const RANK: Record<TeamRole, number> = { member: 1, builder: 2, admin: 3 };
 export const TEAM_ROLES: TeamRole[] = ["admin", "builder", "member"];
 const fileOf = () => join(dataDir(), "account.json");
 
-/* What the studio was started with: whether it is one person's, and the builder groups (which seed the admins). */
-let setup: { solo: boolean; builderGroups: string[]; name: string } = { solo: true, builderGroups: ["studio-builders"], name: "This studio" };
-export function configureAccount(s: { solo: boolean; builderGroups: string[]; name: string }) { setup = s; }
+/* What the studio was started with: whether it is one person's, the builder
+   groups (which seed the admins), and the groups the sign-in already makes
+   admins (on Databricks, the workspace's own "admins"). */
+type Setup = { solo: boolean; builderGroups: string[]; adminGroups?: string[]; name: string };
+let setup: Setup = { solo: true, builderGroups: ["studio-builders"], name: "This studio" };
+export function configureAccount(s: Setup) { setup = s; }
 export const organisationName = () => setup.name;
 export const isSolo = () => setup.solo;
 
-const seedAdmins = (): Principal[] => setup.builderGroups.includes("*") ? ["everyone"] : setup.builderGroups.map((g) => `group:${g}`);
+/* "Everyone" is never an admin: when every signed-in person builds ("*"),
+   the admins start as the sign-in's admin groups, and with none of those the
+   first person to sign in (see isAdmin). */
+const seedAdmins = (): Principal[] => [...new Set([...setup.builderGroups.filter((g) => g !== "*"), ...(setup.adminGroups ?? [])])].map((g) => `group:${g}`);
+const noEveryone = (list: unknown): Principal[] | null => Array.isArray(list) ? list.map(String).filter((p) => p !== "everyone") : null;
 
 function read(): Account {
   const f = fileOf();
   if (!existsSync(f)) return { admins: seedAdmins(), teams: [] };
   try {
     const a = JSON.parse(readFileSync(f, "utf8"));
-    return { admins: Array.isArray(a.admins) ? a.admins : seedAdmins(), teams: Array.isArray(a.teams) ? a.teams : [] };
+    return { admins: noEveryone(a.admins) ?? seedAdmins(), teams: Array.isArray(a.teams) ? a.teams : [] };
   } catch { return { admins: seedAdmins(), teams: [] }; }
 }
 function write(a: Account) {
@@ -71,14 +79,21 @@ const envAdmins = () => (process.env.STUDIO_ADMIN_GROUPS ?? "").split(",").map((
 export function isAdmin(u: User): boolean {
   if (u.solo) return true;
   if (envAdmins().some((g) => u.groups.includes(g))) return true;
-  return read().admins.some((p) => matches(u, p));
+  const a = read();
+  if (a.admins.some((p) => matches(u, p))) return true;
+  // Nobody can run the organisation yet (no admin groups, or a list that only
+  // ever said "everyone"): the first person to sign in becomes its admin.
+  if (!a.admins.length && u.email) { write({ ...a, admins: [`user:${u.email}`] }); return true; }
+  return false;
 }
 export const studioRoles = (u: User) => ({ admin: isAdmin(u), builder: u.builder });
 export const admins = () => read().admins;
 
 export function setAdmins(u: User, next: unknown) {
   if (!isAdmin(u)) throw new AppError(403, "NOT_ADMIN", "Only the organisation's admins may change who its admins are");
-  const list = [...new Set((Array.isArray(next) ? next : []).map(String).filter(validPrincipal))];
+  const asked = (Array.isArray(next) ? next : []).map(String);
+  if (asked.includes("everyone")) throw new AppError(422, "ADMINS_EVERYONE", "Everyone who signs in can't be an admin: name the people or groups who run the organisation");
+  const list = [...new Set(asked.filter(validPrincipal))];
   if (!list.length) throw new AppError(422, "ADMINS_REQUIRED", "The organisation needs at least one admin");
   // Whoever changes the list stays able to change it, unless the studio's own setting already makes them an admin.
   if (!list.some((p) => matches(u, p)) && !envAdmins().some((g) => u.groups.includes(g))) throw new AppError(422, "ADMIN_SELF", "You would no longer be an admin: keep yourself, or a group you are in, on the list");

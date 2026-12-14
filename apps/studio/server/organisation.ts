@@ -47,14 +47,15 @@ export async function startOrganisation() {
     // The studio is a Databricks App: the workspace signs people in, and its Unity Catalog is the data catalog.
     const h = databricksHost();
     if (!h) throw new Error("STUDIO_AUTH=databricks needs DATABRICKS_HOST (Databricks Apps sets it)");
-    auth = new Auth({ mode, issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: process.env.STUDIO_ORG_LABEL ?? `Databricks workspace ${new URL(h).host}` });
+    auth = new Auth({ mode, issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: `Databricks workspace ${new URL(h).host}`, organisation: process.env.STUDIO_ORG_LABEL ?? `Databricks workspace ${new URL(h).host}`, adminGroups: ["admins"] });
     catalogMode = process.env.STUDIO_CATALOG ?? "unity";
   } else if (mode === "databricks-cli") {
     // This machine, as the person signed in to the Databricks CLI: the same identity, groups and catalog as the deployed studio.
+    // Only they sign in here, so they become its admin (account.ts: the first person to sign in).
     const h = databricksHost();
     if (!h) throw new Error("STUDIO_AUTH=databricks-cli needs DATABRICKS_HOST (the workspace, e.g. https://adb-….azuredatabricks.net)");
     if (!process.env.DATABRICKS_CONFIG_PROFILE) throw new Error("STUDIO_AUTH=databricks-cli needs DATABRICKS_CONFIG_PROFILE (your Databricks CLI profile)");
-    auth = new Auth({ mode, issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: `Databricks workspace ${new URL(h).host}, as you (CLI profile ${process.env.DATABRICKS_CONFIG_PROFILE})` });
+    auth = new Auth({ mode, issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: `Databricks workspace ${new URL(h).host}, as you (CLI profile ${process.env.DATABRICKS_CONFIG_PROFILE})`, organisation: `Databricks workspace ${new URL(h).host}` });
     catalogMode = process.env.STUDIO_CATALOG ?? (process.env.DATABRICKS_WAREHOUSE_ID ? "unity" : "none");
   } else {
     auth = new Auth({ mode: "none", issuer: null, clientId: null, clientSecret: null, groupsClaim: "groups", builderGroups, publicUrl: publicUrl(), resource: null, label: "No sign-in" });

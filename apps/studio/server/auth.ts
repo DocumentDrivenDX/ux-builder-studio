@@ -47,7 +47,12 @@ export type AuthConfig = {
   builderGroups: string[];
   publicUrl: string;
   resource: string | null;
+  /** How people sign in, as people read it. */
   label: string;
+  /** The organisation the sign-in belongs to, when it isn't the label (e.g. the Databricks workspace). */
+  organisation?: string;
+  /** Groups the sign-in already makes admins (on Databricks, the workspace's "admins"). */
+  adminGroups?: string[];
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

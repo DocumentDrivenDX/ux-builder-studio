@@ -61,6 +61,7 @@ test("everyone who signs in is in the organisation; the builder groups start as 
 test("admins choose the admins, and can't leave the organisation without one or lock themselves out", async () => {
   assert.equal((await casey("PUT", "/api/account/admins", { admins: ["user:" + emails.casey] })).body.code, "NOT_ADMIN");
   assert.equal((await alex("PUT", "/api/account/admins", { admins: [] })).body.code, "ADMINS_REQUIRED");
+  assert.equal((await alex("PUT", "/api/account/admins", { admins: ["everyone", "group:studio-builders"] })).body.code, "ADMINS_EVERYONE", "everyone who signs in is never an admin");
   assert.equal((await alex("PUT", "/api/account/admins", { admins: ["group:finance"] })).body.code, "ADMIN_SELF");
   const r = await alex("PUT", "/api/account/admins", { admins: ["group:partners"] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

@@ -9,6 +9,7 @@ import { starterDefinition } from "../server/apps.ts";
 import { validateDefinition } from "../server/umf.ts";
 import { boundParams, createRuntime, placementVisible } from "../../../packages/app-runtime/src/runtime.ts";
 import { parseAmount } from "../../../packages/app-runtime/src/format.ts";
+import { gridLines, gridParts } from "../../../packages/app-runtime/src/week-grid.ts";
 
 const v = (n: string) => ({ var: n });
 const F = (r: string, f: string) => ({ module: "app", element: `${r}__${f}` });
@@ -82,4 +83,23 @@ test("a week grid is checked before it renders: a day field, a number to add up,
   grid.cell.create.when = rule({ "==": [v("cel.day"), 1] });
   const codes = (await validateDefinition(broken)).errors.map((e: any) => e.code);
   for (const c of ["UX_GRID_TYPE", "UX_GRID_MEASURE", "UX_GRID_CELL", "EXPR_INVALID"]) assert.ok(codes.includes(c), `${c} in ${codes.join(", ")}`);
+});
+
+test("a line reads as its project's name even when the choices no longer offer it, and an entry with none reads No project", async () => {
+  let doc: any = gridApp();
+  doc = apply(doc, "setSamples", { record: "project", rows: [{ id: "p1", name: "Discovery" }, { id: "int", name: "Internal" }] });
+  doc = apply(doc, "setSamples", { record: "entry", rows: [
+    { id: "e1", person_id: "ada", day: "2026-11-23", hours: 2, project_id: "p1", note: null },
+    { id: "e2", person_id: "ada", day: "2026-11-24", hours: 1, project_id: "int", note: null },
+    { id: "e3", person_id: "ada", day: "2026-11-24", hours: 1, project_id: null, note: null },
+  ] });
+  const grid = doc.extensions["umf.ux"].screens.find((x: any) => x.id === "week").regions[0];
+  delete grid.label;
+  grid.rowBy[0].options.filter = rule({ "!=": [v("row.name"), "Internal"] });
+  const idx = indexDefinition(doc);
+  const now = doc.extensions["umf.app"].samples.clock;
+  const rt = createRuntime(doc, idx, ada as any, (await readSnapshot(idx, memoryStore(idx), ada, { now })) as any);
+  const week = new Date("2026-11-23T00:00:00Z");
+  const lines = gridLines(rt, grid, gridParts(rt, grid), { ...rt.base, week: { start: "2026-11-23", end: "2026-11-29" } }, week);
+  assert.deepEqual(lines.map((l) => l.label), ["Discovery", "Internal", "No project"]);
 });

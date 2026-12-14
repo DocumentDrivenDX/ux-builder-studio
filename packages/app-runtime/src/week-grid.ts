@@ -6,7 +6,7 @@
 import type { Row } from "./contract";
 import type { FieldInfo } from "./definition-api";
 import type { ControlOptions, Placement, Ref, Region } from "./definition";
-import { controlOptions, resolveValue, rowsOf, ruleHolds, type Runtime, type Scope } from "./runtime";
+import { controlOptions, foreignKeyOf, resolveValue, rowName, rowsOf, ruleHolds, type Runtime, type Scope } from "./runtime";
 import { toNumber } from "./format";
 
 export const GRID_DAYS = 7;
@@ -55,6 +55,18 @@ export function gridParts(rt: Runtime, region: Region): GridPart[] {
   return (region.rowBy ?? []).map((b) => ({ ...b, info: rt.idx.field(b.field) })).filter((b): b is GridPart => !!b.info);
 }
 
+/* What a line's value reads as when the choices no longer offer it (a project
+   since closed or unassigned): the referenced row's name, never its raw key;
+   no value at all reads "No project". */
+function valueName(rt: Runtime, p: GridPart, v: unknown): string {
+  const title = p.label ?? p.info.title;
+  if (v == null || v === "") return `No ${title.toLowerCase()}`;
+  const fk = foreignKeyOf(rt, p.info);
+  const target = fk ? rt.idx.record(fk.target) : undefined;
+  const row = target ? rowsOf(rt, target.id).find((r) => r.$key === String(v)) : undefined;
+  return row ? rowName(target, row) : String(v);
+}
+
 /** The key a line's values make: the same values, the same line. */
 export const lineKey = (parts: GridPart[], values: Record<string, unknown>) => JSON.stringify(parts.map((p) => norm(values[p.info.name])));
 
@@ -91,10 +103,12 @@ export function gridLines(rt: Runtime, region: Region, parts: GridPart[], weekSc
   for (const values of added) lineFor(values);
   // Labels: the region's label and detail from one of the line's rows, else the options' labels of its values.
   const optionLabel = (p: GridPart, v: unknown, choice: Record<string, unknown>) =>
-    controlOptions(rt, p.options)?.({ ...weekScope, input: choice }).find((o) => o.value === norm(v))?.label ?? (v == null ? "" : String(v));
+    controlOptions(rt, p.options)?.({ ...weekScope, input: choice }).find((o) => o.value === norm(v))?.label ?? valueName(rt, p, v);
   const out = [...byKey.values()].map((l) => {
     const s = l.sample ? { ...weekScope, row: l.sample } : null;
-    const label = s && region.label ? resolveValue(rt, region.label, l.sample, s).text : parts[0] ? optionLabel(parts[0], l.values[parts[0].info.name], l.values) : "";
+    const lv = s && region.label ? resolveValue(rt, region.label, l.sample, s) : null;
+    const own = lv && lv.raw != null && lv.raw !== "" ? lv.text : "";
+    const label = own || (parts[0] ? optionLabel(parts[0], l.values[parts[0].info.name], l.values) : "");
     const dv = s && region.detail ? resolveValue(rt, region.detail, l.sample, s) : null;
     const detail = dv ? (dv.raw == null || dv.raw === "" ? "" : dv.text)
       : parts.slice(1).map((p) => optionLabel(p, l.values[p.info.name], l.values)).filter(Boolean).join(" · ");
