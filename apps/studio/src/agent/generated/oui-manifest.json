@@ -1,5 +1,5 @@
 {
-  "buildId": "230f7fde0fd54cb3",
+  "buildId": "99a4e289865ab196",
   "surfaces": [
     {
       "actions": [],
@@ -1289,7 +1289,7 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 70 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 71 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
@@ -1801,7 +1801,7 @@
           "title": "Website"
         }
       ],
-      "description": "Offers Create app, Set the studio's appearance, What kind of app?, Brand kit and How should it look?, among 12 actions.",
+      "description": "Offers Create app, Propose a plan, Set the studio's appearance, What kind of app? and Brand kit, among 13 actions.",
       "id": "page:HomePage",
       "kind": "page",
       "observations": [
@@ -2593,6 +2593,12 @@
                 "minItems": 1,
                 "type": "array"
               },
+              "step": {
+                "description": "While building a plan you showed with propose-plan: the step (1 for the first) these operations build. The preview shows the step and follows the work. Leave it out otherwise",
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
               "summary": {
                 "description": "One sentence for the version history, e.g. \"Add invoices with lines and expenses\".",
                 "type": "string"
@@ -2845,6 +2851,127 @@
           ],
           "source": "room-action",
           "title": "Note what the studio can't build"
+        },
+        {
+          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. (The plan card in the App Expert's conversation)",
+          "effect": "view",
+          "id": "app/action/propose-plan",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "checks": {
+                "description": "The rules its checks will prove, in words (A lead approves only their own project's time)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "keeps": {
+                "description": "What it keeps, one line per record, in words (Time entry: hours on a project for a day)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "minutes": {
+                "description": "About how long building it takes you",
+                "maximum": 60,
+                "minimum": 1,
+                "type": "integer",
+                "x-unit": "minutes"
+              },
+              "people": {
+                "description": "Who uses it, one line per role: the role, then what they do (Member: logs and submits their week)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              "questions": {
+                "description": "What you still don't know, each with what you'll assume meanwhile (Do weeks start on Monday? I'll assume Monday)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "screens": {
+                "description": "Its screens, one line each: the title, then what it's for (My week: a grid of projects by day)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "steps": {
+                "description": "The order you will build in (2 to 6 steps is usual). Each apply-operations while building names its step",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "does": {
+                      "description": "What this step makes",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Short, e.g. Data and sample people",
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              "summary": {
+                "description": "In a sentence or two, in the person's words: what it does for whom",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "description": "What is being built: the app's name, or the change (e.g. Friday reminders)",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "summary",
+              "steps"
+            ],
+            "type": "object"
+          },
+          "name": "app_propose_plan",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The plan card in the App Expert's conversation"
+            }
+          ],
+          "source": "room-action",
+          "title": "Propose a plan"
         },
         {
           "description": "Read part of the app: Returns one part of the app's definition in full: a screen (every region, its settings and its buttons), an action (its inputs, conditions and exactly what it changes), a record (fields, derived values, who sees which rows, relationships), a check, a release data step, a backlog item, a schedule or a channel (id * for all the checks (id and title), backlog items, schedules or channels). Read the part before you describe what it does or doesn't do, or change it; the definition observation is only a summary. (The builder's Screens, Actions and Data panels)",
@@ -3790,6 +3917,127 @@
           ],
           "source": "room-action",
           "title": "Open app"
+        },
+        {
+          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. For a new app, propose the plan here, before create-app; create it once the person says build it. (The plan card in the App Expert's conversation)",
+          "effect": "view",
+          "id": "catalog/action/propose-plan",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "checks": {
+                "description": "The rules its checks will prove, in words (A lead approves only their own project's time)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "keeps": {
+                "description": "What it keeps, one line per record, in words (Time entry: hours on a project for a day)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "minutes": {
+                "description": "About how long building it takes you",
+                "maximum": 60,
+                "minimum": 1,
+                "type": "integer",
+                "x-unit": "minutes"
+              },
+              "people": {
+                "description": "Who uses it, one line per role: the role, then what they do (Member: logs and submits their week)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              "questions": {
+                "description": "What you still don't know, each with what you'll assume meanwhile (Do weeks start on Monday? I'll assume Monday)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "screens": {
+                "description": "Its screens, one line each: the title, then what it's for (My week: a grid of projects by day)",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "steps": {
+                "description": "The order you will build in (2 to 6 steps is usual). Each apply-operations while building names its step",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "does": {
+                      "description": "What this step makes",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Short, e.g. Data and sample people",
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              "summary": {
+                "description": "In a sentence or two, in the person's words: what it does for whom",
+                "maxLength": 400,
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "description": "What is being built: the app's name, or the change (e.g. Friday reminders)",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "summary",
+              "steps"
+            ],
+            "type": "object"
+          },
+          "name": "catalog_propose_plan",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "catalog",
+              "where": "The plan card in the App Expert's conversation"
+            }
+          ],
+          "source": "room-action",
+          "title": "Propose a plan"
         },
         {
           "description": "Set the studio's appearance: Switches the studio itself to light or dark mode, or back to following the computer's setting (system), when the person asks. It does not change an app's look or its preview's appearance (that is the app's own appearance). (The sun/moon button in the studio's top bar)",

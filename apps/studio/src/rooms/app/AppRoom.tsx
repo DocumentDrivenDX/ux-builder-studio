@@ -12,6 +12,7 @@ import { appRoom, type AppCtx } from "./catalog";
 import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
+import { planShown } from "../plan";
 import { placesFor, useAccount } from "../../account";
 import { noteGap } from "../../batten";
 import { useSession } from "../../session";
@@ -108,6 +109,7 @@ export function AppRoom() {
   };
   const ctx: AppCtx = useMemo((): AppCtx => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
+    proposePlan: (input) => planShown(input),
     async applyOperations(input) {
       const previous = s.view?.version ?? null;
       const r = await s.apply(input.operations as never, input.summary, "assistant");

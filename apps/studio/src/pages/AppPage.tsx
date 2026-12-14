@@ -211,7 +211,7 @@ function Builder() {
       <header className="builder__head">
         <PageHeader
           title={app.name}
-          status={problems ? <StatusPill state="closed">{`${problems} problem${problems === 1 ? "" : "s"}`}</StatusPill> : warnings ? <StatusPill state="limited">{`${warnings} to review`}</StatusPill> : <StatusPill state="live">Valid</StatusPill>}
+          status={s.building ? <StatusPill state="evaluation">{`Building · step ${s.building.step} of ${s.building.of}: ${s.building.title}`}</StatusPill> : problems ? <StatusPill state="closed">{`${problems} problem${problems === 1 ? "" : "s"}`}</StatusPill> : warnings ? <StatusPill state="limited">{`${warnings} to review`}</StatusPill> : <StatusPill state="live">Valid</StatusPill>}
           description={<>
             {app.description || app.useCase || "Tell the App Expert what this app is for to start building it."}
             {s.view.access?.team ? <span className="studio-meta"> · Team: {s.view.access.team.name}</span> : null}

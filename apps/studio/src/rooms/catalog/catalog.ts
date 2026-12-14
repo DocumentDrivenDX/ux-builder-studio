@@ -1,11 +1,13 @@
 /* The catalog room: the studio's list of apps. Pure (loaded by OUI's generator
    through Vite SSR): no DOM at module scope. */
 import type { RoomCatalog, RoomResult } from "@ouispec/bindings";
+import { PLAN_DESCRIPTION, PLAN_INPUT, type Plan } from "../plan";
 
 export interface CatalogCtx {
   createApp(input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; team?: string; appearance?: "system" | "light" | "dark"; kind?: "reporting" | "data-management" | "own-data"; sources?: Array<{ asset: string; access?: "read" | "change" }> }): Promise<RoomResult>;
   openApp(input: { appId: string }): RoomResult;
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
+  proposePlan(input: Plan): RoomResult;
 }
 
 export const catalogRoom: RoomCatalog<CatalogCtx> = {
@@ -53,6 +55,16 @@ export const catalogRoom: RoomCatalog<CatalogCtx> = {
       },
       effect: "edit",
       run: (ctx, input) => ctx.createApp(input as { name: string }),
+    },
+    {
+      kind: "action",
+      id: "propose-plan",
+      title: "Propose a plan",
+      description: `${PLAN_DESCRIPTION} For a new app, propose the plan here, before create-app; create it once the person says build it.`,
+      control: "The plan card in the App Expert's conversation",
+      input: PLAN_INPUT as never,
+      effect: "view",
+      run: (ctx, input) => ctx.proposePlan(input as Plan),
     },
     {
       kind: "action",

@@ -79,6 +79,8 @@ type Studio = {
   setLocation(l: Location | undefined): void;
   /** Regions the preview marks as just changed (the change card's Show me), on one screen of one version. */
   highlight: { version: number; screen: string; regions: Record<string, "added" | "changed"> } | null;
+  /** The App Expert building a plan it showed: which step of how many. */
+  building: Building | null;
   appearance: "system" | "light" | "dark";
   apply(operations: Array<{ op: string; args?: unknown }>, summary: string, by?: string): Promise<ApplyResult>;
   variant(name: string, note?: string, by?: string): Promise<{ ok: boolean; id?: string; message?: string }>;
@@ -98,6 +100,10 @@ const StudioContext = createContext<Studio | null>(null);
 export const SHOW_CHANGE = "studio:show-change";
 export type ShowChange = { appId: string; version: number; show: { screen: string; regions: Record<string, "added" | "changed"> } | null; panel: Panel | null };
 export const showChange = (d: ShowChange) => window.dispatchEvent(new CustomEvent(SHOW_CHANGE, { detail: d }));
+/* While the App Expert builds a plan it showed: the step it is on (null once the turn ends). */
+export const BUILDING = "studio:building";
+export type Building = { appId: string; step: number; of: number; title: string };
+export const reportBuilding = (d: Building | { appId: string | null; done: true }) => window.dispatchEvent(new CustomEvent(BUILDING, { detail: d }));
 
 export const useStudio = () => {
   const s = useContext(StudioContext);
@@ -116,6 +122,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
   const [location, setLocation] = useState<Location | undefined>(undefined);
   const [previewKey, setPreviewKey] = useState(0);
   const [highlight, setHighlight] = useState<Studio["highlight"]>(null);
+  const [building, setBuilding] = useState<Building | null>(null);
   const version = useRef(0);
 
   const reload = useCallback(async () => {
@@ -155,8 +162,14 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
         setTab("configuration");
       }
     };
+    const build = (e: Event) => {
+      const d = (e as CustomEvent<Building | { appId: string | null; done: true }>).detail;
+      if ("done" in d) setBuilding(null);
+      else if (d.appId === appId) setBuilding(d);
+    };
     window.addEventListener(SHOW_CHANGE, show);
-    return () => window.removeEventListener(SHOW_CHANGE, show);
+    window.addEventListener(BUILDING, build);
+    return () => { window.removeEventListener(SHOW_CHANGE, show); window.removeEventListener(BUILDING, build); };
   }, [appId]);
 
   const { me } = useSession();
@@ -168,7 +181,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
   const value = useMemo<Studio>(() => ({
     appId, view, error, tab, setTab, panel, setPanel, people, person, previewKey, live,
     setPerson: (id) => { setPersonId(id); setLocation(undefined); },
-    location, setLocation, appearance, highlight,
+    location, setLocation, appearance, highlight, building,
     reload,
     async apply(operations, summary, by = "person") {
       try {
@@ -208,7 +221,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
     },
     noticeDraft,
     setNoticeDraft,
-  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, highlight, reload, previewKey, live, noticeDraft]);
+  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, highlight, building, reload, previewKey, live, noticeDraft]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
 import { Button, Card, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
 import { api, type VersionChanges } from "../api";
-import { showChange, type Panel } from "../studio";
+import { reportBuilding, showChange, type Panel } from "../studio";
+import type { Plan } from "../rooms/plan";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
@@ -47,10 +48,13 @@ function toolTitle(name: string, args: any) {
 const ASKS = new Set(["present_options", "confirm_action", "request_user_decision"]);
 
 /* A change the App Expert saved in a turn: the version before, the version it made, and its checks then. */
-type Applied = { previous: number | null; version: number; checks: { ran: number; failed: number } | null };
+type Applied = { previous: number | null; version: number; checks: { ran: number; failed: number } | null; step: number | null };
 const APPLY = "app_apply_operations";
+/* A room action's name and input, whether called directly or through ui_act. */
+const actionOf = (tc: any): { name: string; input: any } => tc.name === "ui_act" ? { name: String(tc.arguments?.action ?? ""), input: tc.arguments?.input ?? {} } : { name: tc.name, input: tc.arguments ?? {} };
+const PLAN_ACTIONS = new Set(["app_propose_plan", "catalog_propose_plan"]);
 function appliedBy(tc: any): Applied | null {
-  const isApply = tc.name === APPLY || (tc.name === "ui_act" && tc.arguments?.action === APPLY);
+  const isApply = actionOf(tc).name === APPLY;
   if (!isApply || tc.status === "running") return null;
   const parsed = typeof tc.result === "string" ? (() => { try { return JSON.parse(tc.result); } catch { return null; } })() : tc.result;
   const r = parsed && typeof parsed === "object" ? parsed : null;
@@ -58,7 +62,30 @@ function appliedBy(tc: any): Applied | null {
   let d = r;
   while (d && typeof d.version !== "number" && (d.data || d.result)) d = d.data ?? d.result;
   if (!d || r?.ok === false || typeof d.version !== "number" || d.unchanged) return null;
-  return { previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null };
+  const step = Number(actionOf(tc).input?.step);
+  return { previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null, step: Number.isInteger(step) && step > 0 ? step : null };
+}
+
+/* The App Expert's plan, as the card the person approves (its answers are present_options buttons). */
+function planCard(p: Plan) {
+  const section = (label: string, items?: string[], ordered = false) => (items?.length ? [
+    { type: "TextBlock", text: label, weight: "Bolder", spacing: "Medium", wrap: true },
+    { type: "TextBlock", text: items.map((x, i) => `${ordered ? `${i + 1}.` : "-"} ${x}`).join("\n"), wrap: true },
+  ] : []);
+  return {
+    type: "AdaptiveCard", version: "1.5",
+    body: [
+      { type: "TextBlock", text: `Here is my plan: ${p.title}`, weight: "Bolder", size: "Medium", wrap: true },
+      { type: "TextBlock", text: p.summary, wrap: true },
+      ...section("People and roles", p.people),
+      ...section("What it keeps", p.keeps),
+      ...section("Screens", p.screens),
+      ...section("Rules it will check", p.checks),
+      ...section("How I'll build it", (p.steps ?? []).map((x) => `${x.title}${x.does ? `: ${x.does}` : ""}`), true),
+      ...section(`Questions it still has: ${p.questions?.length ?? 0}`, p.questions),
+      ...(p.minutes ? [{ type: "TextBlock", text: `Time: about ${p.minutes} minute${p.minutes === 1 ? "" : "s"}`, spacing: "Medium", wrap: true, isSubtle: true }] : []),
+    ],
+  };
 }
 
 function toConversation(messages: any[]) {
@@ -80,6 +107,12 @@ function toConversation(messages: any[]) {
       out.push(turn);
     }
     if (m.role === "tool" && m.toolCall) { const a = appliedBy(m.toolCall); if (a) turn.applied.push(a); }
+    if (m.role === "tool" && m.toolCall && PLAN_ACTIONS.has(actionOf(m.toolCall).name) && m.toolCall.status !== "running") {
+      // The plan reads as a card in the reply, not as a step.
+      const plan = actionOf(m.toolCall).input as Plan;
+      if (plan?.title && Array.isArray(plan.steps)) { turn.plan = plan; turn.parts.push({ type: "adaptive-card", id: `plan-${m.toolCall.id}`, card: planCard(plan) }); }
+      continue;
+    }
     if (m.role === "tool" && m.toolCall && ASKS.has(m.toolCall.name)) {
       // OUI's way to ask the person (present_options and the like): the question reads as
       // part of the reply, and its answers are buttons under the conversation.
@@ -287,6 +320,18 @@ function LiveChat({ session }: { session: AgentSession }) {
       }
     }
   };
+  // Building a plan in view: while a turn builds, the studio shows the step and the preview follows each change.
+  const followed = useRef<number | null>(null);
+  useEffect(() => {
+    const last: any = turns.at(-1);
+    const plan: Plan | undefined = [...turns].reverse().find((t: any) => t.plan)?.plan;
+    const a: Applied | undefined = busy && last?.role === "assistant" ? (last.applied ?? []).filter((x: Applied) => x.step).at(-1) : undefined;
+    if (!appId || !a || !plan) { reportBuilding({ appId, done: true }); return; }
+    reportBuilding({ appId, step: a.step!, of: plan.steps.length, title: plan.steps[a.step! - 1]?.title ?? "" });
+    if (followed.current === a.version) return;
+    followed.current = a.version;
+    api.changes(appId, a.previous ?? a.version - 1, a.version).then((c) => { if (c.show) showChange({ appId, version: a.version, show: c.show, panel: null }); }, () => {});
+  }, [turns, busy, appId]);
   const conversation = useMemo(() => {
     const out = turns.map((t: any) => {
       const r = ranges.get(t.id);

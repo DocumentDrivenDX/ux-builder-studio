@@ -8,6 +8,7 @@ import { api, type CatalogEntry, type LibraryItem, type CatalogTree, type Servic
 import { useSession } from "../../session";
 import { navigate } from "../../router";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
+import { planShown } from "../plan";
 import { buildTeams, useAccount } from "../../account";
 
 const DATA = catalogData(catalogRoom);
@@ -28,6 +29,7 @@ export function CatalogRoom({ apps }: { apps: CatalogEntry[] }) {
   const look = useStudioAppearance();
   const ctx: CatalogCtx = useMemo(() => ({
     setStudioAppearance: (input) => setStudioAppearance(look, input.appearance),
+    proposePlan: (input) => planShown(input),
     async createApp(input) {
       try {
         const kit = input.brandKit ? kits.find((k) => k.id === input.brandKit) : undefined;

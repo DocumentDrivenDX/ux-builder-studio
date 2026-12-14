@@ -4,9 +4,20 @@
    preview's data. Pure: loaded by OUI's generator through Vite SSR. */
 import type { RoomCatalog, RoomResult } from "@ouispec/bindings";
 import { OPERATIONS_INPUT } from "@ux-builder/app-definition";
+import { PLAN_DESCRIPTION, PLAN_INPUT, type Plan } from "../plan";
+
+/* apply-operations' input: the operations, and (while building a plan) the plan step they build. */
+const APPLY_INPUT = {
+  ...OPERATIONS_INPUT,
+  properties: {
+    ...(OPERATIONS_INPUT as any).properties,
+    step: { type: "integer", minimum: 1, maximum: 8, description: "While building a plan you showed with propose-plan: the step (1 for the first) these operations build. The preview shows the step and follows the work. Leave it out otherwise" },
+  },
+};
 
 export interface AppCtx {
-  applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }> }): Promise<RoomResult>;
+  applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }>; step?: number }): Promise<RoomResult>;
+  proposePlan(input: Plan): RoomResult;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
   readPreview(input: { person?: string; screen?: string; param?: string; week?: string; rows?: number }): Promise<RoomResult>;
   usePreview(input: { person?: string; screen?: string; param?: string; ref: string; row?: string; selection?: string[]; inputs?: Record<string, unknown>; line?: Record<string, unknown>; day?: string; amount?: number; week?: string }): Promise<RoomResult>;
@@ -54,9 +65,19 @@ export const appRoom: RoomCatalog<AppCtx> = {
       title: "Apply changes",
       description: "Applies a batch of operations to the app's definition, in order, and saves one new version if UMF validates the result. A refused batch saves nothing and returns the problems to fix.",
       control: "The builder's edit panels (data, screens, actions, look)",
-      input: OPERATIONS_INPUT as never,
+      input: APPLY_INPUT as never,
       effect: "edit",
       run: (ctx, input) => ctx.applyOperations(input as never),
+    },
+    {
+      kind: "action",
+      id: "propose-plan",
+      title: "Propose a plan",
+      description: PLAN_DESCRIPTION,
+      control: "The plan card in the App Expert's conversation",
+      input: PLAN_INPUT as never,
+      effect: "view",
+      run: (ctx, input) => ctx.proposePlan(input as Plan),
     },
     {
       kind: "action",
