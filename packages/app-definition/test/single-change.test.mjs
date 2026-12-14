@@ -28,8 +28,9 @@ test("a plain create, update or delete is one change", () => {
   for (const id of ["add", "finish", "remove"]) assert.equal(check(doc, id), true, id);
 });
 
-test("steps that change every row a condition keeps are not, and the local host refuses them", () => {
+test("steps that change every row a condition keeps are not one change, so the app prepares as /2", () => {
   const doc = app([{ id: "finish-all", name: "Finish all", kind: "steps", steps: [{ do: "update", record: "note", where: { "==": [{ var: "row.done" }, null] }, values: { done: true } }] }]);
   assert.equal(check(doc, "finish-all"), false);
-  assert.throws(() => prepareLocalApp(JSON.stringify(doc)), /Unsupported local app action finish-all/);
+  assert.equal(prepareLocalApp(JSON.stringify(doc)).format, "umf.app.local-postgres/2");
+  assert.equal(prepareLocalApp(JSON.stringify(app([{ id: "add", name: "Add", kind: "create", inputs: ["id", "text"] }]))).format, "umf.app.local-postgres/1");
 });

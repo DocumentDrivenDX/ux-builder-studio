@@ -213,10 +213,20 @@ npm run batten:local -- --file app.umf.json       # an app exported from another
 
 It packages the app the way Batten's time-tracker example describes (a
 `batten.bundle/2` archive: the app's exact UMF bytes, its
-`umf.app.local-postgres/1` preparation, the app engine as Batten's worker and
+`umf.app.local-postgres/1` preparation (`/2` when an action changes several rows or sends messages), the app engine as Batten's worker and
 the studio's renderer). Then it runs `batten run` on `http://127.0.0.1:8820/`
 (change the port with `--port`), with Batten's own PostgreSQL and the app's
 sample people.
+
+A `/2` app's operations are invoked with an `issued_at` (UTC RFC 3339, `Z`) beside each
+idempotency key, resent unchanged on a retry. The studio's renderer client
+(`packages/app-runtime/src/batten-client.ts`) does this, and so must any other caller.
+
+For Batten's Databricks Apps deployment, `npm run batten:local -- <app id> --deploy-out <dir>`
+runs nothing: it writes the release archive and, under `<dir>/deployment/`, the hosted worker
+(`worker.mjs`, from `hosted-postgres-worker.mjs`, same reply shapes as the local worker) and the
+renderer (`app.js`, `app.css`), then lists the channels a `/2` app emits to, which the
+environment must declare as messaging requirements.
 
 - **Stores.** Each build gets its own store under `apps/studio/.batten/<app>/`.
   A changed app starts fresh; an unchanged one reuses its store.

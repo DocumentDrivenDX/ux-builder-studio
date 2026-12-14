@@ -37,6 +37,12 @@ jobs:
         run: |
           npm run setup
           npx playwright install-deps chromium
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Build Batten's local runtime
+        run: npm run batten:local -- --setup
       - name: Type check, tests, assistant manifest
         run: npm run check
       - name: End-to-end walkthrough (recorded assistant)

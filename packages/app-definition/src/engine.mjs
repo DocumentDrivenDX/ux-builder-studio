@@ -480,12 +480,20 @@ async function carryOut(idx, store, identity, { name, steps, parameters, p, now,
       }
       continue;
     }
-    for (const t of targets) {
-      const key = t.$key ?? String(t[rec.keyName]);
-      if (st.kind === "delete") await store.remove(rec.id, key);
-      else await store.update(rec.id, key, valuesFor(t, false));
-      changed.push({ record: rec.id, key });
-    }
+    // A host that can change a set of rows in one effect may take over a step that works on every row a condition keeps.
+    const perRow = st.kind === "update" ? targets.map((t) => valuesFor(t, false)) : null;
+    const selector = !everyRow && !st.row && store.selectorFor
+      ? store.selectorFor({ rec, step: st, scope, all: list(snap.all?.[rec.id]), visible: list(snap.records[rec.id]), targets, perRow, limit: maxRows })
+      : null;
+    const write = async () => {
+      for (const [i, t] of targets.entries()) {
+        const key = t.$key ?? String(t[rec.keyName]);
+        if (st.kind === "delete") await store.remove(rec.id, key);
+        else await store.update(rec.id, key, perRow[i]);
+        changed.push({ record: rec.id, key });
+      }
+    };
+    await (selector ? store.asSelector(selector, write) : write());
   }
   return { ok: true, ...(first ? { created: first } : {}), changed, ...(notifications.length ? { notifications } : {}) };
 }

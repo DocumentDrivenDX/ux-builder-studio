@@ -13,7 +13,9 @@ export async function post(path: string, body: object): Promise<Outcome> {
 
 export function clientFor(identity: Identity): DataClient {
   const listeners = new Set<() => void>();
-  const pending = new Map<string, { key: string; phase: string }>();
+  // A keyed call carries `issued_at` (UTC RFC 3339, Z), minted once with the key and resent unchanged on every retry:
+  // umf.app.local-postgres/2 hosts require it and use it to keep receipts and derive message ids.
+  const pending = new Map<string, { key: string; phase: string; issued_at: string }>();
   let revision = 0;
   return {
     identity,
@@ -24,11 +26,11 @@ export function clientFor(identity: Identity): DataClient {
     },
     async run(action: string, inputs: Record<string, Json>): Promise<ActionResult> {
       const lookup = JSON.stringify([action, Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b))]);
-      const call = pending.get(lookup) ?? { key: crypto.randomUUID(), phase: "invoke" };
-      pending.set(lookup, { key: call.key, phase: "observe" });
+      const call = pending.get(lookup) ?? { key: crypto.randomUUID(), phase: "invoke", issued_at: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
+      pending.set(lookup, { ...call, phase: "observe" });
       const response = await post(`/api/operations/${encodeURIComponent(action)}`, { inputs, ...call }).catch(() => null);
       if (!response || response.status === "uncertain") {
-        if (response?.code === "outcome_not_observed") pending.set(lookup, { key: call.key, phase: "invoke" });
+        if (response?.code === "outcome_not_observed") pending.set(lookup, { ...call, phase: "invoke" });
         return { ok: false, code: "OUTCOME_UNCONFIRMED", message: "The outcome is unconfirmed. Repeat the action with the same inputs to check it." };
       }
       pending.delete(lookup);
