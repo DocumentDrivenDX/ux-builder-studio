@@ -21,6 +21,7 @@ import { exportBytes } from "@ux-builder/app-definition";
 import { prepareLocalApp } from "../../../packages/app-definition/src/local-postgres-program.mjs";
 import { STUDIO_PEOPLE, studioRecords } from "../deploy/studio-records.mjs";
 import { battenRecordsHost } from "../server/records.ts";
+import { shareAs } from "./records-memory.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const RUNTIME = join(ROOT, "vendor/batten/.cache/approval-runtime/bin/batten");
@@ -38,7 +39,7 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   }).on("error", reject);
 });
 
-test("on a running Batten host: gaps record who and when; admins and teams follow the host's rules", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
+test("on a running Batten host: gaps record who and when; admins, teams and app sharing follow the host's rules", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
   const port = await freePort();
   const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
   const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port)], {
@@ -96,6 +97,21 @@ test("on a running Batten host: gaps record who and when; admins and teams follo
     assert.equal(await code("alex", "remove-admin", { target: "admins-builders" }), "ok");
     assert.equal(await code("sam", "change-team", { target: "lit", name: "Mine" }), "NOT_TEAM_ADMIN", "with the builder group no longer admins, Sam (a team builder) doesn't run the team");
     assert.equal(await code("priya", "change-team-member", { target: "m-sam", role: "admin" }), "ok");
+    // Apps: the studio's server registers them; their owner shares them, as the share dialog does.
+    assert.equal(await code("priya", "register-app", { id: "app.deadlines", owner: "priya.shah@harborvale.example" }), "denied", "only the studio's server registers an app");
+    assert.equal(await code("studio-server", "register-app", { id: "app.deadlines", owner: "priya.shah@harborvale.example", team: "lit" }), "ok");
+    assert.equal(await code("studio-server", "register-app", { id: "app.other", owner: "jordan.lee@harborvale.example", team: "no-such-team" }), "FOREIGN_KEY", "an app's team is a team the records have");
+    assert.equal((await shareAs(records, "priya", "app.deadlines", { editors: ["group:finance"], users: ["everyone"], roles: { approver: ["user:casey.brooks@harborvale.example"] } })).ok, true);
+    assert.equal((await shareAs(records, "casey", "app.deadlines", { users: [] }) as any).code, "NOT_OWNER");
+    const shares = (await records.snapshot("studio-server")).app_share.map((r: any) => [r.as, r.role, r.principal]).sort();
+    assert.deepEqual(shares, [["editor", null, "group:finance"], ["role", "approver", "user:casey.brooks@harborvale.example"], ["user", null, "everyone"]]);
+    assert.equal((await shareAs(records, "priya", "app.deadlines", { users: [], roles: {} })).ok, true);
+    assert.equal((await records.snapshot("studio-server")).app_share.length, 1, "only the editors are left");
+    assert.equal(await code("sam", "remove-team", { target: "lit" }), "TEAM_IN_USE");
+    assert.equal((await shareAs(records, "priya", "app.deadlines", { team: null })).ok, true);
+    assert.equal(await code("studio-server", "unregister-app", { target: "app.deadlines" }), "ok");
+    assert.deepEqual((await records.snapshot("studio-server")).app_share, []);
+
     assert.equal(await code("sam", "remove-team", { target: "lit" }), "ok", "a team admin removes it, with its members, in one transaction");
     assert.deepEqual((await records.snapshot("studio-server")).team_member, []);
   } finally {

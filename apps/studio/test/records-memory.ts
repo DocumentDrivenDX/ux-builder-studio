@@ -8,6 +8,7 @@
 import { indexDefinition, memoryStore, readSnapshot, runAction } from "../../../packages/app-definition/src/index.mjs";
 import { STUDIO_PEOPLE, studioRecords } from "../deploy/studio-records.mjs";
 import { configureRecords, type RecordsHost } from "../server/records.ts";
+import { shareSteps, type ShareInput } from "../src/share-steps.ts";
 
 export function memoryRecords(): RecordsHost {
   const idx = indexDefinition(studioRecords());
@@ -35,4 +36,16 @@ export function useMemoryRecords(): RecordsHost {
   const host = memoryRecords();
   configureRecords(host);
   return host;
+}
+
+/* Share an app as a person does from the share dialog (src/sharing.ts), on a records host. */
+export async function shareAs(host: RecordsHost, person: string, appId: string, input: ShareInput): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+  const records = await host.snapshot(person);
+  const app = (records.app ?? []).find((r) => r.id === appId);
+  if (!app) return { ok: false, code: "NOT_OWNER", message: "Only the app's owner, its team's admins or the organisation's admins may share it" };
+  for (const [action, inputs] of shareSteps(app, (records.app_share ?? []).filter((r) => r.app === appId), input)) {
+    const r = await host.run(person, action, inputs);
+    if (!r.ok) return r;
+  }
+  return { ok: true };
 }

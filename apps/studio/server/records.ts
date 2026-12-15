@@ -2,17 +2,18 @@
 
    The records live on the Batten host that serves them (deploy/studio-records.mjs,
    scripts/batten-local.mjs). The browser changes them there, through Batten's
-   operations (src/batten.ts); the studio server never does. Its routes still
-   check some of them (who runs the organisation, the teams a person is in), so
-   it reads them as its own identity on that host, "studio-server", whose access
-   rules let it read what the routes check and change nothing.
+   operations (src/batten.ts). The studio server reads them as its own identity on
+   that host, "studio-server", for the checks its routes still make (who runs the
+   organisation, the teams, who may use each app); the only changes it makes are the
+   registrations of the apps it makes and removes (sharing.ts), whose definitions
+   are still its own.
 
    The routes' checks are synchronous, so the server keeps the last snapshot it
    read (the mirror) and reads it again before each request it serves (fresh):
    a change the browser made on Batten before sending a request is always seen
    by that request. Reads that arrive together share one snapshot.
 
-   A studio with no sign-in is one person's: nothing here is read. */
+   A studio started without a records host reads nothing here. */
 
 export type Row = Record<string, any>;
 export type Records = Record<string, Row[]>;
@@ -96,6 +97,7 @@ export function configureRecords(h: RecordsHost | null) {
 }
 /* Whether the studio reads its records at all (not when it is one person's). */
 export function useRecords(on: boolean) { inUse = on && (!!host || !!recordsUrl()); }
+export const recordsInUse = () => inUse;
 export const recordsHost = () => (host ??= battenRecordsHost(recordsUrl()!));
 
 let running: Promise<void> | null = null;
@@ -116,3 +118,13 @@ export function fresh(): Promise<void> {
 }
 
 export const rowsOf = (record: string): Row[] => mirror[record] ?? [];
+
+/* A change the studio's server makes itself, then read back. */
+export async function serverChange(action: string, inputs: Record<string, unknown>): Promise<void> {
+  const r = await recordsHost().run(SERVER_ACTOR, action, inputs);
+  if (!r.ok) throw new RecordsRefused(r.code, r.message);
+  await fresh();
+}
+export class RecordsRefused extends Error {
+  constructor(readonly code: string, message: string) { super(message); }
+}

@@ -120,7 +120,19 @@ then be built with its own tools.
      what still belongs to it (`GET /api/teams/:id/use`), since apps and the library are
      still the server's.
    - 24 routes left.
-4. **Hook routes move**, area by area with the records and access rules they depend on,
+4. **Hook routes move**, area by area (below).
+   - **Moved: app sharing** (`PUT /api/apps/:id/access`). Records `app` (its owner and
+     team) and `app_share` (each person, group or everyone it is shared with: as an
+     editor, a user, or one of the app's roles). The share dialog, the roles on the
+     Releases panel and an admin's "who owns it" change them on Batten
+     (`src/sharing.ts`), with the records' rules: only the owner, the team's admins or
+     the organisation's admins share or move an app; only the owner or an admin gives it
+     away; an app moves only into a team its mover builds in; a team with apps can't be
+     removed. The studio server registers each app it makes and unregisters each it
+     removes, as `studio-server` (`server/sharing.ts`), since the apps themselves are
+     still its own, and reads the rest for its checks. Each app's `access.json` was
+     brought in once and kept, renamed `access.imported.json`; nothing writes it.
+   The rest, area by area with the records and access rules they depend on,
    starting with apps, versions and sharing (every other area checks sharing):
    [Apps, versions and sharing on Batten](apps-on-batten.md) has the design and the
    gaps it found. Built in
@@ -178,8 +190,20 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
   admins and teams work only where the studio runs with one (`npm run dev`, which
   tells the server where it is with `STUDIO_RECORDS_URL`). Without one the server
   reads no records: the sign-in's admin groups are the admins, and there are no teams.
-- **A team removed while an app moves into it** isn't refused: the check of what
-  belongs to the team and the removal are two calls, until apps are records too.
+- **A team removed while a library item moves into it** isn't refused: the check of
+  what belongs to the team and the removal are two calls, until the library is records
+  too. (Apps are records: a team with apps is refused by the records' rule.)
+
+### What app sharing loses until its gaps close
+
+- **The app's role ids aren't checked by Batten** when an app is shared as one of its
+  roles: the definition is still the studio server's. The Releases panel offers only
+  the app's own roles.
+- **The deployed studio** can't make apps without a records host (it can't say who
+  may use them); a studio of one person's without one owns every app, as before.
+- **A store set aside** (a build that changes the records' tables) starts without the
+  apps' sharing; the server brings it in again from `access.imported.json`, as it was
+  when first brought in.
 
 ### Calling the records host
 

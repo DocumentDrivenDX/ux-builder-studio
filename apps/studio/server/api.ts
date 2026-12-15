@@ -25,12 +25,13 @@ import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNot
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
-import { configureAccount, getTeam, isAdmin, mayBuildIn, teamRole } from "./account.js";
-import { fresh, useRecords } from "./records.js";
+import { configureAccount, getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
+import { fresh, recordsInUse, useRecords } from "./records.js";
 import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, userOf, type User } from "./auth.js";
-import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, writeAccess, type AppAccess } from "./access.js";
+import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
+import { importSharing, registerApp, sharingChanges, unregisterApp } from "./sharing.js";
 import { catalogFor, catalogInfo, describeTable, mountCatalog } from "./catalog/service.js";
 import { accessProblem, scaffoldOperations, sourceArgs, type Kind } from "./catalog/scaffold.js";
 import { liveStore } from "./catalog/store.js";
@@ -69,9 +70,18 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.use(auth.guard());
   /* The studio's records its routes check (who runs the organisation, the
      teams), read again from Batten before each request (records.ts). */
-  useRecords(auth.config.mode !== "none");
+  useRecords(true);
+  /* Once, the sharing apps had before (sharing.ts); and after each read, the apps whose
+     sharing changed on Batten say so, so the pages showing it read it again. */
+  let imported: Promise<unknown> | null = null;
+  const records = async () => {
+    await fresh();
+    if (!recordsInUse()) return;
+    await (imported ??= importSharing(listApps().map((a: any) => a.id)).catch((e) => { imported = null; throw e; }));
+    for (const id of sharingChanges(listApps().map((a: any) => a.id))) emitChange(id, 0, "access");
+  };
   app.use((_req, res, next) => {
-    fresh().then(() => next(), (e) => res.status(503).json({ code: "RECORDS_UNAVAILABLE", message: `The studio's records host isn't answering: ${e?.message ?? e}. Start the studio with npm run dev, which starts it.` }));
+    records().then(() => next(), (e) => res.status(503).json({ code: "RECORDS_UNAVAILABLE", message: `The studio's records host isn't answering: ${e?.message ?? e}. Start the studio with npm run dev, which starts it.` }));
   });
 
   app.get("/api/themes", (_req, res) => {
@@ -138,6 +148,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may make apps");
     const { name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, id, definition, kind, sources, team } = req.body ?? {};
     if (!name && !definition) throw new AppError(400, "NAME_REQUIRED", "Give the app a name");
+    if (!recordsInUse() && !isSolo()) throw new AppError(503, "RECORDS_UNAVAILABLE", "Who may use an app is kept on the studio's Batten host, and this studio was started without one");
     // A new app starts in its maker's own space, or in a team they build in; it may wear a library kit they may use.
     if (team && !getTeam(String(team))) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${team}`);
     if (team && !mayBuildIn(u, String(team)) && !isAdmin(u)) throw new AppError(403, "NOT_TEAM_BUILDER", `Only ${getTeam(String(team))!.name}'s builders may make apps in it`);
@@ -160,7 +171,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       operations = scaffoldOperations({ kind: kind as Kind, chosen, appName: name, user: u }) as Operation[];
     }
     const rec = await createAppRecord({ id, name: name ?? definition.extensions["umf.app"].name, description, useCase, theme, brandKit, brandKitVersion: brandKitVersion == null ? undefined : Number(brandKitVersion), designSystem, appearance, definition, by: req.body?.by ?? "person", operations, kind: kind === "own-data" ? "own-data" : undefined });
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(team ? { team: String(team) } : {}) });
+    await registerOrRemove(rec.definition.id, { owner: u.email, team: team ? String(team) : null });
     res.status(201).json(view(rec, u));
   }));
 
@@ -168,6 +179,11 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     mayUse(req, String(req.params.id));
     res.json(view(await getApp(String(req.params.id)), userOf(req)));
   }));
+
+  /* A new app is registered on Batten with its owner (sharing.ts); one that can't be is removed again. */
+  const registerOrRemove = async (id: string, who: { owner: string; team: string | null }) => {
+    try { await registerApp(id, who); } catch (e) { await deleteApp(id).catch(() => {}); throw e; }
+  };
 
   /* An admin may see and change any app's sharing (to recover one whose owner has left), without being able to use it. */
   const sharingOf = (req: Request, id: string) => {
@@ -179,39 +195,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const a = sharingOf(req, String(req.params.id));
     res.json({ access: a, rights: rights(userOf(req), a) });
   }));
-  app.put("/api/apps/:id/access", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    const a = sharingOf(req, id);
-    const u = userOf(req);
-    if (!canShare(u, a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner, its team's admins or the organisation's admins may share it");
-    const clean = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(validPrincipal))];
-    const { definition } = await getApp(id);
-    const roleIds = new Set<string>((definition.extensions?.["umf.app"]?.roles ?? []).map((r: any) => r.id));
-    const roles = req.body?.roles && typeof req.body.roles === "object"
-      ? Object.fromEntries(Object.entries(req.body.roles as Record<string, unknown>).filter(([r]) => roleIds.has(r)).map(([r, v]) => [r, clean(v)]).filter(([, v]) => (v as string[]).length))
-      : a.roles ?? {};
-    // Where it belongs: a team (its builders may change it), or back to its owner's own space.
-    let team = a.team ?? null;
-    if (req.body?.team !== undefined && (req.body.team ?? null) !== team) {
-      const to = req.body.team === null || req.body.team === "" ? null : String(req.body.team);
-      if (to && !getTeam(to)) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${to}`);
-      if (to && !mayBuildIn(u, to) && !isAdmin(u)) throw new AppError(403, "NOT_TEAM_BUILDER", `Only ${getTeam(to)!.name}'s builders and admins may move an app into it`);
-      team = to;
-    }
-    // A new owner: the owner giving it away, or an admin recovering it.
-    let owner = a.owner ?? u.email;
-    if (req.body?.owner !== undefined && String(req.body.owner) !== owner) {
-      if (!isOwner(u, a) && !isAdmin(u)) throw new AppError(403, "NOT_OWNER", "Only the app's owner or the organisation's admins may give it a new owner");
-      const o = String(req.body.owner).trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+$/.test(o)) throw new AppError(400, "OWNER_INVALID", "The new owner is a person, by email");
-      owner = o;
-    }
-    const next: AppAccess = { owner, editors: clean(req.body?.editors ?? a.editors), users: clean(req.body?.users ?? a.users), roles, ...(team ? { team } : {}) };
-    writeAccess(id, next);
-    // Who may use it changed: the builder's status strip and checklist say so at once.
-    emitChange(id, 0, "access");
-    res.json({ access: next, rights: rights(u, next) });
-  }));
+  /* Sharing it, moving it to a team and giving it a new owner are changed on Batten (src/batten.ts). */
 
   app.post("/api/apps/:id/operations", wrap(async (req, res) => {
     const id = String(req.params.id);
@@ -256,7 +240,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const { id: newId, name, note, by } = req.body ?? {};
     let rec: any = await createVariant(String(req.params.id), { newId, name, note, by });
     // It stays in the team the app is in, when its maker builds there; otherwise it is the maker's own.
-    writeAccess(rec.definition.id, { owner: u.email, editors: [], users: [], ...(from.team && mayBuildIn(u, from.team) ? { team: from.team } : {}) });
+    await registerOrRemove(rec.definition.id, { owner: u.email, team: from.team && mayBuildIn(u, from.team) ? from.team : null });
     // The variant gets its own copy of the app's own brand (a library kit is worn as it is).
     const look = rec.definition.extensions?.["umf.ux"]?.look ?? {};
     const copied = copyOwnKit(u, appRights, String(req.params.id), rec.definition.id, look.brandKit, look.brandKitVersion);
@@ -619,6 +603,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const a = mayUse(req, id);
     if (!isOwner(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may remove it");
     const definition = await deleteApp(id);
+    await unregisterApp(id);
     await forgetSecrets(id, (definition.extensions?.["umf.connect"]?.secrets ?? []).map((s: any) => s.id));
     // Its draft data goes too: the draft schema and the roles UMF made for it, named exactly.
     const roles = await compileDeployment(definition, schemaFor(id)).then((d) => d.roles, () => [] as string[]);
@@ -665,7 +650,9 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   app.post("/api/apps/:id/purge", wrap(async (req, res) => {
     const id = String(req.params.id);
     mayOwn(req, id);
-    res.json(await purgeApp(id, { confirm: String(req.body?.confirm ?? ""), by: userOf(req).email }));
+    const purged = await purgeApp(id, { confirm: String(req.body?.confirm ?? ""), by: userOf(req).email });
+    await unregisterApp(id);
+    res.json(purged);
   }));
 
   /* The person's roles in the app (for a notice's audience): from the release they get, or the draft. */

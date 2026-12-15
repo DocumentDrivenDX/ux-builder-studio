@@ -58,7 +58,7 @@ export type AuthConfig = {
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA = () => process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data");
 const COOKIE = "studio_session";
-const OWNER: User = { id: "owner", name: "Studio owner", email: "owner@localhost", groups: ["studio-builders"], builder: true, solo: true };
+export const OWNER: User = { id: "owner", name: "Studio owner", email: "owner@localhost", groups: ["studio-builders"], builder: true, solo: true };
 
 export function publicUrl() {
   return (process.env.STUDIO_PUBLIC_URL ?? `http://localhost:${process.env.STUDIO_WEB_PORT ?? 5173}`).replace(/\/$/, "");

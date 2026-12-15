@@ -76,6 +76,13 @@ Operations, by kind:
 | `move-app` | plain | change an app's owner or team |
 | `delete-app` | hook | refuse a published app; remove its objects, shares and row |
 
+As built for sharing (the first step below): the `app` row holds only its owner and
+team, until saving moves; `app` and share rows are seen by those who may share the app
+and by the studio server, which answers who may use it; changing the team (`move-app`)
+and the owner (`give-app`) are separate operations with their own rules; and the studio
+server adds and removes the `app` row (`register-app`, `unregister-app`) for the apps it
+still makes and deletes, until `create-app` and `delete-app` move.
+
 Each hook is TypeScript (SD-007), bundled from the same library the browser uses,
 so the rules the studio shows and the rules it enforces stay one implementation.
 
@@ -109,7 +116,12 @@ gets a draft PR to Batten when the slice that needs it starts.
    and `server/access.ts` go in the same change.
    - **Done: the organisation's admins and teams** are records on the studio's Batten
      host; the studio server reads them as `studio-server` before each request
-     (studio-on-batten-plan.md, stage 3). Next: `app` and `app_share`.
+     (studio-on-batten-plan.md, stage 3).
+   - **Done: sharing.** Records `app` and `app_share` with the share operations
+     (`share-app`, `unshare-app`, `move-app`, `give-app`) and their access rules; the
+     studio server registers and unregisters apps (`register-app`, `unregister-app`)
+     and reads the rest. `access.json` was brought in once and is no longer written
+     (studio-on-batten-plan.md, stage 4).
 4. **Versions and saving**, once gaps 1–3 are in Batten: the hooks above, versions in
    storage, and the draft-schema step left in Node (gap 4). `definition.json`,
    `versions/` and `history.json` go in the same change, with a one-time import of

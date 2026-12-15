@@ -22,7 +22,8 @@ process.env.STUDIO_IDP_PORT = String(idpPort);
 process.env.STUDIO_CATALOG_PORT = String(catalogPort);
 process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 // The studio's records (admins, teams) from memory, not a Batten host (test/records-memory.ts).
-(await import("./records-memory.ts")).useMemoryRecords();
+const { useMemoryRecords, shareAs } = await import("./records-memory.ts");
+const records = useMemoryRecords();
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const { database, liveSchemaFor, schemaFor } = await import("../server/db.ts");
@@ -51,8 +52,9 @@ test("use is recorded as people use the app, not while it is built; owners see w
     { op: "setIdentities", args: { identities: [{ id: "m1", name: "Mo", roles: ["member"] }] } },
   ];
   assert.equal((await alex("POST", `/api/apps/${ID}/operations`, { operations: ops })).status, 200);
-  const shared = await alex("PUT", `/api/apps/${ID}/access`, { editors: ["group:litigation"], users: ["group:corporate"] });
-  assert.equal(shared.status, 200, JSON.stringify(shared.body));
+  // Shared as the share dialog does, on Batten.
+  const shared = await shareAs(records, "alex", ID, { editors: ["group:litigation"], users: ["group:corporate"] });
+  assert.equal(shared.ok, true, JSON.stringify(shared));
 
   // Alex builds (previews the draft): not use. Casey uses the shared draft: use.
   assert.equal((await alex("GET", `/api/apps/${ID}/runtime/snapshot?as=m1`)).status, 200);

@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs, type Caller } from "./sign-in.ts";
-import { useMemoryRecords } from "./records-memory.ts";
+import { shareAs, useMemoryRecords } from "./records-memory.ts";
 
 const freePort = () => new Promise<number>((resolve) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => resolve(p)); }); });
 const [apiPort, idpPort, catalogPort] = [await freePort(), await freePort(), await freePort()];
@@ -121,7 +121,7 @@ test("a team's app: its builders change it, its members use it, nobody else sees
   assert.equal((await casey("GET", `/api/apps/${teamApp}`)).status, 200, "Casey uses it");
   assert.equal((await change(casey)).status, 403, "but doesn't change it");
   assert.equal((await jordan("GET", `/api/apps/${teamApp}`)).status, 404, "Jordan doesn't see it");
-  assert.equal((await sam("PUT", `/api/apps/${teamApp}/access`, { users: ["everyone"] })).body.code, "NOT_OWNER", "a team builder doesn't share it beyond the team");
+  assert.equal((await shareAs(records, "sam", teamApp, { users: ["everyone"] }) as any).code, "NOT_OWNER", "a team builder doesn't share it beyond the team");
   const variant = await sam("POST", `/api/apps/${teamApp}/variants`, { name: "Deadlines for finance" });
   assert.equal(variant.status, 201, JSON.stringify(variant.body));
   assert.equal(variant.body.access.team?.id, team.id, "a variant stays in the team when its maker builds there");
@@ -187,7 +187,7 @@ test("a team with apps or library items can't be removed until they move", async
   const use = await priya("GET", `/api/teams/${team.id}/use`);
   assert.deepEqual([use.body.apps, [...use.body.library].sort()], [["Deadlines"], ["Deadline reminders", "Docket"]]);
   assert.equal((await jordan("GET", `/api/teams/${team.id}/use`)).status, 404, "someone outside the team doesn't see it");
-  assert.equal((await priya("PUT", `/api/apps/${teamApp}/access`, { team: null })).status, 200);
+  assert.equal((await shareAs(records, "priya", teamApp, { team: null })).ok, true);
   assert.equal((await sam("GET", `/api/apps/${teamApp}`)).status, 404, "out of the team, it is Priya's alone");
   for (const id of [channel.id, connection.id]) assert.equal((await priya("PUT", `/api/library/${id}`, { scope: { kind: "personal" } })).status, 200);
   assert.deepEqual((await priya("GET", `/api/teams/${team.id}/use`)).body, { apps: [], library: [] });
@@ -199,10 +199,10 @@ test("a team with apps or library items can't be removed until they move", async
 test("an admin gives an app whose owner has left to someone else", async () => {
   const all = (await alex("GET", "/api/account/apps")).body.apps;
   assert.deepEqual(all.find((a: any) => a.id === teamApp), { id: teamApp, name: "Deadlines", owner: emails.priya, team: null, teamName: null, updatedAt: all.find((a: any) => a.id === teamApp).updatedAt });
-  assert.equal((await jordan("PUT", `/api/apps/${teamApp}/access`, { owner: emails.jordan })).status, 404);
-  const r = await alex("PUT", `/api/apps/${teamApp}/access`, { owner: emails.jordan });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.access.owner, emails.jordan);
+  assert.equal((await shareAs(records, "jordan", teamApp, { owner: emails.jordan }) as any).code, "NOT_OWNER");
+  const r = await shareAs(records, "alex", teamApp, { owner: emails.jordan });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal((await alex("GET", `/api/apps/${teamApp}/access`)).body.access.owner, emails.jordan);
   assert.equal((await jordan("GET", `/api/apps/${teamApp}`)).body.access.mine, true);
 });
 

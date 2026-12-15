@@ -16,6 +16,8 @@ import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux
 import { NEED_STATE } from "./ServicesPanel";
 import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type Need, type ReleasePlan, type ReleaseState } from "../api";
 import { useStudio } from "../studio";
+import { useSession } from "../session";
+import { shareApp } from "../sharing";
 
 const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
 const NOT_AGENT = { nonAgent: "publishing and choosing who gets a release are the builder's own decisions" };
@@ -27,6 +29,7 @@ const toPrincipals = (text: string) =>
 const fromPrincipals = (ps: string[] | undefined) => (ps ?? []).map((p) => (p.startsWith("user:") ? p.slice(5) : p)).join("\n");
 
 export function ReleasesPanel() {
+  const { me } = useSession();
   const { appId, view, setPanel } = useStudio();
   const [state, setState] = useState<ReleaseState | null>(null);
   const [plan, setPlan] = useState<ReleasePlan | null>(null);
@@ -180,7 +183,7 @@ export function ReleasesPanel() {
                 <TextArea key={r.id} label={`${r.name}${r.groups?.length ? ` (also: ${r.groups.map((g) => (g === "*" ? "everyone it's shared with" : g)).join(", ")})` : ""}`} rows={3} value={roles[r.id] ?? ""} onChange={(e: any) => setRoles((x) => ({ ...x, [r.id]: e.target.value }))} agent={NOT_AGENT} />
               ))}
             </Cluster>
-            <div><Button variant="secondary" disabled={busy} onClick={() => act("Roles saved", () => api.share(appId, { roles: Object.fromEntries(appRoles.map((r) => [r.id, toPrincipals(roles[r.id] ?? "")])) }))} agent={NOT_AGENT}>Save roles</Button></div>
+            <div><Button variant="secondary" disabled={busy} onClick={() => act("Roles saved", async () => { if (me) await shareApp(me, appId, { roles: Object.fromEntries(appRoles.map((r) => [r.id, toPrincipals(roles[r.id] ?? "")])) }); })} agent={NOT_AGENT}>Save roles</Button></div>
           </Stack>
         </Card>
       ) : null}

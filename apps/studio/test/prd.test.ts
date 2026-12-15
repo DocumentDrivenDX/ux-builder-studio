@@ -24,7 +24,8 @@ process.env.STUDIO_CATALOG_PORT = String(catalogPort);
 process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 
 // The studio's records (admins, teams) from memory, not a Batten host (test/records-memory.ts).
-(await import("./records-memory.ts")).useMemoryRecords();
+const { useMemoryRecords, shareAs } = await import("./records-memory.ts");
+const records = useMemoryRecords();
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
@@ -90,8 +91,8 @@ test("the browser makes the Markdown in HELIX's template; the server renders no 
 
 test("only those who may use the app see it; others see only the release open to them", async () => {
   assert.equal((await casey("GET", `/api/apps/${id}/prd`)).status, 404, "not shared with Casey: there is no such app");
-  const shared = await alex("PUT", `/api/apps/${id}/access`, { users: [`user:${(await casey("GET", "/api/account")).body.me.email}`] });
-  assert.equal(shared.status, 200, JSON.stringify(shared.body));
+  const shared = await shareAs(records, "alex", id, { users: [`user:${(await casey("GET", "/api/account")).body.me.email}`] });
+  assert.equal(shared.ok, true, JSON.stringify(shared));
 
   // Shared, but not published: Casey uses the draft, as with the app itself.
   assert.equal((await casey("GET", `/api/apps/${id}/prd`)).body.prd.app.release, null);

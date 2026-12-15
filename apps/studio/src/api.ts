@@ -160,7 +160,6 @@ export const api = {
   apps: () => call<{ apps: CatalogEntry[] }>("GET", "/api/apps"),
   createApp: (input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; brandKitVersion?: number; team?: string; designSystem?: string; appearance?: string; by?: string; kind?: AppKind; sources?: Array<{ asset: string; access?: "read" | "change" }> }) => call<AppView>("POST", "/api/apps", input),
   access: (id: string) => call<{ access: AppAccess; rights: AppRights }>("GET", `/api/apps/${encodeURIComponent(id)}/access`),
-  share: (id: string, input: { editors?: string[]; users?: string[]; roles?: Record<string, string[]>; team?: string | null; owner?: string }) => call<{ access: AppAccess; rights: AppRights }>("PUT", `/api/apps/${encodeURIComponent(id)}/access`, input),
   directory: () => call<{ groups: Array<{ id: string; name: string; description: string }>; people: Array<{ email: string; name: string; title: string }> }>("GET", "/api/directory"),
   catalog: () => call<CatalogInfo>("GET", "/api/catalog"),
   catalogTree: () => call<{ catalog: CatalogInfo; tree: CatalogTree }>("GET", "/api/catalog/tree"),

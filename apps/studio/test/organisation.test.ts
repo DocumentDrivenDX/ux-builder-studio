@@ -21,7 +21,8 @@ process.env.STUDIO_IDP_PORT = String(idpPort);
 process.env.STUDIO_CATALOG_PORT = String(catalogPort);
 process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 // The studio's records (admins, teams) from memory, not a Batten host (test/records-memory.ts).
-(await import("./records-memory.ts")).useMemoryRecords();
+const { useMemoryRecords, shareAs } = await import("./records-memory.ts");
+const records = useMemoryRecords();
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
@@ -78,8 +79,8 @@ test("a reporting app on the catalog: rows are the catalog's, filtered and maske
 
   // Private until shared.
   assert.equal((await priya("GET", `/api/apps/${report.id}`)).status, 404);
-  const shared = await alex("PUT", `/api/apps/${report.id}/access`, { users: ["group:litigation"], editors: [] });
-  assert.equal(shared.status, 200, JSON.stringify(shared.body));
+  const shared = await shareAs(records, "alex", report.id, { users: ["group:litigation"], editors: [] });
+  assert.equal(shared.ok, true, JSON.stringify(shared));
   const asPriya = (await priya("GET", `/api/apps/${report.id}/runtime/snapshot`)).body;
   assert.ok(asPriya.records.matters.length > 0 && asPriya.records.matters.length < 48);
   assert.ok(asPriya.records.matters.every((m: any) => m.practice_group === "litigation"), "only her practice group's matters");
@@ -110,7 +111,7 @@ test("a data management app: the people who may change the table change it, in t
   assert.equal(rows.find((x: any) => x.client_id === client.client_id).contact_name, "Robin Ashe", "the change is in the catalog");
 
   // Shared with litigation as an editor: Priya may open it, but the catalog still refuses her change.
-  await sam("PUT", `/api/apps/${app.id}/access`, { users: [], editors: ["group:litigation"] });
+  assert.equal((await shareAs(records, "sam", app.id, { users: [], editors: ["group:litigation"] })).ok, true);
   const tryIt = await priya("POST", `/api/apps/${app.id}/runtime/actions/edit-clients`, { as: "role:editor", params: { target: client.client_id, name: client.name, contact_name: "Someone Else" } });
   assert.equal(tryIt.status, 422);
   assert.equal(tryIt.body.code, "FORBIDDEN");

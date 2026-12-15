@@ -16,30 +16,37 @@
      whose owner has left; they don't change apps they can't otherwise.
 
    Apps made before sign-in existed have no owner: every builder may change
-   them, and everyone may use them. */
+   them, and everyone may use them.
 
-import { existsSync, readFileSync, writeFileSync } from "./files.js";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { User } from "./auth.js";
-import { atLeast, isAdmin, teamRole } from "./account.js";
+   Kept on the studio's Batten host and changed there by the browser
+   (src/batten.ts); the studio's server registers the apps it makes and removes
+   (sharing.ts) and reads the rest. */
+
+import { OWNER, type User } from "./auth.js";
+import { atLeast, isAdmin, isSolo, teamRole } from "./account.js";
+import { recordsInUse, rowsOf } from "./records.js";
 
 export type Principal = string;
 export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[]; roles?: Record<string, Principal[]>; team?: string | null };
 
-const here = dirname(fileURLToPath(import.meta.url));
-const ROOT = () => join(process.env.STUDIO_DATA_DIR ?? join(here, "..", ".data"), "apps");
-const fileOf = (appId: string) => join(ROOT(), appId.replace(/[^a-z0-9.-]/gi, "_"), "access.json");
-const LEGACY: AppAccess = { owner: null, editors: ["everyone"], users: ["everyone"] };
+/* An app made before sign-in: every builder may change it, and everyone may use it. */
+export const LEGACY: AppAccess = { owner: null, editors: ["everyone"], users: ["everyone"] };
+/* An app the records don't have: nobody uses it until the studio's server registers it. */
+const UNREGISTERED: AppAccess = { owner: null, editors: [], users: [] };
 
+/* Who may do what with an app: kept on the studio's Batten host (records app and
+   app_share, deploy/studio-records.mjs), read here from what the server last read
+   (records.ts). Without a records host, a studio of one person's is all theirs, and
+   any other can't say who may use an app. */
 export function readAccess(appId: string): AppAccess {
-  const f = fileOf(appId);
-  if (!existsSync(f)) return LEGACY;
-  try { return { ...LEGACY, ...JSON.parse(readFileSync(f, "utf8")) }; } catch { return LEGACY; }
-}
-
-export function writeAccess(appId: string, access: AppAccess) {
-  writeFileSync(fileOf(appId), JSON.stringify(access, null, 2));
+  if (!recordsInUse()) return isSolo() ? { owner: OWNER.email, editors: [], users: [] } : UNREGISTERED;
+  const app = rowsOf("app").find((r) => r.id === appId);
+  if (!app) return UNREGISTERED;
+  const shares = rowsOf("app_share").filter((r) => r.app === appId);
+  const as = (kind: string) => shares.filter((r) => r.as === kind).map((r) => String(r.principal));
+  const roles: Record<string, Principal[]> = {};
+  for (const r of shares) if (r.as === "role" && r.role) (roles[r.role] ??= []).push(String(r.principal));
+  return { owner: app.owner ?? null, editors: as("editor"), users: as("user"), ...(Object.keys(roles).length ? { roles } : {}), ...(app.team ? { team: String(app.team) } : {}) };
 }
 
 const PRINCIPAL = /^(everyone|user:[^\s]+|group:[A-Za-z0-9_.-]+)$/;

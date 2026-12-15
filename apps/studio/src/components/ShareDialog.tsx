@@ -8,6 +8,8 @@ import { Stack } from "@ux-builder/ui/patterns";
 import { Button, Select } from "../agent/generated/bound/ux-builder-ui";
 import { api, type AppAccess } from "../api";
 import { buildTeams, refreshAccount, useAccount } from "../account";
+import { useSession } from "../session";
+import { shareApp } from "../sharing";
 
 type Directory = Awaited<ReturnType<typeof api.directory>>;
 
@@ -19,6 +21,7 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const account = useAccount();
+  const { me } = useSession();
   const teams = buildTeams(account);
 
   useEffect(() => {
@@ -43,7 +46,8 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
   ];
   const save = async (next: AppAccess) => {
     try {
-      const r = await api.share(appId, { editors: next.editors, users: next.users });
+      if (!me) return;
+      const r = await shareApp(me, appId, { editors: next.editors, users: next.users });
       setAccess(r.access);
       setSaved(true);
       setError(null);
@@ -59,7 +63,8 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
   };
   const belongTo = async (team: string) => {
     try {
-      const r = await api.share(appId, { team: team || null });
+      if (!me) return;
+      const r = await shareApp(me, appId, { team: team || null });
       setAccess(r.access);
       setSaved(true);
       setError(null);

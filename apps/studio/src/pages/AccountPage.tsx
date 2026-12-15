@@ -15,6 +15,7 @@ import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux
 import { api, type Account, type Team, type TeamRole } from "../api";
 import { refreshAccount, useAccount } from "../account";
 import * as batten from "../batten";
+import { shareApp } from "../sharing";
 import { useSession, type Me } from "../session";
 import { navigate } from "../router";
 
@@ -224,6 +225,7 @@ function AllApps({ account, onError }: { account: Account; onError(m: string): v
 }
 
 function MoveAppDialog({ app, teams, onClose, onSaved }: { app: { id: string; name: string; owner: string | null; team: string | null } | null; teams: Team[]; onClose(): void; onSaved(): void }) {
+  const { me } = useSession();
   const [owner, setOwner] = useState("");
   const [team, setTeam] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -233,7 +235,8 @@ function MoveAppDialog({ app, teams, onClose, onSaved }: { app: { id: string; na
     if (!app) return;
     setBusy(true);
     try {
-      await api.share(app.id, { ...(owner.trim() && owner.trim() !== app.owner ? { owner: owner.trim() } : {}), team: team || null });
+      if (!me) return;
+      await shareApp(me, app.id, { ...(owner.trim() && owner.trim() !== app.owner ? { owner: owner.trim() } : {}), team: team || null });
       onSaved();
     } catch (e) { setProblem(message(e)); } finally { setBusy(false); }
   };

@@ -56,6 +56,23 @@ const teamAdmin = (team) => some(rows("team_member"), and(eq(v("row.team"), team
 const mayManage = (team) => or(isAdmin, teamAdmin(team));
 /* Another admin membership of the team than this one. */
 const otherAdmin = (team, member, mine = false) => some(rows("team_member"), and(eq(v("row.team"), team), ne(v("row.id"), member), eq(v("row.role"), "admin"), ...(mine ? [names(v("row.principal"))] : [])));
+/* Does the person have this studio role (from their identity)? */
+const hasRole = (role) => ({ in: [role, v("user.roles")] });
+/* May the person make apps in this team: a studio builder who is its builder or admin. */
+const buildsIn = (team) => and(hasRole("builder"), some(rows("team_member"), and(eq(v("row.team"), team), or(eq(v("row.role"), "builder"), eq(v("row.role"), "admin")), names(v("row.principal")))));
+/* May the person share the app: its owner, any builder for an app with no owner (made
+   before sign-in), its team's admins, the organisation's admins, or the studio's server.
+   `app` is read inside the scan of the app rows (where `row` is the app), so a caller
+   names the app it means from there: params.<x>, or outer.<field> in an access rule. */
+const mayShare = (app) => or(
+  hasRole("service"),
+  isAdmin,
+  some(rows("app"), and(eq(v("row.id"), app), or(
+    eq(lower(v("row.owner")), lower(v("user.email"))),
+    and(eq(v("row.owner"), null), hasRole("builder")),
+    teamAdmin(v("outer.team")),
+  ))),
+);
 /* A person or a group of the organisation; "everyone" is never a team member or an admin. */
 const validPrincipal = (p) => and(ne(p, "everyone"), or(and({ in: ["user:", p] }, { in: ["@", p] }), { in: ["group:", p] }));
 
@@ -189,7 +206,10 @@ const steps = [
   }],
   ["addAction", {
     id: "remove-team", name: "Remove a team", record: "team", kind: "steps", target: "target", roles: ["builder", "person"],
-    preconditions: [{ id: "not_team_admin", when: mayManage(v("params.target.id")), message: "Only the team's admins (or the organisation's) may remove the team" }],
+    preconditions: [
+      { id: "not_team_admin", when: mayManage(v("params.target.id")), message: "Only the team's admins (or the organisation's) may remove the team" },
+      { id: "team_in_use", when: not(some(rows("app"), eq(v("row.team"), v("params.target.id")))), message: "The team still has apps; move them to someone or another team first" },
+    ],
     steps: [
       { do: "delete", record: "team_member", where: eq(v("row.team"), v("params.target.id")) },
       { do: "delete", record: "team", row: "target" },
@@ -219,6 +239,80 @@ const steps = [
       { id: "not_team_admin", when: mayManage(v("params.target.team")), message: "Only the team's admins (or the organisation's) may change the team" },
       { id: "team_admin_required", when: or(ne(v("params.target.role"), "admin"), otherAdmin(v("params.target.team"), v("params.target.id"))), message: "A team needs at least one admin" },
       { id: "admin_self", when: or(isAdmin, not(names(v("params.target.principal"))), otherAdmin(v("params.target.team"), v("params.target.id"), true)), message: "You would no longer be this team's admin: keep yourself, or a group you are in, as an admin" },
+    ],
+  }],
+
+  /* ---------- apps and who may use them (formerly server/access.ts, each app's access.json) ----------
+
+     Each app the studio keeps is registered here by the studio's server, which makes and
+     removes the apps themselves (their definitions are still the server's): its owner,
+     and the team it belongs to, if any. Its owner (or its team's admins, or the
+     organisation's) shares it: with editors, who change it; with users, who use it; and
+     with people who have one of its roles when they use its live data. A share names a
+     person ("user:<email>"), a group ("group:<id>") or everyone who signs in. An app with
+     no owner was made before the studio had sign-in: any builder may share it. */
+  ["addRecord", {
+    id: "app",
+    title: "App",
+    description: "An app the studio keeps, with who owns it",
+    fields: [{ name: "owner", type: "email", title: "Owner", required: false }],
+  }],
+  ["addRelationship", { from: "app", to: "team", field: "team", name: "team_apps", required: false }],
+  ["addRecord", {
+    id: "app_share",
+    title: "App share",
+    description: "Who an app is shared with, and as what",
+    fields: [
+      { name: "principal", type: "text", title: "Person or group", description: "user:<email>, group:<id> or everyone" },
+      { name: "as", type: "text", title: "Shared as", values: ["editor", "user", "role"] },
+      { name: "role", type: "text", title: "The app's role", required: false },
+    ],
+  }],
+  ["addRelationship", { from: "app_share", to: "app", field: "app", name: "shares" }],
+  ["addAccess", { id: "app_seen", record: "app", roles: ["builder", "person"], when: mayShare(v("outer.id")), description: "An app's registration is seen by those who may share it" }],
+  ["addAccess", { id: "app_server", record: "app", roles: ["service"], description: "The studio's server checks who may use each app" }],
+  ["addAccess", { id: "app_share_seen", record: "app_share", roles: ["builder", "person"], when: mayShare(v("outer.app")), description: "An app's shares are seen by those who may share it" }],
+  ["addAccess", { id: "app_share_server", record: "app_share", roles: ["service"], description: "The studio's server checks who may use each app" }],
+  ["addAction", {
+    id: "register-app", name: "Register an app", record: "app", kind: "create",
+    inputs: ["id", "owner", "team"], optional: ["owner", "team"], roles: ["service"],
+  }],
+  ["addAction", {
+    id: "unregister-app", name: "Unregister an app", record: "app", kind: "steps", target: "target", roles: ["service"],
+    steps: [
+      { do: "delete", record: "app_share", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "app", row: "target" },
+    ],
+  }],
+  ["addAction", {
+    id: "share-app", name: "Share an app", record: "app_share", kind: "create",
+    inputs: ["id", "app", "principal", "as", "role"], optional: ["role"], roles: ["builder", "person", "service"],
+    preconditions: [
+      { id: "not_owner", when: mayShare(v("params.app")), message: "Only the app's owner, its team's admins or the organisation's admins may share it" },
+      { id: "principal_invalid", when: or(eq(v("params.principal"), "everyone"), and({ in: ["user:", v("params.principal")] }, { in: ["@", v("params.principal")] }), { in: ["group:", v("params.principal")] }), message: "Share with a person (user:<email>), a group (group:<id>) or everyone" },
+      { id: "share_invalid", when: or(eq(v("params.as"), "editor"), eq(v("params.as"), "user"), and(eq(v("params.as"), "role"), { present: [v("params.role")] })), message: "Share it as an editor, a user, or one of the app's roles" },
+      { id: "share_exists", when: not(some(rows("app_share"), and(eq(v("row.app"), v("params.app")), eq(lower(v("row.principal")), lower(v("params.principal"))), eq(v("row.as"), v("params.as")), eq({ var: ["row.role", null] }, { var: ["params.role", null] })))), message: "It is already shared with them like that" },
+    ],
+  }],
+  ["addAction", {
+    id: "unshare-app", name: "Stop sharing an app", record: "app_share", kind: "delete", roles: ["builder", "person", "service"],
+    preconditions: [{ id: "not_owner", when: mayShare(v("params.target.app")), message: "Only the app's owner, its team's admins or the organisation's admins may share it" }],
+  }],
+  ["addAction", {
+    id: "move-app", name: "Move an app to a team", record: "app", kind: "update",
+    inputs: ["team"], optional: ["team"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_owner", when: mayShare(v("params.target.id")), message: "Only the app's owner, its team's admins or the organisation's admins may move it" },
+      { id: "team_not_found", when: or(eq({ var: ["params.team", null] }, null), some(rows("team"), eq(v("row.id"), v("params.team")))), message: "There is no such team" },
+      { id: "not_team_builder", when: or(eq({ var: ["params.team", null] }, null), isAdmin, buildsIn(v("params.team"))), message: "Only the team's builders and admins may move an app into it" },
+    ],
+  }],
+  ["addAction", {
+    id: "give-app", name: "Give an app a new owner", record: "app", kind: "update",
+    inputs: ["owner"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_owner", when: or(isAdmin, eq(lower(v("params.target.owner")), lower(v("user.email")))), message: "Only the app's owner or the organisation's admins may give it a new owner" },
+      { id: "owner_invalid", when: and({ in: ["@", v("params.owner")] }, not({ in: [" ", v("params.owner")] })), message: "The new owner is a person, by email" },
     ],
   }],
 ];
