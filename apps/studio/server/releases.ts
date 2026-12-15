@@ -13,7 +13,15 @@
    A person gets the first channel open to them that has a release, so a new
    release can go to alpha, then be promoted to beta and GA. Every channel
    shares the one live schema: migrations only add, so an older release on GA
-   keeps working beside a newer one on alpha. */
+   keeps working beside a newer one on alpha.
+
+   Which release each channel gives, and who is in the alpha and beta groups,
+   are kept on the studio's Batten host (records app_release, release_channel
+   and release_group_member, deploy/studio-records.mjs) and changed there by the
+   browser (src/releases.ts). Publishing is still this server's (it moves the
+   live data): it registers each release there and puts it on the channel the
+   publisher chose, as the studio. It reads the rest (records.ts) to work out
+   who gets which release. */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "./files.js";
 import { dirname, join } from "node:path";
@@ -27,6 +35,7 @@ import { DataStepRefused, dataStepsOf, madeDataSteps, makeDataSteps, type DataSt
 import { compileDeployment } from "./umf.js";
 import type { User } from "./auth.js";
 import { appNeeds, hostFacts, type NeedsManifest } from "./needs.js";
+import { recordsInUse, rowsOf, serverChange } from "./records.js";
 
 export type Channel = "alpha" | "beta" | "ga";
 export const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
@@ -43,11 +52,55 @@ const write = (file: string, value: unknown) => {
   writeFileSync(file, JSON.stringify(value, null, 2));
 };
 
-export function readReleases(id: string): ReleaseState {
+/* The releases this server published (its file), with their channels and groups as
+   the studio's Batten host keeps them; without a records host, as the file says. */
+function readFile(id: string): ReleaseState {
   const f = stateFile(id);
   if (!existsSync(f)) return structuredClone(EMPTY);
   const s = JSON.parse(readFileSync(f, "utf8"));
   return { releases: s.releases ?? [], channels: { ...EMPTY.channels, ...(s.channels ?? {}) }, groups: { ...EMPTY.groups, ...(s.groups ?? {}) } };
+}
+export function readReleases(id: string): ReleaseState {
+  const state = readFile(id);
+  if (!recordsInUse()) return state;
+  const channels = { ...EMPTY.channels };
+  for (const r of rowsOf("release_channel")) if (r.app === id && CHANNELS.includes(r.channel)) channels[r.channel as Channel] = Number(r.number);
+  const groups: ReleaseGroups = { alpha: [], beta: [] };
+  for (const r of rowsOf("release_group_member")) if (r.app === id && (r.channel === "alpha" || r.channel === "beta")) groups[r.channel as "alpha" | "beta"].push(String(r.principal));
+  return { releases: state.releases, channels, groups };
+}
+
+/* A release on Batten: registered, then on the channel the publisher chose. */
+async function registerRelease(id: string, r: Release, channel: Channel | null) {
+  if (!recordsInUse()) return;
+  const key = `${id}:${r.release}`;
+  if (!rowsOf("app_release").some((x) => x.id === key)) await serverChange("register-release", { id: key, app: id, number: r.release, version: r.version, at: r.at });
+  if (!channel) return;
+  const on = rowsOf("release_channel").find((x) => x.app === id && x.channel === channel);
+  if (on) await serverChange("move-channel", { target: String(on.id), number: r.release });
+  else await serverChange("put-channel", { id: `${id}:${channel}`, app: id, channel, number: r.release });
+}
+
+/* Once, each registered app's releases, channels and release groups, from its
+   releases.json (which keeps the releases this server published; the channels and
+   groups there are no longer read). */
+export async function importReleases(appIds: string[], valid: (p: string) => boolean) {
+  if (!recordsInUse()) return;
+  const registered = new Set(rowsOf("app").map((r) => String(r.id)));
+  const known = new Set(rowsOf("app_release").map((r) => String(r.app)));
+  for (const id of appIds) {
+    if (!registered.has(id) || known.has(id)) continue;
+    const file = readFile(id);
+    if (!file.releases.length) continue;
+    for (const r of file.releases) await registerRelease(id, r, null);
+    for (const c of CHANNELS) {
+      const n = file.channels[c];
+      if (n != null && file.releases.some((r) => r.release === n)) await serverChange("put-channel", { id: `${id}:${c}`, app: id, channel: c, number: n });
+    }
+    for (const c of ["alpha", "beta"] as const) {
+      for (const p of new Set(file.groups[c])) if (valid(p)) await serverChange("add-release-group-member", { id: crypto.randomUUID(), app: id, channel: c, principal: p });
+    }
+  }
 }
 
 export const isPublished = (id: string) => readReleases(id).releases.length > 0;
@@ -161,41 +214,16 @@ export function publish(id: string, { by, note = "", channel = "alpha" }: { by: 
     forgetSchema(p.migration.schema);
     write(releaseFile(id, n), p.definition);
     const release: Release = { release: n, version: p.version, at: new Date().toISOString(), by, note: String(note).slice(0, 500), digest: p.migration.digest, changes: p.migration.changes, warnings, ...(made?.length ? { dataSteps: made } : {}) };
-    const next: ReleaseState = { ...state, releases: [...state.releases, release], channels: { ...state.channels, [channel]: n } };
-    write(stateFile(id), next);
+    const file = readFile(id);
+    write(stateFile(id), { ...file, releases: [...file.releases, release], ...(recordsInUse() ? {} : { channels: { ...file.channels, [channel]: n } }) });
+    await registerRelease(id, release, channel);
     emitChange(id, p.version, "release");
-    return { release, state: next };
+    return { release, state: readReleases(id) };
   });
 }
 
-export function setChannels(id: string, channels: Partial<Record<Channel, number | null>>) {
-  return serialized(id, async () => {
-    const state = readReleases(id);
-    const known = new Set(state.releases.map((r) => r.release));
-    const next = { ...state.channels };
-    for (const c of CHANNELS) {
-      if (!(c in channels)) continue;
-      const v = channels[c];
-      if (v != null && !known.has(Number(v))) throw new AppError(422, "RELEASE_NOT_FOUND", `There is no release ${v} to put on ${CHANNEL_LABEL[c]}`);
-      next[c] = v == null ? null : Number(v);
-    }
-    const out = { ...state, channels: next };
-    write(stateFile(id), out);
-    emitChange(id, 0, "release");
-    return out;
-  });
-}
-
-export function setReleaseGroups(id: string, groups: Partial<ReleaseGroups>, valid: (p: string) => boolean) {
-  return serialized(id, async () => {
-    const state = readReleases(id);
-    const clean = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(valid))];
-    const out = { ...state, groups: { alpha: "alpha" in groups ? clean(groups.alpha) : state.groups.alpha, beta: "beta" in groups ? clean(groups.beta) : state.groups.beta } };
-    write(stateFile(id), out);
-    emitChange(id, 0, "release");
-    return out;
-  });
-}
+/* Moving releases between channels and choosing the release groups are the browser's,
+   on Batten (src/releases.ts). */
 
 /* ---------- who gets which release ---------- */
 

@@ -47,6 +47,11 @@ home page, it is in the middle again: carry on, or start a new chat. Nothing is 
 while a conversation waits for an answer. A builder who would rather keep it beside the
 home page can move it there, and this browser remembers.
 
+Moving one panel between places is general to any OUI app, so it is also proposed to
+OUI's agent-react as an extension: `AgentPresentationProvider`, `AgentPortal` and
+`AgentSlot` (draft [oui#130](https://github.com/wesreid/oui/pull/130)). The studio keeps
+its own copy until that lands, then uses OUI's.
+
 Opening an app answers only once the app is on the page and its room reads it
 (`whenAppOpen`). So the App Expert's next step never acts on the page it just left.
 

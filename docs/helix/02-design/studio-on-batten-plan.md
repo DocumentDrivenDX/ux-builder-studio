@@ -119,7 +119,26 @@ then be built with its own tools.
      `account.json` is no longer read or written. Removing a team asks the server first
      what still belongs to it (`GET /api/teams/:id/use`), since apps and the library are
      still the server's.
-   - 24 routes left.
+   - **Moved: notices, schedule pauses, and release channels and groups** (8 routes:
+     post, change and remove a notice, dismiss one, pause and resume a schedule, and
+     save the channels and the release groups). Records `app_notice` and
+     `notice_dismissal`, `schedule_pause`, and `app_release`, `release_channel` and
+     `release_group_member`, each belonging to an app record. Their rules are the
+     records' preconditions and access rules: those who may change the app post,
+     change and remove its notices and pause its schedules (its owner, its editors, its
+     team's builders, the organisation's admins); each person dismisses a notice for
+     themselves, once; only the studio posts the archive notice and registers a release;
+     a channel gives only a release the app has. The pages change them on Batten
+     (`src/app-records.ts`); a form that says a whole list (the channels, the groups) is
+     saved as the changes from what Batten has. The studio server registers each
+     release it publishes and puts it on its channel, posts and removes the archive
+     notice, and reads the rest to work out what each person sees: which notices are
+     for them and current, which release they get, whether a schedule fires. Each
+     app's `notices.json` (renamed `notices.imported.json`), the dismissals and paused
+     schedules in PostgreSQL, and the channels and groups in `releases.json` were
+     brought in once. Removing an app removes all of them with it, in one transaction.
+   - 16 routes left: the inbox, audits, the library, conversation metadata, and the
+     reads the old server still answers.
 4. **Hook routes move**, area by area (below).
    - **Moved: app sharing** (`PUT /api/apps/:id/access`). Records `app` (its owner and
      team) and `app_share` (each person, group or everyone it is shared with: as an
@@ -157,16 +176,18 @@ then be built with its own tools.
 | Actions that change several rows | #35, #36 |
 | Reads a bundled app's hook answers | draft [#106](https://github.com/DocumentDrivenDX/batten/pull/106) |
 | Larger requests to a bundled app | draft [#108](https://github.com/DocumentDrivenDX/batten/pull/108) |
-| One host serving many apps | to open |
-| Migrations with data steps | to open |
-| Destroy/purge in platform assets | to open |
-| Usage records | to open |
-| A person setting a secret's value | to open |
-| Browser rendering a URL a person types | to open |
-| Model streaming and tools | to open |
+| One host serving many apps | draft [#134](https://github.com/DocumentDrivenDX/batten/pull/134) (design, SD-013) |
+| Migrations with data steps | draft [#135](https://github.com/DocumentDrivenDX/batten/pull/135) (design, SD-014) |
+| Destroy/purge in platform assets | draft [#136](https://github.com/DocumentDrivenDX/batten/pull/136) (design, SD-015) |
+| Usage records | draft [#137](https://github.com/DocumentDrivenDX/batten/pull/137) (design, SD-016) |
+| A person setting a secret's value | draft [#138](https://github.com/DocumentDrivenDX/batten/pull/138) (design, SD-017) |
+| Browser rendering a URL a person types | draft [#139](https://github.com/DocumentDrivenDX/batten/pull/139) (design, SD-018) |
+| Model streaming and tools in a bundled app (the App Expert) | draft [#140](https://github.com/DocumentDrivenDX/batten/pull/140) (design, SD-019; streaming and tools themselves are ADR-022, CONTRACT-024/032/033, SD-010) |
+| An app's in-app inbox | draft [#141](https://github.com/DocumentDrivenDX/batten/pull/141) (design, SD-020; schedules are CONTRACT-020/021, sending CONTRACT-030 and SD-006) |
 | UMF validation a hook can call (`batten.umf` is designed, not built) | draft [#107](https://github.com/DocumentDrivenDX/batten/pull/107) (design, SD-011) |
 
-Each "to open" row gets its draft PR when the stage that needs it starts.
+#137, #138, #139 and #141 each add a line to the same sentence of Batten's
+SERVICES.md as #107; whichever merges second needs that line rebased.
 
 ### What the moved gaps lose until their PRs land
 
@@ -204,6 +225,19 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
 - **A store set aside** (a build that changes the records' tables) starts without the
   apps' sharing; the server brings it in again from `access.imported.json`, as it was
   when first brought in.
+
+### What notices, pauses and channels lose until their gaps close
+
+- **Lengths aren't checked by Batten** (the engine has no length operator): a notice's
+  message and title, as the old route limited them. The form keeps them short.
+- **Who sees which notice, and who gets which release**, are still worked out by the
+  studio server from the records it reads, since the audience is the app's roles and
+  the sign-in's groups, and the definition and the sign-in are still the server's.
+- **The deployed studio** has no records host, so it can't post notices, pause
+  schedules or set channels until it has one (gap 7 in apps-on-batten.md). Publishing
+  there puts the release on its channel in `releases.json`, as before.
+- **A store set aside** starts with the notices, pauses and channels brought in when
+  they first moved, not those changed since (as with sharing).
 
 ### Calling the records host
 

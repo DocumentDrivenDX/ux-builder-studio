@@ -39,7 +39,7 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   }).on("error", reject);
 });
 
-test("on a running Batten host: gaps record who and when; admins, teams and app sharing follow the host's rules", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
+test("on a running Batten host: gaps record who and when; admins, teams, app sharing, notices, pauses and channels follow the host's rules", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
   const port = await freePort();
   const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
   const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port)], {
@@ -109,8 +109,26 @@ test("on a running Batten host: gaps record who and when; admins, teams and app 
     assert.equal((await records.snapshot("studio-server")).app_share.length, 1, "only the editors are left");
     assert.equal(await code("sam", "remove-team", { target: "lit" }), "TEAM_IN_USE");
     assert.equal((await shareAs(records, "priya", "app.deadlines", { team: null })).ok, true);
+    // Its notices, paused schedules and release channels, as the app's pages change them (src/app-records.ts):
+    // those who may change the app (its owner, and Sam through the finance editors) post and pause; anyone dismisses for themselves.
+    assert.equal(await code("priya", "post-notice", { id: "n1", app: "app.deadlines", tone: "warning", message: "Filing deadlines move to Friday", dismissible: true }), "ok");
+    assert.equal(await code("jordan", "post-notice", { id: "n2", app: "app.deadlines", tone: "info", message: "Hi", dismissible: true }), "READ_ONLY");
+    assert.equal(await code("priya", "post-notice", { id: "n3", app: "app.deadlines", tone: "info", message: "Later", starts_at: "2026-12-10T00:00:00Z", ends_at: "2026-12-09T00:00:00Z", dismissible: true }), "ENDS_BEFORE_START");
+    assert.equal(await code("priya", "post-notice", { id: "n4", app: "app.deadlines", tone: "info", message: "Mine", source: "archive", dismissible: false }), "SOURCE_SERVER", "only the studio posts the archive notice");
+    assert.equal(await code("priya", "change-notice", { target: "n1", title: "Deadlines" }), "ok");
+    assert.equal(await code("sam", "dismiss-notice", { id: "d1", notice: "n1" }), "ok");
+    assert.equal(await code("sam", "dismiss-notice", { id: "d2", notice: "n1" }), "DISMISSED");
+    assert.equal(await code("sam", "pause-schedule", { id: "p1", app: "app.deadlines", schedule: "friday" }), "ok");
+    assert.equal(await code("priya", "pause-schedule", { id: "p2", app: "app.deadlines", schedule: "friday" }), "PAUSED");
+    assert.equal((await records.snapshot("studio-server")).schedule_pause[0].by, "sam.okafor@harborvale.example", "the host records who paused it");
+    assert.equal(await code("priya", "register-release", { id: "app.deadlines:1", app: "app.deadlines", number: 1, version: 1, at: new Date().toISOString() }), "denied", "only the studio's server registers a release");
+    assert.equal(await code("studio-server", "register-release", { id: "app.deadlines:1", app: "app.deadlines", number: 1, version: 1, at: new Date().toISOString() }), "ok");
+    assert.equal(await code("priya", "put-channel", { id: "app.deadlines:ga", app: "app.deadlines", channel: "ga", number: 2 }), "RELEASE_NOT_FOUND");
+    assert.equal(await code("priya", "put-channel", { id: "app.deadlines:ga", app: "app.deadlines", channel: "ga", number: 1 }), "ok");
+    assert.equal(await code("priya", "add-release-group-member", { id: "g1", app: "app.deadlines", channel: "alpha", principal: "user:casey.brooks@harborvale.example" }), "ok");
     assert.equal(await code("studio-server", "unregister-app", { target: "app.deadlines" }), "ok");
-    assert.deepEqual((await records.snapshot("studio-server")).app_share, []);
+    const gone = await records.snapshot("studio-server");
+    for (const r of ["app_share", "app_notice", "notice_dismissal", "schedule_pause", "app_release", "release_channel", "release_group_member"]) assert.deepEqual(gone[r] ?? [], [], `${r} goes with the app`);
 
     assert.equal(await code("sam", "remove-team", { target: "lit" }), "ok", "a team admin removes it, with its members, in one transaction");
     assert.deepEqual((await records.snapshot("studio-server")).team_member, []);

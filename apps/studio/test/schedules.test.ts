@@ -21,7 +21,22 @@ const { applyOperations, createAppRecord, getApp } = await import("../server/app
 const { publish } = await import("../server/releases.ts");
 const { appStore, liveSchemaFor } = await import("../server/db.ts");
 const { inboxOf } = await import("../server/notifications.ts");
-const { scheduleStatus, setPaused, tick, tryScheduleOnDraft } = await import("../server/schedules.ts");
+const { scheduleStatus, tick, tryScheduleOnDraft } = await import("../server/schedules.ts");
+// Pauses are on the studio's Batten host (record schedule_pause): here its records from memory.
+const { useMemoryRecords } = await import("./records-memory.ts");
+const { fresh, useRecords } = await import("../server/records.ts");
+const { registerApp } = await import("../server/sharing.ts");
+const records = useMemoryRecords();
+useRecords(true);
+/* Pause or resume as the Schedules page does (src/app-records.ts), as the studio. */
+const setPaused = async (appId: string, schedule: string, paused: boolean) => {
+  if (paused) assert.equal((await records.run("studio-server", "pause-schedule", { id: crypto.randomUUID(), app: appId, schedule })).ok, true);
+  else {
+    const row = ((await records.snapshot("studio-server")).schedule_pause ?? []).find((r) => r.app === appId && r.schedule === schedule)!;
+    assert.equal((await records.run("studio-server", "resume-schedule", { target: String(row.id) })).ok, true);
+  }
+  await fresh();
+};
 const { battenRequirements, indexDefinition, runChecks } = await import("@ux-builder/app-definition");
 
 const ID = "app.reminders";
@@ -39,6 +54,7 @@ const short = { "<": [{ sum: [{ filter: [{ rows: ["entry"] }, { "==": [{ var: "r
 
 test("an app declares a channel, a notify step and a schedule", async () => {
   await createAppRecord({ id: ID, name: "Reminders", kind: "own-data" });
+  await registerApp(ID, { owner: "ada@example.com" });
   const built: any = await applyOperations(ID, [
     { op: "addRole", args: { id: "admin", name: "Administrator" } },
     { op: "addRecord", args: { id: "person", fields: [{ name: "name" }, { name: "email", type: "email" }] } },
@@ -115,9 +131,10 @@ test("published, it fires on the live data at its instant, once, and not while p
   assert.equal(live.outcome, "ok");
   assert.equal(live.sent, 1);
 
-  await setPaused(ID, "friday-reminder", true, "ada@example.com");
+  await setPaused(ID, "friday-reminder", true);
+  assert.equal((await scheduleStatus(ID, definition, at("2026-12-18T20:00:00Z"))).schedules[0].paused, true);
   assert.equal(await tick(at("2026-12-18T21:00:10Z")), 0, "paused");
-  await setPaused(ID, "friday-reminder", false, "ada@example.com");
+  await setPaused(ID, "friday-reminder", false);
   // Missed while paused, and catch-up is none: the next Friday fires, not the one missed.
   assert.equal(await tick(at("2026-12-18T21:30:00Z")), 0);
   assert.equal(await tick(at("2026-12-25T21:00:05Z")), 1);

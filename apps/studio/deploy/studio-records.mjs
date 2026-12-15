@@ -73,6 +73,18 @@ const mayShare = (app) => or(
     teamAdmin(v("outer.team")),
   ))),
 );
+/* May the person change the app: a builder who owns it, is one of its editors, or builds
+   in its team; or the studio's server. Called like mayShare (params.<x>, or outer.<field>). */
+const mayEdit = (app) => or(
+  hasRole("service"),
+  and(hasRole("builder"), some(rows("app"), and(eq(v("row.id"), app), or(
+    eq(lower(v("row.owner")), lower(v("user.email"))),
+    some(rows("app_share"), and(eq(v("row.app"), v("outer.id")), eq(v("row.as"), "editor"), names(v("row.principal")))),
+    buildsIn(v("outer.team")),
+  )))),
+);
+/* A person, a group, or everyone who signs in (sharing and release groups). */
+const sharePrincipal = (p) => or(eq(p, "everyone"), and({ in: ["user:", p] }, { in: ["@", p] }), { in: ["group:", p] });
 /* A person or a group of the organisation; "everyone" is never a team member or an admin. */
 const validPrincipal = (p) => and(ne(p, "everyone"), or(and({ in: ["user:", p] }, { in: ["@", p] }), { in: ["group:", p] }));
 
@@ -278,18 +290,11 @@ const steps = [
     inputs: ["id", "owner", "team"], optional: ["owner", "team"], roles: ["service"],
   }],
   ["addAction", {
-    id: "unregister-app", name: "Unregister an app", record: "app", kind: "steps", target: "target", roles: ["service"],
-    steps: [
-      { do: "delete", record: "app_share", where: eq(v("row.app"), v("params.target.id")) },
-      { do: "delete", record: "app", row: "target" },
-    ],
-  }],
-  ["addAction", {
     id: "share-app", name: "Share an app", record: "app_share", kind: "create",
     inputs: ["id", "app", "principal", "as", "role"], optional: ["role"], roles: ["builder", "person", "service"],
     preconditions: [
       { id: "not_owner", when: mayShare(v("params.app")), message: "Only the app's owner, its team's admins or the organisation's admins may share it" },
-      { id: "principal_invalid", when: or(eq(v("params.principal"), "everyone"), and({ in: ["user:", v("params.principal")] }, { in: ["@", v("params.principal")] }), { in: ["group:", v("params.principal")] }), message: "Share with a person (user:<email>), a group (group:<id>) or everyone" },
+      { id: "principal_invalid", when: sharePrincipal(v("params.principal")), message: "Share with a person (user:<email>), a group (group:<id>) or everyone" },
       { id: "share_invalid", when: or(eq(v("params.as"), "editor"), eq(v("params.as"), "user"), and(eq(v("params.as"), "role"), { present: [v("params.role")] })), message: "Share it as an editor, a user, or one of the app's roles" },
       { id: "share_exists", when: not(some(rows("app_share"), and(eq(v("row.app"), v("params.app")), eq(lower(v("row.principal")), lower(v("params.principal"))), eq(v("row.as"), v("params.as")), eq({ var: ["row.role", null] }, { var: ["params.role", null] })))), message: "It is already shared with them like that" },
     ],
@@ -313,6 +318,238 @@ const steps = [
     preconditions: [
       { id: "not_owner", when: or(isAdmin, eq(lower(v("params.target.owner")), lower(v("user.email")))), message: "Only the app's owner or the organisation's admins may give it a new owner" },
       { id: "owner_invalid", when: and({ in: ["@", v("params.owner")] }, not({ in: [" ", v("params.owner")] })), message: "The new owner is a person, by email" },
+    ],
+  }],
+
+  /* ---------- an app's notices (formerly each app's notices.json, studio.notice_dismissals) ----------
+
+     What an app's people should know now, shown above the app. Those who may change the
+     app post, change and remove them (the App Expert drafts one; a person posts it). The
+     studio's server posts the archive notice itself (source "archive"). Each says who it
+     is for: everyone, or people with one of some of the app's roles or in one of some
+     groups (comma lists). Which notices a person sees is worked out by the studio's
+     server, which holds the app's roles (its definition), from these rows. A person
+     dismisses a dismissible notice for themselves. */
+  ["addRecord", {
+    id: "app_notice",
+    title: "App notice",
+    description: "Something an app's people should know now",
+    fields: [
+      { name: "tone", type: "choice", title: "Tone", values: ["info", "warning", "success", "error"] },
+      { name: "title", type: "text", title: "Title", required: false },
+      { name: "message", type: "longtext", title: "Message" },
+      { name: "starts_at", type: "datetime", title: "Shown from", required: false },
+      { name: "ends_at", type: "datetime", title: "Shown until", required: false },
+      { name: "audience_roles", type: "text", title: "For the app's roles", description: "Comma list; empty with no groups is everyone", required: false },
+      { name: "audience_groups", type: "text", title: "For groups", description: "Comma list; empty with no roles is everyone", required: false },
+      { name: "dismissible", type: "boolean", title: "People may dismiss it" },
+      { name: "source", type: "choice", title: "Posted by the studio for", values: ["archive"], required: false },
+      { name: "by", type: "email", title: "Posted by" },
+      { name: "at", type: "datetime", title: "Posted at" },
+      { name: "changed_at", type: "datetime", title: "Changed at", required: false },
+    ],
+  }],
+  ["addRelationship", { from: "app_notice", to: "app", field: "app", name: "app_notices" }],
+  ["addRecord", {
+    id: "notice_dismissal",
+    title: "Notice dismissal",
+    description: "A person who dismissed a notice",
+    fields: [
+      { name: "person", type: "email", title: "Who" },
+      { name: "at", type: "datetime", title: "When" },
+    ],
+  }],
+  ["addRelationship", { from: "notice_dismissal", to: "app_notice", field: "notice", name: "notice_dismissals" }],
+  ["addAccess", { id: "app_notice_editors", record: "app_notice", roles: ["builder"], when: mayEdit(v("outer.app")), description: "An app's notices are managed by those who may change it" }],
+  ["addAccess", { id: "app_notice_server", record: "app_notice", roles: ["service"], description: "The studio's server works out who sees each notice" }],
+  ["addAccess", { id: "notice_dismissal_own", record: "notice_dismissal", roles: ["builder", "person"], when: eq(lower(v("row.person")), lower(v("user.email"))), description: "A person sees what they dismissed" }],
+  /* Those who may change the app see who dismissed its notices; removing a notice removes them too. */
+  ["addAccess", { id: "notice_dismissal_editors", record: "notice_dismissal", roles: ["builder"], when: some(rows("app_notice"), and(eq(v("row.id"), v("outer.notice")), mayEdit(v("outer.app")))), description: "Those who may change the app see who dismissed its notices" }],
+  ["addAccess", { id: "notice_dismissal_server", record: "notice_dismissal", roles: ["service"], description: "The studio's server leaves out what each person dismissed" }],
+  ["addAction", {
+    id: "post-notice", name: "Post a notice", record: "app_notice", kind: "create",
+    inputs: ["id", "app", "tone", "title", "message", "starts_at", "ends_at", "audience_roles", "audience_groups", "dismissible", "source"],
+    optional: ["title", "starts_at", "ends_at", "audience_roles", "audience_groups", "source"],
+    compute: { by: v("user.email"), at: { now: [] } },
+    roles: ["builder", "service"],
+    preconditions: [
+      { id: "read_only", when: mayEdit(v("params.app")), message: "Only those who may change the app post its notices" },
+      { id: "message_required", when: { present: [v("params.message")] }, message: "Write the notice's message" },
+      { id: "ends_before_start", when: or(not({ present: [{ var: ["params.starts_at", null] }] }), not({ present: [{ var: ["params.ends_at", null] }] }), { ">": [v("params.ends_at"), v("params.starts_at")] }), message: "The notice must end after it starts" },
+      { id: "too_many_notices", when: { "<": [{ count: [rows("app_notice"), eq(v("row.app"), v("params.app"))] }, 20] }, message: "An app shows at most 20 notices; remove one first" },
+      { id: "source_server", when: or(eq({ var: ["params.source", null] }, null), hasRole("service")), message: "Only the studio posts its own notices" },
+    ],
+  }],
+  /* Bringing in the notices apps had before (server/notices.ts), as they were: who posted
+     each and when, and who dismissed it. */
+  ["addAction", {
+    id: "import-notice", name: "Bring in a notice", record: "app_notice", kind: "create",
+    inputs: ["id", "app", "tone", "title", "message", "starts_at", "ends_at", "audience_roles", "audience_groups", "dismissible", "source", "by", "at", "changed_at"],
+    optional: ["title", "starts_at", "ends_at", "audience_roles", "audience_groups", "source", "changed_at"],
+    roles: ["service"],
+  }],
+  ["addAction", {
+    id: "import-dismissal", name: "Bring in a dismissal", record: "notice_dismissal", kind: "create",
+    inputs: ["id", "notice", "person", "at"], roles: ["service"],
+  }],
+  ["addAction", {
+    id: "change-notice", name: "Change a notice", record: "app_notice", kind: "update",
+    inputs: ["tone", "title", "message", "starts_at", "ends_at", "audience_roles", "audience_groups", "dismissible"],
+    optional: ["tone", "title", "message", "starts_at", "ends_at", "audience_roles", "audience_groups", "dismissible"],
+    compute: { changed_at: { now: [] } },
+    roles: ["builder", "service"],
+    preconditions: [
+      { id: "read_only", when: mayEdit(v("params.target.app")), message: "Only those who may change the app change its notices" },
+      { id: "message_required", when: or(eq({ var: ["params.message", "unchanged"] }, "unchanged"), { present: [v("params.message")] }), message: "Write the notice's message" },
+      { id: "ends_before_start", when: or(
+        not({ present: [{ var: ["params.starts_at", { var: "params.target.starts_at" }] }] }),
+        not({ present: [{ var: ["params.ends_at", { var: "params.target.ends_at" }] }] }),
+        { ">": [{ var: ["params.ends_at", { var: "params.target.ends_at" }] }, { var: ["params.starts_at", { var: "params.target.starts_at" }] }] },
+      ), message: "The notice must end after it starts" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-notice", name: "Remove a notice", record: "app_notice", kind: "steps", target: "target", roles: ["builder", "service"],
+    preconditions: [{ id: "read_only", when: mayEdit(v("params.target.app")), message: "Only those who may change the app remove its notices" }],
+    steps: [
+      { do: "delete", record: "notice_dismissal", where: eq(v("row.notice"), v("params.target.id")) },
+      { do: "delete", record: "app_notice", row: "target" },
+    ],
+  }],
+  ["addAction", {
+    id: "dismiss-notice", name: "Dismiss a notice", record: "notice_dismissal", kind: "create",
+    inputs: ["id", "notice"], compute: { person: lower(v("user.email")), at: { now: [] } }, roles: ["builder", "person"],
+    preconditions: [
+      { id: "notice_stays", when: some(rows("app_notice"), and(eq(v("row.id"), v("params.notice")), eq(v("row.dismissible"), true))), message: "This notice can't be dismissed" },
+      { id: "dismissed", when: not(some(rows("notice_dismissal"), and(eq(v("row.notice"), v("params.notice")), eq(lower(v("row.person")), lower(v("user.email")))))), message: "You dismissed it already" },
+    ],
+  }],
+
+  /* ---------- an app's schedules: which are paused (formerly studio.schedule_state) ----------
+
+     Those who may change the app pause and resume its released schedules; the studio's
+     server, which runs them, skips a paused one. */
+  ["addRecord", {
+    id: "schedule_pause",
+    title: "Paused schedule",
+    description: "A released schedule that doesn't run until it is resumed",
+    fields: [
+      { name: "schedule", type: "text", title: "Schedule" },
+      { name: "by", type: "email", title: "Paused by" },
+      { name: "at", type: "datetime", title: "Paused at" },
+    ],
+  }],
+  ["addRelationship", { from: "schedule_pause", to: "app", field: "app", name: "schedule_pauses" }],
+  ["addAccess", { id: "schedule_pause_editors", record: "schedule_pause", roles: ["builder"], when: mayEdit(v("outer.app")), description: "Those who may change the app see what is paused" }],
+  ["addAccess", { id: "schedule_pause_server", record: "schedule_pause", roles: ["service"], description: "The studio's server skips what is paused" }],
+  ["addAction", {
+    id: "pause-schedule", name: "Pause a schedule", record: "schedule_pause", kind: "create",
+    inputs: ["id", "app", "schedule"], compute: { by: v("user.email"), at: { now: [] } }, roles: ["builder", "service"],
+    preconditions: [
+      { id: "read_only", when: mayEdit(v("params.app")), message: "Only those who may change the app pause its schedules" },
+      { id: "paused", when: not(some(rows("schedule_pause"), and(eq(v("row.app"), v("params.app")), eq(v("row.schedule"), v("params.schedule"))))), message: "It is paused already" },
+    ],
+  }],
+  ["addAction", {
+    id: "resume-schedule", name: "Resume a schedule", record: "schedule_pause", kind: "delete", roles: ["builder", "service"],
+    preconditions: [{ id: "read_only", when: mayEdit(v("params.target.app")), message: "Only those who may change the app resume its schedules" }],
+  }],
+
+  /* ---------- an app's releases: which release each channel gives, and the release groups
+     (formerly each app's releases.json) ----------
+
+     Publishing is still the studio server's (it moves the live data): it registers each
+     release it makes here, and puts it on the channel the publisher chose. Those who may
+     change the app move releases between channels (alpha, beta, GA); those who may share
+     it choose who is in alpha and beta. Who gets which release is worked out by the
+     studio's server from these rows. */
+  ["addRecord", {
+    id: "app_release",
+    title: "Release",
+    description: "A release the studio's server published",
+    fields: [
+      { name: "number", type: "integer", title: "Release" },
+      { name: "version", type: "integer", title: "Version" },
+      { name: "at", type: "datetime", title: "Published at" },
+    ],
+  }],
+  ["addRelationship", { from: "app_release", to: "app", field: "app", name: "app_releases" }],
+  ["addRecord", {
+    id: "release_channel",
+    title: "Release channel",
+    description: "The release a channel gives",
+    fields: [
+      { name: "channel", type: "choice", title: "Channel", values: ["alpha", "beta", "ga"] },
+      { name: "number", type: "integer", title: "Release" },
+    ],
+  }],
+  ["addRelationship", { from: "release_channel", to: "app", field: "app", name: "release_channels" }],
+  ["addRecord", {
+    id: "release_group_member",
+    title: "Release group member",
+    description: "A person or group who gets a channel's release first",
+    fields: [
+      { name: "channel", type: "choice", title: "Channel", values: ["alpha", "beta"] },
+      { name: "principal", type: "text", title: "Person or group", description: "user:<email>, group:<id> or everyone" },
+    ],
+  }],
+  ["addRelationship", { from: "release_group_member", to: "app", field: "app", name: "release_group_members" }],
+  ...["app_release", "release_channel", "release_group_member"].flatMap((record) => [
+    ["addAccess", { id: `${record}_team`, record, roles: ["builder", "person"], when: or(mayEdit(v("outer.app")), mayShare(v("outer.app"))), description: "An app's releases are managed by those who may change or share it" }],
+    ["addAccess", { id: `${record}_server`, record, roles: ["service"], description: "The studio's server works out who gets which release" }],
+  ]),
+  ["addAction", {
+    id: "register-release", name: "Register a release", record: "app_release", kind: "create",
+    inputs: ["id", "app", "number", "version", "at"], roles: ["service"],
+  }],
+  ["addAction", {
+    id: "put-channel", name: "Put a release on a channel", record: "release_channel", kind: "create",
+    inputs: ["id", "app", "channel", "number"], roles: ["builder", "service"],
+    preconditions: [
+      { id: "read_only", when: mayEdit(v("params.app")), message: "Only those who may change the app move its releases" },
+      { id: "release_not_found", when: some(rows("app_release"), and(eq(v("row.app"), v("params.app")), eq(v("row.number"), v("params.number")))), message: "There is no such release" },
+      { id: "channel_set", when: not(some(rows("release_channel"), and(eq(v("row.app"), v("params.app")), eq(v("row.channel"), v("params.channel"))))), message: "That channel has a release already: move it instead" },
+    ],
+  }],
+  ["addAction", {
+    id: "move-channel", name: "Move a channel to another release", record: "release_channel", kind: "update",
+    inputs: ["number"], roles: ["builder", "service"],
+    preconditions: [
+      { id: "read_only", when: mayEdit(v("params.target.app")), message: "Only those who may change the app move its releases" },
+      { id: "release_not_found", when: some(rows("app_release"), and(eq(v("row.app"), v("params.target.app")), eq(v("row.number"), v("params.number")))), message: "There is no such release" },
+    ],
+  }],
+  ["addAction", {
+    id: "clear-channel", name: "Take a channel's release away", record: "release_channel", kind: "delete", roles: ["builder", "service"],
+    preconditions: [{ id: "read_only", when: mayEdit(v("params.target.app")), message: "Only those who may change the app move its releases" }],
+  }],
+  ["addAction", {
+    id: "add-release-group-member", name: "Add someone to a release group", record: "release_group_member", kind: "create",
+    inputs: ["id", "app", "channel", "principal"], roles: ["builder", "person", "service"],
+    preconditions: [
+      { id: "not_owner", when: mayShare(v("params.app")), message: "Only the app's owner, its team's admins or the organisation's admins choose its release groups" },
+      { id: "principal_invalid", when: sharePrincipal(v("params.principal")), message: "A release group holds people (user:<email>), groups (group:<id>) or everyone" },
+      { id: "member_exists", when: not(some(rows("release_group_member"), and(eq(v("row.app"), v("params.app")), eq(v("row.channel"), v("params.channel")), eq(lower(v("row.principal")), lower(v("params.principal")))))), message: "They are in that group already" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-release-group-member", name: "Take someone out of a release group", record: "release_group_member", kind: "delete", roles: ["builder", "person", "service"],
+    preconditions: [{ id: "not_owner", when: mayShare(v("params.target.app")), message: "Only the app's owner, its team's admins or the organisation's admins choose its release groups" }],
+  }],
+  /* Unregistering an app (the studio's server removed it): defined last, as it removes
+     the rows every record above keeps about the app. */
+  ["addAction", {
+    id: "unregister-app", name: "Unregister an app", record: "app", kind: "steps", target: "target", roles: ["service"],
+    // Everything kept about the app goes with it, its own rows before the app's.
+    steps: [
+      { do: "delete", record: "notice_dismissal", where: some(rows("app_notice"), and(eq(v("row.id"), v("outer.notice")), eq(v("row.app"), v("params.target.id")))) },
+      { do: "delete", record: "app_notice", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "schedule_pause", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "release_group_member", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "release_channel", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "app_release", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "app_share", where: eq(v("row.app"), v("params.target.id")) },
+      { do: "delete", record: "app", row: "target" },
     ],
   }],
 ];

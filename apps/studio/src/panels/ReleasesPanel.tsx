@@ -18,6 +18,7 @@ import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type Need,
 import { useStudio } from "../studio";
 import { useSession } from "../session";
 import { shareApp } from "../sharing";
+import { setChannels as saveChannels, setReleaseGroups as saveReleaseGroups } from "../app-records";
 
 const CHANNELS: Channel[] = ["alpha", "beta", "ga"];
 const NOT_AGENT = { nonAgent: "publishing and choosing who gets a release are the builder's own decisions" };
@@ -155,7 +156,7 @@ export function ReleasesPanel() {
               {CHANNELS.map((c) => (
                 <Select key={c} label={CHANNEL_LABEL[c]} value={channels[c]} options={releaseOptions} onChange={(e: any) => setChannels((x) => ({ ...x, [c]: e.target.value }))} agent={NOT_AGENT} />
               ))}
-              <Button variant="secondary" disabled={busy || !state.rights.publish} onClick={() => act("Channels saved", () => api.setChannels(appId, Object.fromEntries(CHANNELS.map((c) => [c, channels[c] ? Number(channels[c]) : null]))))} agent={NOT_AGENT}>Save channels</Button>
+              <Button variant="secondary" disabled={busy || !state.rights.publish} onClick={() => act("Channels saved", () => saveChannels(me!, appId, Object.fromEntries(CHANNELS.map((c) => [c, channels[c] ? Number(channels[c]) : null]))))} agent={NOT_AGENT}>Save channels</Button>
             </Cluster>
           </Stack>
         </Card>
@@ -169,7 +170,7 @@ export function ReleasesPanel() {
               <TextArea label="Alpha" rows={4} value={groups.alpha} onChange={(e: any) => setGroups((g) => ({ ...g, alpha: e.target.value }))} agent={NOT_AGENT} />
               <TextArea label="Beta" rows={4} value={groups.beta} onChange={(e: any) => setGroups((g) => ({ ...g, beta: e.target.value }))} agent={NOT_AGENT} />
             </Cluster>
-            <div><Button variant="secondary" disabled={busy} onClick={() => act("Release groups saved", () => api.setReleaseGroups(appId, { alpha: toPrincipals(groups.alpha), beta: toPrincipals(groups.beta) }))} agent={NOT_AGENT}>Save release groups</Button></div>
+            <div><Button variant="secondary" disabled={busy} onClick={() => act("Release groups saved", () => saveReleaseGroups(me!, appId, { alpha: toPrincipals(groups.alpha), beta: toPrincipals(groups.beta) }))} agent={NOT_AGENT}>Save release groups</Button></div>
           </Stack>
         </Card>
       ) : null}

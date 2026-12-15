@@ -19,11 +19,11 @@ import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, sche
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
 import { appStatus } from "./status.js";
 import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
-import { scheduleStatus, setPaused, tryScheduleOnDraft } from "./schedules.js";
+import { importPauses, scheduleStatus, tryScheduleOnDraft } from "./schedules.js";
 import { archiveApp, archiveNoticeNow, isArchived, lifecycleOf, purgeApp, purgeState, refuseIfArchived, restoreApp } from "./lifecycle.js";
-import { changeNotice, dismissNotice, isCurrent, noticesFor, postNotice, readNotices, removeNotice } from "./notices.js";
+import { importNotices, isCurrent, noticesFor, readNotices } from "./notices.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
-import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
+import { identityRecord, importReleases, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { configureAccount, getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
 import { fresh, recordsInUse, useRecords } from "./records.js";
@@ -31,7 +31,7 @@ import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, userOf, type User } from "./auth.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
-import { importSharing, registerApp, sharingChanges, unregisterApp } from "./sharing.js";
+import { importSharing, recordChanges, registerApp, unregisterApp } from "./sharing.js";
 import { catalogFor, catalogInfo, describeTable, mountCatalog } from "./catalog/service.js";
 import { accessProblem, scaffoldOperations, sourceArgs, type Kind } from "./catalog/scaffold.js";
 import { liveStore } from "./catalog/store.js";
@@ -71,14 +71,23 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   /* The studio's records its routes check (who runs the organisation, the
      teams), read again from Batten before each request (records.ts). */
   useRecords(true);
-  /* Once, the sharing apps had before (sharing.ts); and after each read, the apps whose
-     sharing changed on Batten say so, so the pages showing it read it again. */
+  /* Once, what apps kept in their folders before it moved to Batten: their sharing
+     (sharing.ts), notices (notices.ts), paused schedules (schedules.ts), and release
+     channels and groups (releases.ts). After each read, the apps whose records changed on
+     Batten say so, so the pages showing them read them again. */
   let imported: Promise<unknown> | null = null;
+  const importAll = async () => {
+    const ids = listApps().map((a: any) => a.id);
+    await importSharing(ids);
+    await importNotices(ids);
+    await importPauses(ids);
+    await importReleases(ids, validPrincipal);
+  };
   const records = async () => {
     await fresh();
     if (!recordsInUse()) return;
-    await (imported ??= importSharing(listApps().map((a: any) => a.id)).catch((e) => { imported = null; throw e; }));
-    for (const id of sharingChanges(listApps().map((a: any) => a.id))) emitChange(id, 0, "access");
+    await (imported ??= importAll().catch((e) => { imported = null; throw e; }));
+    for (const c of recordChanges(listApps().map((a: any) => a.id))) emitChange(c.appId, 0, c.kind as any);
   };
   app.use((_req, res, next) => {
     records().then(() => next(), (e) => res.status(503).json({ code: "RECORDS_UNAVAILABLE", message: `The studio's records host isn't answering: ${e?.message ?? e}. Start the studio with npm run dev, which starts it.` }));
@@ -342,21 +351,13 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     res.json({ ok: true });
   }));
 
-  /* The app's schedules: each one's state, next firings and last runs; pausing and resuming (its owner's or an editor's); and running one now on the sample data. */
+  /* The app's schedules: each one's state, next firings and last runs; and running one now
+     on the sample data. Pausing and resuming are on Batten (src/schedules.ts). */
   app.get("/api/apps/:id/schedules", wrap(async (req, res) => {
     const id = String(req.params.id);
     mayUse(req, id);
     const { definition } = await getApp(id);
     res.json(await scheduleStatus(id, definition));
-  }));
-  app.post("/api/apps/:id/schedules/:schedule/:verb", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayEdit(req, id);
-    const verb = String(req.params.verb);
-    if (verb !== "pause" && verb !== "resume") throw new AppError(404, "NOT_FOUND", "Pause or resume a schedule");
-    await setPaused(id, String(req.params.schedule), verb === "pause", userOf(req).email);
-    emitChange(id, 0, "schedules");
-    res.json({ ok: true });
   }));
   app.post("/api/apps/:id/runtime/schedules/:schedule/run", wrap(async (req, res) => {
     const id = String(req.params.id);
@@ -661,7 +662,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const doc = got ? releaseDefinition(id, got.release) : null;
     return doc ? liveRoles(u, doc, a) : [];
   };
-  /* The notices this person sees now; ?all for everything, to manage (those who may change the app). */
+  /* The notices this person sees now; ?all for everything, to manage (those who may change
+     the app). Posting, changing, removing and dismissing them are on Batten (src/notices.ts). */
   app.get("/api/apps/:id/notices", wrap(async (req, res) => {
     const id = String(req.params.id);
     const a = mayUse(req, id);
@@ -675,34 +677,6 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const notices = await noticesFor(id, { email: u.email, roles: [...rolesIn(u, id, a), ...draftRoles], groups: u.groups });
     res.json({ notices: notices.map((n) => archiveNoticeNow(n, lc)), lifecycle: lc });
   }));
-  app.post("/api/apps/:id/notices", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayEdit(req, id);
-    const n = postNotice(id, req.body ?? {}, userOf(req).email);
-    emitChange(id, 0, "notices");
-    res.status(201).json(n);
-  }));
-  app.put("/api/apps/:id/notices/:notice", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayEdit(req, id);
-    const n = changeNotice(id, String(req.params.notice), req.body ?? {});
-    emitChange(id, 0, "notices");
-    res.json(n);
-  }));
-  app.delete("/api/apps/:id/notices/:notice", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayEdit(req, id);
-    await removeNotice(id, String(req.params.notice));
-    emitChange(id, 0, "notices");
-    res.status(204).end();
-  }));
-  app.post("/api/apps/:id/notices/:notice/dismiss", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayUse(req, id);
-    await dismissNotice(id, String(req.params.notice), userOf(req).email);
-    res.status(204).end();
-  }));
-
   /* ---------- releases ---------- */
 
   app.get("/api/apps/:id/releases", wrap(async (req, res) => {
@@ -731,18 +705,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const out = await publish(id, { by: userOf(req).email, note: String(req.body?.note ?? ""), channel });
     res.status(201).json(out);
   }));
-  app.put("/api/apps/:id/releases/channels", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    mayEdit(req, id);
-    const body = req.body ?? {};
-    res.json(await setChannels(id, Object.fromEntries(CHANNELS.filter((c) => c in body).map((c) => [c, body[c] == null || body[c] === "" ? null : Number(body[c])]))));
-  }));
-  app.put("/api/apps/:id/releases/groups", wrap(async (req, res) => {
-    const id = String(req.params.id);
-    const a = mayUse(req, id);
-    if (!canShare(userOf(req), a)) throw new AppError(403, "NOT_OWNER", "Only the app's owner may choose its release groups");
-    res.json(await setReleaseGroups(id, req.body ?? {}, validPrincipal));
-  }));
+  /* Moving releases between channels and choosing the release groups are on Batten (src/releases.ts). */
 
   /* Server-sent events: definition and data changes, so every open studio and
      preview refreshes when the agent (or anyone) changes the app. */

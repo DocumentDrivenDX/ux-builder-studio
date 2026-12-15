@@ -24,6 +24,7 @@ process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
 // The studio's records (admins, teams) from memory, not a Batten host (test/records-memory.ts).
 const { useMemoryRecords, shareAs } = await import("./records-memory.ts");
 const records = useMemoryRecords();
+const { noticeFields } = await import("../src/app-records.ts");
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const { database, liveSchemaFor, schemaFor } = await import("../server/db.ts");
@@ -96,23 +97,36 @@ test("use is recorded as people use the app, not while it is built; owners see w
 });
 
 test("notices reach the people they are for, between their dates, until dismissed; those who change the app post them", async () => {
-  const lead = await alex("POST", `/api/apps/${ID}/notices`, { tone: "info", message: "Leads: review bookings Fridays", audience: { roles: ["lead"] } });
-  assert.equal(lead.status, 201, JSON.stringify(lead.body));
-  const all = await priya("POST", `/api/apps/${ID}/notices`, { tone: "warning", title: "Desks move", message: "Floor 3 closes next week", dismissible: true });
-  assert.equal(all.status, 201);
-  const later = await alex("POST", `/api/apps/${ID}/notices`, { message: "Not yet", startsAt: new Date(Date.now() + 86_400_000).toISOString() });
-  assert.equal(later.status, 201);
-  assert.equal((await casey("POST", `/api/apps/${ID}/notices`, { message: "Hi" })).status, 403, "only those who may change the app post");
-  assert.equal((await alex("POST", `/api/apps/${ID}/notices`, { message: "x", startsAt: "2026-12-10", endsAt: "2026-12-09" })).status, 400);
+  // Posted, dismissed and removed on Batten as the pages do (src/app-records.ts); read through the studio's API.
+  const post = async (person: string, input: any) => {
+    const id = crypto.randomUUID();
+    const r = await records.run(person, "post-notice", { id, app: ID, ...noticeFields(input) });
+    return r.ok ? { ok: true as const, id } : r;
+  };
+  const lead = await post("alex", { tone: "info", message: "Leads: review bookings Fridays", audience: { roles: ["lead"] } });
+  assert.equal(lead.ok, true, JSON.stringify(lead));
+  const all = await post("priya", { tone: "warning", title: "Desks move", message: "Floor 3 closes next week", dismissible: true });
+  assert.equal(all.ok, true, "an editor posts too");
+  const later = await post("alex", { message: "Not yet", startsAt: new Date(Date.now() + 86_400_000).toISOString() });
+  assert.equal(later.ok, true);
+  const byCasey: any = await post("casey", { message: "Hi" });
+  assert.equal(byCasey.ok, false, "only those who may change the app post");
+  assert.equal(((await post("alex", { message: "x", startsAt: "2026-12-10", endsAt: "2026-12-09" })) as any).code, "ENDS_BEFORE_START");
+  assert.equal(((await post("alex", { message: "  " })) as any).code, "REQUIRED", "a message of spaces is no message");
 
   const seen = await casey("GET", `/api/apps/${ID}/notices`);
   assert.deepEqual(seen.body.notices.map((n: any) => n.message), ["Floor 3 closes next week"], "not the leads' notice, not the future one");
-  assert.equal((await casey("POST", `/api/apps/${ID}/notices/${all.body.id}/dismiss`, {})).status, 204);
+  assert.equal((await records.run("casey", "dismiss-notice", { id: crypto.randomUUID(), notice: (all as any).id })).ok, true);
+  assert.equal(((await records.run("casey", "dismiss-notice", { id: crypto.randomUUID(), notice: (all as any).id })) as any).code, "DISMISSED");
   assert.deepEqual((await casey("GET", `/api/apps/${ID}/notices`)).body.notices, []);
   const manage = await alex("GET", `/api/apps/${ID}/notices?all`);
   assert.equal(manage.body.notices.length, 3);
-  assert.equal(manage.body.notices.find((n: any) => n.id === later.body.id).current, false);
-  assert.equal((await alex("DELETE", `/api/apps/${ID}/notices/${later.body.id}`)).status, 204);
+  assert.equal(manage.body.notices.find((n: any) => n.id === (later as any).id).current, false);
+  assert.equal((await records.run("alex", "remove-notice", { target: (all as any).id })).ok, true);
+  assert.equal((await records.run("alex", "remove-notice", { target: (later as any).id })).ok, true);
+  const left = await records.snapshot("studio-server");
+  assert.equal(left.app_notice.length, 1);
+  assert.equal((left.notice_dismissal ?? []).length, 0, "a notice's dismissals go with it");
 });
 
 test("archiving: a notice first, then read-only and out of the catalog; restoring undoes it", async () => {
@@ -122,7 +136,7 @@ test("archiving: a notice first, then read-only and out of the catalog; restorin
   assert.equal(planned.status, 200, JSON.stringify(planned.body));
   assert.equal(planned.body.state, "archiving");
   const warned = (await casey("GET", `/api/apps/${ID}/notices`)).body.notices;
-  assert.equal(warned.length, 1);
+  assert.equal(warned.length, 1, JSON.stringify(warned));
   assert.match(warned[0].title, /will be archived on/);
   assert.equal((await casey("POST", `/api/apps/${ID}/live/actions/book`, { params: { desk: "D3", day: "2026-12-10" } })).status, 200, "still usable until then");
 

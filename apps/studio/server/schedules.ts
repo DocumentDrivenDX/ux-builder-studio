@@ -14,7 +14,8 @@
      app that reads the catalog);
    - publishing the release is the owner's confirmation of the schedule (who
      it runs as, what it changes, when); the owner or an editor may pause and
-     resume it;
+     resume it, on the studio's Batten host (record schedule_pause,
+     deploy/studio-records.mjs), which this reads (records.ts);
    - firing is idempotent: each firing is claimed once (studio.schedule_runs,
      keyed by app, schedule and instant), so a second studio process, or a
      restart mid-tick, can't fire it twice. A firing missed while the studio
@@ -36,6 +37,10 @@ import { secretStore } from "./host.js";
 import { isArchived } from "./lifecycle.js";
 import { deliver, liveAddressFor, sampleAddressing, type Delivery, type Outgoing } from "./notifications.js";
 import { readReleases, releaseDefinition } from "./releases.js";
+import { fresh, recordsInUse, rowsOf, serverChange } from "./records.js";
+
+/* Is the schedule paused: on the studio's Batten host (record schedule_pause). */
+const pauseOf = (appId: string, scheduleId: string) => rowsOf("schedule_pause").find((r) => r.app === appId && r.schedule === scheduleId) ?? null;
 
 export const TICK_MS = 30_000;
 const STATE = `"studio"."schedule_state"`;
@@ -126,6 +131,8 @@ function cannotRun(doc: AppDefinition, s: Schedule): string | null {
 export async function tick(now = Date.now()): Promise<number> {
   const db = await database();
   await ensure(db);
+  // What is paused, as the records host has it now (no request read it for this tick).
+  await fresh();
   let fired = 0;
   for (const { id: appId } of listApps()) {
     const release = scheduledRelease(appId);
@@ -137,11 +144,11 @@ export async function tick(now = Date.now()): Promise<number> {
       continue;
     }
     for (const s of schedulesOf(doc)) {
-      const [st] = await db.query<any>(`SELECT "checked_at", "paused" FROM ${STATE} WHERE "app_id" = $1 AND "schedule_id" = $2`, [appId, s.id]);
+      const [st] = await db.query<any>(`SELECT "checked_at" FROM ${STATE} WHERE "app_id" = $1 AND "schedule_id" = $2`, [appId, s.id]);
       // First sight: nothing before now fires (publishing is when it starts).
       const since = st ? new Date(st.checked_at).getTime() : now;
       await db.query(`INSERT INTO ${STATE} ("app_id", "schedule_id", "checked_at") VALUES ($1, $2, $3) ON CONFLICT ("app_id", "schedule_id") DO UPDATE SET "checked_at" = EXCLUDED."checked_at"`, [appId, s.id, new Date(now).toISOString()]);
-      if (!st || st.paused) continue;
+      if (!st || pauseOf(appId, s.id)) continue;
       let at: number | null;
       try {
         at = dueFiring(s.when, s.timezone, s.catch_up ?? "none", since, now);
@@ -224,12 +231,12 @@ export async function scheduleStatus(appId: string, draft: AppDefinition, now = 
   for (const s of live) if (!all.some((x) => x.id === s.id)) all.push(s);
   const out = [];
   for (const s of all) {
-    const [st] = await db.query<any>(`SELECT "paused", "paused_by" FROM ${STATE} WHERE "app_id" = $1 AND "schedule_id" = $2`, [appId, s.id]);
+    const pause = pauseOf(appId, s.id);
     const runs = await db.query<any>(`SELECT * FROM ${RUNS} WHERE "app_id" = $1 AND "schedule_id" = $2 ORDER BY "started_at" DESC LIMIT 10`, [appId, s.id]);
     const released = live.find((x) => x.id === s.id) ?? null;
     let next: string[] = [];
     try {
-      next = released && !st?.paused && !isArchived(appId) ? nextFirings(released.when, released.timezone, now, 3).map((t: number) => new Date(t).toISOString()) : [];
+      next = released && !pause && !isArchived(appId) ? nextFirings(released.when, released.timezone, now, 3).map((t: number) => new Date(t).toISOString()) : [];
     } catch {
       next = [];
     }
@@ -237,8 +244,9 @@ export async function scheduleStatus(appId: string, draft: AppDefinition, now = 
       schedule: s,
       inDraft: schedulesOf(draft).some((x) => x.id === s.id),
       released: !!released,
-      paused: !!st?.paused,
-      pausedBy: st?.paused_by ?? null,
+      paused: !!pause,
+      pausedBy: pause?.by ?? null,
+      pauseId: pause ? String(pause.id) : null,
       next,
       runs: runs.map((r): ScheduleRun => ({ fireAt: new Date(r.fire_at).toISOString(), release: r.release, data: r.data, startedAt: new Date(r.started_at).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at).toISOString() : null, outcome: r.outcome, code: r.code, message: r.message, changed: r.changed, sent: r.sent, refused: r.refused })),
     });
@@ -246,11 +254,20 @@ export async function scheduleStatus(appId: string, draft: AppDefinition, now = 
   return { release, schedules: out };
 }
 
-/** Pause or resume a schedule (its owner's or an editor's call). */
-export async function setPaused(appId: string, scheduleId: string, paused: boolean, by: string) {
+/* Pausing and resuming are the browser's, on Batten (src/app-records.ts). Once, the
+   schedules paused before that are paused there too (as the studio), and no longer
+   marked here. */
+export async function importPauses(appIds: string[]) {
+  if (!recordsInUse()) return;
   const db = await database();
   await ensure(db);
-  await db.query(`INSERT INTO ${STATE} ("app_id", "schedule_id", "checked_at", "paused", "paused_by") VALUES ($1, $2, now(), $3, $4) ON CONFLICT ("app_id", "schedule_id") DO UPDATE SET "paused" = EXCLUDED."paused", "paused_by" = EXCLUDED."paused_by"`, [appId, scheduleId, paused, paused ? by : null]);
+  const registered = new Set(rowsOf("app").map((r) => String(r.id)));
+  const rows = await db.query<{ app_id: string; schedule_id: string }>(`SELECT "app_id", "schedule_id" FROM ${STATE} WHERE "paused"`);
+  for (const r of rows) {
+    if (!appIds.includes(r.app_id) || !registered.has(r.app_id)) continue;
+    if (!pauseOf(r.app_id, r.schedule_id)) await serverChange("pause-schedule", { id: crypto.randomUUID(), app: r.app_id, schedule: r.schedule_id });
+    await db.query(`UPDATE ${STATE} SET "paused" = false, "paused_by" = NULL WHERE "app_id" = $1 AND "schedule_id" = $2`, [r.app_id, r.schedule_id]);
+  }
 }
 
 /** Forget an app's schedules' state and runs (when it is purged). */

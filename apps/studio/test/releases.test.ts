@@ -12,7 +12,25 @@ process.env.STUDIO_PG_MEMORY = "1";
 process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "studio-releases-"));
 const { applyOperations, createAppRecord, getApp } = await import("../server/apps.ts");
 const { appStore, database, liveSchemaFor, readAudit, schemaFor } = await import("../server/db.ts");
-const { planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, liveRoles, identityRecord } = await import("../server/releases.ts");
+const { planRelease, publish, readReleases, releaseDefinition, releaseFor, liveRoles, identityRecord } = await import("../server/releases.ts");
+// Channels and release groups are on the studio's Batten host: here its records from memory (test/records-memory.ts).
+const { useMemoryRecords } = await import("./records-memory.ts");
+const { fresh, useRecords } = await import("../server/records.ts");
+const { registerApp } = await import("../server/sharing.ts");
+const { channelSteps, groupSteps } = await import("../src/app-records.ts");
+const records = useMemoryRecords();
+useRecords(true);
+/* Save channels or groups as the Releases page does (src/app-records.ts), as the studio. */
+const save = async (steps: Array<[string, Record<string, unknown>]>) => {
+  for (const [action, inputs] of steps) {
+    const r = await records.run("studio-server", action, inputs);
+    if (!r.ok) { const e: any = new Error(r.message); e.code = r.code; throw e; }
+  }
+  await fresh();
+};
+const rowsNow = async (record: string) => (await records.snapshot("studio-server"))[record] ?? [];
+const setChannels = async (id: string, want: any) => save(channelSteps(id, await rowsNow("release_channel"), want));
+const setReleaseGroups = async (id: string, want: { alpha?: string[]; beta?: string[] }) => save(groupSteps(id, await rowsNow("release_group_member"), { alpha: want.alpha ?? [], beta: want.beta ?? [] }));
 const { planSteps, parseTable } = await import("../server/migrate.ts");
 const { indexDefinition, readSnapshot, runAction } = await import("@ux-builder/app-definition");
 
@@ -39,6 +57,7 @@ const live = (doc: any, release: number, actor = { email: wes.email, name: wes.n
 
 test("the first release creates the live data, empty, and keeps the draft's sample data apart", async () => {
   await createAppRecord({ id: ID, name: "Hours", kind: "own-data" });
+  await registerApp(ID, { owner: wes.email });
   await applyOperations(ID, v1);
   const plan = await planRelease(ID);
   assert.equal(plan.migration.first, true);
@@ -129,7 +148,7 @@ test("a change that would lose data is refused, and nothing is applied", async (
 });
 
 test("channels: alpha people and editors get alpha, everyone the app is shared with gets GA", async () => {
-  await setReleaseGroups(ID, { alpha: ["user:ana@example.com"] }, () => true);
+  await setReleaseGroups(ID, { alpha: ["user:ana@example.com"] });
   await setChannels(ID, { alpha: 2, ga: 1 });
   const state = readReleases(ID);
   assert.deepEqual(releaseFor(wes as any, access, state), { channel: "alpha", release: 2 }, "the owner gets alpha");

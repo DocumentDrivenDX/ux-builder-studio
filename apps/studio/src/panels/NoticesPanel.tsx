@@ -8,6 +8,8 @@ import { Card, DataTable, Notice } from "@ux-builder/ui";
 import { Cluster, Stack } from "@ux-builder/ui/patterns";
 import { Button, Select, Switch, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, onChange, type AppNotice, type NoticeInput, type NoticeTone } from "../api";
+import { changeNotice, dismissNotice, postNotice, removeNotice } from "../app-records";
+import { useSession } from "../session";
 import { useStudio } from "../studio";
 
 const NOT_AGENT = { nonAgent: "a person posts, changes and removes notices; the App Expert drafts them with the app room's draft-notice action" };
@@ -44,6 +46,7 @@ const toInput = (f: Form): NoticeInput => {
 
 export function NoticesPanel() {
   const { appId, view, noticeDraft, setNoticeDraft } = useStudio();
+  const { me } = useSession();
   const [notices, setNotices] = useState<AppNotice[] | null>(null);
   const [form, setForm] = useState<Form>(blank);
   const [editing, setEditing] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function NoticesPanel() {
           </Cluster>
           <Switch label="People may dismiss it" checked={form.dismissible} onChange={set("dismissible")} agent={{ id: "notice.dismissible", description: "Whether each person may dismiss the notice" }} />
           <Cluster gap={2}>
-            <Button disabled={busy || !form.message.trim()} onClick={() => act(() => (editing ? api.changeNotice(appId, editing, toInput(form)) : api.postNotice(appId, toInput(form))))} agent={NOT_AGENT}>{editing ? "Save the notice" : "Post the notice"}</Button>
+            <Button disabled={busy || !form.message.trim()} onClick={() => act(() => (editing ? changeNotice(me!, editing, toInput(form)) : postNotice(me!, appId, toInput(form))))} agent={NOT_AGENT}>{editing ? "Save the notice" : "Post the notice"}</Button>
             {editing || noticeDraft || form.message ? <Button variant="text" onClick={() => { setForm(blank); setEditing(null); setNoticeDraft(null); }} agent={NOT_AGENT}>Clear</Button> : null}
           </Cluster>
         </Stack>
@@ -114,7 +117,7 @@ export function NoticesPanel() {
                 {n.source !== "archive" ? (
                   <Cluster gap={2}>
                     <Button variant="text" onClick={() => { setEditing(n.id); setForm(fromInput(n)); }} agent={NOT_AGENT}>Change</Button>
-                    <Button variant="text" disabled={busy} onClick={() => act(() => api.removeNotice(appId, n.id))} agent={NOT_AGENT}>Remove</Button>
+                    <Button variant="text" disabled={busy} onClick={() => act(() => removeNotice(me!, n.id))} agent={NOT_AGENT}>Remove</Button>
                   </Cluster>
                 ) : null}
               </div>
@@ -134,6 +137,7 @@ export function NoticesPanel() {
 
 /* The notices a person sees above an app, with a dismiss button on those they may dismiss. */
 export function NoticeBar({ appId }: { appId: string }) {
+  const { me } = useSession();
   const [notices, setNotices] = useState<AppNotice[]>([]);
   const load = () => api.notices(appId).then((r) => setNotices(r.notices), () => setNotices([]));
   useEffect(() => {
@@ -146,7 +150,7 @@ export function NoticeBar({ appId }: { appId: string }) {
       {notices.map((n) => (
         <div key={n.id} className="notice-bar__item">
           <Notice tone={n.tone} title={n.title ?? n.message}>{n.title ? n.message : undefined}</Notice>
-          {n.dismissible ? <Button variant="text" size="sm" aria-label={`Dismiss: ${n.title ?? n.message}`} onClick={() => api.dismissNotice(appId, n.id).then(load, load)} agent={{ nonAgent: "dismissing a notice is the person's own" }}>Dismiss</Button> : null}
+          {n.dismissible ? <Button variant="text" size="sm" aria-label={`Dismiss: ${n.title ?? n.message}`} onClick={() => dismissNotice(me!, n.id).then(load, load)} agent={{ nonAgent: "dismissing a notice is the person's own" }}>Dismiss</Button> : null}
         </div>
       ))}
     </div>

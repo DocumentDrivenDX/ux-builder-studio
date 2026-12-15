@@ -14,6 +14,8 @@ import { describeWhen } from "@ux-builder/app-definition";
 import { api, onChange, type ScheduleState } from "../api";
 import { AddFromLibrary, KeepInLibrary } from "../components/Library";
 import { useStudio } from "../studio";
+import { useSession } from "../session";
+import { setPaused } from "../app-records";
 
 const list = <T,>(v: T[] | undefined | null): T[] => (Array.isArray(v) ? v : []);
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -38,6 +40,7 @@ function Runs({ runs }: { runs: ScheduleState["runs"] }) {
 
 export function SchedulesPanel() {
   const { appId, view } = useStudio();
+  const { me } = useSession();
   const [state, setState] = useState<{ release: number | null; schedules: ScheduleState[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function SchedulesPanel() {
       if (verb === "run") {
         const r = await api.runSchedule(appId, id);
         setTried((t) => ({ ...t, [id]: r.ok ? `Ran on the sample data: ${r.changed} row${r.changed === 1 ? "" : "s"} changed, ${r.delivery.sent} message${r.delivery.sent === 1 ? "" : "s"} sent${r.delivery.refused.length ? `; not sent to ${r.delivery.refused.map((x) => `${x.to} (${x.why})`).join(", ")}` : ""}. Preview as a recipient to see it in their inbox.` : `Refused: ${r.message}` }));
-      } else await api.pauseSchedule(appId, id, verb === "pause");
+      } else await setPaused(me!, appId, id, verb === "pause");
       await load();
     } catch (e) {
       setTried((t) => ({ ...t, [id]: message(e) }));

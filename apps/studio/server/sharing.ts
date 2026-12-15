@@ -77,11 +77,20 @@ export async function importSharing(appIds: string[]) {
 
 /* ---------- changes ---------- */
 
-/* Each app's sharing as last read, to tell which changed since. */
+/* What the records keep about each app, by the kind of change the studio's pages listen
+   for: its sharing, its notices, its paused schedules, and its release channels and
+   groups. Each as last read, to tell which changed on Batten since. */
+const KINDS: Array<[kind: string, of: (appId: string) => unknown]> = [
+  ["access", (id) => readAccess(id)],
+  ["notices", (id) => [rowsOf("app_notice").filter((r) => r.app === id), rowsOf("notice_dismissal").length]],
+  ["schedules", (id) => rowsOf("schedule_pause").filter((r) => r.app === id)],
+  ["release", (id) => [rowsOf("release_channel").filter((r) => r.app === id), rowsOf("release_group_member").filter((r) => r.app === id)]],
+];
 let seen = new Map<string, string>();
-export function sharingChanges(appIds: string[]): string[] {
-  const now = new Map(appIds.map((id) => [id, JSON.stringify(readAccess(id))]));
-  const changed = [...now].filter(([id, sig]) => seen.has(id) && seen.get(id) !== sig).map(([id]) => id);
+export function recordChanges(appIds: string[]): Array<{ appId: string; kind: string }> {
+  const now = new Map<string, string>();
+  for (const id of appIds) for (const [kind, of] of KINDS) now.set(`${kind}\u0000${id}`, JSON.stringify(of(id)));
+  const changed = [...now].filter(([k, sig]) => seen.has(k) && seen.get(k) !== sig).map(([k]) => { const [kind, appId] = k.split("\u0000"); return { appId, kind }; });
   seen = now;
   return changed;
 }

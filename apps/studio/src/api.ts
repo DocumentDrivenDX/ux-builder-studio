@@ -170,8 +170,6 @@ export const api = {
   status: (id: string) => call<AppStatus>("GET", `/api/apps/${encodeURIComponent(id)}/status`),
   releasePlan: (id: string) => call<ReleasePlan>("GET", `/api/apps/${encodeURIComponent(id)}/releases/plan`),
   publish: (id: string, input: { note?: string; channel?: Channel }) => call<{ release: Release }>("POST", `/api/apps/${encodeURIComponent(id)}/releases`, input),
-  setChannels: (id: string, channels: Partial<Record<Channel, number | null>>) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/channels`, channels),
-  setReleaseGroups: (id: string, groups: { alpha?: string[]; beta?: string[] }) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/groups`, groups),
   live: (id: string, as?: string) => call<LiveAnswer>("GET", `/api/apps/${encodeURIComponent(id)}/live${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   audit: (id: string, where: "live" | "draft", q: { record?: string; key?: string; limit?: number } = {}) =>
     call<{ entries: AuditEntry[] }>("GET", `/api/apps/${encodeURIComponent(id)}/${where === "live" ? "live" : "runtime"}/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`),
@@ -215,15 +213,12 @@ export const api = {
   removeApp: (id: string) => call<void>("DELETE", `/api/apps/${encodeURIComponent(id)}`),
   notices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices`),
   allNotices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices?all`),
-  postNotice: (id: string, input: NoticeInput) => call<AppNotice>("POST", `/api/apps/${encodeURIComponent(id)}/notices`, input),
-  changeNotice: (id: string, notice: string, input: NoticeInput) => call<AppNotice>("PUT", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`, input),
-  removeNotice: (id: string, notice: string) => call<void>("DELETE", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}`),
-  dismissNotice: (id: string, notice: string) => call<void>("POST", `/api/apps/${encodeURIComponent(id)}/notices/${encodeURIComponent(notice)}/dismiss`, {}),
+  // Posting, changing, removing and dismissing notices are on Batten (app-records.ts).
   inbox: (id: string, { live, as }: { live: boolean; as?: string }) => call<{ messages: InboxMessage[]; unread: number }>("GET", live ? `/api/apps/${encodeURIComponent(id)}/live/inbox` : `/api/apps/${encodeURIComponent(id)}/runtime/inbox?as=${encodeURIComponent(as ?? "")}`),
   inboxRead: (id: string, { live, as, message }: { live: boolean; as?: string; message?: string }) => call<{ ok: true }>("POST", `/api/apps/${encodeURIComponent(id)}/${live ? "live" : "runtime"}/inbox/read`, { as, id: message }),
   schedules: (id: string) => call<{ release: number | null; schedules: ScheduleState[] }>("GET", `/api/apps/${encodeURIComponent(id)}/schedules`),
   runSchedule: (id: string, schedule: string) => call<ScheduleRunResult>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/schedules/${encodeURIComponent(schedule)}/run`, {}),
-  pauseSchedule: (id: string, schedule: string, paused: boolean) => call<{ ok: true }>("POST", `/api/apps/${encodeURIComponent(id)}/schedules/${encodeURIComponent(schedule)}/${paused ? "pause" : "resume"}`, {}),
+  // Pausing and resuming a schedule are on Batten (app-records.ts).
 };
 
 /* Messages an app sent a person (its notify steps), and its schedules with their runs. */

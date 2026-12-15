@@ -26,7 +26,7 @@ import { AppError, dirOf, emitChange, getApp, serialized } from "./apps.js";
 import { dropAppData, liveSchemaFor, schemaFor } from "./db.js";
 import { dataDir, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "./files.js";
 import { forgetSecrets } from "./host.js";
-import { forgetNotices, postNotice, removeNoticesFrom, type Notice } from "./notices.js";
+import { postArchiveNotice, removeNoticesFrom, type Notice } from "./notices.js";
 import { readReleases, releaseDefinition } from "./releases.js";
 import { compileDeployment } from "./umf.js";
 import { forgetUsage, lastUsed } from "./usage.js";
@@ -93,15 +93,13 @@ export function archiveApp(id: string, { at, reason, by }: { at?: string | null;
     if (lifecycleOf(id, now).state === "archived") throw new AppError(409, "ARCHIVED", "This app is already archived");
     writeStored(id, scheduled ? { archiveAt: when.toISOString(), archivedBy: by, ...(why ? { reason: why } : {}) } : { archivedAt: now.toISOString(), archivedBy: by, ...(why ? { reason: why } : {}) });
     // The app's people hear about it: one notice, replaced if the date changes.
-    removeNoticesFrom(id, "archive");
-    postNotice(id, {
+    await postArchiveNotice(id, {
       tone: "warning",
       title: scheduled ? `This app will be archived on ${day(when.toISOString())}` : "This app is archived",
       message: `${scheduled ? "After that you can still read it, but not change anything." : "You can still read it, but not change anything."}${why ? ` ${why}` : ""}`,
       dismissible: scheduled,
       audience: { everyone: true },
-      source: "archive",
-    }, by);
+    });
     emitChange(id, 0, "release");
     return lifecycleOf(id);
   });
@@ -111,7 +109,7 @@ export function restoreApp(id: string, by: string) {
   return serialized(id, async () => {
     if (lifecycleOf(id).state === "active") throw new AppError(409, "NOT_ARCHIVED", "This app is not archived");
     writeStored(id, { restoredAt: new Date().toISOString(), restoredBy: by } as Stored);
-    removeNoticesFrom(id, "archive");
+    await removeNoticesFrom(id, "archive");
     emitChange(id, 0, "release");
     return lifecycleOf(id);
   });
@@ -169,7 +167,6 @@ export function purgeApp(id: string, { confirm, by }: { confirm: string; by: str
     const secrets = (definition.extensions?.["umf.connect"]?.secrets ?? []).map((s: any) => s.id);
     await forgetSecrets(id, secrets);
     await forgetUsage(id);
-    await forgetNotices(id);
     await forgetMessages(id);
     await (await import("./schedules.js")).forgetSchedules(id);
     (await import("./library.js")).forgetAppAssets(id);
