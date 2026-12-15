@@ -1,5 +1,5 @@
 {
-  "buildId": "6347411e7b7ea581",
+  "buildId": "9e777eddeb7d7ba8",
   "surfaces": [
     {
       "actions": [],
@@ -416,7 +416,7 @@
         {
           "control": "tabs",
           "declaredIn": "src/pages/AppPage.tsx",
-          "description": "Select a tab of \"Builder\": Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)",
+          "description": "Select a tab of \"Builder\": Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (Get it ready: the share checklist; rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)",
           "id": "builder.tab",
           "input": {
             "additionalProperties": false,
@@ -1077,6 +1077,90 @@
         },
         {
           "control": "button",
+          "declaredIn": "src/panels/ReadyPanel.tsx",
+          "description": "Press \"See the checks\": Show the Rules panel: the app's problems and its checks, and which pass.",
+          "id": "ready.checks",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "ready_checks",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "See the checks"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/ReadyPanel.tsx",
+          "description": "Press \"Open the app\": Open the published app in a new tab.",
+          "id": "ready.open",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "ready_open",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Open the app"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/ReadyPanel.tsx",
+          "description": "Press \"Set up services\": Show the Services panel, to set up what the app needs on this host.",
+          "id": "ready.services",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "ready_services",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Set up services"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/panels/ReadyPanel.tsx",
+          "description": "Press \"Try it as each person\": Show the Preview tab, to try the app as each sample person.",
+          "id": "ready.try",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "ready_try",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Try it as each person"
+        },
+        {
+          "control": "button",
           "declaredIn": "src/components/ShareDialog.tsx",
           "description": "Press \"Share\": Share the app with the chosen person or group.",
           "id": "share.add",
@@ -1220,7 +1304,7 @@
         {
           "control": "button",
           "declaredIn": "src/pages/AppPage.tsx",
-          "description": "Press \"Next\": The status strip's next step: see the problems or checks, share the app for review, set up its services, publish it, or open it.",
+          "description": "Press \"Next\": The status strip's next step: show the problems or checks, the Get it ready checklist (to share or publish), or the services; or open the app.",
           "id": "status.next",
           "input": {
             "additionalProperties": false,
@@ -1339,7 +1423,7 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 73 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 77 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
@@ -3395,7 +3479,7 @@
           "title": "Show a brand kit's sources"
         },
         {
-          "description": "Show panel: Shows one of the app's panels, on the task tab that holds it: Design (overview, brand, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules) or Advanced (prd, diagrams, deployment). prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown. (The builder's task tabs and their panels)",
+          "description": "Show panel: Shows one of the app's panels, on the task tab that holds it: Design (overview, brand, screens, actions, backlog), Data (data, services), Check and publish (ready: the Get it ready checklist to share and publish; rules, versions, releases), Run (activity, notices, schedules) or Advanced (prd, diagrams, deployment). prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown. (The builder's task tabs and their panels)",
           "effect": "edit",
           "id": "app/action/show-panel",
           "input": {
@@ -3403,6 +3487,7 @@
             "properties": {
               "panel": {
                 "enum": [
+                  "ready",
                   "overview",
                   "backlog",
                   "prd",

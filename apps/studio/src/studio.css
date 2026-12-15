@@ -149,6 +149,25 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 .status-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--piq-space-2) var(--piq-space-4); margin-block-end: var(--piq-space-3); padding: var(--piq-space-2) var(--piq-space-3); border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
 .status-strip__facts { display: flex; flex-wrap: wrap; gap: var(--piq-space-2); margin: 0; padding: 0; list-style: none; }
 .status-strip__next { flex: 1 1 14rem; margin: 0; text-align: end; color: var(--piq-color-text); font-size: var(--piq-font-size-small); }
+/* Get it ready: the share checklist and, beside it, what people will see. */
+.ready { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: var(--piq-space-5); align-items: start; }
+@media (max-width: 960px) { .ready { grid-template-columns: minmax(0, 1fr); } }
+.ready__lead { margin: 0; color: var(--piq-color-text-muted); }
+.ready__steps { display: flex; flex-direction: column; gap: var(--piq-space-3); margin: 0; padding: 0; list-style: none; }
+.ready__step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--piq-space-4); padding: var(--piq-space-4); border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); background: var(--piq-color-surface); }
+.ready__step[data-state="now"] { border-color: var(--piq-color-accent); box-shadow: 0 0 0 1px var(--piq-color-accent); }
+.ready__step[data-state="later"] { color: var(--piq-color-text-muted); }
+.ready__number { display: inline-grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%; font-weight: var(--piq-font-weight-strong); border: var(--piq-border-default) solid var(--piq-color-border); color: var(--piq-color-text-muted); }
+.ready__step[data-state="done"] .ready__number { background: var(--piq-state-live); border-color: var(--piq-state-live); color: var(--piq-color-surface); }
+.ready__step[data-state="now"] .ready__number { background: var(--piq-color-accent); border-color: var(--piq-color-accent); color: var(--piq-color-surface); }
+.ready__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--piq-space-2); min-inline-size: 0; }
+.ready__body > p { margin: 0; }
+.ready__title { margin: 0; font-size: var(--piq-font-size-body, 1rem); font-weight: var(--piq-font-weight-strong); color: var(--piq-color-text-strong); }
+.ready__warn { color: var(--piq-state-limited); }
+.ready__see { display: flex; flex-direction: column; gap: var(--piq-space-3); padding: var(--piq-space-4); border-radius: var(--piq-radius-card); background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
+.ready__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--piq-space-2) var(--piq-space-3); margin: 0; }
+.ready__facts dt { color: var(--piq-color-text-muted); }
+.ready__facts dd { margin: 0; }
 .builder__see-as { display: grid; gap: var(--piq-space-2); }
 .builder__see-as-label { color: var(--piq-field-label-fg, var(--piq-color-structure)); font-size: var(--piq-field-label-font-size, var(--piq-font-size-label)); font-weight: var(--piq-field-label-font-weight, var(--piq-font-weight-strong)); }
 .builder__sample { margin-block-start: var(--piq-space-2); }

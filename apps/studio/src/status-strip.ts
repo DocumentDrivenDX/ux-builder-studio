@@ -15,10 +15,17 @@ export type AppStatus = {
   people: number;
 };
 
+/** Everyone the app is shared with beyond its owner (the owner is always in). */
+export function sharingOf(access: { owner: string | null; editors: string[]; users: string[]; team?: string | null }) {
+  const own = access.owner ? `user:${access.owner}` : null;
+  const others = new Set([...access.users, ...access.editors].filter((p) => p !== own));
+  return { shared: others.size > 0 || !!access.team, principals: others.size, team: !!access.team };
+}
+
 /** A fact on the strip; its tone says whether it is in hand (good), wants attention (warn) or stops publishing (bad). */
 export type Fact = { id: "stage" | "problems" | "checks" | "services" | "sharing" | "people"; label: string; tone: "neutral" | "good" | "warn" | "bad" };
-/** Where the next step's button goes: a panel, the share dialog, or the app itself. */
-export type Go = "rules" | "services" | "share" | "releases" | "open";
+/** Where the next step's button goes: a panel (ready is the Get it ready checklist), or the app itself. */
+export type Go = "rules" | "services" | "ready" | "open";
 export type Next = { says: string; button: { label: string; go: Go } | null };
 
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -51,9 +58,9 @@ export function statusFacts(s: AppStatus): Fact[] {
 export function nextStep(s: AppStatus, may: { share: boolean }): Next {
   if (s.problems || !s.renderable) return { says: "Next: fix the problems, so it can be tried and published", button: { label: "See the problems", go: "rules" } };
   if (s.checks?.failed) return { says: `Next: fix the ${s.checks.failed === 1 ? "failing check" : `${s.checks.failed} failing checks`}, or ask the App Expert to`, button: { label: "See the checks", go: "rules" } };
-  if (!s.sharing.shared && may.share) return { says: "Next: try it as each person, then share it for review", button: { label: "Share for review", go: "share" } };
+  if (!s.sharing.shared && may.share) return { says: "Next: try it as each person, then share it for review", button: { label: "Share for review", go: "ready" } };
   if (!s.services.ready) return { says: "Next: set up what it needs on this host before publishing", button: { label: "Set up services", go: "services" } };
-  if (!s.release) return { says: "Next: publish it, so the people it is shared with can use it", button: { label: "Publish", go: "releases" } };
-  if (!s.upToDate) return { says: `Next: publish these changes; people still use release ${s.release.release}`, button: { label: "Publish", go: "releases" } };
+  if (!s.release) return { says: "Next: publish it, so the people it is shared with can use it", button: { label: "Publish", go: "ready" } };
+  if (!s.upToDate) return { says: `Next: publish these changes; people still use release ${s.release.release}`, button: { label: "Publish", go: "ready" } };
   return { says: "Live and up to date", button: { label: "Open the app", go: "open" } };
 }

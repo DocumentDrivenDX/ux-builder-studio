@@ -51,6 +51,9 @@
     "src/panels/NoticesPanel.tsx": {
       "dismissing a notice is the person's own": 1
     },
+    "src/panels/ReadyPanel.tsx": {
+      "sharing and publishing are the builder's own decisions": 1
+    },
     "src/panels/ReleasesPanel.tsx": {
       "publishing and choosing who gets a release are the builder's own decisions": 10
     },

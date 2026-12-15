@@ -8,18 +8,11 @@ import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import type { AppAccess } from "./access.js";
 import { appNeeds, hostFacts } from "./needs.js";
 import { draftIsReleased, readReleases } from "./releases.js";
-import type { AppStatus } from "../src/status-strip.js";
+import { sharingOf, type AppStatus } from "../src/status-strip.js";
 
-export type { AppStatus };
+export { sharingOf, type AppStatus };
 
 type Verdict = { renderable: boolean; errors: unknown[]; warnings: unknown[] };
-
-/** Everyone the app is shared with beyond its owner (the owner is always in). */
-export function sharingOf(access: AppAccess) {
-  const own = access.owner ? `user:${access.owner}` : null;
-  const others = new Set([...access.users, ...access.editors].filter((p) => p !== own));
-  return { shared: others.size > 0 || !!access.team, principals: others.size, team: !!access.team };
-}
 
 export async function appStatus(
   id: string,

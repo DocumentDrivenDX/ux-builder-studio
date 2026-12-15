@@ -27,7 +27,7 @@ const labels = (s: AppStatus) => statusFacts(s).map((f) => `${f.label} (${f.tone
 
 test("a new draft that works says so, and asks to be shared for review", () => {
   assert.deepEqual(labels(ready), ["Draft (neutral)", "14 of 14 checks pass (good)", "Services ready (good)", "Not shared yet (warn)", "0 people this month (neutral)"]);
-  assert.deepEqual(nextStep(ready, may), { says: "Next: try it as each person, then share it for review", button: { label: "Share for review", go: "share" } });
+  assert.deepEqual(nextStep(ready, may), { says: "Next: try it as each person, then share it for review", button: { label: "Share for review", go: "ready" } });
 });
 
 test("the next step is the first thing in the way", () => {
@@ -37,13 +37,13 @@ test("the next step is the first thing in the way", () => {
   assert.equal(labels(failing)[1], "12 of 14 checks pass (bad)");
   assert.deepEqual(nextStep(failing, may), { says: "Next: fix the 2 failing checks, or ask the App Expert to", button: { label: "See the checks", go: "rules" } });
   // Someone who may not share it skips that step.
-  assert.equal(nextStep(ready, { share: false }).button?.go, "releases");
+  assert.equal(nextStep(ready, { share: false }).button?.go, "ready");
   const shared = { ...ready, sharing: { shared: true, principals: 2, team: false } };
   assert.equal(labels(shared)[3], "Shared with 2 people or groups (good)");
   const needs = { ...shared, services: { ready: false, missing: ["Secret: Everhour API key"] } };
   assert.equal(labels(needs)[2], "1 service to set up (warn)");
   assert.equal(nextStep(needs, may).button?.go, "services");
-  assert.deepEqual(nextStep(shared, may).button, { label: "Publish", go: "releases" });
+  assert.deepEqual(nextStep(shared, may).button, { label: "Publish", go: "ready" });
 });
 
 test("once published, it says whether the draft has changed since", () => {

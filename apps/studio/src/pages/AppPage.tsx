@@ -15,6 +15,7 @@ import { useParams } from "../router";
 import { AppRoom } from "../rooms/app/AppRoom";
 import { ActionsPanel, DataPanel, DeploymentPanel, OverviewPanel, RulesPanel, ScreensPanel, VersionsPanel } from "../panels/Panels";
 import { ReleasesPanel } from "../panels/ReleasesPanel";
+import { ReadyPanel } from "../panels/ReadyPanel";
 import { ServicesPanel } from "../panels/ServicesPanel";
 import { DiagramsPanel } from "../panels/DiagramsPanel";
 import { BrandPanel } from "../panels/BrandPanel";
@@ -64,7 +65,7 @@ function StartFromLink() {
 }
 
 registerIcons(iconCalendarClock, iconListTodo, iconActivity, iconMegaphone, iconBlocks, iconInfo, iconPalette, iconDatabase, iconPanelsTopLeft, iconZap, iconNetwork, iconListChecks, iconHistory, iconRocket, iconServer);
-const PANEL_ICONS: Record<Panel, string> = { overview: "info", backlog: "list-todo", prd: "file-text", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", schedules: "calendar-clock", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
+const PANEL_ICONS: Record<Panel, string> = { ready: "rocket", overview: "info", backlog: "list-todo", prd: "file-text", brand: "palette", data: "database", screens: "panels-top-left", actions: "zap", schedules: "calendar-clock", diagrams: "network", rules: "list-checks", versions: "history", services: "blocks", releases: "rocket", activity: "activity", notices: "megaphone", deployment: "server" };
 
 const APPEARANCES = [
   { value: "system", label: "Auto" },
@@ -110,6 +111,7 @@ function Builder() {
   };
 
   const panels: Record<Panel, ReactElement> = {
+    ready: <ReadyPanel />,
     overview: <OverviewPanel />,
     backlog: <BacklogPanel />,
     prd: <PrdPanel />,
@@ -221,7 +223,7 @@ function Builder() {
   return (
     <div className="builder">
       <header className="builder__head">
-        <StatusStrip onShare={() => setShareOpen(true)} refresh={shareOpen} />
+        <StatusStrip refresh={shareOpen} />
         <PageHeader
           title={app.name}
           description={<>
@@ -241,7 +243,7 @@ function Builder() {
         value={s.tab}
         onChange={(id: string) => s.setTab(id as BuilderTab)}
         tabs={BUILDER_TABS.map((t) => ({ id: t.id, label: t.label, panel: t.id === "preview" ? preview : taskPanel(t.id) }))}
-        agent={{ id: "builder.tab", description: "Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)" }}
+        agent={{ id: "builder.tab", description: "Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (Get it ready: the share checklist; rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)" }}
       />
       <ShareDialog appId={s.appId} appName={app.name} open={shareOpen} onClose={() => setShareOpen(false)} />
       <ConfirmDialog
@@ -291,7 +293,7 @@ const FACT_STATE: Record<Fact["tone"], string> = { good: "live", warn: "limited"
 /* The status strip (the product assessment's O2): whether the app is ready, in
    a few plain facts, and the one next step with its button. It reads the
    server's /status again whenever the app, its releases or its sharing change. */
-function StatusStrip({ onShare, refresh }: { onShare(): void; refresh: unknown }) {
+function StatusStrip({ refresh }: { refresh: unknown }) {
   const s = useStudio();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [bump, setBump] = useState(0);
@@ -304,8 +306,7 @@ function StatusStrip({ onShare, refresh }: { onShare(): void; refresh: unknown }
   if (!status) return null;
   const next = nextStep(status, { share: !!s.view?.access?.share });
   const go = (g: Go) => {
-    if (g === "share") onShare();
-    else if (g === "open") window.open(`/run/${encodeURIComponent(s.appId)}`, "_blank", "noreferrer");
+    if (g === "open") window.open(`/run/${encodeURIComponent(s.appId)}`, "_blank", "noreferrer");
     else s.setPanel(g as Panel);
   };
   return (
@@ -317,7 +318,7 @@ function StatusStrip({ onShare, refresh }: { onShare(): void; refresh: unknown }
         {s.building ? `Building · step ${s.building.step} of ${s.building.of}: ${s.building.title}` : next.says}
       </p>
       {next.button && !s.building ? (
-        <Button variant="primary" onClick={() => go(next.button!.go)} agent={{ id: "status.next", description: "The status strip's next step: see the problems or checks, share the app for review, set up its services, publish it, or open it" }}>{next.button.label}</Button>
+        <Button variant="primary" onClick={() => go(next.button!.go)} agent={{ id: "status.next", description: "The status strip's next step: show the problems or checks, the Get it ready checklist (to share or publish), or the services; or open the app" }}>{next.button.label}</Button>
       ) : null}
     </div>
   );

@@ -25,7 +25,7 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
   return [you, ...tries];
 }
 
-export type Panel = "overview" | "backlog" | "prd" | "brand" | "data" | "screens" | "actions" | "schedules" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
+export type Panel = "ready" | "overview" | "backlog" | "prd" | "brand" | "data" | "screens" | "actions" | "schedules" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
 
 /* The builder's tabs follow the builder's tasks (the product assessment's
    O3): the app itself first, then designing it, its data, checking and
@@ -49,6 +49,7 @@ export const PANELS: Array<{ id: Panel; label: string; tab: TaskTab }> = [
   { id: "backlog", label: "Backlog", tab: "design" },
   { id: "data", label: "Data", tab: "data" },
   { id: "services", label: "Services", tab: "data" },
+  { id: "ready", label: "Get it ready", tab: "check" },
   { id: "rules", label: "Rules", tab: "check" },
   { id: "versions", label: "Versions", tab: "check" },
   { id: "releases", label: "Releases", tab: "check" },
