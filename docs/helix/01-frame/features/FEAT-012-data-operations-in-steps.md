@@ -30,7 +30,8 @@ carry last week forward, duplicate an invoice with its lines, cascade a status.
   (`handler: steps:<action id>`). The engine runs the steps in the action's one
   store transaction (`packages/app-definition/src/engine.mjs`, `carryOut`).
 - **Desired outcome**: the same behaviour on every host that runs `umf.app`
-  apps. Batten's local host runs one row change per action today (see
+  apps. Batten's local host runs them in one transaction since profile
+  `umf.app.local-postgres/2` (see
   [Batten alignment](../../../batten-alignment.md)).
 
 ## Requirements

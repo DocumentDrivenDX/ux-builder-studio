@@ -5,7 +5,9 @@
    on a real Batten host, in a store of their own, and used as the studio uses
    them (src/batten.ts): a person signs in through Batten's local session and
    notes a gap; the host records who noted it and when, whatever the page
-   sends; only builders read gaps. */
+   sends; only builders read gaps. The organisation's admins and teams are
+   changed as the account page changes them, and read as the studio server
+   reads them (server/records.ts), with the host's own rules. */
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -18,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { exportBytes } from "@ux-builder/app-definition";
 import { prepareLocalApp } from "../../../packages/app-definition/src/local-postgres-program.mjs";
 import { STUDIO_PEOPLE, studioRecords } from "../deploy/studio-records.mjs";
+import { battenRecordsHost } from "../server/records.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const RUNTIME = join(ROOT, "vendor/batten/.cache/approval-runtime/bin/batten");
@@ -35,7 +38,7 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   }).on("error", reject);
 });
 
-test("gaps on a running Batten host: the host records who and when, builders read them", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
+test("on a running Batten host: gaps record who and when; admins and teams follow the host's rules", { skip: runnable ? false : "Batten's local runtime isn't built (npm run batten:local -- --setup)", timeout: 300_000 }, async () => {
   const port = await freePort();
   const stores = mkdtempSync(join(tmpdir(), "studio-records-"));
   const host = spawn(process.execPath, [join(ROOT, "scripts/batten-local.mjs"), "--studio", "--port", String(port)], {
@@ -56,7 +59,7 @@ test("gaps on a running Batten host: the host records who and when, builders rea
       assert.equal(res.status, 200, `signing in ${person}`);
       const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
       return async (op: string, inputs: Record<string, unknown>) => {
-        const r = await fetch(`${base}/api/operations/${op}`, { method: "POST", headers: { "content-type": "application/json", origin: base, cookie }, body: JSON.stringify({ inputs, ...(op === "snapshot" ? {} : { key: crypto.randomUUID() }) }) });
+        const r = await fetch(`${base}/api/operations/${op}`, { method: "POST", headers: { "content-type": "application/json", origin: base, cookie }, body: JSON.stringify({ inputs, ...(op === "snapshot" ? {} : { key: crypto.randomUUID(), issued_at: new Date().toISOString() }) }) });
         return r.json() as Promise<any>;
       };
     };
@@ -75,6 +78,26 @@ test("gaps on a running Batten host: the host records who and when, builders rea
     const seen = (await owner("snapshot", {})).result.records.gap;
     assert.deepEqual(seen.map((g: any) => g.by), ["casey.brooks@harborvale.example", "casey.brooks@harborvale.example"], "a 'by' the page sends is ignored");
     for (const g of seen) assert.ok(Date.parse(g.at) >= before - 1000 && Date.parse(g.at) <= Date.now() + 1000, `noted at ${g.at}: the host's clock, not the page's`);
+
+    // The organisation's admins and teams, with Batten's rules (the same ones test/account-library.test.ts runs in memory).
+    const records = battenRecordsHost(base);
+    const code = async (person: string, action: string, inputs: Record<string, unknown>) => { const r = await records.run(person, action, inputs); return r.ok ? "ok" : r.code; };
+    assert.equal(await code("casey", "create-team", { id: "nope", name: "Nope" }), "NOT_A_BUILDER");
+    assert.equal(await code("priya", "create-team", { id: "lit", name: "Litigation tools" }), "ok");
+    assert.equal(await code("priya", "add-team-member", { id: "m-sam", team: "lit", principal: "user:sam.okafor@harborvale.example", role: "builder" }), "ok");
+    assert.equal(await code("priya", "add-team-member", { id: "m-corp", team: "lit", principal: "group:corporate", role: "member" }), "ok");
+    assert.deepEqual((await records.snapshot("casey")).team.map((t: any) => t.id), ["lit"], "Casey is in it through the corporate group");
+    assert.deepEqual((await records.snapshot("casey")).studio_admin, [], "only admins see who the admins are");
+    const server = await records.snapshot("studio-server");
+    assert.deepEqual([server.team.length, server.team_member.length, server.studio_admin.length], [1, 3, 2], "the studio server reads every team and admin");
+    const mine = server.team_member.find((m: any) => m.role === "admin")!.id;
+    assert.equal(await code("priya", "remove-team-member", { target: mine }), "TEAM_ADMIN_REQUIRED");
+    assert.equal(await code("alex", "add-admin", { id: "partners", principal: "group:partners" }), "ok");
+    assert.equal(await code("alex", "remove-admin", { target: "admins-builders" }), "ok");
+    assert.equal(await code("sam", "change-team", { target: "lit", name: "Mine" }), "NOT_TEAM_ADMIN", "with the builder group no longer admins, Sam (a team builder) doesn't run the team");
+    assert.equal(await code("priya", "change-team-member", { target: "m-sam", role: "admin" }), "ok");
+    assert.equal(await code("sam", "remove-team", { target: "lit" }), "ok", "a team admin removes it, with its members, in one transaction");
+    assert.deepEqual((await records.snapshot("studio-server")).team_member, []);
   } finally {
     host.kill("SIGTERM");
     await new Promise((r) => host.once("exit", r));

@@ -4,13 +4,18 @@
 
    On your own there is nothing to set up: you are the admin and a builder,
    your apps and library are yours, and teams appear once the studio has an
-   organisation's sign-in. */
+   organisation's sign-in.
+
+   Admins and teams are kept on the studio's Batten host and changed there
+   (src/batten.ts); the studio server reads them for its own checks. */
 import { useEffect, useState } from "react";
 import { Card, Dialog, Notice, StatusPill } from "@ux-builder/ui";
 import { Cluster, ConfirmDialog, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, type Account, type Team, type TeamRole } from "../api";
 import { refreshAccount, useAccount } from "../account";
+import * as batten from "../batten";
+import { useSession, type Me } from "../session";
 import { navigate } from "../router";
 
 const ROLE_LABEL: Record<TeamRole, string> = { admin: "Team admin", builder: "Builder", member: "Member" };
@@ -29,6 +34,7 @@ const toPrincipal = (s: string) => { const t = s.trim(); return !t ? "" : /^(use
 /** The organisation (or your own studio): its teams and their members, who its admins are, and who owns each app. */
 export function AccountPage() {
   const account = useAccount();
+  const { me: person } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Team | null>(null);
@@ -75,10 +81,10 @@ export function AccountPage() {
             </Stack>
           </Card>
         ) : null}
-        {me.roles.admin && !org.solo ? <Admins account={account} onError={setError} /> : null}
+        {me.roles.admin && !org.solo && person ? <Admins me={person} account={account} onError={setError} /> : null}
         {me.roles.admin && !org.solo ? <AllApps account={account} onError={setError} /> : null}
       </Stack>
-      <TeamDialog open={creating || !!editing} team={editing} onClose={() => { setCreating(false); setEditing(null); }} />
+      <TeamDialog me={person} open={creating || !!editing} team={editing} onClose={() => { setCreating(false); setEditing(null); }} />
       <ConfirmDialog
         open={!!removing}
         title={`Remove ${removing?.name ?? ""}?`}
@@ -86,15 +92,26 @@ export function AccountPage() {
         consequence="Only a team with no apps and nothing in its library can be removed: move them to someone or another team first."
         confirmLabel="Remove"
         onCancel={() => setRemoving(null)}
-        onConfirm={async () => { const t = removing; setRemoving(null); if (!t) return; try { await api.removeTeam(t.id); refreshAccount(); } catch (e) { setError(message(e)); } }}
+        onConfirm={async () => { const t = removing; setRemoving(null); if (!t || !person) return; try { await removeTeam(person, t); refreshAccount(); } catch (e) { setError(message(e)); } }}
         data-non-agent="removing a team is the person's own decision"
       />
     </Page>
   );
 }
 
+/* A team is removed only when nothing belongs to it: its apps and library items move first. */
+async function removeTeam(me: Me, t: Team) {
+  const use = await api.teamUse(t.id);
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  if (use.apps.length || use.library.length) {
+    const what = [use.apps.length ? `${n(use.apps.length, "app", "apps")} (${use.apps.join(", ")})` : "", use.library.length ? `${n(use.library.length, "library item", "library items")} (${use.library.join(", ")})` : ""].filter(Boolean).join(" and ");
+    throw new Error(`${t.name} still has ${what}; move them to someone or another team first`);
+  }
+  await batten.removeTeam(me, t.id);
+}
+
 /* Make a team, or change one: its name, description and members with their roles. */
-function TeamDialog({ open, team, onClose }: { open: boolean; team: Team | null; onClose(): void }) {
+function TeamDialog({ me, open, team, onClose }: { me: Me | null; open: boolean; team: Team | null; onClose(): void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [members, setMembers] = useState<Team["members"]>([]);
@@ -110,13 +127,14 @@ function TeamDialog({ open, team, onClose }: { open: boolean; team: Team | null;
     setWho("");
   };
   const save = async () => {
+    if (!me) return;
     setBusy(true);
+    const list = members.map(({ principal, role }) => ({ principal, role }));
     try {
-      if (team) await api.changeTeam(team.id, { name: name.trim(), description: description.trim(), members });
-      else await api.createTeam({ name: name.trim(), description: description.trim(), members });
-      refreshAccount();
+      if (team) await batten.changeTeam(me, team.id, { name: name.trim(), description: description.trim(), members: list }, team);
+      else await batten.createTeam(me, { name: name.trim(), description: description.trim(), members: list });
       onClose();
-    } catch (e) { setProblem(message(e)); } finally { setBusy(false); }
+    } catch (e) { setProblem(message(e)); } finally { setBusy(false); refreshAccount(); }
   };
   return (
     <Dialog open={open} onClose={onClose} title={team ? `Change ${team.name}` : "New team"}
@@ -151,12 +169,12 @@ function TeamDialog({ open, team, onClose }: { open: boolean; team: Team | null;
 }
 
 /* Who runs the organisation. */
-function Admins({ account, onError }: { account: Account; onError(m: string): void }) {
+function Admins({ me, account, onError }: { me: Me; account: Account; onError(m: string): void }) {
   const [list, setList] = useState<string[]>(account.admins ?? []);
   const [who, setWho] = useState("");
   useEffect(() => setList(account.admins ?? []), [account]);
   const save = async (next: string[]) => {
-    try { const r = await api.setAdmins(next); setList(r.admins); refreshAccount(); } catch (e) { onError(message(e)); }
+    try { setList(await batten.setAdmins(me, next)); } catch (e) { onError(message(e)); } finally { refreshAccount(); }
   };
   return (
     <Card title="Admins">

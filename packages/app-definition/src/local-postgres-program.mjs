@@ -1,10 +1,14 @@
-/* Prepare the complete local app inventory without modifying the source. */
+/* Prepare the complete local app inventory without modifying the source.
+
+   Profile umf.app.local-postgres/2 (Batten SD-006): an action may make several
+   row changes, applied by the host in one transaction (at most 256). Actions that
+   send messages are not prepared yet: the program declares no channels. */
 import { createHash } from "node:crypto";
 import { checkProfile } from "./profile.mjs";
 import { indexDefinition } from "./model.mjs";
 import { sampleRows } from "./engine.mjs";
 import { withTables } from "./postgres-tables.mjs";
-import { singleChange } from "./steps.mjs";
+import { actionMessages } from "./steps.mjs";
 
 export function prepareLocalApp(source) {
   const document = JSON.parse(source);
@@ -16,10 +20,13 @@ export function prepareLocalApp(source) {
   }
   const actions = [...idx.actions.values()];
   for (const action of actions) {
-    if (!singleChange(idx, action)) throw new Error(`Unsupported local app action ${action.id}`);
+    const roles = action.authorization?.profile?.id === "umf.app.roles" && action.authorization.profile.version === "1";
+    if (!roles || action.atomicity !== "single-store" || action.postconditions.length || actionMessages(idx, action).length) {
+      throw new Error(`Unsupported local app action ${action.id}`);
+    }
   }
   return {
-    format: "umf.app.local-postgres/1",
+    format: "umf.app.local-postgres/2",
     sourceSha256: createHash("sha256").update(source).digest("hex"),
     physical: withTables(document),
     seed: sampleRows(idx).map(({ record, rows }) => ({ record: { element: record }, rows })),

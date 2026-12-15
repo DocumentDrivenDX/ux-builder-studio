@@ -86,11 +86,11 @@ gets a draft PR to Batten when the slice that needs it starts.
 
 | # | Gap | Why the area needs it | Where it shows |
 |---|---|---|---|
-| 1 | **UMF validation a hook can call** | Saving must refuse an invalid app. UMF's SDK is a native module (or a 44 MB WebAssembly build), which a hook's Node process may not load. Batten's own `batten.umf` is designed, not built. | `change-app`, `create-app`, `restore-version`, `make-variant` |
-| 2 | **Reads a hook answers** | Opening an app reads one definition by id. A bundled app's only read is the whole snapshot; every other operation is an action that changes something. | `open-app`, `open-version`, `list-versions` |
-| 3 | **Larger requests to a bundled app** | The bundled host takes request bodies up to 16 KiB. One batch of the App Expert's operations is often larger. The plain local host has file transfer (#89) for large inputs; the bundled host has neither. | `change-app`, importing an app |
+| 1 | **UMF validation a hook can call** | Saving must refuse an invalid app. UMF's SDK is a native module (or a 44 MB WebAssembly build), which a hook's Node process may not load. Batten's own `batten.umf` is designed, not built. Draft PR [#107](https://github.com/DocumentDrivenDX/batten/pull/107) designs it (SD-011): the hook asks the host to validate, and the studio's own JavaScript semantics run in the hook on the places the host hands back. | `change-app`, `create-app`, `restore-version`, `make-variant` |
+| 2 | **Reads a hook answers** | Opening an app reads one definition by id. A bundled app's only read is the whole snapshot; every other operation is an action that changes something. Draft PR [#106](https://github.com/DocumentDrivenDX/batten/pull/106): reads declared in `capabilities.json`, answered by a hook that may read storage but not write it. | `open-app`, `open-version`, `list-versions` |
+| 3 | **Larger requests to a bundled app** | The bundled host takes request bodies up to 16 KiB. One batch of the App Expert's operations is often larger. The plain local host has file transfer (#89) for large inputs; the bundled host has neither. Draft PR [#108](https://github.com/DocumentDrivenDX/batten/pull/108): the operator raises the limit (`batten run --max-request-bytes`, up to 1 MiB); a hook may take the large inputs and pass the worker less than 64 KiB. | `change-app`, importing an app |
 | 4 | **Each app's draft data on Batten** | A save that changes the data model redeploys the app's draft schema. That is stage 5 (each app as its own Batten app); until then it stays a small Node step after a save. | `change-app` |
-| 5 | **Several row changes in the studio's own worker** | `create-app` and `delete-app` change more than one row. Batten has multi-row actions (#36, profile `/2`); the studio's local program still emits profile `/1`. This one is studio work, not a Batten gap. | `create-app`, `delete-app` |
+| 5 | **Several row changes in the studio's own worker** | `create-app` and `delete-app` change more than one row. Batten has multi-row actions (#36, profile `/2`), and the studio's local program now prepares apps as `/2`. Done. | `create-app`, `delete-app` |
 | 6 | **New records on a lasting store** | Re-admission refuses new tables, so the studio's own store is set aside and starts again each time an area moves in. Acceptable while moving; the set-aside store is kept. | each slice |
 | 7 | **Hooks on the Databricks host** | SD-007 slice 3. The deployed studio has no Batten host yet, so this area moves locally first. | deployment |
 
@@ -107,6 +107,9 @@ gets a draft PR to Batten when the slice that needs it starts.
    in `server/account.ts`) moving in as records too. The Node server reads sharing from the Batten host for its own
    checks, as the signed-in person, until each of its routes has moved. `access.json`
    and `server/access.ts` go in the same change.
+   - **Done: the organisation's admins and teams** are records on the studio's Batten
+     host; the studio server reads them as `studio-server` before each request
+     (studio-on-batten-plan.md, stage 3). Next: `app` and `app_share`.
 4. **Versions and saving**, once gaps 1–3 are in Batten: the hooks above, versions in
    storage, and the draft-schema step left in Node (gap 4). `definition.json`,
    `versions/` and `history.json` go in the same change, with a one-time import of

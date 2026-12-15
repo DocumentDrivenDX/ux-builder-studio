@@ -26,6 +26,7 @@ import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { CHANNELS, identityRecord, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, setChannels, setReleaseGroups, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { configureAccount, getTeam, isAdmin, mayBuildIn, teamRole } from "./account.js";
+import { fresh, useRecords } from "./records.js";
 import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, userOf, type User } from "./auth.js";
@@ -49,7 +50,6 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   // The organisation is this studio and its sign-in; with no sign-in it is one person's.
   configureAccount({
     solo: auth.config.mode === "none",
-    builderGroups: auth.config.builderGroups,
     adminGroups: auth.config.adminGroups ?? [],
     name: process.env.STUDIO_ORG_NAME ?? (auth.config.mode === "local" ? ORG.name : auth.config.mode === "none" ? "Your studio" : auth.config.organisation ?? auth.config.label),
   });
@@ -67,6 +67,12 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   }));
   auth.mount(app);
   app.use(auth.guard());
+  /* The studio's records its routes check (who runs the organisation, the
+     teams), read again from Batten before each request (records.ts). */
+  useRecords(auth.config.mode !== "none");
+  app.use((_req, res, next) => {
+    fresh().then(() => next(), (e) => res.status(503).json({ code: "RECORDS_UNAVAILABLE", message: `The studio's records host isn't answering: ${e?.message ?? e}. Start the studio with npm run dev, which starts it.` }));
+  });
 
   app.get("/api/themes", (_req, res) => {
     const m = manifest as any;

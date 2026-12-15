@@ -15,15 +15,49 @@ import { apply, createApp } from "../../../packages/app-definition/src/index.mjs
 
 export const STUDIO_RECORDS_ID = "studio.records";
 
-/* The studio's local people, with the same ids the studio's own sign-in gives them. */
+/* The studio's local people, with the same ids the studio's own sign-in gives them,
+   and their groups in the sample organisation (server/org/sample-org.ts), which
+   rules read as user.groups. "studio-server" is the studio's own server, which
+   reads the records its routes still check (server/records.ts); it changes nothing. */
+const person = (id, name, email, roles, groups, note) => ({ id, name, email, roles, attributes: { groups }, note });
 export const STUDIO_PEOPLE = [
-  { id: "owner", name: "Studio owner", email: "owner@localhost", roles: ["builder"], note: "A studio with no sign-in" },
-  { id: "alex", name: "Alex Morgan", email: "alex.morgan@harborvale.example", roles: ["builder"], note: "Sample organisation: managing partner" },
-  { id: "priya", name: "Priya Shah", email: "priya.shah@harborvale.example", roles: ["builder"], note: "Sample organisation: litigation associate" },
-  { id: "sam", name: "Sam Okafor", email: "sam.okafor@harborvale.example", roles: ["builder"], note: "Sample organisation: finance operations" },
-  { id: "jordan", name: "Jordan Lee", email: "jordan.lee@harborvale.example", roles: ["builder"], note: "Sample organisation: head of people" },
-  { id: "casey", name: "Casey Brooks", email: "casey.brooks@harborvale.example", roles: ["person"], note: "Sample organisation: not a builder" },
+  person("owner", "Studio owner", "owner@localhost", ["builder"], [], "A studio with no sign-in"),
+  person("alex", "Alex Morgan", "alex.morgan@harborvale.example", ["builder"], ["partners", "studio-builders"], "Sample organisation: managing partner"),
+  person("priya", "Priya Shah", "priya.shah@harborvale.example", ["builder"], ["litigation", "studio-builders"], "Sample organisation: litigation associate"),
+  person("sam", "Sam Okafor", "sam.okafor@harborvale.example", ["builder"], ["finance", "data-stewards", "studio-builders"], "Sample organisation: finance operations"),
+  person("jordan", "Jordan Lee", "jordan.lee@harborvale.example", ["builder"], ["hr", "studio-builders"], "Sample organisation: head of people"),
+  person("casey", "Casey Brooks", "casey.brooks@harborvale.example", ["person"], ["corporate"], "Sample organisation: not a builder"),
+  { id: "studio-server", name: "The studio's server", email: "studio-server@localhost", roles: ["service"], note: "Reads what the studio's routes still check" },
 ];
+
+/* ---------- rules about people, as umf.app expressions ---------- */
+
+const v = (path) => ({ var: path });
+const rows = (record) => ({ rows: [record] });
+const or = (...a) => ({ or: a });
+const and = (...a) => ({ and: a });
+const not = (a) => ({ not: [a] });
+const eq = (a, b) => ({ "==": [a, b] });
+const ne = (a, b) => ({ "!=": [a, b] });
+const lower = (a) => ({ lower: [a] });
+const some = (list, cond) => ({ some: [list, cond] });
+
+/* Does a principal ("everyone", "user:<email>" or "group:<id>") name the person using the app? */
+export const names = (principal) => or(
+  eq(principal, "everyone"),
+  eq(lower(principal), { cat: ["user:", lower(v("user.email"))] }),
+  { in: [principal, { map: [v("user.groups"), { cat: ["group:", v("row")] }] }] },
+);
+/* Is the person one of the organisation's admins? */
+const isAdmin = some(rows("studio_admin"), names(v("row.principal")));
+/* Is the person an admin of the team with this id? */
+const teamAdmin = (team) => some(rows("team_member"), and(eq(v("row.team"), team), eq(v("row.role"), "admin"), names(v("row.principal"))));
+/* May the person run the team: its admins, and the organisation's. */
+const mayManage = (team) => or(isAdmin, teamAdmin(team));
+/* Another admin membership of the team than this one. */
+const otherAdmin = (team, member, mine = false) => some(rows("team_member"), and(eq(v("row.team"), team), ne(v("row.id"), member), eq(v("row.role"), "admin"), ...(mine ? [names(v("row.principal"))] : [])));
+/* A person or a group of the organisation; "everyone" is never a team member or an admin. */
+const validPrincipal = (p) => and(ne(p, "everyone"), or(and({ in: ["user:", p] }, { in: ["@", p] }), { in: ["group:", p] }));
 
 const steps = [
   ["setIdentities", { identities: STUDIO_PEOPLE }],
@@ -63,6 +97,130 @@ const steps = [
     ],
     roles: ["builder", "person"],
   }],
+
+  /* ---------- the organisation: its admins and teams (formerly server/account.ts) ----------
+
+     Studio roles, separate from the roles inside each app: the organisation's
+     admins run its admins, every team, and the sharing of any app; builders make
+     apps; everyone else uses the apps shared with them. A team is people and
+     groups working together: each member is a team admin (runs the team), a
+     builder (changes its apps) or a member (uses them). */
+  ["addRecord", {
+    id: "studio_admin",
+    title: "Organisation admin",
+    description: "A person or group who runs the organisation",
+    fields: [{ name: "principal", type: "text", title: "Person or group", description: "user:<email> or group:<id>" }],
+  }],
+  ["addAccess", { id: "admins_seen", record: "studio_admin", roles: ["builder", "person"], when: isAdmin, description: "Only the organisation's admins see who its admins are" }],
+  ["addAccess", { id: "admins_server", record: "studio_admin", roles: ["service"], description: "The studio's server checks who the admins are" }],
+  ["setSamples", { record: "studio_admin", rows: [
+    { id: "admins-builders", principal: "group:studio-builders" },
+    { id: "admins-owner", principal: "user:owner@localhost" },
+  ] }],
+  ["addAction", {
+    id: "add-admin", name: "Add an admin", record: "studio_admin", kind: "create",
+    inputs: ["id", "principal"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_admin", when: isAdmin, message: "Only the organisation's admins may change who its admins are" },
+      { id: "admins_everyone", when: ne(v("params.principal"), "everyone"), message: "Everyone who signs in can't be an admin: name the people or groups who run the organisation" },
+      { id: "principal_invalid", when: validPrincipal(v("params.principal")), message: "An admin is a person (user:<email>) or a group (group:<id>)" },
+      { id: "admin_exists", when: not(some(rows("studio_admin"), eq(lower(v("row.principal")), lower(v("params.principal"))))), message: "They are already an admin" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-admin", name: "Remove an admin", record: "studio_admin", kind: "delete", roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_admin", when: isAdmin, message: "Only the organisation's admins may change who its admins are" },
+      { id: "admins_required", when: { ">": [{ count: [rows("studio_admin")] }, 1] }, message: "The organisation needs at least one admin" },
+      { id: "admin_self", when: some(rows("studio_admin"), and(ne(v("row.id"), v("params.target.id")), names(v("row.principal")))), message: "You would no longer be an admin: keep yourself, or a group you are in, on the list" },
+    ],
+  }],
+
+  ["addRecord", {
+    id: "team",
+    title: "Team",
+    description: "People and groups working together; its apps and library belong to it",
+    fields: [
+      { name: "name", type: "text", title: "Name" },
+      { name: "description", type: "longtext", title: "Description", required: false },
+      { name: "created_by", type: "email", title: "Made by" },
+      { name: "created_at", type: "datetime", title: "Made at" },
+    ],
+  }],
+  ["addRecord", {
+    id: "team_member",
+    title: "Team member",
+    description: "A person or group in a team, with their role there",
+    fields: [
+      { name: "principal", type: "text", title: "Person or group", description: "user:<email> or group:<id>" },
+      { name: "role", type: "text", title: "Role in the team", values: ["admin", "builder", "member"] },
+    ],
+  }],
+  ["addRelationship", { from: "team_member", to: "team", field: "team", name: "members" }],
+  /* A team with no members is one being removed (remove-team takes its members
+     out first, as the database requires, then the team): whoever is removing
+     it must still see it for that last step. */
+  ["addAccess", { id: "team_seen", record: "team", roles: ["builder", "person"], when: or(isAdmin, some(rows("team_member"), and(eq(v("row.team"), v("outer.id")), names(v("row.principal")))), not(some(rows("team_member"), eq(v("row.team"), v("outer.id"))))), description: "A team is seen by its members and the organisation's admins" }],
+  ["addAccess", { id: "team_member_seen", record: "team_member", roles: ["builder", "person"], when: or(isAdmin, some(rows("team_member"), and(eq(v("row.team"), v("outer.team")), names(v("row.principal"))))), description: "A team's members are seen by its members and the organisation's admins" }],
+  ["addAccess", { id: "team_server", record: "team", roles: ["service"], description: "The studio's server checks team roles" }],
+  ["addAccess", { id: "team_member_server", record: "team_member", roles: ["service"], description: "The studio's server checks team roles" }],
+  ["addAction", {
+    id: "create-team", name: "Make a team", record: "team", kind: "steps",
+    inputs: ["id", "name", "description"], optional: ["description"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_a_builder", when: or({ in: ["builder", v("user.roles")] }, isAdmin), message: "Only studio builders and admins may make teams" },
+      { id: "name_required", when: { present: [v("params.name")] }, message: "Give the team a name" },
+      { id: "team_exists", when: not(some(rows("team"), eq(lower(v("row.name")), lower(v("params.name"))))), message: "There is already a team with that name" },
+    ],
+    // Whoever makes the team runs it.
+    steps: [
+      { id: "team", do: "create", record: "team", values: { id: v("params.id"), name: v("params.name"), description: v("params.description"), created_by: v("user.email"), created_at: { now: [] } } },
+      { id: "admin", do: "create", record: "team_member", values: { team: v("created.team.id"), principal: { cat: ["user:", lower(v("user.email"))] }, role: "admin" } },
+    ],
+  }],
+  ["addAction", {
+    id: "change-team", name: "Change a team", record: "team", kind: "update",
+    inputs: ["name", "description"], optional: ["name", "description"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_team_admin", when: mayManage(v("params.target.id")), message: "Only the team's admins (or the organisation's) may change the team" },
+      { id: "name_required", when: or(eq(v("params.name"), null), { present: [v("params.name")] }), message: "Give the team a name" },
+      { id: "team_exists", when: not(some(rows("team"), and(ne(v("row.id"), v("params.target.id")), eq(lower(v("row.name")), lower(v("params.name")))))), message: "There is already a team with that name" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-team", name: "Remove a team", record: "team", kind: "steps", target: "target", roles: ["builder", "person"],
+    preconditions: [{ id: "not_team_admin", when: mayManage(v("params.target.id")), message: "Only the team's admins (or the organisation's) may remove the team" }],
+    steps: [
+      { do: "delete", record: "team_member", where: eq(v("row.team"), v("params.target.id")) },
+      { do: "delete", record: "team", row: "target" },
+    ],
+  }],
+  ["addAction", {
+    id: "add-team-member", name: "Add a team member", record: "team_member", kind: "create",
+    inputs: ["id", "team", "principal", "role"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_team_admin", when: mayManage(v("params.team")), message: "Only the team's admins (or the organisation's) may change the team" },
+      { id: "principal_invalid", when: validPrincipal(v("params.principal")), message: "A member is a person (user:<email>) or a group (group:<id>); everyone can't be" },
+      { id: "member_exists", when: not(some(rows("team_member"), and(eq(v("row.team"), v("params.team")), eq(lower(v("row.principal")), lower(v("params.principal")))))), message: "They are already in the team" },
+    ],
+  }],
+  ["addAction", {
+    id: "change-team-member", name: "Change a member's role", record: "team_member", kind: "update",
+    inputs: ["role"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_team_admin", when: mayManage(v("params.target.team")), message: "Only the team's admins (or the organisation's) may change the team" },
+      { id: "team_admin_required", when: or(eq(v("params.role"), "admin"), otherAdmin(v("params.target.team"), v("params.target.id"))), message: "A team needs at least one admin" },
+      { id: "admin_self", when: or(isAdmin, eq(v("params.role"), "admin"), not(names(v("params.target.principal"))), otherAdmin(v("params.target.team"), v("params.target.id"), true)), message: "You would no longer be this team's admin: keep yourself, or a group you are in, as an admin" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-team-member", name: "Remove a team member", record: "team_member", kind: "delete", roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_team_admin", when: mayManage(v("params.target.team")), message: "Only the team's admins (or the organisation's) may change the team" },
+      { id: "team_admin_required", when: or(ne(v("params.target.role"), "admin"), otherAdmin(v("params.target.team"), v("params.target.id"))), message: "A team needs at least one admin" },
+      { id: "admin_self", when: or(isAdmin, not(names(v("params.target.principal"))), otherAdmin(v("params.target.team"), v("params.target.id"), true)), message: "You would no longer be this team's admin: keep yourself, or a group you are in, as an admin" },
+    ],
+  }],
 ];
 
 export function studioRecords() {
@@ -73,6 +231,7 @@ export function studioRecords() {
     roles: [
       { id: "builder", name: "Builder", description: "Builds apps in the studio" },
       { id: "person", name: "Person", description: "Uses apps shared with them" },
+      { id: "service", name: "Studio server", description: "The studio's own server, reading what its routes check" },
     ],
   });
   for (const [op, args] of steps) doc = apply(doc, op, args);

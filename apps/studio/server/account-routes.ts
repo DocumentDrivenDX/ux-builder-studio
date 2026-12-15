@@ -1,10 +1,11 @@
 /* The account and the library over HTTP: the organisation, its admins and
-   teams (account.ts), and the library of things apps share (library.ts),
+   teams as this server reads them (account.ts; they are changed on Batten,
+   src/batten.ts), and the library of things apps share (library.ts),
    with each app's own brand kit. */
 
 import type express from "express";
 import type { NextFunction, Request, Response } from "express";
-import { admins, changeTeam, createTeam, getTeam, isAdmin, listTeams, mayManageTeam, organisationName, isSolo, removeTeam, setAdmins, studioRoles, teamRole, teamsOf, TEAM_ROLES, type Team } from "./account.js";
+import { admins, getTeam, isAdmin, listTeams, mayManageTeam, organisationName, isSolo, studioRoles, teamRole, teamsOf, TEAM_ROLES, type Team } from "./account.js";
 import { readAccess, type AppAccess } from "./access.js";
 import { AppError, listApps } from "./apps.js";
 import { userOf, type User } from "./auth.js";
@@ -95,7 +96,6 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
       ...(roles.admin ? { admins: admins() } : {}),
     });
   });
-  app.put("/api/account/admins", wrap((req, res) => { res.json({ admins: setAdmins(userOf(req), req.body?.admins) }); }));
 
   /* Every app with its owner and team, for an admin to recover one whose owner has left. */
   app.get("/api/account/apps", wrap((req, res) => {
@@ -106,12 +106,13 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
 
   /* ---------- teams ---------- */
 
-  app.post("/api/teams", wrap((req, res) => { const u = userOf(req); res.status(201).json(teamView(u, createTeam(u, req.body ?? {}))); }));
-  app.put("/api/teams/:id", wrap((req, res) => { const u = userOf(req); res.json(teamView(u, changeTeam(u, String(req.params.id), req.body ?? {}))); }));
-  app.delete("/api/teams/:id", wrap((req, res) => {
+  /* What still belongs to a team: it is removed (on Batten) only when nothing does. */
+  app.get("/api/teams/:id/use", wrap((req, res) => {
+    const u = userOf(req);
     const id = String(req.params.id);
-    removeTeam(userOf(req), id, { apps: listApps().filter((a: any) => readAccess(a.id).team === id).map((a: any) => a.name), assets: teamAssets(id).map((a) => a.name) });
-    res.json({ ok: true });
+    const t = getTeam(id);
+    if (!t || !(teamRole(u, t) || isAdmin(u))) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${id}`);
+    res.json({ apps: listApps().filter((a: any) => readAccess(a.id).team === id).map((a: any) => a.name), library: teamAssets(id).map((a) => a.name) });
   }));
 
   /* ---------- the library ---------- */

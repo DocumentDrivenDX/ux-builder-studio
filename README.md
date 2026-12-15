@@ -211,13 +211,16 @@ npm run batten:local -- --file app.umf.json       # an app exported from another
 
 It packages the app the way Batten's time-tracker example describes (a
 `batten.bundle/2` archive: the app's exact UMF bytes, its
-`umf.app.local-postgres/1` preparation, the app engine as Batten's worker and
+`umf.app.local-postgres/2` preparation, the app engine as Batten's worker and
 the studio's renderer). Then it runs `batten run` on `http://127.0.0.1:8820/`
 (change the port with `--port`), with Batten's own PostgreSQL and the app's
 sample people.
 
 - **Stores.** Each build gets its own store under `apps/studio/.batten/<app>/`.
-  A changed app starts fresh; an unchanged one reuses its store.
+  A changed app starts fresh; an unchanged one reuses its store. The studio's own
+  records (`npm run dev`) keep one store across builds; a build that adds or
+  changes their tables sets the old store aside (kept, never deleted) and starts
+  from the sample rows.
 - **First run.** The first run builds Batten's local runtime in
   `vendor/batten/.cache` with Batten's own prepare script. That needs `uv` and
   `bun`; the script installs a uv-managed Python 3.11. Homebrew's
@@ -225,13 +228,13 @@ sample people.
   against an older system libexpat. Rebuild with `--setup`.
 - **Apps Batten can't run yet.** The script refuses these before starting and
   lists the gaps, the same ones as the app's Batten needs document:
-  - actions carried out in steps;
+  - actions that send messages;
   - release data steps;
   - catalog sources and connections;
   - more than one module.
 
-  Batten's local host applies one row change per action and reads at most
-  1000 rows.
+  Batten's local host applies at most 256 row changes per action and reads at
+  most 1000 rows a table.
 
 ## Checks
 

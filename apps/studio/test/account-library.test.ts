@@ -1,7 +1,8 @@
 /* The account and the library, with the sample organisation signed in.
-   - Studio roles: admins run the organisation (seeded from the builder
-     groups), builders make apps, members use them; an admin can't lock
-     everyone out.
+   - Studio roles: admins run the organisation (to start with, the builder
+     group), builders make apps, members use them; an admin can't lock
+     everyone out. Admins and teams are changed on Batten (here, the same
+     rules in memory: test/records-memory.ts), and the studio reads them.
    - Teams: whoever makes one runs it; its builders change its apps, its
      members use them, and nobody else sees them. A team with apps or library
      items can't be removed.
@@ -17,6 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signInAs, type Caller } from "./sign-in.ts";
+import { useMemoryRecords } from "./records-memory.ts";
 
 const freePort = () => new Promise<number>((resolve) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => resolve(p)); }); });
 const [apiPort, idpPort, catalogPort] = [await freePort(), await freePort(), await freePort()];
@@ -32,6 +34,9 @@ const LEGACY = join(DATA, "brand", "kits");
 mkdirSync(LEGACY, { recursive: true });
 writeFileSync(join(LEGACY, "old-kit.json"), JSON.stringify({ id: "old-kit", name: "Old kit", createdAt: "2026-01-01T00:00:00.000Z", source: null, designSystem: "material", option: { id: "o1", title: "Calm", description: "", strategy: "brand", settings: {} }, brand: { appearances: { light: { color: {} }, dark: { color: {} } } }, colours: [], findings: [] }));
 
+// The studio's records (admins, teams), changed as the browser changes them on Batten.
+const records = useMemoryRecords();
+const as = (person: string) => (action: string, inputs: Record<string, unknown>) => records.run(person, action, inputs);
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const org = await startOrganisation();
@@ -51,38 +56,51 @@ test("everyone who signs in is in the organisation; the builder groups start as 
   const a = (await alex("GET", "/api/account")).body;
   assert.equal(a.organisation.solo, false);
   assert.deepEqual(a.me.roles, { admin: true, builder: true });
-  assert.deepEqual(a.admins, ["group:studio-builders"]);
+  assert.deepEqual(a.admins, ["group:studio-builders", "user:owner@localhost"]);
   assert.deepEqual(a.teamRoles, ["admin", "builder", "member"]);
   const c = (await casey("GET", "/api/account")).body;
   assert.deepEqual(c.me.roles, { admin: false, builder: false });
   assert.equal(c.admins, undefined, "only admins see who the admins are");
 });
 
-test("admins choose the admins, and can't leave the organisation without one or lock themselves out", async () => {
-  assert.equal((await casey("PUT", "/api/account/admins", { admins: ["user:" + emails.casey] })).body.code, "NOT_ADMIN");
-  assert.equal((await alex("PUT", "/api/account/admins", { admins: [] })).body.code, "ADMINS_REQUIRED");
-  assert.equal((await alex("PUT", "/api/account/admins", { admins: ["everyone", "group:studio-builders"] })).body.code, "ADMINS_EVERYONE", "everyone who signs in is never an admin");
-  assert.equal((await alex("PUT", "/api/account/admins", { admins: ["group:finance"] })).body.code, "ADMIN_SELF");
-  const r = await alex("PUT", "/api/account/admins", { admins: ["group:partners"] });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
+test("admins choose the admins on Batten, and can't leave the organisation without one or lock themselves out", async () => {
+  const code = async (r: Promise<any>) => { const x = await r; return x.ok ? "ok" : x.code; };
+  assert.equal(await code(as("casey")("add-admin", { id: "c", principal: `user:${emails.casey}` })), "NOT_ADMIN");
+  assert.equal(await code(as("alex")("add-admin", { id: "e", principal: "everyone" })), "ADMINS_EVERYONE", "everyone who signs in is never an admin");
+  assert.equal(await code(as("alex")("add-admin", { id: "partners", principal: "group:partners" })), "ok");
+  assert.equal(await code(as("alex")("remove-admin", { target: "admins-builders" })), "ok");
+  assert.equal(await code(as("alex")("remove-admin", { target: "admins-owner" })), "ok");
+  assert.equal(await code(as("alex")("remove-admin", { target: "partners" })), "ADMINS_REQUIRED");
+  assert.deepEqual((await alex("GET", "/api/account")).body.admins, ["group:partners"]);
   assert.equal((await priya("GET", "/api/account")).body.me.roles.admin, false, "Priya builds, but no longer runs the organisation");
   assert.equal((await alex("GET", "/api/account/apps")).status, 200);
   assert.equal((await priya("GET", "/api/account/apps")).body.code, "NOT_ADMIN");
 });
 
 let team: any;
-test("a builder makes a team and runs it; its members have the roles they're given", async () => {
-  assert.equal((await casey("POST", "/api/teams", { name: "Nope" })).body.code, "NOT_A_BUILDER");
-  const r = await priya("POST", "/api/teams", { name: "Litigation tools", description: "Apps for the litigation group", members: [{ principal: `user:${emails.sam}`, role: "builder" }, { principal: "group:corporate", role: "member" }, { principal: "nonsense", role: "admin" }] });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  team = r.body;
+test("a builder makes a team on Batten and runs it; its members have the roles they're given", async () => {
+  const code = async (r: Promise<any>) => { const x = await r; return x.ok ? "ok" : x.code; };
+  assert.equal(await code(as("casey")("create-team", { id: "nope", name: "Nope" })), "NOT_A_BUILDER");
+  assert.equal(await code(as("priya")("create-team", { id: "litigation-tools", name: "Litigation tools", description: "Apps for the litigation group" })), "ok");
+  assert.equal(await code(as("priya")("add-team-member", { id: "m-sam", team: "litigation-tools", principal: `user:${emails.sam}`, role: "builder" })), "ok");
+  assert.equal(await code(as("priya")("add-team-member", { id: "m-corp", team: "litigation-tools", principal: "group:corporate", role: "member" })), "ok");
+  assert.equal(await code(as("priya")("add-team-member", { id: "m-bad", team: "litigation-tools", principal: "nonsense", role: "admin" })), "PRINCIPAL_INVALID");
+  assert.equal(await code(as("priya")("create-team", { id: "again", name: "litigation TOOLS" })), "TEAM_EXISTS");
+  assert.equal(await code(as("sam")("change-team", { target: "litigation-tools", name: "Mine" })), "NOT_TEAM_ADMIN");
+  const p = (await priya("GET", "/api/account")).body.teams;
+  assert.equal(p.length, 1);
+  team = p[0];
   assert.equal(team.id, "litigation-tools");
   assert.equal(team.myRole, "admin");
-  assert.deepEqual(team.members, [{ principal: `user:${emails.priya}`, role: "admin" }, { principal: `user:${emails.sam}`, role: "builder" }, { principal: "group:corporate", role: "member" }], "whoever makes it runs it; an invalid member is dropped");
-  assert.equal((await priya("POST", "/api/teams", { name: "litigation TOOLS" })).body.code, "TEAM_EXISTS");
-  assert.equal((await sam("PUT", `/api/teams/${team.id}`, { name: "Mine" })).body.code, "NOT_TEAM_ADMIN");
-  assert.equal((await priya("PUT", `/api/teams/${team.id}`, { members: [{ principal: `user:${emails.sam}`, role: "builder" }] })).body.code, "TEAM_ADMIN_REQUIRED");
-  assert.equal((await priya("PUT", `/api/teams/${team.id}`, { members: [{ principal: `user:${emails.sam}`, role: "admin" }] })).body.code, "ADMIN_SELF");
+  assert.deepEqual(team.members.map((m: any) => [m.principal, m.role]), [[`user:${emails.priya}`, "admin"], [`user:${emails.sam}`, "builder"], ["group:corporate", "member"]], "whoever makes it runs it");
+  const mine = team.members.find((m: any) => m.role === "admin").id;
+  assert.equal(await code(as("priya")("remove-team-member", { target: mine })), "TEAM_ADMIN_REQUIRED");
+  assert.equal(await code(as("priya")("change-team-member", { target: "m-sam", role: "admin" })), "ok");
+  assert.equal(await code(as("priya")("change-team-member", { target: mine, role: "builder" })), "ADMIN_SELF", "an admin doesn't step down on their own");
+  assert.equal(await code(as("sam")("change-team-member", { target: mine, role: "builder" })), "ok", "another admin may do it");
+  assert.equal(await code(as("priya")("change-team", { target: team.id, name: "Mine" })), "NOT_TEAM_ADMIN");
+  assert.equal(await code(as("sam")("change-team-member", { target: mine, role: "admin" })), "ok");
+  assert.equal(await code(as("priya")("change-team-member", { target: "m-sam", role: "builder" })), "ok");
   const c = (await casey("GET", "/api/account")).body;
   assert.deepEqual(c.teams.map((t: any) => [t.id, t.myRole, t.mayManage]), [[team.id, "member", false]], "Casey is in it through the corporate group");
   assert.deepEqual((await jordan("GET", "/api/account")).body.teams, [], "Jordan isn't in it, and doesn't see it");
@@ -166,13 +184,15 @@ test("a library connection added to an app is the app's own copy, with the secre
 });
 
 test("a team with apps or library items can't be removed until they move", async () => {
-  const blocked = await priya("DELETE", `/api/teams/${team.id}`);
-  assert.equal(blocked.body.code, "TEAM_IN_USE");
-  assert.match(blocked.body.message, /1 app \(Deadlines\) and 2 library items/);
+  const use = await priya("GET", `/api/teams/${team.id}/use`);
+  assert.deepEqual([use.body.apps, [...use.body.library].sort()], [["Deadlines"], ["Deadline reminders", "Docket"]]);
+  assert.equal((await jordan("GET", `/api/teams/${team.id}/use`)).status, 404, "someone outside the team doesn't see it");
   assert.equal((await priya("PUT", `/api/apps/${teamApp}/access`, { team: null })).status, 200);
   assert.equal((await sam("GET", `/api/apps/${teamApp}`)).status, 404, "out of the team, it is Priya's alone");
   for (const id of [channel.id, connection.id]) assert.equal((await priya("PUT", `/api/library/${id}`, { scope: { kind: "personal" } })).status, 200);
-  assert.equal((await priya("DELETE", `/api/teams/${team.id}`)).status, 200);
+  assert.deepEqual((await priya("GET", `/api/teams/${team.id}/use`)).body, { apps: [], library: [] });
+  const r = await as("priya")("remove-team", { target: team.id });
+  assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual((await priya("GET", "/api/account")).body.teams, []);
 });
 

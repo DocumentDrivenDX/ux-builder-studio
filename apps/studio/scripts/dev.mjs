@@ -38,6 +38,8 @@ while (!(await fetch(`http://127.0.0.1:${battenPort}/api/session`).then((r) => r
   if (Date.now() - t00 > 5 * 60 * 1000) { console.error("Batten did not start within 5 minutes; see the [batten] lines above."); stop(); }
   await new Promise((r) => setTimeout(r, 1000));
 }
+// The studio server reads the records its routes check from the same host (server/records.ts).
+process.env.STUDIO_RECORDS_URL = `http://127.0.0.1:${battenPort}`;
 run("server", process.execPath, [...(existsSync(env) ? [`--env-file=${env}`] : []), "--import", "tsx", "server/main.ts"]);
 // Start the web UI once the server answers, so an open tab never asks a server
 // that is still loading UMF and the database (which shows as ECONNREFUSED).

@@ -40,7 +40,7 @@ export type VersionChanges = { from: number; to: number; items: ChangeItem[]; sh
 
 /* The account (server/account.ts): the organisation, studio roles and teams. */
 export type TeamRole = "admin" | "builder" | "member";
-export type Team = { id: string; name: string; description: string; members: Array<{ principal: string; role: TeamRole }>; createdAt: string; createdBy: string; myRole: TeamRole | null; mayManage: boolean; apps: number; library: number };
+export type Team = { id: string; name: string; description: string; members: Array<{ id?: string; principal: string; role: TeamRole }>; createdAt: string; createdBy: string; myRole: TeamRole | null; mayManage: boolean; apps: number; library: number };
 export type Account = {
   organisation: { name: string; signIn: string; mode: string; solo: boolean };
   me: { name: string; email: string; groups: string[]; roles: { admin: boolean; builder: boolean } };
@@ -199,11 +199,9 @@ export const api = {
   brandKitTokens: (id: string, version?: number | null) => call<KitTokens>("GET", `/api/library/${encodeURIComponent(id)}/tokens${version ? `?version=${version}` : ""}`),
   brandKitDownload: (id: string, version?: number | null) => `/api/library/${encodeURIComponent(id)}/tokens.json${version ? `?version=${version}` : ""}`,
   account: () => call<Account>("GET", "/api/account"),
-  setAdmins: (admins: string[]) => call<{ admins: string[] }>("PUT", "/api/account/admins", { admins }),
+  /** What still belongs to a team; it is removed on Batten (src/batten.ts) only when nothing does. */
+  teamUse: (id: string) => call<{ apps: string[]; library: string[] }>("GET", `/api/teams/${encodeURIComponent(id)}/use`),
   accountApps: () => call<{ apps: Array<{ id: string; name: string; owner: string | null; team: string | null; teamName: string | null; updatedAt?: string }> }>("GET", "/api/account/apps"),
-  createTeam: (input: { name: string; description?: string; members?: Team["members"] }) => call<Team>("POST", "/api/teams", input),
-  changeTeam: (id: string, input: { name?: string; description?: string; members?: Team["members"] }) => call<Team>("PUT", `/api/teams/${encodeURIComponent(id)}`, input),
-  removeTeam: (id: string) => call<{ ok: true }>("DELETE", `/api/teams/${encodeURIComponent(id)}`),
   library: (kind?: AssetKind) => call<{ items: LibraryItem[] }>("GET", `/api/library${kind ? `?kind=${kind}` : ""}`),
   libraryItem: (id: string, version?: number | null) => call<LibraryItem>("GET", `/api/library/${encodeURIComponent(id)}${version ? `?version=${version}` : ""}`),
   keepInLibrary: (input: { kind?: AssetKind; name: string; description?: string; scope: ScopeInput; content?: unknown; from?: { asset: string; version?: number }; madeIn?: { app: string; name: string } }) => call<LibraryItem>("POST", "/api/library", input),

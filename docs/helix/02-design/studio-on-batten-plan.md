@@ -106,7 +106,20 @@ then be built with its own tools.
    deleted from the old server in the same change.
    - **Moved: gaps** (2 routes). Record `gap`, action `note-gap`, readable by builders
      only. `server/gaps.ts` and `/api/gaps` are gone.
-   - 27 routes left.
+   - **Moved: the organisation's admins and teams** (3 routes: `PUT /api/account/admins`,
+     `POST /api/teams`, `PUT /api/teams/:id`, and the change half of `DELETE`). Records
+     `studio_admin`, `team` and `team_member`, with actions to add and remove an admin,
+     make, change and remove a team, and add, change and remove a member. Their rules
+     (no "everyone" admin, at least one admin, an admin doesn't drop themselves, a team
+     keeps an admin, only a team's admins change it) are the records' preconditions.
+     The account page changes them on Batten (`src/batten.ts`). The studio server reads
+     them as `studio-server`, a service identity that sees them and changes nothing
+     (`server/records.ts`), before each request it serves, for the checks its other
+     routes still make (who may share an app, build in a team, keep a library item).
+     `account.json` is no longer read or written. Removing a team asks the server first
+     what still belongs to it (`GET /api/teams/:id/use`), since apps and the library are
+     still the server's.
+   - 24 routes left.
 4. **Hook routes move**, area by area with the records and access rules they depend on,
    starting with apps, versions and sharing (every other area checks sharing):
    [Apps, versions and sharing on Batten](apps-on-batten.md) has the design and the
@@ -130,8 +143,8 @@ then be built with its own tools.
 | A lasting local store keeps its rows when the app is rebuilt | #39 |
 | The bundled local host serves overlapping calls (it served one at a time) | #40 |
 | Actions that change several rows | #35, #36 |
-| Reads a bundled app's hook answers | to open (apps area) |
-| Larger requests to a bundled app | to open (apps area) |
+| Reads a bundled app's hook answers | draft [#106](https://github.com/DocumentDrivenDX/batten/pull/106) |
+| Larger requests to a bundled app | draft [#108](https://github.com/DocumentDrivenDX/batten/pull/108) |
 | One host serving many apps | to open |
 | Migrations with data steps | to open |
 | Destroy/purge in platform assets | to open |
@@ -139,7 +152,7 @@ then be built with its own tools.
 | A person setting a secret's value | to open |
 | Browser rendering a URL a person types | to open |
 | Model streaming and tools | to open |
-| UMF validation a hook can call (`batten.umf` is designed, not built) | to open |
+| UMF validation a hook can call (`batten.umf` is designed, not built) | draft [#107](https://github.com/DocumentDrivenDX/batten/pull/107) (design, SD-011) |
 
 Each "to open" row gets its draft PR when the stage that needs it starts.
 
@@ -153,6 +166,26 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
   route did. Only builders read gaps.
 - **How many are kept:** the old file kept 2000. The record has no limit; the page
   shows the newest 200.
+### What the organisation loses until its gaps close
+
+- **The first person to sign in becoming the admin**, when nobody is: the store starts
+  with the builder group and the studio's owner as admins instead.
+- **The sign-in's admin groups** (`STUDIO_ADMIN_GROUPS`, the workspace's `admins` on
+  Databricks) still make someone an admin in the studio server's checks, but not in the
+  records' rules: such a person can't change the admins or a team on Batten unless the
+  list names them too. Rules that read the host's configuration are a Batten gap.
+- **The deployed studio** has no Batten host yet (gap 7 in apps-on-batten.md), so
+  admins and teams work only where the studio runs with one (`npm run dev`, which
+  tells the server where it is with `STUDIO_RECORDS_URL`). Without one the server
+  reads no records: the sign-in's admin groups are the admins, and there are no teams.
+- **A team removed while an app moves into it** isn't refused: the check of what
+  belongs to the team and the removal are two calls, until apps are records too.
+
+### Calling the records host
+
+Profile `/2` keeps a receipt for each change by its key and the time it was first sent,
+so every change carries `issued_at` along with its `key`, the same on a retry.
+
 - **Restarts:** a rebuild that keeps the tables is re-admitted on the same store (#39).
   One that changes the tables sets the store aside and starts a new one; the old store
   is kept, not deleted.

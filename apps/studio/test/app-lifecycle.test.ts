@@ -21,6 +21,8 @@ process.env.STUDIO_AUTH = "local";
 process.env.STUDIO_IDP_PORT = String(idpPort);
 process.env.STUDIO_CATALOG_PORT = String(catalogPort);
 process.env.STUDIO_PUBLIC_URL = `http://127.0.0.1:${apiPort}`;
+// The studio's records (admins, teams) from memory, not a Batten host (test/records-memory.ts).
+(await import("./records-memory.ts")).useMemoryRecords();
 const { createApi } = await import("../server/api.ts");
 const { startOrganisation } = await import("../server/organisation.ts");
 const { database, liveSchemaFor, schemaFor } = await import("../server/db.ts");

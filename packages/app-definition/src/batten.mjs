@@ -149,7 +149,7 @@ export function battenRequirements(doc) {
   }
   const stepped = [...idx.actions.values()].filter((a) => isStepsAction(a) && !singleChange(idx, a));
   if (stepped.length) {
-    gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they change several rows, or every row a condition keeps (umf.app action steps); this studio runs them, but Batten's hosts apply one row change per action (the umf.app.local-postgres/1 program) until they run umf.app steps");
+    gap(`Actions carried out in steps (${stepped.map((a) => a.name).join(", ")})`, "they change several rows, or every row a condition keeps (umf.app action steps); Batten's local host runs them in one transaction (profile umf.app.local-postgres/2); the studio doesn't prepare its apps for Batten's Databricks host yet");
   }
   const dataSteps = Array.isArray(idx.app.dataSteps) ? idx.app.dataSteps : [];
   if (dataSteps.length) {

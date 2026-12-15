@@ -12,7 +12,7 @@
    It packages the app as Batten packages a studio app (vendor/batten
    examples/time-tracker README, "Package the entire Studio app"; bundle format
    CONTRACT-015, batten.bundle/2): the app's exact UMF bytes, the
-   umf.app.local-postgres/1 preparation (prepareLocalApp), the app engine
+   umf.app.local-postgres/2 preparation (prepareLocalApp), the app engine
    bundled as Batten's worker, and the studio's renderer. Then it runs
    `batten run` on loopback, with Batten's own PostgreSQL and its sample people.
 
@@ -29,8 +29,8 @@
    Batten's local runtime is built once (--setup, or automatically when it is
    missing): Batten's own prepare script, run with a uv-managed Python 3.11.
 
-   What Batten can't run yet (its local host applies one row change per action
-   and has no migration phases) is refused before anything starts, with the
+   What Batten can't run yet (actions that send messages, release data steps:
+   it has no migration phases) is refused before anything starts, with the
    same gaps the app's Batten needs document lists. */
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -144,27 +144,33 @@ if (args.setup || !existsSync(RUNTIME)) setup();
 if (args.setup && !args.app && !args.file && !args.studio) process.exit(0);
 if (!has("bun")) fail("bun is needed to bundle the app (brew install oven-sh/bun/bun)");
 const doc = await loadApp(args);
-const { bab, digest, store, prepared } = build(doc, { lasting: !!args.studio });
+const lastingStore = (a) => !!a.studio;
+const { bab, digest, store, prepared } = build(doc, { lasting: lastingStore(args) });
 // A store Batten finished initializing records the admitted digest; one it didn't (an interrupted --init) is ours to remove.
 let fresh = !existsSync(join(store, "prepared.sha256"));
 if (fresh) rmSync(store, { recursive: true, force: true });
 /* A lasting store admitted for an earlier build: Batten re-admits this build on it when
    the tables are unchanged (batten run --readmit, Batten PR #39), keeping its rows. A
    Batten without --readmit, or a build that changes the tables, can't keep them: the old
-   store is set aside (never deleted) and a new one starts from the sample rows. */
+   store is set aside (never deleted) and a new one starts from the sample rows. Which
+   tables a store was made with is kept beside it (<store>.tables.sha256: the digest of
+   the build's table declarations), since Batten refuses a re-admission that adds one. */
+const tablesFile = `${store}.tables.sha256`;
+const tables = sha256(JSON.stringify(prepared.physical));
 let readmit = false;
 if (!fresh && readFileSync(join(store, "prepared.sha256"), "utf8") !== digest) {
   const supported = spawnSync(RUNTIME, ["run", "--help"], { encoding: "utf8" }).stdout.includes("--readmit");
-  const tablesKnown = existsSync(join(store, "tables.sha256"));
-  if (supported && tablesKnown) readmit = true;
+  const sameTables = existsSync(join(store, "tables.sha256")) && existsSync(tablesFile) && readFileSync(tablesFile, "utf8") === tables;
+  if (supported && sameTables) readmit = true;
   else {
     const aside = `${store}.${Date.now()}`;
     renameSync(store, aside);
     fresh = true;
-    console.warn(`batten:local: ${supported ? "this store predates Batten's table record" : "this Batten has no --readmit (Batten PR #39)"}, so the store can't take the new build.
+    console.warn(`batten:local: ${!supported ? "this Batten has no --readmit (Batten PR #39)" : "this build changes the store's tables"}, so the store can't take it.
   The old store is kept at ${aside}; a new one starts from the sample rows.`);
   }
 }
+if (lastingStore(args)) writeFileSync(tablesFile, tables);
 /* Batten provisions a store's tables only from a build-issued install plan whose digest
    the operator approved (batten run --postgres-install). This script issues it from the
    bundle it just built, with Batten's own scripts/prepare_postgres_install.py (UMF's
