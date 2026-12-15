@@ -31,7 +31,7 @@ export type BattenService = {
 };
 
 /** Where the inventory comes from: the branch the vendor/batten submodule follows (.gitmodules), for links to Batten's contracts and guides. */
-export const BATTEN_SOURCE = { repository: "https://github.com/DocumentDrivenDX/batten", branch: "claude/platform-catalog-proposal-3d503a" };
+export const BATTEN_SOURCE = { repository: "https://github.com/DocumentDrivenDX/batten", branch: "main" };
 
 export const battenServices = () => (inventory as { services: BattenService[] }).services;
 

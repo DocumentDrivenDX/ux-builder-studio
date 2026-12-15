@@ -85,10 +85,12 @@ then be built with its own tools.
 ## Order of work
 
 1. **Done:**
-   - `vendor/batten` moved to the integration branch tip; Batten's local runtime rebuilt
-     and checked by serving a studio app;
-   - draft PR #37 (hooks run on HTTP calls to the local host);
-   - draft PR #38 (TypeScript hooks design, SD-007).
+   - `vendor/batten` follows Batten's `main`, with every PR below merged; Batten's local
+     runtime rebuilt and checked by serving a studio app. Batten now provisions a store
+     only from a build-issued PostgreSQL install plan, which `scripts/batten-local.mjs`
+     issues with Batten's `scripts/prepare_postgres_install.py`;
+   - PR #37 (hooks run on HTTP calls to the local host);
+   - PR #38 (TypeScript hooks design, SD-007).
 2. **Done: the studio's records as a Batten app.**
    - `apps/studio/deploy/studio-records.mjs` defines them with the App Expert's typed
      operations. `npm run batten:local -- --studio` serves them from one lasting store,
@@ -108,7 +110,7 @@ then be built with its own tools.
 4. **Hook routes move**, area by area with the records and access rules they depend on,
    starting with apps, versions and sharing (every other area checks sharing). Built in
    Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and
-   storage in a bundled app), all draft. Still needed before saving can move: UMF
+   storage in a bundled app), all merged. Still needed before saving can move: UMF
    validation a hook can run, and redeploying an app's draft data through Batten.
 5. **Each app on its own Batten host** (draft and live), once one host can serve many
    apps and actions can change several rows (#35, #36).
@@ -147,5 +149,6 @@ Each "to open" row gets its draft PR when the stage that needs it starts.
   route did. Only builders read gaps.
 - **How many are kept:** the old file kept 2000. The record has no limit; the page
   shows the newest 200.
-- **Restarts:** until #39 is in `vendor/batten`, a rebuild that changes the engine
-  sets the store aside and starts a new one. The old store is kept, not deleted.
+- **Restarts:** a rebuild that keeps the tables is re-admitted on the same store (#39).
+  One that changes the tables sets the store aside and starts a new one; the old store
+  is kept, not deleted.

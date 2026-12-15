@@ -165,12 +165,23 @@ if (!fresh && readFileSync(join(store, "prepared.sha256"), "utf8") !== digest) {
   The old store is kept at ${aside}; a new one starts from the sample rows.`);
   }
 }
+/* Batten provisions a store's tables only from a build-issued install plan whose digest
+   the operator approved (batten run --postgres-install). This script issues it from the
+   bundle it just built, with Batten's own scripts/prepare_postgres_install.py (UMF's
+   codegen, in Batten's local runtime), and passes its digest. */
+const install = [];
+if (fresh || readmit) {
+  const plan = join(dirname(bab), `${digest.slice(0, 16)}.postgres-install.json`);
+  const issued = spawnSync(join(BATTEN, ".cache/approval-runtime/bin/python"), ["scripts/prepare_postgres_install.py", bab, plan], { cwd: BATTEN, encoding: "utf8" });
+  if (issued.status !== 0) fail(`Batten couldn't issue the PostgreSQL install plan:\n${issued.stderr || issued.stdout}`);
+  install.push("--postgres-install", plan, "--postgres-install-sha256", issued.stdout.trim().split("\n").at(-1));
+}
 console.log(`${doc.id}${args.release ? ` release ${args.release}` : args.file ? "" : " (draft)"} on Batten's local host
   bundle   ${bab}
   manifest sha256 ${digest}
   store    ${store}${fresh ? " (new: Batten provisions it and seeds the sample rows)" : readmit ? " (kept: this build re-admitted on it)" : " (reused)"}
   people   ${prepared.actors.map((a) => `${a.name} (${a.roles.join(", ")})`).join("; ")}
   open     http://127.0.0.1:${args.port}/`);
-const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : readmit ? ["--readmit", "--prepared-sha256", digest] : [])], { stdio: "inherit" });
+const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : readmit ? ["--readmit", "--prepared-sha256", digest] : []), ...install], { stdio: "inherit" });
 child.on("exit", (code) => process.exit(code ?? 0));
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

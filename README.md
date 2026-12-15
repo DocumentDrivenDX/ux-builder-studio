@@ -190,15 +190,13 @@ schema. The studio's host profiles are `batten.host` documents. UMF validates
 all of them against the packages Batten publishes, read from `vendor/batten`
 and bundled into the deployed studio, so nothing of Batten's is copied here.
 
-`vendor/batten` is pinned to the head of Batten's open pull request #11 (the
-service inventory), on its branch `claude/platform-catalog-proposal-3d503a`.
-Once #11 merges, move it to Batten's `main`:
+`vendor/batten` follows Batten's `main`. To move it to the latest:
 
 ```sh
 git -C vendor/batten fetch origin main && git -C vendor/batten checkout origin/main
-git config -f .gitmodules submodule.vendor/batten.branch main
+npm run batten:local -- --setup     # rebuild Batten's local runtime
 npm run check
-git add .gitmodules vendor/batten && git commit
+git add vendor/batten && git commit
 ```
 
 ### Run an app on Batten's local host

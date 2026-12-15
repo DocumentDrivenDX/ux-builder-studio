@@ -7,8 +7,8 @@ ddx:
 
 # How Batten is an app's backend
 
-> Written from Batten's integration branch (`claude/platform-catalog-proposal-3d503a`,
-> the branch PR #11 stacks on): `packages/batten/src/batten/capabilities/_hooks.py`,
+> Written from Batten's integration branch (the branch PR #11 stacked on; Batten's
+> `main` since): `packages/batten/src/batten/capabilities/_hooks.py`,
 > `docs/services.json`, CONTRACT-003, CONTRACT-015, CONTRACT-030, ADR-009, SD-002 and
 > SD-003. The studio's side comes from `apps/studio/server/*` and
 > `packages/app-definition`. [Architecture](architecture.md) says what the studio runs
