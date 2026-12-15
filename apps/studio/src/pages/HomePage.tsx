@@ -1,6 +1,7 @@
-/* The catalog: every app built here, and a way to start a new one. A person can
-   type the request into the assistant instead; the assistant uses the same
-   catalog room to create the app. */
+/* The home page: a guided start (describe the app to the App Expert, or start
+   from an example), the apps built here, and the form for those who would
+   rather set an app up themselves. The App Expert uses the same catalog room
+   to create the app. */
 import { useEffect, useState } from "react";
 import { Card, Notice, StatusPill } from "@ux-builder/ui";
 import { Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
@@ -8,6 +9,8 @@ import { Button, ChoicePicker, Select, TextArea, TextField } from "../agent/gene
 import { api, onChange, type AppKind, type CatalogEntry, type CatalogInfo, type CatalogTree, type LibraryItem } from "../api";
 import { buildTeams, useAccount } from "../account";
 import { navigate } from "../router";
+import { examplesFor, exampleMeta, START_STEPS, type Example } from "../start";
+import { startWithAppExpert } from "../studio";
 import { CatalogRoom } from "../rooms/catalog/CatalogRoom";
 import { useSession } from "../session";
 
@@ -90,12 +93,74 @@ export function HomePage() {
     }
   };
 
+  // The guided start: one description to the App Expert; the form stays one click away.
+  const [prompt, setPrompt] = useState("");
+  const [setUp, setSetUp] = useState(() => !!query.get("kind"));
+  const examples = examplesFor(!!(catalog?.available && canReadCatalog));
+  const start = () => {
+    if (!prompt.trim()) return setError("Describe the app first: who uses it, and what they need to get done");
+    setError(null);
+    startWithAppExpert(prompt.trim());
+    setPrompt("");
+  };
+  const useExample = (e: Example) => {
+    setPrompt(e.prompt);
+    setError(null);
+    requestAnimationFrame(() => {
+      const box = document.getElementById("studio-start-prompt") as HTMLTextAreaElement | null;
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    });
+  };
+
   return (
     <Page>
       <CatalogRoom apps={apps ?? []} />
       <Stack gap={6}>
-        <PageHeader title="Your apps" description={me?.builder ? "Describe an app to the App Expert, or start one here. Every app is a definition the studio renders: no code to write or deploy." : "The apps shared with you. Studio builders make apps; ask one to share theirs with you."} />
         {me?.builder ? (
+        <section className="studio-start" aria-labelledby="studio-start-title">
+          <h1 id="studio-start-title" className="studio-start__title">What do you want to make?</h1>
+          <p className="studio-start__lead">Describe it in your own words. The App Expert asks a few questions, shows a plan, then builds it in front of you.</p>
+          <div className="studio-start__prompt">
+            <TextArea id="studio-start-prompt" label="Describe the app" hint="Who uses it, and what they need to get done" value={prompt} rows={3}
+              placeholder="e.g. Our team logs time each week and project leads approve it…"
+              onChange={(e: any) => setPrompt(e.target.value)}
+              onKeyDown={(e: any) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); } }}
+              agent={{ nonAgent: "the person's own description, sent to the App Expert as their first message" }} />
+            <div className="studio-start__go">
+              <Button onClick={start} agent={{ nonAgent: "starting a conversation with the App Expert is the person's; the App Expert builds with the catalog room's create-app action" }}>Start</Button>
+            </div>
+          </div>
+          {error && !setUp ? <Notice tone="error" title={error} role="alert" /> : null}
+          <h2 className="studio-start__sub">Or start from an example</h2>
+          <div className="studio-start__examples">
+            {examples.map((e) => (
+              <button key={e.id} type="button" className="studio-start__example" aria-pressed={prompt === e.prompt} onClick={() => useExample(e)}
+                data-non-agent="an example only fills in the person's description">
+                <strong>{e.title}</strong>
+                <span className="studio-meta">{exampleMeta(e)}</span>
+              </button>
+            ))}
+          </div>
+          <ol className="studio-start__steps" aria-label="What happens next">
+            {START_STEPS.map((s, i) => (
+              <li key={s.title} className="studio-start__step" aria-current={i === 0 ? "step" : undefined}>
+                <strong>{i + 1} {s.title}</strong>
+                <span className="studio-meta">{s.about}</span>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <Button variant="text" aria-expanded={setUp} onClick={() => { if (!setUp && !useCase.trim()) setUseCase(prompt.trim()); setSetUp((o) => !o); setError(null); }}
+              agent={{ nonAgent: "the form is the person's alternative to describing the app; the App Expert creates apps with the catalog room's create-app action" }}>
+              {setUp ? "Hide the form" : "Or set it up yourself, with a form"}
+            </Button>
+          </div>
+        </section>
+        ) : (
+          <PageHeader title="Your apps" description="The apps shared with you. Studio builders make apps; ask one to share theirs with you." />
+        )}
+        {me?.builder && setUp ? (
         <Card title="New app">
           <Stack gap={4}>
             <TextField label="App name" value={name} onChange={(e: any) => setName(e.target.value)} placeholder="Time tracker" agent={{ id: "new-app.name", description: "The new app's name" }} />
@@ -164,7 +229,7 @@ export function HomePage() {
         </Card>
         ) : null}
         {apps === null ? null : apps.length === 0 ? (
-          <Notice tone="info" title="No apps yet">Create one above, or tell the assistant what you need.</Notice>
+          <Notice tone="info" title="No apps yet">{me?.builder ? "The apps you make will be here." : "Nobody has shared an app with you yet."}</Notice>
         ) : (
           <Stack gap={6}>
             {groupApps(apps).map((g) => (
@@ -215,7 +280,7 @@ function groupApps(apps: CatalogEntry[]) {
     else shared.push(a);
   }
   const groups = [
-    ...(mine.length ? [{ key: "mine", title: teams.size || shared.length ? "Yours" : "Apps", apps: mine }] : []),
+    ...(mine.length ? [{ key: "mine", title: teams.size || shared.length ? "Yours" : "Your apps", apps: mine }] : []),
     ...[...teams.entries()].map(([id, t]) => ({ key: `team-${id}`, title: t.title, apps: t.apps })),
     ...(shared.length ? [{ key: "shared", title: "Shared with you", apps: shared }] : []),
   ];

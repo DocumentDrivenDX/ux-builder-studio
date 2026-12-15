@@ -105,6 +105,9 @@ export const showChange = (d: ShowChange) => window.dispatchEvent(new CustomEven
 /* A start on a message to the App Expert, for the person to finish and send (it opens the panel; it never sends). */
 export const ASK = "studio:ask";
 export const askAppExpert = (text: string) => window.dispatchEvent(new CustomEvent(ASK, { detail: { text } }));
+/* The guided start: the person's description goes to the App Expert as the first message of a new conversation. */
+export const START = "studio:start";
+export const startWithAppExpert = (text: string) => window.dispatchEvent(new CustomEvent(START, { detail: { text } }));
 /* While the App Expert builds a plan it showed: the step it is on (null once the turn ends). */
 export const BUILDING = "studio:building";
 export type Building = { appId: string; step: number; of: number; title: string };

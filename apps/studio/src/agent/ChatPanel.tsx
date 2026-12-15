@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
 import { Button, Card, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
 import { api, type VersionChanges } from "../api";
-import { ASK, reportBuilding, showChange, type Panel } from "../studio";
+import { ASK, START, reportBuilding, showChange, type Panel } from "../studio";
 import type { Plan } from "../rooms/plan";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
@@ -383,6 +383,27 @@ function LiveChat({ session }: { session: AgentSession }) {
     window.addEventListener(ASK, ask);
     return () => window.removeEventListener(ASK, ask);
   }, [dock]);
+  // The guided start on the home page: a new conversation that opens with the person's description.
+  // While the App Expert is busy with something else it waits in the box, to send when they choose.
+  const [queued, setQueued] = useState<string | null>(null);
+  useEffect(() => {
+    const start = (e: Event) => {
+      const text = ((e as CustomEvent<{ text: string }>).detail?.text ?? "").trim();
+      if (!text) return;
+      dock?.setMinimized(false);
+      setHistoryOpen(false);
+      if (busy) { setDraftRequest({ id: Date.now(), text }); return; }
+      if ((agent.messages ?? []).length || agent.conversationId) agent.startNewConversation?.();
+      setQueued(text);
+    };
+    window.addEventListener(START, start);
+    return () => window.removeEventListener(START, start);
+  }, [dock, busy, agent]);
+  useEffect(() => {
+    if (queued == null || (agent.messages ?? []).length || agent.conversationId || agent.isLoadingConversation) return;
+    setQueued(null);
+    send(queued);
+  }, [queued, agent.messages, agent.conversationId, agent.isLoadingConversation]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
     <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} busy={busy} onAsk={send} hint={inApp ? "Ask for a change, e.g. a Friday reminder…" : "Describe an app to build…"} />

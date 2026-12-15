@@ -26,6 +26,9 @@
       "saves the team": 1,
       "saves who owns the app": 1
     },
+    "src/pages/HomePage.tsx": {
+      "the person's own description, sent to the App Expert as their first message": 1
+    },
     "src/pages/LibraryPage.tsx": {
       "adding a library item to an app is the person's own decision": 1,
       "adds the library item to the app": 1,

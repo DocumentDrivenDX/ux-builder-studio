@@ -1,5 +1,5 @@
 {
-  "buildId": "109447a11dda8790",
+  "buildId": "873c57e2237fb232",
   "surfaces": [
     {
       "actions": [],
@@ -1704,7 +1704,7 @@
         {
           "control": "button",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Press \"Create app\": Create the new app from the name, use case and look, and open it (on its Brand and style section when the look comes from a website or logo)",
+          "description": "Press \"Create app\": Create the new app from the name, use case and look, and open it (on its Brand and style section when the look comes from a website or logo) It is in the Card.",
           "id": "new-app.create",
           "input": {
             "additionalProperties": false,
@@ -1717,6 +1717,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1725,7 +1730,7 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Choose \"What kind of app?\": What the new app is for: reporting on catalog data (read only), managing catalog data (read and change), or its own data model. It is in the Choice Picker.",
+          "description": "Choose \"What kind of app?\": What the new app is for: reporting on catalog data (read only), managing catalog data (read and change), or its own data model. It is in the Card, in the Choice Picker.",
           "id": "new-app.kind",
           "input": {
             "additionalProperties": false,
@@ -1750,6 +1755,11 @@
             {
               "kind": "panel",
               "openedBy": [],
+              "title": "Card"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
               "title": "Choice Picker"
             }
           ],
@@ -1759,7 +1769,7 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Choose \"Brand kit\": The brand kit from the library the new app wears.",
+          "description": "Choose \"Brand kit\": The brand kit from the library the new app wears. It is in the Card.",
           "id": "new-app.kit",
           "input": {
             "additionalProperties": false,
@@ -1780,6 +1790,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1788,7 +1803,7 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Choose \"How should it look?\": Where the new app's look comes from: the organisation's website, its logo, a brand kit in the library, or a built-in theme.",
+          "description": "Choose \"How should it look?\": Where the new app's look comes from: the organisation's website, its logo, a brand kit in the library, or a built-in theme. It is in the Card.",
           "id": "new-app.look-from",
           "input": {
             "additionalProperties": false,
@@ -1821,6 +1836,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1829,7 +1849,7 @@
         {
           "control": "text",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Type into \"App name\": The new app's name. Its placeholder, an example of what goes in it: \"Time tracker\".",
+          "description": "Type into \"App name\": The new app's name. Its placeholder, an example of what goes in it: \"Time tracker\". It is in the Card.",
           "id": "new-app.name",
           "input": {
             "additionalProperties": false,
@@ -1850,6 +1870,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1858,7 +1883,7 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Choose \"Where it lives\": Where the new app lives: the builder's own space, or one of the teams they build in. The field's hint: A team's builders can change its apps and everyone in the team can use them.",
+          "description": "Choose \"Where it lives\": Where the new app lives: the builder's own space, or one of the teams they build in. The field's hint: A team's builders can change its apps and everyone in the team can use them. It is in the Card.",
           "id": "new-app.space",
           "input": {
             "additionalProperties": false,
@@ -1879,6 +1904,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1887,7 +1917,7 @@
         {
           "control": "choice",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Choose \"Theme\": The built-in theme the new app starts with.",
+          "description": "Choose \"Theme\": The built-in theme the new app starts with. It is in the Card.",
           "id": "new-app.theme",
           "input": {
             "additionalProperties": false,
@@ -1908,6 +1938,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1916,7 +1951,7 @@
         {
           "control": "text",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Type into \"What should it do?\": The new app's use case, in the person's words. The field's hint: Who uses it, and what they need to get done.",
+          "description": "Type into \"What should it do?\": The new app's use case, in the person's words. The field's hint: Who uses it, and what they need to get done. It is in the Card.",
           "id": "new-app.use-case",
           "input": {
             "additionalProperties": false,
@@ -1937,6 +1972,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1945,7 +1985,7 @@
         {
           "control": "text",
           "declaredIn": "src/pages/HomePage.tsx",
-          "description": "Type into \"Website\": The organisation's website, whose brand the new app takes. The field's hint: The studio reads its colours, fonts and style, then shows three options to choose from. Its placeholder, an example of what goes in it: \"www.example.com\".",
+          "description": "Type into \"Website\": The organisation's website, whose brand the new app takes. The field's hint: The studio reads its colours, fonts and style, then shows three options to choose from. Its placeholder, an example of what goes in it: \"www.example.com\". It is in the Card.",
           "id": "new-app.website",
           "input": {
             "additionalProperties": false,
@@ -1966,6 +2006,11 @@
               "kind": "route",
               "path": "/",
               "title": "Home"
+            },
+            {
+              "kind": "panel",
+              "openedBy": [],
+              "title": "Card"
             }
           ],
           "source": "control",
@@ -1977,7 +2022,7 @@
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: new-app.website (Website), new-app.kit (Brand kit), new-app.theme (Theme), new-app.space (Where it lives), new-app.name (App name), new-app.use-case (What should it do?), new-app.kind (What kind of app?), new-app.look-from (How should it look?).",
+          "description": "What the page shows now. values: new-app.name (App name), new-app.use-case (What should it do?), new-app.kind (What kind of app?), new-app.look-from (How should it look?), new-app.website (Website), new-app.kit (Brand kit), new-app.theme (Theme), new-app.space (Where it lives).",
           "id": "state",
           "schema": {
             "properties": {
