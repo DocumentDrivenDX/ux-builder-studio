@@ -287,7 +287,7 @@ export type KitSources = {
 };
 
 /* One EventSource for the whole tab: definition and data changes. */
-export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules" };
+export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules" | "access" };
 const changeListeners = new Set<(e: ChangeEvent) => void>();
 let source: EventSource | null = null;
 export function onChange(listener: (e: ChangeEvent) => void) {

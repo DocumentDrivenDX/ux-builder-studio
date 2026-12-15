@@ -44,7 +44,7 @@ export function ReadyPanel() {
     }
   }, [appId]);
   useEffect(() => { void load(); }, [load, view?.version]);
-  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "release" || e.kind === "live")) void load(); }), [appId, load]);
+  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "release" || e.kind === "live" || e.kind === "access")) void load(); }), [appId, load]);
   useEffect(() => { api.directory().then((d) => setGroups(Object.fromEntries(d.groups.map((g) => [g.id, g.name])))).catch(() => {}); }, []);
 
   if (!view) return null;
@@ -146,7 +146,7 @@ export function ReadyPanel() {
         open={confirm}
         title={`Publish version ${plan.version}?`}
         objectName={`version ${plan.version}`}
-        consequence={`${who ? `${who[0].toUpperCase()}${who.slice(1)}` : "You and the app's editors"} get version ${plan.version}${plan.latest ? `, in place of release ${plan.latest.release}, on the data they already have` : ", with its data starting empty"}. You can roll back in Releases.`}
+        consequence={`${who ? `${who[0].toUpperCase()}${who.slice(1)}` : "You and the app's editors"} will get version ${plan.version}${plan.latest ? ` in place of release ${plan.latest.release}, keeping the data they already have` : "; the app's live data starts empty"}. You can roll back in Releases.`}
         confirmLabel="Publish"
         onCancel={() => setConfirm(false)}
         onConfirm={() => void publish()}

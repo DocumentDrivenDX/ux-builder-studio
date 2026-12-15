@@ -265,11 +265,13 @@ function LiveChat({ session }: { session: AgentSession }) {
   const [pending, setPending] = useState<number | null>(null);
   useEffect(() => {
     if (pending == null) return;
-    if (state === "working" || state === "needs-you") return;
+    if (state === "working") return;
+    // A turn that ends on a choice for the person (present_options) waits for them: it is no longer working.
+    if (state === "needs-you" && agent.presentedOptions && Date.now() - pending > 500) { setPending(null); return; }
     if ((state === "done" || state === "problem") && Date.now() - pending > 500) setPending(null);
     const t = setTimeout(() => setPending(null), 120000);
     return () => clearTimeout(t);
-  }, [pending, state]);
+  }, [pending, state, agent.presentedOptions]);
   const busy = pending != null || state === "working" || !!agent.isProcessing || !!agent.isStreaming;
   const thumbs = useThumbnails();
   const [previewing, setPreviewing] = useState<PreviewFile | null>(null);

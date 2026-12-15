@@ -202,6 +202,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     }
     const next: AppAccess = { owner, editors: clean(req.body?.editors ?? a.editors), users: clean(req.body?.users ?? a.users), roles, ...(team ? { team } : {}) };
     writeAccess(id, next);
+    // Who may use it changed: the builder's status strip and checklist say so at once.
+    emitChange(id, 0, "access");
     res.json({ access: next, rights: rights(u, next) });
   }));
 

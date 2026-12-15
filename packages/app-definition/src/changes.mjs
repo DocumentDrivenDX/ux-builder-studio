@@ -17,7 +17,13 @@ const REGION_WORDS = {
   chart: "chart", "week-grid": "week grid", schedule: "calendar", actions: "buttons", document: "document",
 };
 const humanize = (id) => String(id ?? "").replace(/[-_]+/g, " ").trim();
-const regionName = (r) => `${REGION_WORDS[r.kind] ?? humanize(r.kind)} ${r.title ? quote(r.title) : `(${humanize(r.id)})`}`;
+/* A region in words: its kind and title, or its id when that says more than the kind (never "the list (list)"). */
+const regionName = (r) => {
+  const kind = REGION_WORDS[r.kind] ?? humanize(r.kind);
+  if (r.title) return `${kind} ${quote(r.title)}`;
+  const id = humanize(r.id);
+  return id.toLowerCase() === kind.toLowerCase() || id.toLowerCase() === humanize(r.kind).toLowerCase() ? kind : `${kind} (${id})`;
+};
 
 /* Compare two lists of parts by id: added, removed, and (when both have it and it differs) changed. */
 function byId(before, after, idOf = (x) => x.id) {

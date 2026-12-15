@@ -28,3 +28,12 @@ test("the same definition has no changes, and a change only to sample rows says 
   assert.equal(show, null);
   assert.deepEqual(items.map((x) => [x.change, x.area]), [["changed", "samples"]]);
 });
+
+test("a region with no title is named by its kind, and by its id only when that says more", () => {
+  const before = demoDefinition();
+  const screen = before.extensions["umf.ux"].screens.find((s) => s.id === "entries");
+  const after = apply(before, "putScreen", { ...screen, regions: [{ id: "notice", kind: "notice", tone: "info", body: "Two" }, { id: "friday-reminder", kind: "notice", tone: "info", body: "Three" }, ...screen.regions] });
+  const words = describeChanges(before, after).items.map((x) => x.what);
+  assert.ok(words.includes("a notice on “My time”"), words.join("\n"));
+  assert.ok(words.includes("a notice (friday reminder) on “My time”"), words.join("\n"));
+});
