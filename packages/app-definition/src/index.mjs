@@ -17,3 +17,4 @@ export { parseWhen, firingsBetween, nextFirings, dueFiring, describeWhen, validT
 export { channelsOf, templateOf, placeholders, renderMessage, messageValue, recipientsOf, CHANNEL_KINDS, MAX_VALUES, MAX_VALUE_LENGTH, MAX_RECIPIENTS } from "./notify.mjs";
 export { prdOf, prdMarkdown, PRIORITIES } from "./prd.mjs";
 export { describeChanges } from "./changes.mjs";
+export { recordWords, expressionWords, fieldWords, plural, orList } from "./words.mjs";

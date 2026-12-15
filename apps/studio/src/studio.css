@@ -168,6 +168,25 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 .ready__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--piq-space-2) var(--piq-space-3); margin: 0; }
 .ready__facts dt { color: var(--piq-color-text-muted); }
 .ready__facts dd { margin: 0; }
+/* The Data panel in plain words. */
+.data-words__view { display: flex; justify-content: flex-end; }
+.data-words { display: flex; flex-direction: column; gap: var(--piq-space-4); container-type: inline-size; }
+.data-words__records { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--piq-space-3); }
+.data-words__record { display: flex; flex-direction: column; align-items: flex-start; gap: var(--piq-space-1); padding: var(--piq-space-3) var(--piq-space-4); border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); background: var(--piq-color-surface); color: var(--piq-color-text); font: inherit; text-align: start; cursor: pointer; }
+.data-words__record:hover { border-color: var(--piq-color-accent); }
+.data-words__record[aria-pressed="true"] { border-color: var(--piq-color-accent); box-shadow: 0 0 0 1px var(--piq-color-accent); background: color-mix(in oklab, var(--piq-color-accent) 8%, var(--piq-color-surface)); }
+.data-words__record:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+/* The words, and the sample table below them; side by side only when the panel is wide enough for both. */
+.data-words__record-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--piq-space-5); padding: var(--piq-space-5); border: var(--piq-border-default) solid var(--piq-color-border); border-radius: var(--piq-radius-card); background: var(--piq-color-surface); }
+@container (min-width: 68rem) { .data-words__record-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.data-words__words { display: flex; flex-direction: column; gap: var(--piq-space-4); min-inline-size: 0; }
+.data-words__sentence { margin: 0; font-size: var(--piq-font-size-h3, 1.125rem); color: var(--piq-color-text-strong); }
+.data-words__heading { margin: 0 0 var(--piq-space-2); font-size: var(--piq-font-size-body, 1rem); font-weight: var(--piq-font-weight-strong); color: var(--piq-color-text-strong); }
+.data-words__list { margin: 0; padding-inline-start: var(--piq-space-5); display: flex; flex-direction: column; gap: var(--piq-space-1); }
+.data-words__calcs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--piq-space-2); }
+.data-words__calc { padding: var(--piq-space-3); border-radius: var(--piq-radius-control); background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
+.data-words__try { display: flex; flex-direction: column; align-items: flex-start; gap: var(--piq-space-3); min-inline-size: 0; padding: var(--piq-space-4); border-radius: var(--piq-radius-card); background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
+.data-words__try > * { max-inline-size: 100%; }
 .builder__see-as { display: grid; gap: var(--piq-space-2); }
 .builder__see-as-label { color: var(--piq-field-label-fg, var(--piq-color-structure)); font-size: var(--piq-field-label-font-size, var(--piq-font-size-label)); font-weight: var(--piq-field-label-font-weight, var(--piq-font-weight-strong)); }
 .builder__sample { margin-block-start: var(--piq-space-2); }

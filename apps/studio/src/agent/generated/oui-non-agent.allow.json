@@ -48,6 +48,9 @@
       "closes the sources": 1,
       "the larger view is for the person to look at; the App Expert reads the options from the brand observation": 1
     },
+    "src/panels/DataWords.tsx": {
+      "it starts a message to the App Expert itself, for the person to finish": 1
+    },
     "src/panels/NoticesPanel.tsx": {
       "dismissing a notice is the person's own": 1
     },

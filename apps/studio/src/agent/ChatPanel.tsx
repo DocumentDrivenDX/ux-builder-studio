@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
 import { Button, Card, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
 import { api, type VersionChanges } from "../api";
-import { reportBuilding, showChange, type Panel } from "../studio";
+import { ASK, reportBuilding, showChange, type Panel } from "../studio";
 import type { Plan } from "../rooms/plan";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
@@ -371,6 +371,18 @@ function LiveChat({ session }: { session: AgentSession }) {
     download(`studio-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json", JSON.stringify({ studio: { model: session.model, appId, exportedAt: new Date().toISOString() }, ...record }, null, 2));
   };
   const minimized = !!dock?.state.minimized;
+  // "Ask to change this" elsewhere in the studio: the panel opens with the start of a message in its box.
+  const [draftRequest, setDraftRequest] = useState<{ id: number; text: string } | null>(null);
+  useEffect(() => {
+    const ask = (e: Event) => {
+      const text = (e as CustomEvent<{ text: string }>).detail?.text ?? "";
+      dock?.setMinimized(false);
+      setHistoryOpen(false);
+      setDraftRequest({ id: Date.now(), text });
+    };
+    window.addEventListener(ASK, ask);
+    return () => window.removeEventListener(ASK, ask);
+  }, [dock]);
   return (
     <>
     <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} busy={busy} onAsk={send} hint={inApp ? "Ask for a change, e.g. a Friday reminder…" : "Describe an app to build…"} />
@@ -425,6 +437,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         label="Conversation with the App Expert"
         onOpenFile={(f: PreviewFile) => setPreviewing(f)}
         onCardAction={onCardAction}
+        draftRequest={draftRequest ?? undefined}
       />
       )}
       <FilePreview file={previewing} load={thumbs.fileOf} onClose={() => setPreviewing(null)} />

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { indexDefinition, parseRule } from "@ux-builder/app-definition";
-import { Button } from "../agent/generated/bound/ux-builder-ui";
+import { Button, ChoicePicker } from "../agent/generated/bound/ux-builder-ui";
+import { DataWords } from "./DataWords";
 import { api, type CheckRun } from "../api";
 import { useStudio } from "../studio";
 
@@ -45,7 +46,27 @@ export function OverviewPanel() {
   );
 }
 
+/* The Data panel: what the app keeps in plain words, or the technical view
+   (fields, types, links and expressions). The choice is kept in this browser. */
+const DATA_VIEW = "ux-builder-studio.data-view";
+const DATA_VIEWS = [{ value: "words", label: "Plain words" }, { value: "technical", label: "Technical" }];
 export function DataPanel() {
+  const { view } = useStudio();
+  const [shown, setShown] = useState<string>(() => { try { return localStorage.getItem(DATA_VIEW) ?? "words"; } catch { return "words"; } });
+  const choose = (v: string) => { setShown(v); try { localStorage.setItem(DATA_VIEW, v); } catch { /* not kept; it still switches */ } };
+  if (!view) return null;
+  return (
+    <Stack gap={4}>
+      <div className="data-words__view">
+        <ChoicePicker label="Show the data" value={shown} options={DATA_VIEWS} onChange={choose}
+          agent={{ id: "data.view", description: "How the Data panel shows what the app keeps: in plain words (sentences, calculated values in words, tried on the sample data) or technical (fields, types and expressions)" }} />
+      </div>
+      {shown === "technical" ? <TechnicalData /> : <DataWords definition={view.definition} />}
+    </Stack>
+  );
+}
+
+function TechnicalData() {
   const { view } = useStudio();
   if (!view) return null;
   const idx = indexDefinition(view.definition);

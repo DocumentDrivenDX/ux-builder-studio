@@ -102,6 +102,9 @@ const StudioContext = createContext<Studio | null>(null);
 export const SHOW_CHANGE = "studio:show-change";
 export type ShowChange = { appId: string; version: number; show: { screen: string; regions: Record<string, "added" | "changed"> } | null; panel: Panel | null };
 export const showChange = (d: ShowChange) => window.dispatchEvent(new CustomEvent(SHOW_CHANGE, { detail: d }));
+/* A start on a message to the App Expert, for the person to finish and send (it opens the panel; it never sends). */
+export const ASK = "studio:ask";
+export const askAppExpert = (text: string) => window.dispatchEvent(new CustomEvent(ASK, { detail: { text } }));
 /* While the App Expert builds a plan it showed: the step it is on (null once the turn ends). */
 export const BUILDING = "studio:building";
 export type Building = { appId: string; step: number; of: number; title: string };

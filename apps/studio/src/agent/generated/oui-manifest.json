@@ -1,5 +1,5 @@
 {
-  "buildId": "9e777eddeb7d7ba8",
+  "buildId": "109447a11dda8790",
   "surfaces": [
     {
       "actions": [],
@@ -483,6 +483,43 @@
           ],
           "source": "control",
           "title": "Run checks"
+        },
+        {
+          "control": "choice",
+          "declaredIn": "src/panels/Panels.tsx",
+          "description": "Choose \"Show the data\": How the Data panel shows what the app keeps: in plain words (sentences, calculated values in words, tried on the sample data) or technical (fields, types and expressions)",
+          "id": "data.view",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose: words = Plain words; technical = Technical",
+                "enum": [
+                  "words",
+                  "technical"
+                ],
+                "type": "string",
+                "x-enum-titles": [
+                  "Plain words",
+                  "Technical"
+                ]
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "data_view",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Show the data"
         },
         {
           "control": "choice",
@@ -1423,12 +1460,12 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 77 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 78 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), preview.person-list (Person list), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it), prd.version (Document for).",
+          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), preview.person-list (Person list), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it), data.view (Show the data), prd.version (Document for).",
           "id": "state",
           "schema": {
             "properties": {
