@@ -26,40 +26,41 @@ export function previewPeople(view: AppView | null, me: Me | null): Identity[] {
 }
 
 export type Panel = "overview" | "backlog" | "prd" | "brand" | "data" | "screens" | "actions" | "schedules" | "diagrams" | "rules" | "versions" | "services" | "releases" | "activity" | "notices" | "deployment";
-/* The configuration panels, in two groups: first what the person sets and
-   decides themselves (the brand, notices, connections, releases, versions,
-   schedules, the app's lifecycle), then what the App Expert makes from the
-   conversation (the definition and the documents about it). */
-export type PanelGroup = "yours" | "made";
-export const PANEL_GROUPS: Array<{ id: PanelGroup; label: string }> = [
-  { id: "yours", label: "You set" },
-  { id: "made", label: "Made with the App Expert" },
-];
-export const PANELS: Array<{ id: Panel; label: string; group: PanelGroup }> = [
-  { id: "brand", label: "Brand and style", group: "yours" },
-  { id: "notices", label: "Notices", group: "yours" },
-  { id: "services", label: "Services", group: "yours" },
-  { id: "releases", label: "Releases", group: "yours" },
-  { id: "versions", label: "Versions", group: "yours" },
-  { id: "schedules", label: "Schedules and messages", group: "yours" },
-  { id: "activity", label: "Activity", group: "yours" },
-  { id: "overview", label: "Overview", group: "made" },
-  { id: "backlog", label: "Backlog", group: "made" },
-  { id: "prd", label: "Requirements document", group: "made" },
-  { id: "data", label: "Data", group: "made" },
-  { id: "screens", label: "Screens", group: "made" },
-  { id: "actions", label: "Actions", group: "made" },
-  { id: "rules", label: "Rules", group: "made" },
-  { id: "diagrams", label: "Diagrams", group: "made" },
-  { id: "deployment", label: "Database", group: "made" },
-];
 
-/* The builder shows one of two tabs at a time: the app's live preview (first, and shown on opening: the app is what matters), or its configuration panels. */
-export type BuilderTab = "configuration" | "preview";
+/* The builder's tabs follow the builder's tasks (the product assessment's
+   O3): the app itself first, then designing it, its data, checking and
+   publishing it, running it once people use it, and the technical views one
+   click away under Advanced. Each task tab holds the panels for that task. */
+export type BuilderTab = "preview" | "design" | "data" | "check" | "run" | "advanced";
 export const BUILDER_TABS: Array<{ id: BuilderTab; label: string }> = [
-  { id: "preview", label: "App preview" },
-  { id: "configuration", label: "App configuration" },
+  { id: "preview", label: "Preview" },
+  { id: "design", label: "Design" },
+  { id: "data", label: "Data" },
+  { id: "check", label: "Check and publish" },
+  { id: "run", label: "Run" },
+  { id: "advanced", label: "Advanced" },
 ];
+export type TaskTab = Exclude<BuilderTab, "preview">;
+export const PANELS: Array<{ id: Panel; label: string; tab: TaskTab }> = [
+  { id: "overview", label: "Overview", tab: "design" },
+  { id: "brand", label: "Brand and style", tab: "design" },
+  { id: "screens", label: "Screens", tab: "design" },
+  { id: "actions", label: "Actions", tab: "design" },
+  { id: "backlog", label: "Backlog", tab: "design" },
+  { id: "data", label: "Data", tab: "data" },
+  { id: "services", label: "Services", tab: "data" },
+  { id: "rules", label: "Rules", tab: "check" },
+  { id: "versions", label: "Versions", tab: "check" },
+  { id: "releases", label: "Releases", tab: "check" },
+  { id: "activity", label: "Activity", tab: "run" },
+  { id: "notices", label: "Notices", tab: "run" },
+  { id: "schedules", label: "Schedules and messages", tab: "run" },
+  { id: "prd", label: "Requirements document", tab: "advanced" },
+  { id: "diagrams", label: "Diagrams", tab: "advanced" },
+  { id: "deployment", label: "Database", tab: "advanced" },
+];
+export const tabOf = (p: Panel): TaskTab => PANELS.find((x) => x.id === p)!.tab;
+export const panelsOf = (t: TaskTab) => PANELS.filter((p) => p.tab === t);
 
 export type ApplyResult = { ok: true; version: number; redeployed: boolean; checks?: import("./api").ChecksAfterChange | null; unchanged?: boolean } | { ok: false; code: string; message: string; errors?: Array<{ code: string; path: string; message: string }> };
 
@@ -70,7 +71,7 @@ type Studio = {
   tab: BuilderTab;
   setTab(t: BuilderTab): void;
   panel: Panel;
-  /** Shows a configuration panel (and the configuration tab). */
+  /** Shows a panel, on the task tab that holds it. */
   setPanel(p: Panel): void;
   people: Identity[];
   person: Identity | null;
@@ -114,10 +115,16 @@ export const useStudio = () => {
 export function StudioProvider({ appId, children }: { appId: string; children: ReactNode }) {
   const [view, setView] = useState<AppView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<BuilderTab>("preview");
+  const [tab, setTabState] = useState<BuilderTab>("preview");
   const [panel, setPanelState] = useState<Panel>(PANELS[0].id);
   const [noticeDraft, setNoticeDraft] = useState<NoticeInput | null>(null);
-  const setPanel = useCallback((p: Panel) => { setPanelState(p); setTab("configuration"); }, []);
+  // Each task tab opens on the panel last shown on it (else its first).
+  const lastPanel = useRef<Partial<Record<TaskTab, Panel>>>({});
+  const setPanel = useCallback((p: Panel) => { lastPanel.current[tabOf(p)] = p; setPanelState(p); setTabState(tabOf(p)); }, []);
+  const setTab = useCallback((t: BuilderTab) => {
+    if (t !== "preview") setPanelState(lastPanel.current[t] ?? panelsOf(t)[0].id);
+    setTabState(t);
+  }, []);
   const [personId, setPersonId] = useState<string | null>(null);
   const [location, setLocation] = useState<Location | undefined>(undefined);
   const [previewKey, setPreviewKey] = useState(0);
@@ -154,12 +161,11 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
       const d = (e as CustomEvent<ShowChange>).detail;
       if (!d || d.appId !== appId) return;
       if (d.show) {
-        setTab("preview");
+        setTabState("preview");
         setLocation({ screen: d.show.screen });
         setHighlight({ version: version.current, screen: d.show.screen, regions: d.show.regions });
       } else if (d.panel) {
-        setPanelState(d.panel);
-        setTab("configuration");
+        setPanel(d.panel);
       }
     };
     const build = (e: Event) => {
@@ -170,7 +176,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
     window.addEventListener(SHOW_CHANGE, show);
     window.addEventListener(BUILDING, build);
     return () => { window.removeEventListener(SHOW_CHANGE, show); window.removeEventListener(BUILDING, build); };
-  }, [appId]);
+  }, [appId, setPanel]);
 
   const { me } = useSession();
   const live = !!(view?.definition.extensions?.["umf.app"]?.sources ?? []).length;
@@ -221,7 +227,7 @@ export function StudioProvider({ appId, children }: { appId: string; children: R
     },
     noticeDraft,
     setNoticeDraft,
-  }), [appId, view, error, tab, panel, setPanel, people, person, location, appearance, highlight, building, reload, previewKey, live, noticeDraft]);
+  }), [appId, view, error, tab, setTab, panel, setPanel, people, person, location, appearance, highlight, building, reload, previewKey, live, noticeDraft]);
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

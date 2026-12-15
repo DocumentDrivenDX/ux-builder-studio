@@ -17,6 +17,7 @@ import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
 import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
+import { appStatus } from "./status.js";
 import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
 import { scheduleStatus, setPaused, tryScheduleOnDraft } from "./schedules.js";
 import { archiveApp, archiveNoticeNow, isArchived, lifecycleOf, purgeApp, purgeState, refuseIfArchived, restoreApp } from "./lifecycle.js";
@@ -715,6 +716,13 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const u = userOf(req);
     const state = readReleases(id);
     res.json({ ...state, mine: releaseFor(u, a, state), rights: { publish: canEdit(u, a), groups: canShare(u, a) } });
+  }));
+  // Where the app stands, for the builder's status strip: its checks, services, latest release, sharing and use.
+  app.get("/api/apps/:id/status", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const a = mayEdit(req, id);
+    const [rec, used] = await Promise.all([getApp(id), peopleThisMonth()]);
+    res.json(await appStatus(id, rec, a, used.get(id) ?? 0));
   }));
   app.get("/api/apps/:id/releases/plan", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));

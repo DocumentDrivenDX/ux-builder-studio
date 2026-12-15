@@ -5,7 +5,7 @@
    the conversation stays open behind it, and restoring puts it back as it was. The arrow keys do the same on the grip
    (Shift resizes), so neither needs a pointer. Its last state is kept in this
    browser's localStorage and restored, kept inside the window. */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Button, Icon, registerIcons } from "@ux-builder/ui";
 import { iconGripVertical, iconMaximize2, iconMinus, iconPanelRight, iconPictureInPicture2 } from "@ux-builder/ui/icons";
 
@@ -181,11 +181,22 @@ export function DockControls() {
   );
 }
 
-/* The minimized panel: a bar at the bottom right with the App Expert's state
-   and what it is doing; pressing it brings the panel back. */
-export function MinimizedBar({ status, activity }: { status: ReactNode; activity?: string | null }) {
+/* The minimized panel is the App Expert as a bar (the product assessment's
+   O3): its state and what it is doing, and a line to ask for a change
+   straight away. Asking, or pressing its title, brings the panel back, so the
+   reply (its plan, or the change card) is in view. */
+export function MinimizedBar({ status, activity, onAsk, busy, hint }: { status: ReactNode; activity?: string | null; onAsk?: (text: string) => void; busy?: boolean; hint?: string }) {
   const dock = useDock();
+  const [text, setText] = useState("");
   if (!dock?.state.minimized) return null;
+  const ask = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || busy || !onAsk) return;
+    onAsk(t);
+    setText("");
+    dock.setMinimized(false);
+  };
   return (
     <div className="studio-chat-min" role="region" aria-label="App Expert (minimized)">
       <button type="button" className="studio-chat-min__open" onClick={() => dock.setMinimized(false)} aria-label="Open the App Expert panel" title="Open the App Expert">
@@ -194,6 +205,13 @@ export function MinimizedBar({ status, activity }: { status: ReactNode; activity
       </button>
       {status}
       {activity ? <span className="studio-chat-min__activity">{activity}</span> : null}
+      {onAsk && !activity ? (
+        <form className="studio-chat-min__ask" onSubmit={ask}>
+          <input className="studio-chat-min__input" value={text} onChange={(e) => setText(e.target.value)} disabled={busy}
+            aria-label="Ask the App Expert" placeholder={hint ?? "Ask for a change…"} />
+          <Button type="submit" variant="primary" size="sm" disabled={busy || !text.trim()}>Ask</Button>
+        </form>
+      ) : null}
     </div>
   );
 }

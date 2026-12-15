@@ -79,7 +79,7 @@ export type ReleasePlan = {
 async function plan(id: string) {
   const { definition, verdict, version } = await getApp(id);
   const blocked: string[] = [];
-  if (!verdict.valid) blocked.push(`Version ${version} has ${verdict.errors.length} problem${verdict.errors.length === 1 ? "" : "s"}: fix them (App configuration, Rules) before publishing`);
+  if (!verdict.valid) blocked.push(`Version ${version} has ${verdict.errors.length} problem${verdict.errors.length === 1 ? "" : "s"}: fix them (Check and publish, Rules) before publishing`);
   else if (!verdict.renderable) blocked.push(`Version ${version} cannot render: fix it before publishing`);
   // Every check must pass, and every required need be ready on this host.
   const run = await runChecks(definition, { handlers: connectorHandlers({ mode: "sample" }) });
@@ -125,6 +125,10 @@ function sameButBacklog(id: string, release: number, draft: AppDefinition) {
   }
 }
 
+/** The draft is the latest release (or differs from it only in its backlog): there is nothing new to publish. */
+export const draftIsReleased = (id: string, latest: Release, version: number, draft: AppDefinition) =>
+  latest.version === version || sameButBacklog(id, latest.release, draft);
+
 async function planNow(id: string, by: string): Promise<ReleasePlan> {
   const p = await plan(id);
   const latest = readReleases(id).releases.at(-1) ?? null;
@@ -140,7 +144,7 @@ async function planNow(id: string, by: string): Promise<ReleasePlan> {
       blockedNow.push(e instanceof DataStepRefused ? e.message : `Trying this release on the live data failed, so it can't be published: ${e?.message ?? e}`);
     }
   }
-  return { version: p.version, upToDate: !!latest && (latest.version === p.version || sameButBacklog(id, latest.release, p.definition)), latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
+  return { version: p.version, upToDate: !!latest && draftIsReleased(id, latest, p.version, p.definition), latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
 }
 
 export function publish(id: string, { by, note = "", channel = "alpha" }: { by: string; note?: string; channel?: Channel }) {

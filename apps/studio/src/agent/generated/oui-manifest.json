@@ -1,5 +1,5 @@
 {
-  "buildId": "99a4e289865ab196",
+  "buildId": "6347411e7b7ea581",
   "surfaces": [
     {
       "actions": [],
@@ -416,7 +416,7 @@
         {
           "control": "tabs",
           "declaredIn": "src/pages/AppPage.tsx",
-          "description": "Select a tab of \"Builder\": Which builder tab is shown: App configuration (the app's panels) or App preview (the live app)",
+          "description": "Select a tab of \"Builder\": Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)",
           "id": "builder.tab",
           "input": {
             "additionalProperties": false,
@@ -1026,6 +1026,35 @@
           "title": "Person"
         },
         {
+          "control": "choice",
+          "declaredIn": "src/pages/AppPage.tsx",
+          "description": "Choose \"Person list\": Which sample person the live preview is signed in as, when the app has more than a few.",
+          "id": "preview.person-list",
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "description": "The option to choose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "name": "preview_person_list",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Person list"
+        },
+        {
           "control": "button",
           "declaredIn": "src/pages/AppPage.tsx",
           "description": "Press \"Reset sample data\": Reset the preview's data to the app's sample data (asks first)",
@@ -1191,6 +1220,27 @@
         {
           "control": "button",
           "declaredIn": "src/pages/AppPage.tsx",
+          "description": "Press \"Next\": The status strip's next step: see the problems or checks, share the app for review, set up its services, publish it, or open it.",
+          "id": "status.next",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "status_next",
+          "reach": [
+            {
+              "kind": "route",
+              "path": "/apps/:appId",
+              "title": "App"
+            }
+          ],
+          "source": "control",
+          "title": "Next"
+        },
+        {
+          "control": "button",
+          "declaredIn": "src/pages/AppPage.tsx",
           "description": "Press \"Cancel\": Close without creating a variant.",
           "id": "variant.cancel",
           "input": {
@@ -1289,12 +1339,12 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 71 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 73 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
         {
-          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it), prd.version (Document for).",
+          "description": "What the page shows now. values: share.team (Belongs to), share.who (Share with), share.as (They can), builder.tab (Builder), variant.name (Name), variant.note (What differs), preview.person (Person), preview.person-list (Person list), look.theme (Theme), look.appearance (Appearance), brand.url (Website), brand.design-system (Style (design system)), brand.appearance (The app's default appearance), brand.preview-appearance (Show in), brand.kit-name (Kit name), diagrams.choose (Diagram), diagrams.derived (Show derived values), diagrams.fit (Fit to width), notice.tone (Tone), notice.title (Title (optional)), notice.message (Message), notice.starts (Show from (optional)), notice.ends (Until (optional)), notice.roles (Roles), notice.groups (Only for groups (optional)), notice.dismissible (People may dismiss it), prd.version (Document for).",
           "id": "state",
           "schema": {
             "properties": {
@@ -3017,7 +3067,7 @@
           "title": "Read part of the app"
         },
         {
-          "description": "Read the preview: Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees and may do there, worked out from the app's definition and their sample data by the same runtime that draws the screen: the person and their navigation; the screen's title (or why it can't open for them, with what they can open); each region they see with its rows as they read them (key, values per column, where choosing it goes, and the refs of the actions offered on that row), a record's fields, a form's questions, stats, a chart's numbers, a schedule's events and a week grid's lines with each day's amount; and every action offered to them, each with its ref, label, what it asks (with each choice's values) and any confirmation. Without screen, the screen the preview shows, else the person's home. Use it to try the app as each role the way a tester would, then use-preview with a ref to do what they would. Checks prove the rules; this shows the screens. (The App preview tab: Signed in as, and the screen shown)",
+          "description": "Read the preview: Shows the Preview tab (optionally as one of the app's sample people, on one of its screens) and returns what that person sees and may do there, worked out from the app's definition and their sample data by the same runtime that draws the screen: the person and their navigation; the screen's title (or why it can't open for them, with what they can open); each region they see with its rows as they read them (key, values per column, where choosing it goes, and the refs of the actions offered on that row), a record's fields, a form's questions, stats, a chart's numbers, a schedule's events and a week grid's lines with each day's amount; and every action offered to them, each with its ref, label, what it asks (with each choice's values) and any confirmation. Without screen, the screen the preview shows, else the person's home. Use it to try the app as each role the way a tester would, then use-preview with a ref to do what they would. Checks prove the rules; this shows the screens. (The Preview tab: See it as, and the screen shown)",
           "effect": "view",
           "id": "app/action/read-preview",
           "input": {
@@ -3053,7 +3103,7 @@
             {
               "kind": "room",
               "room": "app",
-              "where": "The App preview tab: Signed in as, and the screen shown"
+              "where": "The Preview tab: See it as, and the screen shown"
             }
           ],
           "source": "room-action",
@@ -3238,7 +3288,7 @@
           "title": "Show brand options on a design system"
         },
         {
-          "description": "Set preview: Shows the App preview tab, and optionally signs the live preview in as one of the app's sample people, opens one of its screens (with its parameter, a row key), or switches light/dark. With no input it only shows the preview; do so after changing the app, so the person sees the result. (The App preview tab and its toolbar: Signed in as, screen and appearance)",
+          "description": "Set preview: Shows the Preview tab, and optionally signs the live preview in as one of the app's sample people, opens one of its screens (with its parameter, a row key), or switches light/dark. With no input it only shows the preview; do so after changing the app, so the person sees the result. (The Preview tab and its toolbar: See it as, screen and appearance)",
           "effect": "edit",
           "id": "app/action/set-preview",
           "input": {
@@ -3272,7 +3322,7 @@
             {
               "kind": "room",
               "room": "app",
-              "where": "The App preview tab and its toolbar: Signed in as, screen and appearance"
+              "where": "The Preview tab and its toolbar: See it as, screen and appearance"
             }
           ],
           "source": "room-action",
@@ -3345,7 +3395,7 @@
           "title": "Show a brand kit's sources"
         },
         {
-          "description": "Show panel: Shows the App configuration tab with one of its panels (prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown). (The App configuration tab and its panel tabs)",
+          "description": "Show panel: Shows one of the app's panels, on the task tab that holds it: Design (overview, brand, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules) or Advanced (prd, diagrams, deployment). prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown. (The builder's task tabs and their panels)",
           "effect": "edit",
           "id": "app/action/show-panel",
           "input": {
@@ -3383,7 +3433,7 @@
             {
               "kind": "room",
               "room": "app",
-              "where": "The App configuration tab and its panel tabs"
+              "where": "The builder's task tabs and their panels"
             }
           ],
           "source": "room-action",
@@ -3475,7 +3525,7 @@
           "title": "Use the latest version of the brand kit"
         },
         {
-          "description": "Use the preview as a sample person: Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back. (The App preview: a screen's buttons, row menus, forms and week grid cells)",
+          "description": "Use the preview as a sample person: Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back. (The Preview tab: a screen's buttons, row menus, forms and week grid cells)",
           "effect": "edit",
           "id": "app/action/use-preview",
           "input": {
@@ -3541,7 +3591,7 @@
             {
               "kind": "room",
               "room": "app",
-              "where": "The App preview: a screen's buttons, row menus, forms and week grid cells"
+              "where": "The Preview tab: a screen's buttons, row menus, forms and week grid cells"
             }
           ],
           "source": "room-action",
@@ -3599,7 +3649,7 @@
           }
         },
         {
-          "description": "The live preview: which builder tab is shown (configuration or preview), who the preview is signed in as, which screen it shows, and the people available",
+          "description": "The live preview: which builder tab is shown (preview, or the design, data, check, run or advanced task tab), who the preview is signed in as, which screen it shows, and the people available",
           "id": "preview",
           "schema": {
             "properties": {
@@ -3623,8 +3673,12 @@
               },
               "tab": {
                 "enum": [
-                  "configuration",
-                  "preview"
+                  "preview",
+                  "design",
+                  "data",
+                  "check",
+                  "run",
+                  "advanced"
                 ],
                 "type": "string"
               }

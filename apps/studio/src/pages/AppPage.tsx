@@ -1,14 +1,16 @@
-/* The builder: the app's configuration and its live preview, as two tabs, so
-   each has the whole width. The preview is the app itself (rendered from its
-   definition by @ux-builder/app-runtime, on the Postgres tables UMF deployed),
-   signed in as one of its sample people. */
+/* The builder: a status strip that says whether the app is ready and what to
+   do next, then tabs that follow the builder's tasks (the app's live preview,
+   designing it, its data, checking and publishing it, running it, and the
+   technical views under Advanced), each with the whole width. The preview is
+   the app itself (rendered from its definition by @ux-builder/app-runtime, on
+   the Postgres tables UMF deployed), seen as one of its sample people. */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Dialog, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
 import { iconCalendarClock, iconListTodo, iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
 import { Cluster, ConfirmDialog, Page, PageHeader, PrimaryNav, Stack } from "@ux-builder/ui/patterns";
 import { AppView } from "@ux-builder/app-runtime";
 import { Button, ChoicePicker, Select, Tabs, TextField } from "../agent/generated/bound/ux-builder-ui";
-import { api, httpClient } from "../api";
+import { api, httpClient, onChange, type AppStatus } from "../api";
 import { useParams } from "../router";
 import { AppRoom } from "../rooms/app/AppRoom";
 import { ActionsPanel, DataPanel, DeploymentPanel, OverviewPanel, RulesPanel, ScreensPanel, VersionsPanel } from "../panels/Panels";
@@ -23,7 +25,8 @@ import { PrdPanel } from "../panels/PrdPanel";
 import { SchedulesPanel } from "../panels/SchedulesPanel";
 import { Inbox } from "../components/Inbox";
 import { BrandProvider, useBrand, useKitTokens } from "../brand/brand";
-import { BUILDER_TABS, PANEL_GROUPS, PANELS, StudioProvider, useStudio, type BuilderTab, type Panel } from "../studio";
+import { BUILDER_TABS, PANELS, StudioProvider, panelsOf, useStudio, type BuilderTab, type Panel, type TaskTab } from "../studio";
+import { nextStep, statusFacts, type Fact, type Go } from "../status-strip";
 import { ShareDialog } from "../components/ShareDialog";
 import { navigate } from "../router";
 
@@ -125,23 +128,18 @@ function Builder() {
     deployment: <DeploymentPanel />,
   };
 
-  // The configuration sections as a nav beside the one shown; only the section scrolls.
+  // A task tab: its panels as a nav beside the one shown; only the panel scrolls.
   const rulesCount = problems + warnings;
-  const configuration = (
+  const taskPanel = (t: TaskTab) => s.tab !== t ? null : (
     <div className="builder__config">
       <div className="builder__config-nav">
-        {PANEL_GROUPS.map((g) => (
-          <div key={g.id} className="builder__config-group">
-            <p className="builder__config-group-label" id={`builder-group-${g.id}`}>{g.label}</p>
-            <PrimaryNav
-              label={`Configuration: ${g.label}`}
-              current={s.panel}
-              items={PANELS.filter((p) => p.group === g.id).map((p) => ({ id: p.id, label: p.id === "rules" && rulesCount ? `${p.label} (${rulesCount})` : p.label, href: `?panel=${p.id}`, icon: PANEL_ICONS[p.id] }))}
-              onNavigate={(item: { id: string }) => s.setPanel(item.id as Panel)}
-              data-non-agent="the sections are the app room's show-panel action"
-            />
-          </div>
-        ))}
+        <PrimaryNav
+          label={`${BUILDER_TABS.find((x) => x.id === t)?.label}: panels`}
+          current={s.panel}
+          items={panelsOf(t).map((p) => ({ id: p.id, label: p.id === "rules" && rulesCount ? `${p.label} (${rulesCount})` : p.label, href: `?panel=${p.id}`, icon: PANEL_ICONS[p.id] }))}
+          onNavigate={(item: { id: string }) => s.setPanel(item.id as Panel)}
+          data-non-agent="the panels are the app room's show-panel action"
+        />
       </div>
       <section key={s.panel} className="builder__config-section" aria-labelledby="builder-section-title">
         <h2 id="builder-section-title" className="builder__section-title">{PANELS.find((p) => p.id === s.panel)?.label}</h2>
@@ -150,19 +148,32 @@ function Builder() {
     </div>
   );
 
-  // The preview stays mounted while the configuration tab is shown, so it keeps its screen and data.
+  // The preview stays mounted while a task tab is shown, so it keeps its screen and data.
   const preview = (
     <section className="builder__preview" aria-label="Live preview">
       <div className="builder__toolbar">
         <Cluster gap={3} align="end">
-          <Select
-            label={s.live ? "Previewing as" : "Signed in as"}
-            value={s.person?.id ?? ""}
-            options={s.people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ") || "no role"})` }))}
-            placeholder={s.people.length ? undefined : "No sample people yet"}
-            onChange={(e: any) => s.setPerson(e.target.value)}
-            agent={{ id: "preview.person", description: "Which sample person the live preview is signed in as" }}
-          />
+          {s.people.length && s.people.length <= SEE_AS_CHOICES ? (
+            <div className="builder__see-as">
+              <span className="builder__see-as-label" aria-hidden="true">{s.live ? "Previewing as" : "See it as"}</span>
+              <ChoicePicker
+                label={s.live ? "Previewing as" : "See it as"}
+                value={s.person?.id ?? ""}
+                options={s.people.map((p) => ({ value: p.id, label: personLabel(p, s.view!.definition) }))}
+                onChange={(v: string) => s.setPerson(v)}
+                agent={{ id: "preview.person", description: "Which sample person the live preview is signed in as" }}
+              />
+            </div>
+          ) : (
+            <Select
+              label={s.live ? "Previewing as" : "See it as"}
+              value={s.person?.id ?? ""}
+              options={s.people.map((p) => ({ value: p.id, label: personLabel(p, s.view!.definition) }))}
+              placeholder={s.people.length ? undefined : "No sample people yet"}
+              onChange={(e: any) => s.setPerson(e.target.value)}
+              agent={{ id: "preview.person-list", description: "Which sample person the live preview is signed in as, when the app has more than a few" }}
+            />
+          )}
           {look.brandKit ? (
             <p className="studio-meta builder__kit">
               {`Brand kit: ${brand.current?.name ?? look.brandKit}`}{" "}
@@ -188,12 +199,13 @@ function Builder() {
             <Button variant="secondary" onClick={() => setConfirmReset(true)} agent={{ id: "preview.reset", description: "Reset the preview's data to the app's sample data (asks first)" }}>Reset sample data</Button>
           ) : null}
         </Cluster>
+        {!s.live && s.people.length ? <p className="studio-meta builder__sample">Sample data: what you do here changes only the preview's sample data, never anyone's real data.</p> : null}
         {s.live ? <p className="studio-meta builder__live">Live data from the data catalog, read as you: you see only what the catalog lets you see. Trying a role changes what the app shows, not what the catalog lets you see or change.</p> : null}
         {lookError ? <Notice tone="error" title={lookError} /> : null}
       </div>
       <div className="builder__frame">
         {!s.view.verdict.renderable ? (
-          <Notice tone="error" title="This version cannot render">Open App configuration, then Rules, to see what to fix.</Notice>
+          <Notice tone="error" title="This version cannot render">Open Check and publish, then Rules, to see what to fix.</Notice>
         ) : client ? (
           <>
           {!s.live && s.person ? <Inbox appId={def.id} live={false} as={s.person.id} /> : null}
@@ -209,9 +221,9 @@ function Builder() {
   return (
     <div className="builder">
       <header className="builder__head">
+        <StatusStrip onShare={() => setShareOpen(true)} refresh={shareOpen} />
         <PageHeader
           title={app.name}
-          status={s.building ? <StatusPill state="evaluation">{`Building · step ${s.building.step} of ${s.building.of}: ${s.building.title}`}</StatusPill> : problems ? <StatusPill state="closed">{`${problems} problem${problems === 1 ? "" : "s"}`}</StatusPill> : warnings ? <StatusPill state="limited">{`${warnings} to review`}</StatusPill> : <StatusPill state="live">Valid</StatusPill>}
           description={<>
             {app.description || app.useCase || "Tell the App Expert what this app is for to start building it."}
             {s.view.access?.team ? <span className="studio-meta"> · Team: {s.view.access.team.name}</span> : null}
@@ -228,8 +240,8 @@ function Builder() {
         label="Builder"
         value={s.tab}
         onChange={(id: string) => s.setTab(id as BuilderTab)}
-        tabs={BUILDER_TABS.map((t) => ({ id: t.id, label: t.label, panel: t.id === "configuration" ? configuration : preview }))}
-        agent={{ id: "builder.tab", description: "Which builder tab is shown: App configuration (the app's panels) or App preview (the live app)" }}
+        tabs={BUILDER_TABS.map((t) => ({ id: t.id, label: t.label, panel: t.id === "preview" ? preview : taskPanel(t.id) }))}
+        agent={{ id: "builder.tab", description: "Which builder tab is shown: Preview (the live app), or a task tab with its panels: Design (overview, brand and style, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules and messages) or Advanced (requirements document, diagrams, database)" }}
       />
       <ShareDialog appId={s.appId} appName={app.name} open={shareOpen} onClose={() => setShareOpen(false)} />
       <ConfirmDialog
@@ -261,6 +273,52 @@ function Builder() {
           <TextField label="What differs" value={variantNote} onChange={(e: any) => setVariantNote(e.target.value)} agent={{ id: "variant.note", description: "What the variant changes" }} />
         </Stack>
       </Dialog>
+    </div>
+  );
+}
+
+/* "See it as": a few sample people are shown as choices, more as a list. */
+const SEE_AS_CHOICES = 5;
+/* A person as the builder knows them: their name and role names (Maya Chen, member). */
+function personLabel(p: { name: string; roles: string[] }, def: any) {
+  const roles: Array<{ id: string; name: string }> = def.extensions?.["umf.app"]?.roles ?? [];
+  const names = p.roles.map((r) => roles.find((x) => x.id === r)?.name ?? r).map((r) => r.toLowerCase());
+  return names.length ? `${p.name}, ${names.join(" and ")}` : `${p.name}, no role`;
+}
+
+const FACT_STATE: Record<Fact["tone"], string> = { good: "live", warn: "limited", bad: "closed", neutral: "neutral" };
+
+/* The status strip (the product assessment's O2): whether the app is ready, in
+   a few plain facts, and the one next step with its button. It reads the
+   server's /status again whenever the app, its releases or its sharing change. */
+function StatusStrip({ onShare, refresh }: { onShare(): void; refresh: unknown }) {
+  const s = useStudio();
+  const [status, setStatus] = useState<AppStatus | null>(null);
+  const [bump, setBump] = useState(0);
+  useEffect(() => onChange((e) => { if (e.appId === s.appId && e.kind !== "data" && e.kind !== "inbox") setBump((b) => b + 1); }), [s.appId]);
+  useEffect(() => {
+    let live = true;
+    api.status(s.appId).then((r) => { if (live) setStatus(r); }, () => { if (live) setStatus(null); });
+    return () => { live = false; };
+  }, [s.appId, s.view?.version, refresh, bump]);
+  if (!status) return null;
+  const next = nextStep(status, { share: !!s.view?.access?.share });
+  const go = (g: Go) => {
+    if (g === "share") onShare();
+    else if (g === "open") window.open(`/run/${encodeURIComponent(s.appId)}`, "_blank", "noreferrer");
+    else s.setPanel(g as Panel);
+  };
+  return (
+    <div className="status-strip" role="region" aria-label="Where this app stands">
+      <ul className="status-strip__facts">
+        {statusFacts(status).map((f) => <li key={f.id}><StatusPill state={FACT_STATE[f.tone] as any}>{f.label}</StatusPill></li>)}
+      </ul>
+      <p className="status-strip__next" role="status">
+        {s.building ? `Building · step ${s.building.step} of ${s.building.of}: ${s.building.title}` : next.says}
+      </p>
+      {next.button && !s.building ? (
+        <Button variant="primary" onClick={() => go(next.button!.go)} agent={{ id: "status.next", description: "The status strip's next step: see the problems or checks, share the app for review, set up its services, publish it, or open it" }}>{next.button.label}</Button>
+      ) : null}
     </div>
   );
 }

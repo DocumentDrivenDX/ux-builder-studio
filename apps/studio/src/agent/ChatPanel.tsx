@@ -371,7 +371,7 @@ function LiveChat({ session }: { session: AgentSession }) {
   const minimized = !!dock?.state.minimized;
   return (
     <>
-    <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} />
+    <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} busy={busy} onAsk={send} hint={inApp ? "Ask for a change, e.g. a Friday reminder…" : "Describe an app to build…"} />
     <aside className="studio-chat" aria-label="App Expert" hidden={minimized}>
       <header className="studio-chat__head" {...(dock?.gripProps ?? {})}>
         <div className="studio-chat__title-row">

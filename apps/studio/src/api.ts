@@ -1,5 +1,7 @@
 /* The studio API, from the browser. */
 import type { ActionResult, AppDefinition, DataClient, Identity, Snapshot } from "@ux-builder/app-runtime/contract";
+import type { AppStatus } from "./status-strip";
+export type { AppStatus };
 
 export type Diagnostic = { code: string; path: string; message: string; severity: "error" | "warning" };
 export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[]; warnings: Diagnostic[] };
@@ -166,6 +168,7 @@ export const api = {
   catalogRows: (fullName: string, limit = 20) => call<{ columns: string[]; rows: Array<Record<string, string | null>> }>("GET", `/api/catalog/tables/${encodeURIComponent(fullName)}/rows?limit=${limit}`),
   app: (id: string) => call<AppView>("GET", `/api/apps/${encodeURIComponent(id)}`),
   releases: (id: string) => call<ReleaseState>("GET", `/api/apps/${encodeURIComponent(id)}/releases`),
+  status: (id: string) => call<AppStatus>("GET", `/api/apps/${encodeURIComponent(id)}/status`),
   releasePlan: (id: string) => call<ReleasePlan>("GET", `/api/apps/${encodeURIComponent(id)}/releases/plan`),
   publish: (id: string, input: { note?: string; channel?: Channel }) => call<{ release: Release }>("POST", `/api/apps/${encodeURIComponent(id)}/releases`, input),
   setChannels: (id: string, channels: Partial<Record<Channel, number | null>>) => call<ReleaseState>("PUT", `/api/apps/${encodeURIComponent(id)}/releases/channels`, channels),

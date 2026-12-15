@@ -83,8 +83,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "set-preview",
       title: "Set preview",
-      description: "Shows the App preview tab, and optionally signs the live preview in as one of the app's sample people, opens one of its screens (with its parameter, a row key), or switches light/dark. With no input it only shows the preview; do so after changing the app, so the person sees the result.",
-      control: "The App preview tab and its toolbar: Signed in as, screen and appearance",
+      description: "Shows the Preview tab, and optionally signs the live preview in as one of the app's sample people, opens one of its screens (with its parameter, a row key), or switches light/dark. With no input it only shows the preview; do so after changing the app, so the person sees the result.",
+      control: "The Preview tab and its toolbar: See it as, screen and appearance",
       input: {
         type: "object",
         properties: {
@@ -102,8 +102,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "read-preview",
       title: "Read the preview",
-      description: "Shows the App preview (optionally as one of the app's sample people, on one of its screens) and returns what that person sees and may do there, worked out from the app's definition and their sample data by the same runtime that draws the screen: the person and their navigation; the screen's title (or why it can't open for them, with what they can open); each region they see with its rows as they read them (key, values per column, where choosing it goes, and the refs of the actions offered on that row), a record's fields, a form's questions, stats, a chart's numbers, a schedule's events and a week grid's lines with each day's amount; and every action offered to them, each with its ref, label, what it asks (with each choice's values) and any confirmation. Without screen, the screen the preview shows, else the person's home. Use it to try the app as each role the way a tester would, then use-preview with a ref to do what they would. Checks prove the rules; this shows the screens.",
-      control: "The App preview tab: Signed in as, and the screen shown",
+      description: "Shows the Preview tab (optionally as one of the app's sample people, on one of its screens) and returns what that person sees and may do there, worked out from the app's definition and their sample data by the same runtime that draws the screen: the person and their navigation; the screen's title (or why it can't open for them, with what they can open); each region they see with its rows as they read them (key, values per column, where choosing it goes, and the refs of the actions offered on that row), a record's fields, a form's questions, stats, a chart's numbers, a schedule's events and a week grid's lines with each day's amount; and every action offered to them, each with its ref, label, what it asks (with each choice's values) and any confirmation. Without screen, the screen the preview shows, else the person's home. Use it to try the app as each role the way a tester would, then use-preview with a ref to do what they would. Checks prove the rules; this shows the screens.",
+      control: "The Preview tab: See it as, and the screen shown",
       input: {
         type: "object",
         properties: {
@@ -123,7 +123,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       id: "use-preview",
       title: "Use the preview as a sample person",
       description: "Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back.",
-      control: "The App preview: a screen's buttons, row menus, forms and week grid cells",
+      control: "The Preview tab: a screen's buttons, row menus, forms and week grid cells",
       input: {
         type: "object",
         properties: {
@@ -180,8 +180,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "show-panel",
       title: "Show panel",
-      description: "Shows the App configuration tab with one of its panels (prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown).",
-      control: "The App configuration tab and its panel tabs",
+      description: "Shows one of the app's panels, on the task tab that holds it: Design (overview, brand, screens, actions, backlog), Data (data, services), Check and publish (rules, versions, releases), Run (activity, notices, schedules) or Advanced (prd, diagrams, deployment). prd is the requirements document: the app's PRD, made from it, which the person can download as PDF or Markdown.",
+      control: "The builder's task tabs and their panels",
       input: { type: "object", properties: { panel: { type: "string", enum: ["overview", "backlog", "prd", "brand", "data", "screens", "actions", "schedules", "diagrams", "rules", "versions", "services", "releases", "activity", "notices", "deployment"] } }, required: ["panel"], additionalProperties: false },
       effect: "edit",
       run: (ctx, input) => ctx.showPanel(input as never),
@@ -401,8 +401,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
     },
     {
       id: "preview",
-      description: "The live preview: which builder tab is shown (configuration or preview), who the preview is signed in as, which screen it shows, and the people available",
-      schema: { type: "object", properties: { tab: { type: "string", enum: ["configuration", "preview"] }, person: { type: "string" }, screen: { type: "string" }, people: { type: "array", items: { type: "string" } }, screens: { type: "array", items: { type: "string" } } } },
+      description: "The live preview: which builder tab is shown (preview, or the design, data, check, run or advanced task tab), who the preview is signed in as, which screen it shows, and the people available",
+      schema: { type: "object", properties: { tab: { type: "string", enum: ["preview", "design", "data", "check", "run", "advanced"] }, person: { type: "string" }, screen: { type: "string" }, people: { type: "array", items: { type: "string" } }, screens: { type: "array", items: { type: "string" } } } },
     },
     {
       id: "brand",
