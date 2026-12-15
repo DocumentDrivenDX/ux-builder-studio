@@ -108,6 +108,25 @@ export const askAppExpert = (text: string) => window.dispatchEvent(new CustomEve
 /* The guided start: the person's description goes to the App Expert as the first message of a new conversation. */
 export const START = "studio:start";
 export const startWithAppExpert = (text: string) => window.dispatchEvent(new CustomEvent(START, { detail: { text } }));
+/* An app has opened: its room says what is on the page (rooms/app/AppRoom.tsx).
+   Opening an app waits for this, so the App Expert never acts on the page it
+   left (whenAppOpen). */
+export const APP_OPEN = "studio:app-open";
+let openNow: string | null = null;
+export function reportAppOpen(appId: string | null) {
+  openNow = appId;
+  if (appId) window.dispatchEvent(new CustomEvent(APP_OPEN, { detail: { appId } }));
+}
+/** Resolves true once the app is open and its room reads it, or false after ms. */
+export function whenAppOpen(appId: string, ms = 15000): Promise<boolean> {
+  if (openNow === appId) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const on = (e: Event) => { if ((e as CustomEvent<{ appId: string }>).detail?.appId === appId) done(true); };
+    const t = setTimeout(() => done(false), ms);
+    const done = (ok: boolean) => { clearTimeout(t); window.removeEventListener(APP_OPEN, on); resolve(ok); };
+    window.addEventListener(APP_OPEN, on);
+  });
+}
 /* While the App Expert builds a plan it showed: the step it is on (null once the turn ends). */
 export const BUILDING = "studio:building";
 export type Building = { appId: string; step: number; of: number; title: string };

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1018 226" width="1018" height="226" role="img" aria-labelledby="app-expert-place-title" aria-describedby="app-expert-place-desc" class="uxb-visual uxb-visual--state-machine" data-visual="app-expert-place" style="font-family:&quot;DM Sans&quot;, system-ui, sans-serif">
+<title id="app-expert-place-title">Where the App Expert is shown</title>
+<desc id="app-expert-place-desc">A builder starts with the App Expert in the middle of the home page; once the talk is about one app it moves beside that app, and back home it returns to the middle.</desc>
+<rect x="0" y="0" width="1018" height="226" style="fill:#FAF9FF"/>
+<g id="app-expert-place--t1" class="uxb-transition">
+<path d="M784 71 L748 71 Q740 71 740 63 L740 40 Q740 32 732 32 L305 32 Q297 32 297 40 L297 61.5 Q297 67 291.5 67 L286 67" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M286 63.22 L277 67 L286 70.78 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="329" y="23" width="379" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="518.5" y="36.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">an app opens (the App Expert or the person opens or makes it)</text>
+</g>
+<g id="app-expert-place--t2" class="uxb-transition">
+<path d="M784 78 L286 78" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M286 74.22 L277 78 L286 81.78 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="419" y="69" width="224" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="531" y="82.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">the person moves it beside the page</text>
+</g>
+<g id="app-expert-place--t3" class="uxb-transition">
+<path d="M277 90 L311 90 Q319 90 319 98 L319 116 Q319 124 327 124 L732 124 Q740 124 740 116 L740 94 Q740 86 748 86 L775 86" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M775 89.78 L784 86 L775 82.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="457" y="115" width="146" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="530" y="128.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">back to the home page</text>
+</g>
+<g id="app-expert-place--t4" class="uxb-transition">
+<path d="M277 101 L289 101 Q297 101 297 109 L297 162 Q297 170 305 170 L754 170 Q762 170 762 162 L762 99.5 Q762 93 768.5 93 L775 93" style="fill:none;stroke:#4E476B;stroke-width:1.5px"/>
+<path d="M775 96.78 L784 93 L775 89.22 Z" style="fill:#4E476B;stroke:#4E476B;stroke-width:1.5px"/>
+<rect x="426" y="161" width="207" height="18" rx="4" style="fill:#FAF9FF"/>
+<text x="529.5" y="174.2" text-anchor="middle" style="fill:#261D3E;font-size:12px;font-weight:400">the person brings it to the middle</text>
+</g>
+<g id="app-expert-place--middle" class="uxb-state">
+<rect x="784" y="63" width="202" height="38" rx="19" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="798" y="87" style="fill:#180F2E;font-size:14px;font-weight:600">Middle of the home page</text>
+</g>
+<g id="app-expert-place--side" class="uxb-state">
+<rect x="72" y="56" width="205" height="56" rx="28" style="fill:#FFFFFF;stroke:#655D83;stroke-width:1.5px"/>
+<text x="86" y="80" style="fill:#180F2E;font-size:14px;font-weight:600">Beside the page (docked,</text>
+<text x="86" y="98" style="fill:#180F2E;font-size:14px;font-weight:600">floating or minimized)</text>
+</g>
+<g class="uxb-initial">
+<circle cx="750" cy="82" r="7" style="fill:#180F2E"/>
+<path d="M757 82 L775 82" style="fill:none;stroke:#180F2E;stroke-width:1.5px"/>
+<path d="M775 78.2 L784 82 L775 85.8 Z" style="fill:#180F2E;stroke:#180F2E;stroke-width:1.5px"/>
+</g>
+</svg>

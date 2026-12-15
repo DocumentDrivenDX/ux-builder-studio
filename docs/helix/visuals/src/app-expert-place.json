@@ -1,0 +1,39 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:app-expert-place",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "app-expert-place",
+      "kind": "state",
+      "form": "machine",
+      "title": "Where the App Expert is shown",
+      "question": "Where is the App Expert's conversation, and what moves it?",
+      "takeaway": "A builder starts with the App Expert in the middle of the home page; once the talk is about one app it moves beside that app, and back home it returns to the middle.",
+      "source": {
+        "path": "apps/studio/src/agent/presentation.tsx",
+        "view": "placeFor"
+      },
+      "omissions": [
+        "Minimized and floating are drawn as one state with docked: they are the side place's own settings (ChatDock)."
+      ],
+      "nodes": [
+        { "id": "middle", "label": "Middle of the home page" },
+        { "id": "side", "label": "Beside the page (docked, floating or minimized)" }
+      ],
+      "state": {
+        "initial": "middle",
+        "transitions": [
+          { "id": "t1", "from": "middle", "to": "side", "event": "an app opens (the App Expert or the person opens or makes it)" },
+          { "id": "t2", "from": "middle", "to": "side", "event": "the person moves it beside the page" },
+          { "id": "t3", "from": "side", "to": "middle", "event": "back to the home page" },
+          { "id": "t4", "from": "side", "to": "middle", "event": "the person brings it to the middle" }
+        ]
+      }
+    }
+  }
+}

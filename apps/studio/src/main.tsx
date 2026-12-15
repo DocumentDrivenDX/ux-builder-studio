@@ -5,12 +5,14 @@ import "@ux-builder/ui/patterns.css";
 import "@ux-builder/app-runtime/runtime.css";
 import "./studio.css";
 import { StrictMode, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Icon, ThemeProvider, ToastProvider, Tooltip, registerIcons } from "@ux-builder/ui";
 import { iconMoon, iconSun } from "@ux-builder/ui/icons";
 import { AgentRoot, type AgentSession } from "./agent/AgentRoot";
 import { ChatPanel } from "./agent/ChatPanel";
 import { ChatDock } from "./agent/ChatDock";
+import { AgentPresentation, useAgentPlace, usePresentation } from "./agent/presentation";
 import { AppRoutes } from "./routes";
 import { Button } from "./agent/generated/bound/ux-builder-ui";
 import { StudioAppearanceProvider, useStudioAppearance } from "./appearance";
@@ -109,7 +111,21 @@ function Studio() {
           {running ? (
             <AppRoutes />
           ) : (
-            <div className="studio">
+            <AgentPresentation>
+              <StudioFrame session={session} path={path} />
+            </AgentPresentation>
+          )}
+        </AgentRoot>
+  );
+}
+
+/* The studio's frame: its bar, the page, and the App Expert, which is in the
+   middle of the home page or beside every other page (agent/presentation.tsx). */
+function StudioFrame({ session, path }: { session: AgentSession | null; path: string }) {
+  const place = useAgentPlace();
+  const presentation = usePresentation()!;
+  return (
+            <div className="studio" data-agent={place}>
               <header className="studio__bar">
                 <a className="studio__brand" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>UX Builder Studio</a>
                 <Nav path={path} />
@@ -121,10 +137,8 @@ function Studio() {
                 <AppearanceToggle />
               </header>
               <main className="studio__main"><AppRoutes /></main>
-              <ChatDock><ChatPanel session={session} /></ChatDock>
+              <ChatDock>{createPortal(<ChatPanel session={session} />, presentation.node)}</ChatDock>
             </div>
-          )}
-        </AgentRoot>
   );
 }
 

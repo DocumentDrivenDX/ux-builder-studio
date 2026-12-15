@@ -4,7 +4,7 @@
    widgets, so an irreversible step waits for the person's click. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
-import { Button, Card, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
+import { Button, Card, Icon, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
 import { api, type VersionChanges } from "../api";
 import { ASK, START, reportBuilding, showChange, type Panel } from "../studio";
 import type { Plan } from "../rooms/plan";
@@ -14,6 +14,8 @@ import { REPLYING_PHRASES } from "./phrases";
 import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
 import { DockControls, MinimizedBar, useDock } from "./ChatDock";
+import { useAgentPlace, usePresentation } from "./presentation";
+import { useSession } from "../session";
 import { ACCEPT } from "../attachment-types";
 import { useThumbnails } from "./thumbnails";
 import { FilePreview, type PreviewFile } from "./FilePreview";
@@ -254,6 +256,11 @@ function LiveChat({ session }: { session: AgentSession }) {
   const dock = useDock();
   const path = useLocationPath();
   const inApp = path.startsWith("/apps/");
+  // In the middle of the home page, or beside the studio (presentation.tsx).
+  const place = useAgentPlace();
+  const hero = place === "hero";
+  const presentation = usePresentation();
+  const { me } = useSession();
   const appId = inApp ? decodeURIComponent(path.split("/apps/")[1]?.split("/")[0] ?? "") || null : null;
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyAvailable = !!agent.history?.available;
@@ -370,7 +377,7 @@ function LiveChat({ session }: { session: AgentSession }) {
     const appId = decodeURIComponent(window.location.pathname.split("/apps/")[1] ?? "") || null;
     download(`studio-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json", JSON.stringify({ studio: { model: session.model, appId, exportedAt: new Date().toISOString() }, ...record }, null, 2));
   };
-  const minimized = !!dock?.state.minimized;
+  const minimized = !hero && !!dock?.state.minimized;
   // "Ask to change this" elsewhere in the studio: the panel opens with the start of a message in its box.
   const [draftRequest, setDraftRequest] = useState<{ id: number; text: string } | null>(null);
   useEffect(() => {
@@ -406,14 +413,27 @@ function LiveChat({ session }: { session: AgentSession }) {
   }, [queued, agent.messages, agent.conversationId, agent.isLoadingConversation]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-    <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} busy={busy} onAsk={send} hint={inApp ? "Ask for a change, e.g. a Friday reminder…" : "Describe an app to build…"} />
-    <aside className="studio-chat" aria-label="App Expert" hidden={minimized}>
-      <header className="studio-chat__head" {...(dock?.gripProps ?? {})}>
+    {hero ? null : <MinimizedBar status={<StatusPill state={tone}>{label}</StatusPill>} activity={activity} busy={busy} onAsk={send} hint={inApp ? "Ask for a change, e.g. a Friday reminder…" : "Describe an app to build…"} />}
+    <aside className="studio-chat" aria-label="App Expert" hidden={minimized} data-place={place}>
+      <header className="studio-chat__head" {...(hero ? {} : dock?.gripProps ?? {})}>
         <div className="studio-chat__title-row">
           <strong className="studio-chat__title">App Expert</strong>
           <StatusPill state={tone}>{label}</StatusPill>
           <span className="studio-chat__spacer" />
-          <DockControls />
+          {hero ? (
+            <Button variant="text" size="sm" onClick={() => presentation?.setHome("side")} aria-label="Move the App Expert beside the page" title="Move beside the page">
+              <Icon name="panel-right" />
+            </Button>
+          ) : (
+            <>
+              {path === "/" && me?.builder ? (
+                <Button variant="text" size="sm" onClick={() => presentation?.setHome("middle")} aria-label="Bring the App Expert to the middle of the home page" title="Bring to the middle">
+                  <Icon name="maximize-2" />
+                </Button>
+              ) : null}
+              <DockControls />
+            </>
+          )}
           <MenuButton icon="more" buttonLabel="More: export this conversation" variant="text" size="sm" align="end" items={[
             { label: "Export conversation (Markdown)", onSelect: exportMarkdown, disabled: !(agent.messages ?? []).length },
             { label: "Export full session record (JSON)", onSelect: exportJson, disabled: !(agent.messages ?? []).length },

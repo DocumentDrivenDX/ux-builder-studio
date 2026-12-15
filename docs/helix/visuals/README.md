@@ -17,6 +17,10 @@ The architecture diagrams, all in [architecture.md](../02-design/architecture.md
 - `identity-per-call`, `sign-in`, `secrets-flow`, `catalog-as-person`, `model-as-person`: identity and credentials
 - `release-pipeline`, `deploy-pipeline`, `brand-pipeline`: how a release, a deploy and a brand are made
 
+The studio's own design, in [DESIGN.md](../02-design/DESIGN.md):
+
+- `app-expert-place`: where the App Expert's conversation is shown, and what moves it
+
 How Batten is an app's backend, all in [batten-backend.md](../02-design/batten-backend.md):
 
 - `batten-app-parts`: what an app hands Batten and what the operator adds

@@ -9,7 +9,7 @@ import { describePart, prdOf } from "@ux-builder/app-definition";
 import { tryExpression } from "./try-expression";
 import { createRuntime, describeScreen, indexOf, runOffer } from "@ux-builder/app-runtime";
 import { appRoom, type AppCtx } from "./catalog";
-import { describeProblem, PANELS, useStudio, type Panel } from "../../studio";
+import { describeProblem, PANELS, reportAppOpen, useStudio, type Panel } from "../../studio";
 import { useBrand, type BrandResult } from "../../brand/brand";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
 import { planShown } from "../plan";
@@ -329,5 +329,11 @@ export function AppRoom() {
     },
     problems: [],
   } as any);
+  // Once the room reads the app, opening it is done (whenAppOpen).
+  useEffect(() => {
+    if (!def?.id) return;
+    reportAppOpen(def.id);
+    return () => reportAppOpen(null);
+  }, [def?.id]);
   return null;
 }

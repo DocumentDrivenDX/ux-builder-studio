@@ -5,7 +5,7 @@ import { PLAN_DESCRIPTION, PLAN_INPUT, type Plan } from "../plan";
 
 export interface CatalogCtx {
   createApp(input: { name: string; useCase?: string; description?: string; theme?: string; brandKit?: string; team?: string; appearance?: "system" | "light" | "dark"; kind?: "reporting" | "data-management" | "own-data"; sources?: Array<{ asset: string; access?: "read" | "change" }> }): Promise<RoomResult>;
-  openApp(input: { appId: string }): RoomResult;
+  openApp(input: { appId: string }): RoomResult | Promise<RoomResult>;
   setStudioAppearance(input: { appearance: "light" | "dark" | "system" }): RoomResult;
   proposePlan(input: Plan): RoomResult;
 }

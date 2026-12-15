@@ -10,6 +10,7 @@ import { navigate } from "../../router";
 import { setStudioAppearance, useStudioAppearance } from "../../appearance";
 import { planShown } from "../plan";
 import { buildTeams, useAccount } from "../../account";
+import { whenAppOpen } from "../../studio";
 
 const DATA = catalogData(catalogRoom);
 const ajv = new Ajv({ allErrors: true, strict: false });
@@ -37,15 +38,18 @@ export function CatalogRoom({ apps }: { apps: CatalogEntry[] }) {
         if (input.team && !teams.some((t) => t.id === input.team)) return { ok: false, code: "UNKNOWN_TEAM", message: `You don't build in a team ${input.team}; teams: ${teams.map((t) => t.id).join(", ") || "none"}` };
         const v = await api.createApp({ ...input, ...(kit ? { brandKitVersion: kit.latestVersion, ...(kit.brandKit ? { designSystem: kit.brandKit.designSystem } : {}) } : {}), by: "assistant" });
         navigate(`/apps/${encodeURIComponent(v.definition.id)}`);
-        return { ok: true, data: { appId: v.definition.id } };
+        // Answer once the new app is on the page, so the next step acts on it.
+        const opened = await whenAppOpen(v.definition.id);
+        return { ok: true, data: { appId: v.definition.id, ...(opened ? {} : { note: "The app was made, but it hasn't opened on the page yet: read the page before acting on it" }) } };
       } catch (e: any) {
         return { ok: false, code: e?.body?.code ?? "CREATE_FAILED", message: e?.body?.message ?? String(e?.message ?? e) };
       }
     },
-    openApp(input) {
+    async openApp(input) {
       if (!apps.some((a) => a.id === input.appId)) return { ok: false, code: "UNKNOWN_APP", message: `No app ${input.appId}` };
       navigate(`/apps/${encodeURIComponent(input.appId)}`);
-      return { ok: true };
+      // Answer once the app is on the page, never while the page still shows the one left.
+      return (await whenAppOpen(input.appId)) ? { ok: true } : { ok: false, code: "NOT_OPEN", message: `${input.appId} didn't open in time; read the page before carrying on` };
     },
   }), [apps, kits, look, teams]);
   const run = (actionId: string, input: Record<string, unknown>): RoomResult | Promise<RoomResult> => {

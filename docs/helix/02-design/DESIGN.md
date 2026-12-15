@@ -22,6 +22,38 @@ microsite look like one thing. Wording lives in [voice.md](voice.md).
 - **Size classes**: compact below 600 px, medium to 840 px, expanded to 1200 px, large above (`--piq-size-breakpoint-*`).
 - **App frame**: the studio uses ux-builder's app shell. The microsite uses a top bar with a section sidebar at expanded and above, and a drawer below.
 
+## The App Expert first
+
+The studio is led by its agent. A builder's home page opens on the App Expert, not on a
+form or a list:
+
+- **A greeting that says what needs them.** "Good afternoon, Alex." Then one line built
+  from each app's status strip: how many apps need them, how many have something to fix,
+  and how many are ready to share or publish.
+- **The conversation in the middle of the page.** Its message box is the page's main
+  control. Examples fill it in. They never send on their own.
+- **Needs you.** A row for each app that wants something: its next step, "Ask the App
+  Expert" (a new conversation about that step), and a button straight to the place in the
+  app.
+- **Examples, then the builder's apps.** The form for setting an app up by hand stays one
+  click away.
+
+Once the conversation is about one app, it moves beside that app. That happens when the
+App Expert opens or makes the app, or when the person opens it. It is the same
+conversation, not a copy: the panel is rendered once and moved between its places
+(`src/agent/presentation.tsx`). Beside the page it is docked, floating or minimized, as the
+person last left it. Moving there from the middle never leaves it minimized. Back on the
+home page, it is in the middle again: carry on, or start a new chat. Nothing is locked
+while a conversation waits for an answer. A builder who would rather keep it beside the
+home page can move it there, and this browser remembers.
+
+Opening an app answers only once the app is on the page and its room reads it
+(`whenAppOpen`). So the App Expert's next step never acts on the page it just left.
+
+![Where the App Expert is shown](../visuals/app-expert-place.svg)
+
+People who don't build apps keep the plain home page: the apps shared with them.
+
 ## Navigation and active state
 
 - **Microsite**: a top bar holds the product name and five sections (Features, How it works, Run it, Decisions, GitHub). A sidebar lists the pages of the current section. A right-hand outline lists the page's headings at large size.

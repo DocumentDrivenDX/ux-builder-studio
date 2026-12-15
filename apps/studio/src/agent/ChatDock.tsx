@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Button, Icon, registerIcons } from "@ux-builder/ui";
 import { iconGripVertical, iconMaximize2, iconMinus, iconPanelRight, iconPictureInPicture2 } from "@ux-builder/ui/icons";
+import { AgentSlot, useAgentPlace } from "./presentation";
 
 registerIcons(iconGripVertical, iconMaximize2, iconMinus, iconPanelRight, iconPictureInPicture2);
 
@@ -67,8 +68,12 @@ export const useDock = () => useContext(DockContext);
 type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
+/* The side place: the conversation sits here whenever it isn't in the middle of
+   the home page (presentation.tsx). children is the conversation panel, rendered
+   into its own element (a portal) inside the dock's context, wherever it shows. */
 export function ChatDock({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DockState>(() => clamp(load()));
+  const side = useAgentPlace() === "side";
   // The bar is laid out after the first render: clamp again against where it really ends.
   useEffect(() => setState((s) => clamp(s)), []);
   const drag = useRef<{ kind: "move" | Edge | "dock-width"; px: number; py: number; start: DockState } | null>(null);
@@ -132,6 +137,13 @@ export function ChatDock({ children }: { children: ReactNode }) {
     update(e.shiftKey ? { ...state, w: state.w + d[0], h: state.h + d[1] } : { ...state, x: state.x + d[0], y: state.y + d[1] });
   };
 
+  // Moving from the middle of the home page to the side (the conversation is now about one app): it shows, never minimized.
+  const wasSide = useRef(side);
+  useEffect(() => {
+    if (side && !wasSide.current && state.minimized) update({ ...state, minimized: false });
+    wasSide.current = side;
+  }, [side]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const floating = state.mode === "floating" && !state.minimized;
   const style: CSSProperties = state.minimized ? {} : floating
     ? { position: "fixed", left: state.x, top: state.y, width: state.w, height: state.h }
@@ -142,8 +154,8 @@ export function ChatDock({ children }: { children: ReactNode }) {
 
   return (
     <DockContext.Provider value={{ state, toggle, setMinimized, gripProps, onGripKey }}>
-      <div className="studio-dock" data-mode={state.minimized ? "minimized" : state.mode} style={style}>
-        {state.minimized ? null : floating ? (
+      <div className="studio-dock" data-mode={!side ? "away" : state.minimized ? "minimized" : state.mode} style={side ? style : undefined}>
+        {!side || state.minimized ? null : floating ? (
           EDGES.map((edge) => (
             <span key={edge} className="studio-dock__edge" data-edge={edge} aria-hidden="true"
               onPointerDown={begin(edge)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
@@ -152,8 +164,9 @@ export function ChatDock({ children }: { children: ReactNode }) {
           <span className="studio-dock__edge" data-edge="dock" aria-hidden="true"
             onPointerDown={begin("dock-width")} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
         )}
-        {children}
+        <AgentSlot active={side} />
       </div>
+      {children}
     </DockContext.Provider>
   );
 }

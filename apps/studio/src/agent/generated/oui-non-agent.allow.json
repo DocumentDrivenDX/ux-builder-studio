@@ -27,7 +27,8 @@
       "saves who owns the app": 1
     },
     "src/pages/HomePage.tsx": {
-      "the person's own description, sent to the App Expert as their first message": 1
+      "asking the App Expert is the person's own; it starts a conversation about this app": 1,
+      "where the App Expert sits is the person's own choice": 1
     },
     "src/pages/LibraryPage.tsx": {
       "adding a library item to an app is the person's own decision": 1,
