@@ -108,7 +108,9 @@ then be built with its own tools.
      only. `server/gaps.ts` and `/api/gaps` are gone.
    - 27 routes left.
 4. **Hook routes move**, area by area with the records and access rules they depend on,
-   starting with apps, versions and sharing (every other area checks sharing). Built in
+   starting with apps, versions and sharing (every other area checks sharing):
+   [Apps, versions and sharing on Batten](apps-on-batten.md) has the design and the
+   gaps it found. Built in
    Batten for this: #42 (TypeScript hooks), #41 (`proceed(inputs)`), #43 (hooks and
    storage in a bundled app), all merged. Still needed before saving can move: UMF
    validation a hook can run, and redeploying an app's draft data through Batten.
@@ -127,7 +129,9 @@ then be built with its own tools.
 | A bundled app carries its hooks and declared storage | #43 |
 | A lasting local store keeps its rows when the app is rebuilt | #39 |
 | The bundled local host serves overlapping calls (it served one at a time) | #40 |
-| Actions that change several rows | #35, #36 (open) |
+| Actions that change several rows | #35, #36 |
+| Reads a bundled app's hook answers | to open (apps area) |
+| Larger requests to a bundled app | to open (apps area) |
 | One host serving many apps | to open |
 | Migrations with data steps | to open |
 | Destroy/purge in platform assets | to open |
