@@ -34,15 +34,11 @@
    same gaps the app's Batten needs document lists. */
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { battenRequirements, exportBytes } from "../packages/app-definition/src/index.mjs";
-import { prepareLocalApp } from "../packages/app-definition/src/local-postgres-program.mjs";
+import { battenRequirements } from "../packages/app-definition/src/index.mjs";
+import { packBundle, ROOT, sha256 } from "./batten-bundle.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BATTEN = join(ROOT, "vendor/batten");
 const RUNTIME = join(BATTEN, ".cache/approval-runtime/bin/batten");
 const APPS = join(process.env.STUDIO_DATA_DIR ?? join(ROOT, "apps/studio/.data"), "apps");
@@ -52,7 +48,6 @@ const fail = (message) => {
   console.error(`batten:local: ${message}`);
   process.exit(1);
 };
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const has = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
 
 function parseArgs(argv) {
@@ -97,45 +92,18 @@ async function loadApp({ app, release, file, studio }) {
 }
 
 function build(doc, { lasting = false } = {}) {
-  const source = exportBytes(doc);
-  let prepared;
+  const dir = join(STORES, doc.id.replace(/[^a-z0-9.-]/gi, "_"));
+  let packed;
   try {
-    prepared = prepareLocalApp(source);
+    packed = packBundle(doc, (digest) => join(dir, `${digest.slice(0, 16)}.bab`));
   } catch (e) {
+    if (e?.status !== undefined) throw e; // bun or zip failed: its own output says why
     const gaps = battenRequirements(doc).gaps;
     fail(`Batten's local host can't run ${doc.id} as it is: ${e.message}.${gaps.length ? `\n  What Batten can't run yet:\n${gaps.map((g) => `  - ${g.what}: ${g.why}`).join("\n")}` : ""}\n  The studio runs it; these are Batten gaps (docs/batten-alignment.md).`);
   }
-  const work = join(tmpdir(), `batten-local-${process.pid}`);
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(join(work, "web"), { recursive: true });
-  const bun = (args) => execFileSync("bun", ["build", ...args], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
-  bun(["packages/app-definition/src/local-postgres-worker.mjs", "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
-  bun(["packages/app-runtime/src/local-postgres.tsx", "--target=browser", "--format=esm", "--minify", "--outdir", join(work, "web")]);
-  const members = {
-    "prepared.json": Buffer.from(JSON.stringify(prepared)),
-    "worker.mjs": readFileSync(join(work, "worker.mjs")),
-    "app.js": readFileSync(join(work, "web/local-postgres.js")),
-    "app.css": readFileSync(join(work, "web/local-postgres.css")),
-  };
-  const manifest = Buffer.from(JSON.stringify({
-    format: "batten.bundle/2",
-    application: { id: doc.id, sha256: sha256(source), path: "application.umf.json" },
-    prepared: Object.fromEntries(Object.entries(members).map(([k, v]) => [k, sha256(v)])),
-  }));
-  const files = join(work, "bundle");
-  mkdirSync(files);
-  writeFileSync(join(files, "manifest.json"), manifest);
-  writeFileSync(join(files, "application.umf.json"), source);
-  for (const [k, v] of Object.entries(members)) writeFileSync(join(files, k), v);
-  const digest = sha256(manifest);
+  const { bab, digest, prepared } = packed;
   // A trial gets a store per build; a lasting store (the studio's own records) keeps one store across builds.
-  const dir = join(STORES, doc.id.replace(/[^a-z0-9.-]/gi, "_"));
   const store = lasting ? join(dir, "store") : join(dir, digest.slice(0, 16));
-  mkdirSync(dir, { recursive: true });
-  const bab = join(dir, `${digest.slice(0, 16)}.bab`);
-  rmSync(bab, { force: true });
-  execFileSync("zip", ["-q", "-X", "-j", bab, ...["manifest.json", "application.umf.json", ...Object.keys(members)].map((n) => join(files, n))]);
-  rmSync(work, { recursive: true, force: true });
   return { bab, digest, store, prepared };
 }
 

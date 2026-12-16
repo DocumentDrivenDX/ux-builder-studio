@@ -156,6 +156,18 @@ const steps = [
       { id: "admin_exists", when: not(some(rows("studio_admin"), eq(lower(v("row.principal")), lower(v("params.principal"))))), message: "They are already an admin" },
     ],
   }],
+  /* The first admins of a store that has none (a deployed studio's new store): only the
+     studio's server seeds them, from its settings (STUDIO_FIRST_ADMINS), when it reads
+     no admin at all (server/records.ts, seedFirstAdmins). */
+  ["addAction", {
+    id: "seed-admin", name: "Seed a first admin", record: "studio_admin", kind: "create",
+    inputs: ["id", "principal"], roles: ["service"],
+    preconditions: [
+      { id: "admins_everyone", when: ne(v("params.principal"), "everyone"), message: "Everyone who signs in can't be an admin: name the people or groups who run the organisation" },
+      { id: "principal_invalid", when: validPrincipal(v("params.principal")), message: "An admin is a person (user:<email>) or a group (group:<id>)" },
+      { id: "admin_exists", when: not(some(rows("studio_admin"), eq(lower(v("row.principal")), lower(v("params.principal"))))), message: "They are already an admin" },
+    ],
+  }],
   ["addAction", {
     id: "remove-admin", name: "Remove an admin", record: "studio_admin", kind: "delete", roles: ["builder", "person"],
     preconditions: [

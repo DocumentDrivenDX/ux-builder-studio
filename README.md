@@ -137,6 +137,15 @@ Linux SDK, both checksum-verified, and unpacks a self-contained Chromium
 website brand capture, screenshots included.
 `apps/studio/deploy/databricks/app.yaml` lists the app's settings.
 
+The studio's own records host (Batten, which `npm run dev` runs locally) can run
+inside the same app, beside the server: `STUDIO_RECORDS_HOST=batten-databricks`,
+off by default. The deploy then makes the host's roster from the workspace's people
+and groups, builds Batten's Databricks host and the studio's records into the
+bundle (it needs `bun` and `uv`), and, with `STUDIO_RECORDS_PROVISION=1`, provisions
+the records' store in the app's Lakebase once.
+[Apps, versions and sharing on Batten](docs/helix/02-design/apps-on-batten.md#the-records-host-in-the-databricks-app)
+says what works there and what still waits on Batten.
+
 ## What's here
 
 How an app goes from draft to preview to published in a real environment (Databricks or elsewhere, through Batten): [docs/previews-and-deployments.md](docs/previews-and-deployments.md) (proposal).

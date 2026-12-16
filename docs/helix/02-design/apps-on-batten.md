@@ -99,7 +99,47 @@ gets a draft PR to Batten when the slice that needs it starts.
 | 4 | **Each app's draft data on Batten** | A save that changes the data model redeploys the app's draft schema. That is stage 5 (each app as its own Batten app); until then it stays a small Node step after a save. | `change-app` |
 | 5 | **Several row changes in the studio's own worker** | `create-app` and `delete-app` change more than one row. Batten has multi-row actions (#36, profile `/2`), and the studio's local program now prepares apps as `/2`. Done. | `create-app`, `delete-app` |
 | 6 | **New records on a lasting store** | Re-admission refuses new tables, so the studio's own store is set aside and starts again each time an area moves in. Acceptable while moving; the set-aside store is kept. | each slice |
-| 7 | **Hooks on the Databricks host** | SD-007 slice 3. The deployed studio has no Batten host yet, so this area moves locally first. | deployment |
+| 7 | **The studio's records host on Databricks** | The deployed studio needs a Batten host for its own records. The studio can now run Batten's Databricks host inside its own Databricks App, behind a setting that is off by default ([below](#the-records-host-in-the-databricks-app)). The records have no hooks yet, so the host runs them as they are; hooks there are SD-007 slice 3. Still waiting on Batten: groups and admitting by group ([#155](https://github.com/DocumentDrivenDX/batten/pull/155), SD-022), the studio's server calling the host as itself ([#156](https://github.com/DocumentDrivenDX/batten/pull/156), SD-023), and re-admitting a changed build ([#157](https://github.com/DocumentDrivenDX/batten/pull/157), SD-024). | deployment |
+
+## The records host in the Databricks App
+
+Gap 7 is built on the studio's side, behind `STUDIO_RECORDS_HOST=batten-databricks`
+(unset by default; unset, the deployed studio is what it was). With it set,
+`npm run deploy:databricks`:
+
+1. makes the roster from the workspace: its active people (or only those in
+   `STUDIO_RECORDS_GROUPS`), each a `builder` when one of their groups is in
+   `STUDIO_BUILDER_GROUPS` and a `person` otherwise (`deploy/databricks/roster.mjs`);
+2. finds the app's Lakebase endpoint, its host and its database (or takes
+   `STUDIO_RECORDS_LAKEBASE`);
+3. builds the records into the app's bundle (`scripts/databricks-app.mjs`): the
+   studio's records as a Batten bundle, as `npm run batten:local -- --studio` builds
+   them; Batten's hosted worker and renderer; Batten's wheels in `requirements.txt`;
+   and the reviewed deployment documents, made by Batten's own preparation script
+   for that roster and the app's Lakebase;
+4. with `STUDIO_RECORDS_PROVISION=1`, provisions the records' store in the app's
+   Lakebase (Batten's `--provision`, as the person deploying, for the app's service
+   principal), once for a new store.
+
+The app then starts with `start.mjs`: Batten's Databricks host on
+`STUDIO_RECORDS_PORT` (8821) inside the app, then the studio server, which passes
+`/api/session` and `/api/operations/<op>` to it with every header kept, so the host
+knows each person from the identity the workspace forwards (`server/proxy.ts`). The
+page signs in by that identity, with no local session (`src/batten.ts`; `/api/me`
+says which). The admins, teams, sharing, notices and gaps the pages change on Batten
+work there as they do locally, within the limits below.
+
+What still waits on Batten, and how the studio says so:
+
+| Waits on | What it blocks | What the studio does meanwhile |
+|---|---|---|
+| Groups for the worker, and admitting by group ([#155](https://github.com/DocumentDrivenDX/batten/pull/155), SD-022) | Rules that name a group (`group:<id>`) never match, since the worker gets no groups; someone who joins the workspace after a deploy isn't admitted | The roster is made from the workspace's groups at each deploy. A person not on it is told the records host doesn't admit them and why |
+| The studio's server calling its host as itself ([#156](https://github.com/DocumentDrivenDX/batten/pull/156), SD-023) | The server reading the records for its own checks (who may use each app, the teams, the admins), registering apps, and seeding the first admins | The server reads no records there, as with no records host: the sign-in's admin groups are the admins, and making an app says why it can't. The server's records client takes a transport, so the companion transport #156 designs slots in where the local session is used today (`server/records.ts`) |
+| Re-admitting a changed build ([#157](https://github.com/DocumentDrivenDX/batten/pull/157), SD-024) | Deploying records whose build changed onto the store provisioned for an earlier one | The records host doesn't start, the studio starts without it, and the records paths answer why |
+
+The first admins of a new store are seeded by the studio's server from
+`STUDIO_FIRST_ADMINS` (the person deploying, by default), with the records' service
+action `seed-admin`; on Databricks that waits on SD-023 too.
 
 ## Order of work
 

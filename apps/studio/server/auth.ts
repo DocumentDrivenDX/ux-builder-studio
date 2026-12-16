@@ -33,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import type { NextFunction, Request, Response, Express } from "express";
 import * as oidc from "openid-client";
 import { needHost, serviceToken } from "./databricks.js";
+import { onDatabricksRecordsHost } from "./records.js";
 
 export type User = { id: string; name: string; email: string; groups: string[]; builder: boolean; solo?: boolean };
 type Session = { id: string; user: User; catalogToken: string | null; expiresAt: number; createdAt: number };
@@ -171,7 +172,8 @@ export class Auth {
     });
     app.get("/api/me", (req, res, next) => {
       this.resolve(req).then((s) => {
-        res.json({ user: s?.user ?? null, catalog: !!s?.catalogToken, auth: { mode: this.config.mode, label: this.config.label, solo: this.config.mode === "local" }, expiresAt: s && Number.isFinite(s.expiresAt) ? new Date(s.expiresAt).toISOString() : null });
+        // How the page signs in to the studio's records host (src/batten.ts): on Databricks, the records host reads the same forwarded identity the studio does.
+        res.json({ user: s?.user ?? null, catalog: !!s?.catalogToken, auth: { mode: this.config.mode, label: this.config.label, solo: this.config.mode === "local" }, records: { signIn: onDatabricksRecordsHost() ? "forwarded" : "local-session" }, expiresAt: s && Number.isFinite(s.expiresAt) ? new Date(s.expiresAt).toISOString() : null });
       }, next);
     });
   }

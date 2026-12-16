@@ -12,12 +12,17 @@
    Every file stays under Databricks Apps' 10 MB limit, or the build fails.
 
    Settings: STUDIO_DATABRICKS_APP_URL (the app's address), STUDIO_BUILDER_GROUPS
-   (default "*"), STUDIO_DATABRICKS_MODEL (default databricks-claude-opus-5-5). */
+   (default "*"), STUDIO_DATABRICKS_MODEL (default databricks-claude-opus-5-5).
+
+   STUDIO_RECORDS_HOST=batten-databricks also builds the studio's records host into
+   the app, run beside the server by start.mjs, with its own settings
+   (scripts/databricks-app.mjs). Unset, nothing of it is built. */
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { appYaml, buildRecords, packageJson, recordsHostMode, recordsSettings } from "./databricks-app.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(studio, "..", "..");
@@ -30,6 +35,8 @@ if (!appUrl) throw new Error("Set STUDIO_DATABRICKS_APP_URL to the app's address
 const builderGroups = process.env.STUDIO_BUILDER_GROUPS ?? "*";
 const model = process.env.STUDIO_DATABRICKS_MODEL ?? "databricks-claude-opus-5-5";
 const umfVersion = JSON.parse(readFileSync(join(studio, ".umf", "installed.json"), "utf8")).version;
+// Read before anything is built, so a missing setting stops the build at once.
+const withRecords = recordsHostMode() ? recordsSettings() : null;
 
 const t0 = Date.now();
 rmSync(out, { recursive: true, force: true });
@@ -83,9 +90,10 @@ execFileSync(
 
 cpSync(join(studio, "deploy", "databricks", "install.mjs"), join(out, "install.mjs"));
 writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfVersion));
+const records = withRecords ? await buildRecords(out, withRecords) : null;
 writeFileSync(
   join(out, "app.yaml"),
-  readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8").replaceAll("__APP_URL__", appUrl.replace(/\/$/, "")).replaceAll("__BUILDER_GROUPS__", builderGroups).replaceAll("__MODEL__", model).replaceAll("__SECRET_SCOPE__", process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps"),
+  appYaml(readFileSync(join(studio, "deploy", "databricks", "app.yaml"), "utf8"), { appUrl, builderGroups, model, secretScope: process.env.STUDIO_SECRET_SCOPE ?? "uxstudio-apps", records }),
 );
 // The browser for website brand capture is installed by npm in the app (not bundled: far over the 10 MB file limit), at exact versions.
 const CHROMIUM_PACKAGE = "158.0.0";
@@ -93,10 +101,7 @@ const versionOf = (pkg) => JSON.parse(readFileSync(join(studio, "..", "..", "nod
 const playwrightVersion = versionOf("playwright-core");
 // sharp makes the model's rendition of an attached picture; npm installs its native build for the app's platform.
 const sharpVersion = versionOf("sharp");
-writeFileSync(
-  join(out, "package.json"),
-  JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": CHROMIUM_PACKAGE, sharp: sharpVersion } }, null, 2) + "\n",
-);
+writeFileSync(join(out, "package.json"), packageJson({ playwrightVersion, chromiumVersion: CHROMIUM_PACKAGE, sharpVersion, records: !!records }));
 
 /* Databricks Apps refuses a file over 10 MB. */
 const files = [];

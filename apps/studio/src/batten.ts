@@ -7,7 +7,14 @@
 
    Sign-in: Batten's local host signs in the studio's local people by id
    (POST /api/local-session). The studio signs this page in to Batten as the
-   person the studio has signed in, once, and again if Batten's session ends. */
+   person the studio has signed in, once, and again if Batten's session ends.
+
+   On Databricks (STUDIO_RECORDS_HOST=batten-databricks) Batten's Databricks host
+   runs beside the studio's server, which passes these paths to it with the
+   identity the workspace forwards (server/proxy.ts). There is no local session to
+   ask for: the host knows the person from the same headers the studio does, and
+   admits those on the roster made when the studio was deployed. The studio's
+   /api/me says which (recordsSignIn). */
 import type { Me } from "./session";
 
 export type BattenOutcome<T> = { status: "succeeded" | "denied" | "invalid" | "precondition_failed" | "unavailable" | "uncertain"; invocation: string; result: T; code: string | null };
@@ -21,6 +28,13 @@ export class BattenError extends Error {
 
 let signedInAs: string | null = null;
 let signing: Promise<void> | null = null;
+let signInBy: "local-session" | "forwarded" = "local-session";
+
+/* How this page signs in to the records host: by Batten's local session, or by the identity the workspace forwards. */
+export function recordsSignIn(by: "local-session" | "forwarded") {
+  if (by !== signInBy) signedInAs = null;
+  signInBy = by;
+}
 
 async function json(path: string, body?: unknown): Promise<{ status: number; data: any }> {
   const res = await fetch(path, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -30,6 +44,11 @@ async function json(path: string, body?: unknown): Promise<{ status: number; dat
 /* Sign this page in to Batten as `me`, unless it already is. */
 async function signIn(me: Me): Promise<void> {
   const now = await json("/api/session");
+  if (signInBy === "forwarded") {
+    if (now.status !== 200 || !now.data?.actor) throw new BattenError("BATTEN_SIGN_IN", forwardedRefusal(me, now));
+    signedInAs = me.id;
+    return;
+  }
   if (now.data?.actor?.id === me.id) {
     signedInAs = me.id;
     return;
@@ -37,6 +56,13 @@ async function signIn(me: Me): Promise<void> {
   const got = await json("/api/local-session", { actor: me.id });
   if (got.status !== 200) throw new BattenError("BATTEN_SIGN_IN", `The studio's records host doesn't know ${me.name} (${me.id}): ${got.data?.code ?? got.status}`);
   signedInAs = me.id;
+}
+
+/* Why Batten's Databricks host didn't admit this person, in plain words. */
+function forwardedRefusal(me: Me, r: { status: number; data: any }): string {
+  if (r.data?.code === "records_host_unavailable") return r.data?.result?.message ?? "The studio's records host isn't running";
+  if (r.status === 403) return `The studio's records host doesn't admit ${me.email}: it admits the people on the roster made from the workspace's groups when the studio was deployed, so someone added since is admitted after the next deploy. Admitting by group as people sign in is not built in Batten yet (SD-022, https://github.com/DocumentDrivenDX/batten/pull/155).`;
+  return `The studio's records host answered ${r.data?.code ?? r.status}`;
 }
 
 function session(me: Me): Promise<void> {
@@ -66,11 +92,13 @@ async function operation<T>(me: Me, name: string, inputs: Record<string, unknown
     return r;
   };
   let res = await send();
-  if (res.status === 403 && res.data?.code === "denied" && res.data?.status === "denied" && !res.data?.invocation) {
+  // A session Batten's local host has ended (a forwarded identity has no session to end).
+  if (signInBy === "local-session" && res.status === 403 && res.data?.code === "denied" && res.data?.status === "denied" && !res.data?.invocation) {
     signedInAs = null;
     await session(me);
     res = await send();
   }
+  if (signInBy === "forwarded" && (res.data?.code === "records_host_unavailable" || (res.status === 403 && !res.data?.invocation))) throw new BattenError("BATTEN_SIGN_IN", forwardedRefusal(me, res));
   const outcome = res.data as BattenOutcome<T & Partial<Failure>> | null;
   if (!outcome || outcome.status !== "succeeded") {
     const message = (outcome?.result as Failure | undefined)?.message ?? `The studio's records host answered ${outcome?.code ?? outcome?.status ?? res.status}`;
@@ -91,6 +119,8 @@ export const change = <T = unknown>(me: Me, action: string, inputs: Record<strin
 /* Sign this page out of Batten too (the studio's own sign-out calls this). */
 export async function signOut(): Promise<void> {
   signedInAs = null;
+  // On Databricks the workspace signs people out; the records host keeps no session of its own.
+  if (signInBy === "forwarded") return;
   await fetch("/api/logout", { method: "POST", headers: { "content-type": "application/json" } }).catch(() => {});
 }
 

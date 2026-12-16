@@ -2,7 +2,7 @@
    server keeps the session (an HttpOnly cookie); the browser only asks who
    it is. When a call answers that the session has ended, the studio shows
    the sign-in screen again. */
-import { signOut as signOutOfBatten } from "./batten";
+import { recordsSignIn, signOut as signOutOfBatten } from "./batten";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Me = { id: string; name: string; email: string; groups: string[]; builder: boolean; solo?: boolean };
@@ -40,6 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMe(r.user ?? null);
       setAuth(r.auth ?? null);
       setCatalog(!!r.catalog);
+      recordsSignIn(r.records?.signIn === "forwarded" ? "forwarded" : "local-session");
     } catch {
       setMe(null);
     } finally {

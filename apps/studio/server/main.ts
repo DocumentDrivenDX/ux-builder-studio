@@ -12,7 +12,12 @@
      path answered by its index.html;
    - STUDIO_REDIS_SERVER: the Redis-compatible server to start when none
      listens on REDIS_PORT (default redis-server; valkey-server works);
-   - STUDIO_SCHEDULES=off: don't fire apps' schedules from this process. */
+   - STUDIO_SCHEDULES=off: don't fire apps' schedules from this process;
+   - STUDIO_RECORDS_HOST=batten-databricks: the studio's records host (Batten's
+     Databricks host) runs beside this server, started by deploy/databricks/start.mjs,
+     on STUDIO_RECORDS_PORT; the browser's calls to it pass through this server
+     (proxy.ts). STUDIO_RECORDS_DOWN is why it isn't running, when it isn't. Unset:
+     no records host here, as before. */
 
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
@@ -21,7 +26,8 @@ import { database, describeDatabase } from "./db.js";
 import { createApi } from "./api.js";
 import { startOrganisation } from "./organisation.js";
 import { flushFiles, pendingFiles, restoreFiles } from "./files.js";
-import { createStudioServer } from "./proxy.js";
+import { createStudioServer, type RecordsUpstream } from "./proxy.js";
+import { onDatabricksRecordsHost } from "./records.js";
 import { startScheduler, stopScheduler } from "./schedules.js";
 
 const API_PORT = Number(process.env.STUDIO_API_PORT ?? process.env.DATABRICKS_APP_PORT ?? 8787);
@@ -29,6 +35,14 @@ const LISTEN_HOST = process.env.STUDIO_LISTEN_HOST ?? "127.0.0.1";
 const WEB_ORIGINS = (process.env.STUDIO_WEB_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173").split(",");
 const REDIS_PORT = Number(process.env.REDIS_PORT ?? 6379);
 const REDIS_SERVER = process.env.STUDIO_REDIS_SERVER ?? "redis-server";
+
+/* The records host beside this server, on Databricks: its port, or why it isn't running. */
+function recordsUpstream(): RecordsUpstream | null {
+  if (!onDatabricksRecordsHost()) return null;
+  const port = Number(process.env.STUDIO_RECORDS_PORT);
+  if (process.env.STUDIO_RECORDS_DOWN || !Number.isInteger(port) || port <= 0) return { down: process.env.STUDIO_RECORDS_DOWN || "The studio's records host was not started (STUDIO_RECORDS_PORT is not set): start the app with start.mjs" };
+  return { port };
+}
 
 const listening = (port: number, host = "127.0.0.1") =>
   new Promise<boolean>((resolve) => {
@@ -64,7 +78,7 @@ if (!process.env.STUDIO_NO_AGENT) {
 const org = await startOrganisation();
 console.log(`sign-in: ${org.auth.config.label}`);
 const app = createApi({ agent, auth: org.auth, webDir: process.env.STUDIO_WEB_DIR ?? null });
-const server = createStudioServer(app, agent?.realtimePort ?? null);
+const server = createStudioServer(app, agent?.realtimePort ?? null, recordsUpstream());
 server.listen(API_PORT, LISTEN_HOST, async () => {
   console.log(`studio: http://${LISTEN_HOST}:${API_PORT} (UMF ${version}, ${await describeDatabase()}, ready in ${Date.now() - t0} ms)`);
   // Apps' schedules fire from here (STUDIO_SCHEDULES=off leaves them stopped).

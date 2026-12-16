@@ -12,11 +12,29 @@
    5. starts the app's compute if it is stopped, and deploys.
 
    STUDIO_DATABRICKS_APP names the app (default uxstudio-dev). The build's own
-   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through. */
+   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through.
+
+   With STUDIO_RECORDS_HOST=batten-databricks (off by default) the studio's records
+   host is built into the app (scripts/databricks-app.mjs), and before the build this
+   works out from the workspace what it needs:
+   - the roster: the workspace's active people (only those in STUDIO_RECORDS_GROUPS,
+     comma separated, when set), builders by STUDIO_BUILDER_GROUPS
+     (deploy/databricks/roster.mjs);
+   - the app's Lakebase endpoint, its host and database (STUDIO_RECORDS_LAKEBASE as
+     JSON {endpoint, host, database} instead; or STUDIO_RECORDS_LAKEBASE_ENDPOINT and
+     STUDIO_RECORDS_LAKEBASE_DATABASE, default databricks_postgres);
+   - the first admins, when its store has none (STUDIO_FIRST_ADMINS; default the person
+     deploying).
+   STUDIO_RECORDS_PROVISION=1 provisions the records store in the app's Lakebase before
+   deploying (Batten's --provision, as the person deploying, for the app's service
+   principal): once, for a new store. */
 
 import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUILD_PYTHON, recordsHostMode, recordsSettings } from "./databricks-app.mjs";
+import { peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const name = process.env.STUDIO_DATABRICKS_APP ?? "uxstudio-dev";
@@ -52,13 +70,61 @@ try {
   console.warn(`Secret scope ${scope} left as it is (${String(e?.message ?? e).split("\n")[0]}); it only needs setting up once, by someone who may manage it.`);
 }
 
+const me = json(["current-user", "me"]).userName;
+
+/* The records host's settings, from the workspace (see the top). */
+const records = recordsHostMode() ? recordsFromWorkspace() : {};
+function recordsFromWorkspace() {
+  const host = JSON.parse(cli(["auth", "env"])).env?.DATABRICKS_HOST ?? "";
+  const workspaceId = host.match(/adb-(\d+)/)?.[1];
+  if (!workspaceId) throw new Error(`The workspace's number isn't in its address (${host}): the records host's roster needs it`);
+  const groups = process.env.STUDIO_RECORDS_GROUPS ? process.env.STUDIO_RECORDS_GROUPS.split(",").map((g) => g.trim()).filter(Boolean) : null;
+  const people = peopleFromScim(json(["users", "list"]), { groups });
+  const roster = studioRoster({ people, workspaceId, builderGroups: process.env.STUDIO_BUILDER_GROUPS ?? "*" });
+  const file = join(studio, ".deploy", "records-roster.json");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(roster, null, 2) + "\n");
+  console.log(`Records host roster: ${roster.identityBindings.length} people (${roster.roles[0].principals.length} builders)`);
+  let lakebase = process.env.STUDIO_RECORDS_LAKEBASE;
+  if (!lakebase) {
+    const branch = app.resources.find((r) => r.name === "postgres")?.postgres?.branch;
+    let endpoint = process.env.STUDIO_RECORDS_LAKEBASE_ENDPOINT;
+    if (!endpoint) {
+      if (!branch) throw new Error("The app's postgres resource names no Lakebase branch: set STUDIO_RECORDS_LAKEBASE_ENDPOINT");
+      const listed = json(["postgres", "list-endpoints", branch]);
+      const writable = (Array.isArray(listed) ? listed : listed.endpoints ?? []).filter((e) => /READ_WRITE/.test(JSON.stringify(e.status?.endpoint_type ?? e.spec?.endpoint_type ?? "")));
+      if (writable.length !== 1) throw new Error(`Found ${writable.length} read-write Lakebase endpoints on ${branch}: set STUDIO_RECORDS_LAKEBASE_ENDPOINT`);
+      endpoint = writable[0].name;
+    }
+    const pgHost = json(["postgres", "get-endpoint", endpoint]).status?.hosts?.host;
+    if (!pgHost) throw new Error(`Lakebase endpoint ${endpoint} has no host yet`);
+    lakebase = JSON.stringify({ endpoint, host: pgHost, database: process.env.STUDIO_RECORDS_LAKEBASE_DATABASE ?? "databricks_postgres" });
+  }
+  return { STUDIO_RECORDS_ROSTER: file, STUDIO_RECORDS_LAKEBASE: lakebase, STUDIO_FIRST_ADMINS: process.env.STUDIO_FIRST_ADMINS ?? `user:${String(me).toLowerCase()}` };
+}
+
 console.log(`Building for ${app.url}`);
 execFileSync(process.execPath, [join(studio, "scripts", "build-databricks.mjs")], {
   stdio: "inherit",
-  env: { ...process.env, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
+  env: { ...process.env, ...records, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
 });
 
-const me = json(["current-user", "me"]).userName;
+/* A new records store: Batten provisions its schemas in the app's Lakebase, as the person
+   deploying, and lets the app's service principal use them. Batten can't re-admit a
+   changed build on an existing store yet (SD-024, https://github.com/DocumentDrivenDX/batten/pull/157). */
+if (recordsHostMode() && process.env.STUDIO_RECORDS_PROVISION === "1") {
+  const out = join(studio, ".deploy", "databricks");
+  const yaml = readFileSync(join(out, "app.yaml"), "utf8");
+  const setting = (k) => yaml.match(new RegExp(`name: ${k}\\n\\s+value: "([^"]*)"`))?.[1];
+  const { python, resource } = recordsSettings({ ...process.env, ...records });
+  console.log(`Provisioning the records store in Lakebase for ${app.service_principal_client_id}`);
+  execFileSync(python ?? BUILD_PYTHON, ["-m", "batten.hosting.databricks", join(out, "records", "studio.records.bab"), join(out, "records", "deployment"), "--provision", app.service_principal_client_id], {
+    stdio: "inherit",
+    env: { ...process.env, BATTEN_ENVIRONMENT_SHA256: setting("BATTEN_ENVIRONMENT_SHA256"), BATTEN_POSTGRES_RESOURCE: resource, BATTEN_PROVISION_USER: me, PGPORT: process.env.PGPORT ?? "5432" },
+  });
+} else if (recordsHostMode()) {
+  console.log("Records host: its store is provisioned once, with STUDIO_RECORDS_PROVISION=1; a build whose records changed won't start on an existing store until Batten can re-admit it (SD-024)");
+}
 const target = `/Workspace/Users/${me}/apps/${name}`;
 console.log(`Uploading to ${target}`);
 cli(["workspace", "mkdirs", target]);

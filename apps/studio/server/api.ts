@@ -26,7 +26,7 @@ import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
 import { identityRecord, importReleases, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { configureAccount, getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
-import { fresh, recordsInUse, useRecords } from "./records.js";
+import { fresh, onDatabricksRecordsHost, recordsInUse, recordsUnavailableReason, seedFirstAdmins, useRecords } from "./records.js";
 import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, sessionOf, userOf, type User } from "./auth.js";
@@ -76,12 +76,16 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   /* The studio's records its routes check (who runs the organisation, the
      teams), read again from Batten before each request (records.ts). */
   useRecords(true);
+  // Said once, when the server's checks can't read the records (on Databricks, until Batten's SD-023).
+  if (!recordsInUse() && onDatabricksRecordsHost()) console.warn(`records: ${recordsUnavailableReason()}`);
   /* Once, what apps kept in their folders before it moved to Batten: their sharing
      (sharing.ts), notices (notices.ts), paused schedules (schedules.ts), and release
      channels and groups (releases.ts). After each read, the apps whose records changed on
      Batten say so, so the pages showing them read them again. */
   let imported: Promise<unknown> | null = null;
   const importAll = async () => {
+    // A new store with no admin gets the first admins this studio names (STUDIO_FIRST_ADMINS).
+    for (const p of await seedFirstAdmins()) console.log(`records: ${p} made a first admin`);
     const ids = listApps().map((a: any) => a.id);
     await importSharing(ids);
     await importNotices(ids);
@@ -162,7 +166,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     if (!u.builder) throw new AppError(403, "NOT_A_BUILDER", "Only studio builders may make apps");
     const { name, description, useCase, theme, brandKit, brandKitVersion, designSystem, appearance, id, definition, kind, sources, team } = req.body ?? {};
     if (!name && !definition) throw new AppError(400, "NAME_REQUIRED", "Give the app a name");
-    if (!recordsInUse() && !isSolo()) throw new AppError(503, "RECORDS_UNAVAILABLE", "Who may use an app is kept on the studio's Batten host, and this studio was started without one");
+    if (!recordsInUse() && !isSolo()) throw new AppError(503, "RECORDS_UNAVAILABLE", recordsUnavailableReason() ?? "The studio's records host isn't answering");
     // A new app starts in its maker's own space, or in a team they build in; it may wear a library kit they may use.
     if (team && !getTeam(String(team))) throw new AppError(404, "TEAM_NOT_FOUND", `There is no team ${team}`);
     if (team && !mayBuildIn(u, String(team)) && !isAdmin(u)) throw new AppError(403, "NOT_TEAM_BUILDER", `Only ${getTeam(String(team))!.name}'s builders may make apps in it`);

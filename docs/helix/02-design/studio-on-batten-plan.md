@@ -213,10 +213,13 @@ SERVICES.md as #107; whichever merges second needs that line rebased.
   Databricks) still make someone an admin in the studio server's checks, but not in the
   records' rules: such a person can't change the admins or a team on Batten unless the
   list names them too. Rules that read the host's configuration are a Batten gap.
-- **The deployed studio** has no Batten host yet (gap 7 in apps-on-batten.md), so
-  admins and teams work only where the studio runs with one (`npm run dev`, which
-  tells the server where it is with `STUDIO_RECORDS_URL`). Without one the server
-  reads no records: the sign-in's admin groups are the admins, and there are no teams.
+- **The deployed studio** runs a Batten host for its records only when built with
+  `STUDIO_RECORDS_HOST=batten-databricks` (gap 7 in apps-on-batten.md; off by
+  default). With it, people change admins and teams there on Batten, but the studio's
+  server can't read them for its own checks until Batten lets it call the host as
+  itself (SD-023). Without one the server reads no records: the sign-in's admin
+  groups are the admins, and there are no teams. Locally, `npm run dev` starts one and
+  tells the server where it is with `STUDIO_RECORDS_URL`.
 - **A team removed while a library item moves into it** isn't refused: the check of
   what belongs to the team and the removal are two calls, until the library is records
   too. (Apps are records: a team with apps is refused by the records' rule.)
@@ -239,8 +242,9 @@ SERVICES.md as #107; whichever merges second needs that line rebased.
 - **Who sees which notice, and who gets which release**, are still worked out by the
   studio server from the records it reads, since the audience is the app's roles and
   the sign-in's groups, and the definition and the sign-in are still the server's.
-- **The deployed studio** has no records host, so it can't post notices, pause
-  schedules or set channels until it has one (gap 7 in apps-on-batten.md). Publishing
+- **The deployed studio** can post notices, pause schedules and set channels only
+  with its records host in the app (`STUDIO_RECORDS_HOST=batten-databricks`, gap 7 in
+  apps-on-batten.md), and its server can't read them back until SD-023. Publishing
   there puts the release on its channel in `releases.json`, as before.
 - **A store set aside** starts with the notices, pauses and channels brought in when
   they first moved, not those changed since (as with sharing).
@@ -252,7 +256,11 @@ so every change carries `issued_at` along with its `key`, the same on a retry.
 
 - **Restarts:** a rebuild that keeps the tables is re-admitted on the same store (#39).
   One that changes the tables sets the store aside and starts a new one; the old store
-  is kept, not deleted.
+  is kept, not deleted. On Databricks a changed build isn't re-admitted yet (SD-024):
+  its records host stays down until the store matches the build.
+- **Transports:** the studio's server reaches the host through a transport
+  (`server/records.ts`): Batten's local session over HTTP locally, and on Databricks the
+  companion transport SD-023 designs, a private socket with a token the host issues.
 
 ### What apps' newer capabilities lose until their gaps close
 
