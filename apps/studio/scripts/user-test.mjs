@@ -31,8 +31,8 @@ mkdirSync(SHOTS, { recursive: true });
    so it can run beside a studio already open on the usual ones. */
 const REUSE = args.includes("--reuse");
 const PORTS = REUSE
-  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: 6379, idp: 8790, catalog: 8791 }
-  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: 6479, idp: 8990, catalog: 8991 };
+  ? { web: 5173, api: 8787, realtime: 3331, worker: 8091, redis: 6379, idp: 8790, catalog: 8791, batten: 8820 }
+  : { web: 5273, api: 8887, realtime: 3431, worker: 8191, redis: 6479, idp: 8990, catalog: 8991, batten: 8920 };
 const WEB = `http://localhost:${PORTS.web}`;
 const API = `http://127.0.0.1:${PORTS.api}`;
 
@@ -45,10 +45,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ---------- the studio under test ---------- */
 let server = null;
 if (!REUSE) {
-  for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.redis, PORTS.idp, PORTS.catalog]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
+  for (const port of [PORTS.web, PORTS.api, PORTS.realtime, PORTS.worker, PORTS.redis, PORTS.idp, PORTS.catalog, PORTS.batten]) if (await listening(port)) throw new Error(`Port ${port} is in use by an earlier test run: stop it first`);
   const env = {
     ...process.env, STUDIO_DATA_DIR: join(OUT, "data"),
     STUDIO_WEB_PORT: String(PORTS.web), STUDIO_API_PORT: String(PORTS.api), STUDIO_REALTIME_PORT: String(PORTS.realtime), STUDIO_WORKER_PORT: String(PORTS.worker), REDIS_PORT: String(PORTS.redis),
+    // Its own Batten host and stores, so a studio already running keeps its records to itself.
+    STUDIO_BATTEN_PORT: String(PORTS.batten), STUDIO_BATTEN_STORES: join(OUT, "batten"),
     // People sign in through the sample organisation's identity provider, and apps can read its data catalog.
     STUDIO_AUTH: "local", STUDIO_IDP_PORT: String(PORTS.idp), STUDIO_CATALOG_PORT: String(PORTS.catalog), STUDIO_PUBLIC_URL: WEB,
     ...(args.includes("--scripted") ? { STUDIO_MODEL: "scripted" } : {}),
