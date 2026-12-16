@@ -36,7 +36,10 @@ export async function runChecks(doc, { only, store: makeStore = (idx) => memoryS
         const scope = makeScope(idx, snap.records, who, snap.now);
         if (s.assert) {
           step.ok = holds(s.assert, scope);
-          if (!step.ok) step.message = `Did not hold for ${who.name}${s.note ? `: ${s.note}` : ""}`;
+          if (!step.ok) {
+            const why = whyNot(parseRule(s.assert), scope);
+            step.message = `Did not hold for ${who.name}${s.note ? `: ${s.note}` : ""}${why ? ` (${why})` : ""}`;
+          }
         } else {
           const params = { ...(s.params ?? {}) };
           for (const [k, r] of Object.entries(s.bind ?? {})) params[k] = evaluate(parseRule(r), scope);
@@ -67,3 +70,32 @@ export async function runChecks(doc, { only, store: makeStore = (idx) => memoryS
   const passed = checks.filter((c) => c.ok).length;
   return { ran: checks.length, passed, failed: checks.length - passed, checks };
 }
+
+/* Which part of a failed assertion didn't hold, with what its sides came to,
+   so whoever wrote it can tell a wrong app from a wrong expectation:
+   "the first comparison: 18, not == 17". */
+const COMPARE = new Set(["==", "!=", "<", ">", "<=", ">="]);
+const shown = (v) => { const t = v === undefined ? "nothing" : JSON.stringify(v); return t.length > 80 ? `${t.slice(0, 77)}…` : t; };
+function whyNot(tree, scope, at = "") {
+  if (!tree || typeof tree !== "object" || Array.isArray(tree)) return null;
+  const [op] = Object.keys(tree);
+  const args = Array.isArray(tree[op]) ? tree[op] : [tree[op]];
+  try {
+    if (op === "and") {
+      for (const [i, a] of args.entries()) {
+        let ok;
+        try { ok = !!evaluate(a, scope); } catch { ok = false; }
+        if (!ok) return whyNot(a, scope, `part ${i + 1} of ${args.length}`) ?? `part ${i + 1} of ${args.length} did not hold`;
+      }
+      return null;
+    }
+    if (COMPARE.has(op) && args.length === 2) {
+      const [l, r] = args.map((a) => evaluate(a, scope));
+      return `${at ? `${at}: ` : ""}${shown(l)}, not ${op} ${shown(r)}`;
+    }
+  } catch (e) {
+    return `${at ? `${at}: ` : ""}${e?.message ?? e}`;
+  }
+  return null;
+}
+
