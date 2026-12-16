@@ -14,6 +14,7 @@
      <region>/bulkActions/<i>          an action on selected rows (selection)
      <region>/items/<i>                an actions region's button i
      <region>/eventActions/<i>         a schedule event's action i (row)
+     <region>/move                     moving a schedule event or its end (row, start, end)
      <region>/weekActions/<i>          a week grid's week action i
      <region>/cell                     typing an amount into a week grid's cell (line, day, amount)
      <region>/form                     a form region's submit (inputs)
@@ -53,6 +54,7 @@ import {
 } from "./runtime";
 import { mayRun } from "./engine";
 import { addDays, cellEdit, cellScope, GRID_DAYS, gridLines, gridParts, gridSum, isoDay, lineKey, round2, startOfWeek, weekRangeLabel } from "./week-grid";
+import { moveVars, snapMinutes, stepOf } from "./time-grid";
 
 const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
 const MAX_OPTIONS = 40;
@@ -295,9 +297,13 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
         if (end.getTime() <= from || start.getTime() >= to) return [];
         const s = { ...scope, row: r };
         const acts = offered.filter(({ p }) => placementVisible(rt, p, s)).map(({ i }) => `${region.id}/eventActions/${i}`);
+        if (region.move && placementVisible(rt, region.move, { ...s, move: moveVars({ start, end }, "move") })) acts.push(`${region.id}/move`);
         return [{ key: r.$key, start: start.toISOString(), end: end.toISOString(), label: region.label ? resolveValue(rt, region.label, r, s).text : r.$key, ...(region.detail ? { detail: resolveValue(rt, region.detail, r, s).text } : {}), ...(acts.length ? { actions: acts } : {}) }];
       });
-      return { ...head, week: { start: isoDay(week), label: weekRangeLabel(week) }, events, ...(offered.length ? { eventActions: offered.map(({ p, i }) => offerOf(rt, p, `${region.id}/eventActions/${i}`, scope)) } : {}) };
+      const move = region.move && mayUse(rt, region.move)
+        ? { move: { ref: `${region.id}/move`, label: actionLabel(rt, region.move), how: `Give row and its new start and end (ISO timestamps); they snap to ${stepOf(region.step)} minutes. Only events listing this ref may be moved.` } }
+        : {};
+      return { ...head, week: { start: isoDay(week), label: weekRangeLabel(week) }, events, ...(offered.length ? { eventActions: offered.map(({ p, i }) => offerOf(rt, p, `${region.id}/eventActions/${i}`, scope)) } : {}), ...move };
     }
     case "week-grid":
       return { ...head, ...reportGrid(rt, region, place, opts) };
@@ -407,6 +413,9 @@ export interface OfferUse {
   amount?: number;
   /** A week action's week: any day in it. */
   week?: string;
+  /** Moving a schedule event: its new start and end (ISO timestamps). */
+  start?: string;
+  end?: string;
 }
 
 export type Prepared = { ok: true; placement: Placement; ctx: ActionContext; inputs: InputSpec[]; values: Record<string, unknown>; label: string; same?: true } | Refusal;
@@ -460,6 +469,22 @@ export function prepareOffer(rt: Runtime, at: Location | null | undefined, use: 
       const r = rowIn(rowsOf(rt, rec?.id).filter((x) => ruleHolds(region.filter, { ...scope, row: x })), "It");
       if (refused(r)) return r;
       ctx = { scope: { ...scope, row: r }, row: r, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (kind === "move" && region.kind === "schedule" && region.move) {
+      p = region.move;
+      const rec = region.record ? rt.idx.record(region.record) : undefined;
+      const r = rowIn(rowsOf(rt, rec?.id).filter((x) => ruleHolds(region.filter, { ...scope, row: x })), "Moving an event");
+      if (refused(r)) return r;
+      const startField = region.start ? rt.idx.field(region.start) : undefined;
+      const start = parseDate(use.start), end = parseDate(use.end);
+      if (!start || !end) return refusal("TIMES_NEEDED", "Moving an event needs start and end: its new times as ISO timestamps");
+      // Snapped to the region's step, as dragging snaps them.
+      const step = stepOf(region.step) * 6e4;
+      const snap = (d: Date) => new Date(snapMinutes(d.getTime() / 6e4, step / 6e4) * 6e4);
+      const s = snap(start), e = snap(end);
+      if (e <= s) return refusal("TIMES_INVALID", "The end must be after the start");
+      const was = startField ? parseDate(r[startField.name]) : null;
+      const kind_ = was && was.getTime() === s.getTime() ? "resize" : "move";
+      ctx = { scope: { ...scope, row: r, move: moveVars({ start: s, end: e }, kind_) }, row: r, ...(screenKey != null ? { screenKey } : {}) };
     } else if (kind === "weekActions") {
       p = list(region.weekActions)[index(parts[2])];
       ctx = { ...ctx, scope: weekScopeOf(scope, weekOf(rt, use.week)) };

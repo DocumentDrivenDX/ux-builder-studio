@@ -131,6 +131,11 @@ export interface Region {
   colorBy?: ValueRef;
   hours?: { from?: number; to?: number };
   eventActions?: Placement[];
+  /** schedule: dragging an event (or its bottom edge, or arrow keys) runs this placement; its bindings read move.start, move.end,
+      move.day, move.minutes, move.hours, move.kind and the event's row. Only events it may run on can be moved. */
+  move?: Placement;
+  /** schedule: the minutes a moved event snaps to (default 15). */
+  step?: number;
   legend?: Array<{ label: string; description?: string }>;
 
   /** week-grid: the day field, the fields that make a line, how many weeks' lines a week starts with,

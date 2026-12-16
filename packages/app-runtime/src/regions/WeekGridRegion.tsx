@@ -14,7 +14,12 @@
    of the weeks before it (carryWeeks, default 1) and lines added by hand, so
    nobody starts from an empty grid. @ux-builder/ui has no editable grid, so
    the renderer draws this one from plain elements styled with role tokens
-   (runtime.css), like the week schedule. */
+   (runtime.css), like the week schedule.
+
+   Where the grid has little width (its own, not the window's: it may sit in a
+   narrow panel) it shows one day at a time: a switcher of the week's days,
+   each with its total, and the lines with that day's cell (typed into the
+   same way) and their week's total. */
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Dialog, Notice, Select } from "@ux-builder/ui";
 import { StatePanel } from "@ux-builder/ui/patterns";
@@ -24,13 +29,15 @@ import type { Placement, Region } from "../definition";
 import { ActionButton, useActions } from "../actions";
 import { renderResolved } from "../cells";
 import { formatValue, parseAmount, parseDate, toNumber } from "../format";
-import { addDays, cellEdit, startOfWeek, weekRangeLabel, cellScope, GRID_DAYS, gridLines, gridParts, gridSum, isoDay, round2, type GridLine, type GridPart } from "../week-grid";
+import { addDays, cellEdit, startOfWeek, weekRangeLabel, cellScope, GRID_DAYS, gridLayout, gridLines, gridParts, gridSum, isoDay, openingDay, round2, type GridLine, type GridPart } from "../week-grid";
+import { useWidth } from "../use-width";
 import { actionLabel, controlOptions, placementVisible, resolveValue, text, valueLabel, type Option, type Scope } from "../runtime";
 
 const DAYS = GRID_DAYS;
 const iso = isoDay;
 const dayHead = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const dayLong = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const dayShort = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const show = (n: number) => (n ? String(round2(n)) : "");
 
 type Part = GridPart;
@@ -51,6 +58,9 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<{ line: Line; day: number } | null>(null);
   const [adding, setAdding] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const layout = gridLayout(useWidth(root));
+  const [picked, setPicked] = useState<{ week: string; day: number } | null>(null);
 
   const start = iso(week);
   const end = iso(addDays(week, DAYS - 1));
@@ -92,9 +102,25 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
   const weekActions = (region.weekActions ?? []).filter((p) => placementVisible(rt, p, weekScope));
   const unit = valueLabel(rt, { field: region.measure.field }) || "Amount";
   const thisWeek = start === iso(startOfWeek(today));
+  const shownDay = picked?.week === start ? picked.day : openingDay(week, today);
+  const caption = `${title || rec.title}: ${unit.toLowerCase()} by day, week of ${weekRangeLabel(week)}`;
+  const lineName = (line: Line) => `${line.label}${line.detail ? `, ${line.detail}` : ""}`;
+  const cellOf = (line: Line, i: number) => (
+    <GridCell key={`${start}:${i}`} amount={sumOf(line.days[i])} rows={line.days[i].length} mode={editing(line, i)}
+      label={`${lineName(line)}, ${dayLong.format(days[i])}`} unit={unit}
+      today={iso(days[i]) === todayIso} weekend={i >= 5}
+      onCommit={(n) => commit(line, i, n)} onInvalid={() => setError(`Enter ${unit.toLowerCase()} as a number, like 1.5 or 1:30`)}
+      onDetails={line.days[i].length ? () => setDetails({ line, day: i }) : undefined} />
+  );
+  const lineHead = (line: Line) => (
+    <th scope="row" className="app-rt-grid__line">
+      <span className="app-rt-grid__label">{line.label || "—"}</span>
+      {line.detail ? <span className="app-rt-grid__detail">{line.detail}</span> : null}
+    </th>
+  );
 
   return (
-    <div className="app-rt-grid">
+    <div ref={root} className="app-rt-grid" data-layout={layout}>
       <div className="app-rt-grid__toolbar">
         <p className="app-rt-grid__range" id={`${ids}-range`}>
           <span>{weekRangeLabel(week)}</span>
@@ -107,10 +133,52 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
         </div>
       </div>
       {error && <Notice tone="error" title={error} role="alert" />}
-      {lines.length ? (
+      {lines.length && layout === "day" ? (
+        <>
+          <div className="app-rt-grid__days" role="group" aria-label="Day shown">
+            {days.map((d, i) => (
+              <button key={i} type="button" className="app-rt-grid__daypick" aria-pressed={i === shownDay}
+                data-today={iso(d) === todayIso || undefined} data-weekend={i >= 5 || undefined}
+                aria-label={`${dayLong.format(d)}, ${fmt(dayTotals[i])}`} onClick={() => setPicked({ week: start, day: i })}>
+                <span className="app-rt-grid__daypick-day" aria-hidden="true">{dayHead.format(d)}</span>
+                <span className="app-rt-grid__daypick-date" aria-hidden="true">{d.getUTCDate()}</span>
+                <span className="app-rt-grid__daypick-total" aria-hidden="true">{show(dayTotals[i]) || "–"}</span>
+              </button>
+            ))}
+          </div>
+          <div className="app-rt-grid__scroll">
+            <table className="app-rt-grid__table app-rt-grid__table--day" aria-describedby={`${ids}-range`}>
+              <caption className="piq-visually-hidden">{`${caption}, showing ${dayLong.format(days[shownDay])}`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="app-rt-grid__line-head">{parts.map((p) => p.label ?? p.info.title).join(" · ")}</th>
+                  <th scope="col" className="app-rt-grid__day" data-today={iso(days[shownDay]) === todayIso || undefined}>{dayShort.format(days[shownDay])}</th>
+                  <th scope="col" className="app-rt-grid__total-head">Week</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line) => (
+                  <tr key={line.key}>
+                    {lineHead(line)}
+                    {cellOf(line, shownDay)}
+                    <td className="app-rt-grid__total">{fmt(sumOf(line.days.flat()))}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" className="app-rt-grid__line">Total</th>
+                  <td className="app-rt-grid__total">{fmt(dayTotals[shownDay])}</td>
+                  <td className="app-rt-grid__total app-rt-grid__grand">{fmt(total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </>
+      ) : lines.length ? (
         <div className="app-rt-grid__scroll">
           <table className="app-rt-grid__table" aria-describedby={`${ids}-range`}>
-            <caption className="piq-visually-hidden">{`${title || rec.title}: ${unit.toLowerCase()} by day, week of ${weekRangeLabel(week)}`}</caption>
+            <caption className="piq-visually-hidden">{caption}</caption>
             <thead>
               <tr>
                 <th scope="col" className="app-rt-grid__line-head">{parts.map((p) => p.label ?? p.info.title).join(" · ")}</th>
@@ -125,17 +193,8 @@ export function WeekGridRegion({ region, scope, screenKey, title }: { region: Re
             <tbody>
               {lines.map((line) => (
                 <tr key={line.key}>
-                  <th scope="row" className="app-rt-grid__line">
-                    <span className="app-rt-grid__label">{line.label || "—"}</span>
-                    {line.detail ? <span className="app-rt-grid__detail">{line.detail}</span> : null}
-                  </th>
-                  {days.map((d, i) => (
-                    <GridCell key={`${start}:${i}`} amount={sumOf(line.days[i])} rows={line.days[i].length} mode={editing(line, i)}
-                      label={`${line.label}${line.detail ? `, ${line.detail}` : ""}, ${dayLong.format(d)}`} unit={unit}
-                      today={iso(d) === todayIso} weekend={i >= 5}
-                      onCommit={(n) => commit(line, i, n)} onInvalid={() => setError(`Enter ${unit.toLowerCase()} as a number, like 1.5 or 1:30`)}
-                      onDetails={line.days[i].length ? () => setDetails({ line, day: i }) : undefined} />
-                  ))}
+                  {lineHead(line)}
+                  {days.map((_, i) => cellOf(line, i))}
                   <td className="app-rt-grid__total">{fmt(sumOf(line.days.flat()))}</td>
                 </tr>
               ))}

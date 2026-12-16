@@ -1,5 +1,5 @@
 {
-  "buildId": "873c57e2237fb232",
+  "buildId": "608000367ea2e4e6",
   "surfaces": [
     {
       "actions": [],
@@ -3692,7 +3692,7 @@
           "title": "Use the latest version of the brand kit"
         },
         {
-          "description": "Use the preview as a sample person: Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back. (The Preview tab: a screen's buttons, row menus, forms and week grid cells)",
+          "description": "Use the preview as a sample person: Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). To move a schedule event (its move ref) give row, start and end. Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back. (The Preview tab: a screen's buttons, row menus, forms and week grid cells)",
           "effect": "edit",
           "id": "app/action/use-preview",
           "input": {
@@ -3706,6 +3706,10 @@
               },
               "day": {
                 "description": "A week grid cell's day (ISO date)",
+                "type": "string"
+              },
+              "end": {
+                "description": "Moving a schedule event: its new end (ISO timestamp)",
                 "type": "string"
               },
               "inputs": {
@@ -3742,6 +3746,10 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "start": {
+                "description": "Moving a schedule event (its move ref): its new start (ISO timestamp)",
+                "type": "string"
               },
               "week": {
                 "description": "For a week action: any day of its week (ISO date)",

@@ -8,15 +8,25 @@
    - Overlapping events share their day's width side by side.
    - Colour is never the only signal: the colour's meaning is in the legend
      and in each event's accessible name.
-   - Where the grid has less than 600px (its own width, not the window's) it
-     becomes an agenda: the week's days with their events as a list.
+   - The grid shows as many days as fit its own width (not the window's): a
+     week, three days, or one day, with previous and next to move along.
+   - A movable event (onMove, event.movable) can be dragged to another time or
+     day, and its bottom edge dragged to change its end, snapping to the step;
+     on a touch screen, touch and hold first. From the keyboard: arrow keys
+     move it (up and down a step, left and right a day), Shift with up or down
+     changes its end, Enter saves and Escape cancels. A refused change puts
+     the event back. The arithmetic is in time-grid.ts.
    - Times are wall-clock values stored as UTC ("…T09:00:00Z" is 9:00 for
      everyone), so every day boundary and label is computed in UTC. */
-import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button, Icon } from "@ux-builder/ui";
-import { useSizeClass } from "@ux-builder/ui/patterns";
-import { formatClock, formatDay } from "./format";
+import { formatClock } from "./format";
 import { startOfWeek, weekRangeLabel } from "./week-grid";
+import {
+  addDays, canResize, columnAt, dayOf, daysFor, dragSpan, firstDay, inView, keySpan, minuteAt, minutesOf, MOVE_KEYS, rangeLabel, sameDay, sameSpan, stepOf,
+  type Span,
+} from "./time-grid";
+import { useWidth } from "./use-width";
 
 export interface ScheduleEvent {
   id: string;
@@ -28,37 +38,38 @@ export interface ScheduleEvent {
   series?: number;
   /** What the colour stands for, for the accessible name. */
   seriesLabel?: string;
+  /** The person may move this event (and change its end, when it starts and ends on one day). Needs onMove. */
+  movable?: boolean;
 }
 
 export interface WeekScheduleProps {
   events: ScheduleEvent[];
   /** The clock the app runs at: the first week shown is the one containing it, and its day is marked Today. */
   today: Date;
-  /** The hours shown, [from, to); widened to fit any event of the week. Default 8 to 18. */
+  /** The hours shown, [from, to); widened to fit any event shown. Default 8 to 18. */
   hours?: { from?: number; to?: number };
   /** Called when an event is chosen. */
   onSelect?(event: ScheduleEvent): void;
+  /** Save a moved or resized event (span: its new start and end). Resolves whether it was saved; false puts it back. */
+  onMove?(event: ScheduleEvent, span: Span, kind: "move" | "resize"): Promise<boolean>;
+  /** The minutes a moved event snaps to. Default 15. */
+  step?: number;
   /** The accessible name of the schedule. */
   label: string;
   /** Colour key: what each series colour stands for. */
   colors?: Array<{ series: number; label: string }>;
   /** Extra legend lines. */
   legend?: Array<{ label: string; description?: string }>;
-  /** Shown instead of the grid when the week has no events. */
+  /** Shown instead of the grid when the days shown have no events. */
   empty?: ReactNode;
   className?: string;
 }
 
 const MAX_SERIES = 8;
-
-/** Midnight (UTC) of the day of `d`. */
-const dayOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+/** How long a finger rests on an event before it can be dragged (so a swipe still scrolls). */
+const HOLD_MS = 400;
 
 export { startOfWeek, weekRangeLabel };
-
-const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
-const sameDay = (a: Date, b: Date) => dayOf(a).getTime() === dayOf(b).getTime();
-const minutesOf = (d: Date, day: Date) => (d.getTime() - day.getTime()) / 6e4;
 
 const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const longDay = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -108,19 +119,51 @@ function placeDay(events: ScheduleEvent[], day: Date): Placed[] {
 const seriesStyle = (n?: number): CSSProperties | undefined =>
   n ? ({ "--app-rt-series": `var(--piq-color-series-${((n - 1) % MAX_SERIES) + 1})` } as CSSProperties) : undefined;
 
-const timeRange = (e: ScheduleEvent) => `${formatClock(e.start)}–${formatClock(e.end)}`;
+const timeRange = (e: Span) => `${formatClock(e.start)}–${formatClock(e.end)}`;
+const spanWords = (s: Span) => `${longDay.format(s.start)}, ${timeRange(s)}`;
 
-export function WeekSchedule({ events, today, hours, onSelect, label, colors = [], legend = [], empty, className }: WeekScheduleProps) {
+/** A change on its way: where the event shows while it is dragged or moved by keys, and while it saves. */
+interface Draft extends Span {
+  id: string;
+  kind: "move" | "resize";
+  via: "pointer" | "keyboard";
+  saving?: boolean;
+}
+
+/** A pointer pressed on an event (or its bottom edge); started once it has moved far enough (or, by touch, been held). */
+interface Drag {
+  id: string;
+  kind: "move" | "resize";
+  pointerId: number;
+  x0: number;
+  y0: number;
+  col0: number;
+  span: Span;
+  hold: boolean;
+  started: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+export function WeekSchedule({ events, today, hours, onSelect, onMove, step: stepProp, label, colors = [], legend = [], empty, className }: WeekScheduleProps) {
   const root = useRef<HTMLDivElement>(null);
-  const size = useSizeClass(root);
+  const width = useWidth(root);
+  const count = daysFor(width);
   const ids = useId();
-  const [week, setWeek] = useState(() => startOfWeek(today));
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
-  const weekEnd = addDays(week, 7);
-  const inWeek = useMemo(() => events.filter((e) => e.start < weekEnd && e.end > week).sort((a, b) => a.start.getTime() - b.start.getTime()), [events, week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const step = stepOf(stepProp);
+  const [focus, setFocus] = useState(() => dayOf(today));
+  const first = firstDay(focus, count);
+  const firstTime = first.getTime();
+  const days = useMemo(() => Array.from({ length: count }, (_, i) => addDays(new Date(firstTime), i)), [firstTime, count]);
+  const after = addDays(first, count);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [said, setSaid] = useState("");
 
-  // The hours shown: the configured span, widened to fit this week's events.
-  const perDay = useMemo(() => days.map((d) => placeDay(inWeek, d)), [days, inWeek]);
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
+  const shown = useMemo(() => (draft ? events.map((e) => (e.id === draft.id ? { ...e, start: draft.start, end: draft.end } : e)) : events), [events, draft]);
+  const inRange = useMemo(() => shown.filter((e) => e.start < after && e.end > first).sort((a, b) => a.start.getTime() - b.start.getTime()), [shown, firstTime, count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The hours shown: the configured span, widened to fit the events shown.
+  const perDay = useMemo(() => days.map((d) => placeDay(inRange, d)), [days, inRange]);
   let from = Math.max(0, Math.min(23, hours?.from ?? 8));
   let to = Math.max(from + 1, Math.min(24, hours?.to ?? 18));
   for (const p of perDay.flat()) {
@@ -129,26 +172,191 @@ export function WeekSchedule({ events, today, hours, onSelect, label, colors = [
   }
   const fromMin = from * 60, toMin = to * 60, span = toMin - fromMin;
   const hourList = Array.from({ length: to - from }, (_, i) => from + i);
-  const isThisWeek = sameDay(week, startOfWeek(today));
+  const isCurrent = inView(today, first, count);
+  const canMove = !!onMove;
+
+  /* ---------- moving ---------- */
+
+  // What the window listeners and the async save read: the latest render's values.
+  const live = useRef({ events, byId, count, fromMin, toMin, step, onMove, first });
+  live.current = { events, byId, count, fromMin, toMin, step, onMove, first };
+  const dayEls = useRef<Array<HTMLElement | null>>([]);
+  const drag = useRef<Drag | null>(null);
+  const swallowClick = useRef(false);
+  const refocus = useRef<string | null>(null);
+
+  const save = async (id: string, next: Span, kind: "move" | "resize", via: Draft["via"]) => {
+    const { byId: known, onMove: move } = live.current;
+    const ev = known.get(id);
+    if (!ev || !move || sameSpan(next, ev)) { setDraft(null); return; }
+    setDraft({ id, ...next, kind, via, saving: true });
+    let ok = false;
+    try { ok = await move(ev, next, kind); } finally { setDraft(null); }
+    setSaid(ok ? `${ev.label}: ${spanWords(next)}` : `${ev.label} was not moved`);
+  };
+
+  // Window listeners for one drag at a time, made once; they read the latest values through refs.
+  const pointer = useMemo(() => {
+    const columns = () => dayEls.current.slice(0, live.current.count).map((el) => el?.getBoundingClientRect() ?? null);
+    const spanAt = (d: Drag, x: number, y: number): Span => {
+      const { fromMin: lo, toMin: hi, step: s } = live.current;
+      const rects = columns();
+      const r = rects[d.col0] ?? rects.find(Boolean);
+      const at = (yy: number) => (r ? minuteAt(yy, r.top, r.height, lo, hi) : lo);
+      const col = columnAt(x, rects.map((c) => (c ? { left: c.left, right: c.right } : { left: Infinity, right: Infinity })));
+      return dragSpan(d.span, d.kind, { columns: col - d.col0, minutes: at(y) - at(d.y0) }, s, { lo, hi });
+    };
+    const begin = (d: Drag) => {
+      d.started = true;
+      setSaid("");
+      setDraft({ id: d.id, ...d.span, kind: d.kind, via: "pointer" });
+    };
+    const stop = () => {
+      const d = drag.current;
+      if (d?.timer) clearTimeout(d.timer);
+      drag.current = null;
+      window.removeEventListener("pointermove", onMoveEvt);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("keydown", onKey, true);
+    };
+    const swallow = () => { swallowClick.current = true; setTimeout(() => { swallowClick.current = false; }, 0); };
+    function onMoveEvt(e: PointerEvent) {
+      const d = drag.current;
+      if (!d || e.pointerId !== d.pointerId) return;
+      if (!d.started) {
+        const far = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
+        if (d.hold) { if (far > 8) stop(); return; } // a swipe, not a hold: let it scroll
+        if (far < 4) return;
+        begin(d);
+      }
+      setDraft({ id: d.id, ...spanAt(d, e.clientX, e.clientY), kind: d.kind, via: "pointer" });
+    }
+    function onUp(e: PointerEvent) {
+      const d = drag.current;
+      if (!d || e.pointerId !== d.pointerId) return;
+      stop();
+      if (!d.started) return; // a click
+      swallow();
+      void save(d.id, spanAt(d, e.clientX, e.clientY), d.kind, "pointer");
+    }
+    function onCancel(e: PointerEvent) {
+      const d = drag.current;
+      if (!d || e.pointerId !== d.pointerId) return;
+      stop();
+      if (d.started) setDraft(null);
+    }
+    function onTouchMove(e: TouchEvent) {
+      if (drag.current?.started && e.cancelable) e.preventDefault(); // dragging, not scrolling
+    }
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key !== "Escape" || !drag.current?.started) return;
+      e.preventDefault();
+      e.stopPropagation();
+      stop();
+      swallow();
+      setDraft(null);
+      setSaid("Move cancelled");
+    }
+    const down = (e: ReactPointerEvent, ev: ScheduleEvent, kind: "move" | "resize") => {
+      if (drag.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const rects = columns();
+      const d: Drag = {
+        id: ev.id, kind, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY,
+        col0: columnAt(e.clientX, rects.map((c) => (c ? { left: c.left, right: c.right } : { left: Infinity, right: Infinity }))),
+        span: { start: ev.start, end: ev.end },
+        hold: e.pointerType === "touch" && kind === "move",
+        started: false,
+      };
+      drag.current = d;
+      if (d.hold) d.timer = setTimeout(() => { if (drag.current === d) begin(d); }, HOLD_MS);
+      window.addEventListener("pointermove", onMoveEvt);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("touchmove", onTouchMove, { passive: false });
+      window.addEventListener("keydown", onKey, true);
+    };
+    return { down, stop };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => pointer.stop(), [pointer]);
+
+  // A moved event can land in another day's column (a new element): keep the keyboard on it.
+  useLayoutEffect(() => {
+    const id = refocus.current;
+    if (!id) return;
+    const el = root.current?.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(id)}"]`);
+    if (el && document.activeElement !== el) el.focus();
+    if (!draft || draft.id !== id) refocus.current = null;
+  });
+
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, ev: ScheduleEvent) => {
+    const current = draft && draft.id === ev.id ? draft : null;
+    if (current?.saving || current?.via === "pointer") {
+      if (MOVE_KEYS.has(e.key) || e.key === "Enter") e.preventDefault();
+      return;
+    }
+    if (e.key === "Escape") {
+      if (!current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDraft(null);
+      setSaid("Move cancelled");
+      return;
+    }
+    if (e.key === "Enter") {
+      if (!current) return;
+      e.preventDefault();
+      refocus.current = ev.id;
+      void save(ev.id, current, current.kind, "keyboard");
+      return;
+    }
+    if (!MOVE_KEYS.has(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const from_ = current ?? ev;
+    const next = keySpan(from_, e.key, e.shiftKey, step, canResize(from_));
+    if (!next) return;
+    const kind = next.span.start.getTime() !== ev.start.getTime() ? "move" : "resize";
+    refocus.current = ev.id;
+    setDraft({ id: ev.id, ...next.span, kind, via: "keyboard" });
+    if (!inView(next.span.start, first, count)) setFocus(dayOf(next.span.start));
+    setSaid(`${spanWords(next.span)}. Enter to save, Escape to cancel.`);
+  };
+
+  const onBlur = (ev: ScheduleEvent) => {
+    if (!draft || draft.id !== ev.id || draft.via !== "keyboard" || draft.saving) return;
+    // Focus that leaves the event (not its own move into another column) cancels the move.
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && a.dataset.eventId === ev.id) return;
+      setDraft((d) => (d && d.id === ev.id && d.via === "keyboard" && !d.saving ? null : d));
+      setSaid("Move cancelled");
+    });
+  };
+
+  /* ---------- the view ---------- */
 
   const eventName = (e: ScheduleEvent, day?: Date) =>
     [...new Set([day ? longDay.format(day) : undefined, timeRange(e), e.label, e.detail, e.seriesLabel].filter(Boolean))].join(", ");
 
+  const unit = count === 7 ? "week" : count === 1 ? "day" : `${count} days`;
   const toolbar = (
     <div className="app-rt-week__toolbar">
       <p className="app-rt-week__range" aria-live="polite" id={`${ids}-range`}>
-        {weekRangeLabel(week)}
-        {isThisWeek && <span className="app-rt-week__badge">This week</span>}
+        {rangeLabel(first, count)}
+        {isCurrent && count === 7 && <span className="app-rt-week__badge">This week</span>}
       </p>
       <div className="app-rt-week__nav">
-        <Button variant="secondary" size="sm" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}><Icon name="chevron-left" /></Button>
-        <Button variant="secondary" size="sm" disabled={isThisWeek} onClick={() => setWeek(startOfWeek(today))}>This week</Button>
-        <Button variant="secondary" size="sm" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}><Icon name="chevron-right" /></Button>
+        <Button variant="secondary" size="sm" aria-label={`Previous ${unit}`} onClick={() => setFocus(addDays(first, -count))}><Icon name="chevron-left" /></Button>
+        <Button variant="secondary" size="sm" disabled={count === 7 ? isCurrent : sameDay(first, today)} onClick={() => setFocus(dayOf(today))}>{count === 7 ? "This week" : "Today"}</Button>
+        <Button variant="secondary" size="sm" aria-label={`Next ${unit}`} onClick={() => setFocus(addDays(first, count))}><Icon name="chevron-right" /></Button>
       </div>
     </div>
   );
 
-  const key = (colors.length > 0 || legend.length > 0) && (
+  const anyMovable = canMove && inRange.some((e) => byId.get(e.id)?.movable);
+  const key = (colors.length > 0 || legend.length > 0 || anyMovable) && (
     <div className="app-rt-week__legend">
       {colors.length > 0 && (
         <ul className="app-rt-week__key" aria-label="Colour key">
@@ -163,45 +371,17 @@ export function WeekSchedule({ events, today, hours, onSelect, label, colors = [
       {legend.map((l, i) => (
         <p key={i} className="app-rt-week__note"><strong>{l.label}</strong>{l.description ? ` ${l.description}` : null}</p>
       ))}
+      {anyMovable && <p className="app-rt-week__note">Drag an event to move it, or its bottom edge to change when it ends. On a touch screen, touch and hold first.</p>}
     </div>
   );
 
   let body: ReactNode;
-  if (!inWeek.length) {
+  if (!inRange.length) {
     body = empty;
-  } else if (size === "compact") {
-    body = (
-      <ol className="app-rt-agenda" aria-labelledby={`${ids}-range`}>
-        {days.map((d, i) => {
-          const list = inWeek.filter((e) => e.start < addDays(d, 1) && e.end > d);
-          if (!list.length) return null;
-          const today_ = sameDay(d, today);
-          return (
-            <li key={i} className="app-rt-agenda__day">
-              <h3 className="app-rt-agenda__heading" id={`${ids}-a${i}`}>
-                {formatDay(d)}
-                {today_ && <span className="app-rt-week__badge">Today</span>}
-              </h3>
-              <ul className="app-rt-agenda__events" aria-labelledby={`${ids}-a${i}`}>
-                {list.map((e) => (
-                  <li key={e.id}>
-                    <button type="button" className="app-rt-agenda__event" style={seriesStyle(e.series)} aria-label={eventName(e)} onClick={() => onSelect?.(e)}>
-                      <span className="app-rt-agenda__time">{timeRange(e)}</span>
-                      <span className="app-rt-agenda__label">{e.label}</span>
-                      {e.detail && <span className="app-rt-agenda__detail">{e.detail}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          );
-        })}
-      </ol>
-    );
   } else {
-    const nowMin = isThisWeek ? minutesOf(today, dayOf(today)) : -1;
+    const nowMin = isCurrent ? minutesOf(today, dayOf(today)) : -1;
     body = (
-      <div className="app-rt-week__grid" style={{ "--app-rt-hours": String(to - from) } as CSSProperties}>
+      <div className="app-rt-week__grid" data-days={count} style={{ "--app-rt-hours": String(to - from), "--app-rt-days": String(count) } as CSSProperties}>
         <div className="app-rt-week__corner" aria-hidden="true" />
         {days.map((d, i) => (
           <h3 key={i} id={`${ids}-d${i}`} className="app-rt-week__dayhead" data-today={sameDay(d, today) || undefined}>
@@ -217,24 +397,40 @@ export function WeekSchedule({ events, today, hours, onSelect, label, colors = [
           const placed = perDay[i];
           const today_ = sameDay(d, today);
           return (
-            <section key={i} className="app-rt-week__day" aria-labelledby={`${ids}-d${i}`} data-today={today_ || undefined}>
+            <section key={i} ref={(el) => { dayEls.current[i] = el; }} className="app-rt-week__day" aria-labelledby={`${ids}-d${i}`} data-today={today_ || undefined}>
               {hourList.map((h) => <span key={h} className="app-rt-week__slot" aria-hidden="true" />)}
               {today_ && nowMin >= fromMin && nowMin <= toMin && (
                 <span className="app-rt-week__now" style={{ top: `${((nowMin - fromMin) / span) * 100}%` }} aria-hidden="true" />
               )}
               {placed.length > 0 && (
                 <ul className="app-rt-week__events">
-                  {placed.map((p) => (
-                    <li key={p.event.id} className="app-rt-week__slotted"
-                      style={{ top: `${((p.top - fromMin) / span) * 100}%`, height: `${(p.length / span) * 100}%`, left: `${(p.lane / p.lanes) * 100}%`, width: `${100 / p.lanes}%` }}>
-                      <button type="button" className="app-rt-week__event" style={seriesStyle(p.event.series)} data-short={p.length < 45 || undefined}
-                        aria-label={eventName(p.event, d)} onClick={() => onSelect?.(p.event)}>
-                        <span className="app-rt-week__event-label">{p.event.label}</span>
-                        <span className="app-rt-week__event-time">{timeRange(p.event)}</span>
-                        {p.event.detail && <span className="app-rt-week__event-detail">{p.event.detail}</span>}
-                      </button>
-                    </li>
-                  ))}
+                  {placed.map((p) => {
+                    const original = byId.get(p.event.id) ?? p.event;
+                    const movable = canMove && !!original.movable;
+                    const mine = draft?.id === p.event.id ? draft : null;
+                    // The bottom edge is the event's end only in the column where it ends.
+                    const endsHere = minutesOf(p.event.end, d) <= 1440;
+                    return (
+                      <li key={p.event.id} className="app-rt-week__slotted" data-moving={mine ? (mine.saving ? "saving" : "yes") : undefined}
+                        style={{ top: `${((p.top - fromMin) / span) * 100}%`, height: `${(p.length / span) * 100}%`, left: `${(p.lane / p.lanes) * 100}%`, width: `${100 / p.lanes}%` }}>
+                        <button type="button" className="app-rt-week__event" style={seriesStyle(p.event.series)} data-short={p.length < 45 || undefined}
+                          data-event-id={p.event.id} data-movable={movable || undefined}
+                          aria-label={eventName(p.event, d)} aria-describedby={movable ? `${ids}-howto` : undefined}
+                          onClick={() => { if (swallowClick.current || mine) return; onSelect?.(original); }}
+                          onPointerDown={movable ? (e) => pointer.down(e, original, "move") : undefined}
+                          onKeyDown={movable ? (e) => onKeyDown(e, original) : undefined}
+                          onBlur={movable ? () => onBlur(original) : undefined}
+                          onContextMenu={movable ? (e) => { if (drag.current) e.preventDefault(); } : undefined}>
+                          <span className="app-rt-week__event-label">{p.event.label}</span>
+                          <span className="app-rt-week__event-time">{timeRange(p.event)}</span>
+                          {p.event.detail && <span className="app-rt-week__event-detail">{p.event.detail}</span>}
+                        </button>
+                        {movable && endsHere && canResize(original) && (
+                          <span className="app-rt-week__resize" aria-hidden="true" onPointerDown={(e) => pointer.down(e, original, "resize")} />
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -245,10 +441,18 @@ export function WeekSchedule({ events, today, hours, onSelect, label, colors = [
   }
 
   return (
-    <div ref={root} role="group" aria-label={label} className={`app-rt-week${className ? ` ${className}` : ""}`} data-size={size}>
+    <div ref={root} role="group" aria-label={label} className={`app-rt-week${className ? ` ${className}` : ""}`} data-days={count}>
       {toolbar}
       {body}
-      {inWeek.length > 0 && key}
+      {inRange.length > 0 && key}
+      {canMove && (
+        <>
+          <p id={`${ids}-howto`} hidden>
+            {`To move it, use the arrow keys: up and down by ${step} minutes, left and right by a day. Shift with up or down changes when it ends. Enter saves, Escape cancels.`}
+          </p>
+          <p className="piq-visually-hidden" aria-live="polite">{said}</p>
+        </>
+      )}
     </div>
   );
 }

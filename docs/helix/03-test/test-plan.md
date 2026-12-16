@@ -57,7 +57,7 @@ ddx:
 
 ## Secondary Paths (P1-P2)
 
-- **P1**: connections and secrets (`connect.test.ts`); conversation history (`conversations.test.ts`); concurrent changes (`concurrency.test.ts`); diagrams (`diagrams.test.ts`); expressions and week grid (`engine.test.ts`, `week-grid.test.ts`, `chart.test.ts`).
+- **P1**: connections and secrets (`connect.test.ts`); conversation history (`conversations.test.ts`); concurrent changes (`concurrency.test.ts`); diagrams (`diagrams.test.ts`); expressions, week grid and moving schedule events (`engine.test.ts`, `week-grid.test.ts`, `schedule-move.test.ts`, `chart.test.ts`).
 - **P2**: brand capture and kits (`brand.test.ts`); rules catalog (`rules.test.ts`).
 
 ## Test Data Strategy
@@ -73,7 +73,7 @@ The sample organisation, Harbor & Vale LLP (fictional), with people, groups and 
 - No test that a failing check blocks publishing (US-008-AC2).
 - No observability test: there is no error logging to test (RISK-003).
 
-Also without a feature or test-plan entry: the studio UI (`src/pages`, `src/panels`, `src/rooms`), the sample organisation (`server/org`), and the scripts `app:build`, `app:export`, `dev:databricks-like`, `diagrams:docs` and `bench-validation`. Charts, the week grid and the engine are tested (`chart.test.ts`, `week-grid.test.ts`, `engine.test.ts`) but belong to no feature here.
+Also without a feature or test-plan entry: the studio UI (`src/pages`, `src/panels`, `src/rooms`), the sample organisation (`server/org`), and the scripts `app:build`, `app:export`, `dev:databricks-like`, `diagrams:docs` and `bench-validation`. Charts, the week grid, moving schedule events and the engine are tested (`chart.test.ts`, `week-grid.test.ts`, `schedule-move.test.ts`, `engine.test.ts`) but belong to no feature here.
 
 ## Build Commands
 

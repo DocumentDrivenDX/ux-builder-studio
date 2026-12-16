@@ -16,6 +16,18 @@ const norm = (v: unknown) => (v == null || v === "" ? null : String(v));
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 const dayOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 
+/** Below this width (the grid's own, not the window's) the grid shows one day at a time, with a day switcher. */
+export const GRID_DAY_VIEW_BELOW = 640;
+
+/** How a week grid lays out in a width: the whole week, or one day at a time. A grid not measured yet shows the week. */
+export const gridLayout = (width: number | null): "week" | "day" => (width != null && width < GRID_DAY_VIEW_BELOW ? "day" : "week");
+
+/** The day a one-day grid opens on: today in this week, else the week's first day. */
+export const openingDay = (week: Date, today: Date): number => {
+  const i = Math.round((dayOf(today).getTime() - week.getTime()) / 864e5);
+  return i >= 0 && i < GRID_DAYS ? i : 0;
+};
+
 /** Monday 00:00 (UTC) of the week containing `d`. */
 export function startOfWeek(d: Date): Date {
   const s = dayOf(d);

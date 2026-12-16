@@ -188,7 +188,7 @@
 
 .app-rt-week__grid {
   display: grid;
-  grid-template-columns: var(--app-rt-gutter) repeat(7, minmax(0, 1fr));
+  grid-template-columns: var(--app-rt-gutter) repeat(var(--app-rt-days, 7), minmax(0, 1fr));
   grid-template-rows: auto calc(var(--app-rt-hour) * var(--app-rt-hours));
   border: var(--piq-border-default);
   border-radius: var(--piq-radius-card);
@@ -293,44 +293,47 @@
 .app-rt-week__note { margin: 0; color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
 .app-rt-week__note strong { color: var(--piq-color-text); }
 
-/* The agenda: the week's days as a list, where the grid has under 600px. */
-.app-rt-agenda { display: grid; gap: var(--piq-space-4); margin: 0; padding: 0; list-style: none; }
-.app-rt-agenda__day { display: grid; gap: var(--piq-space-2); }
-.app-rt-agenda__heading {
-  display: flex;
-  align-items: center;
-  gap: var(--piq-space-2);
-  margin: 0;
-  color: var(--piq-color-text-strong);
-  font: var(--piq-font-weight-strong) var(--piq-font-size-body) / var(--piq-line-height-tight) var(--piq-font-heading);
+/* Movable events: dragged by pointer (touch and hold on a touch screen), or moved with the arrow keys. */
+.app-rt-week__event[data-movable] { -webkit-touch-callout: none; user-select: none; }
+.app-rt-week__resize {
+  position: absolute;
+  inset-inline: 2px;
+  inset-block-end: 1px;
+  block-size: var(--piq-space-2);
+  border-radius: 0 0 var(--piq-radius-control) var(--piq-radius-control);
+  cursor: ns-resize;
+  touch-action: none;
 }
-.app-rt-agenda__events { display: grid; gap: var(--piq-space-2); margin: 0; padding: 0; list-style: none; }
-.app-rt-agenda__event {
-  --app-rt-series: var(--piq-color-accent);
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 var(--piq-space-3);
-  inline-size: 100%;
-  min-block-size: var(--piq-size-target-touch);
-  margin: 0;
-  padding: var(--piq-space-2) var(--piq-space-3);
-  border: var(--piq-border-default);
-  border-inline-start: var(--piq-space-1) solid var(--app-rt-series);
-  border-radius: var(--piq-radius-control);
-  background: color-mix(in srgb, var(--app-rt-series) 10%, var(--piq-color-surface));
-  color: var(--piq-color-text);
-  font: var(--piq-font-weight-regular) var(--piq-font-size-small) / var(--piq-line-height-body) var(--piq-font-body);
-  text-align: start;
-  cursor: pointer;
+/* A larger target than it looks, below the event's edge. */
+.app-rt-week__resize::after { content: ""; position: absolute; inset: calc(var(--piq-space-1) * -1) 0 calc(var(--piq-space-2) * -1); }
+.app-rt-week__resize::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 50%;
+  inline-size: var(--piq-space-5);
+  block-size: 2px;
+  margin-inline-start: calc(var(--piq-space-5) / -2);
+  border-radius: 1px;
+  background: var(--piq-color-text-muted);
+  opacity: 0;
 }
-.app-rt-agenda__event:hover { background: color-mix(in srgb, var(--app-rt-series) 20%, var(--piq-color-surface)); }
-.app-rt-agenda__event:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
-.app-rt-agenda__time { grid-row: span 2; color: var(--piq-color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app-rt-agenda__label { color: var(--piq-color-text-strong); font-weight: var(--piq-font-weight-strong); }
-.app-rt-agenda__detail { grid-column: 2; color: var(--piq-color-text-muted); }
+.app-rt-week__slotted:hover .app-rt-week__resize::before,
+.app-rt-week__slotted[data-moving] .app-rt-week__resize::before { opacity: 1; }
+@media (pointer: coarse) { .app-rt-week__resize::before { opacity: 0.6; } }
+.app-rt-week__slotted[data-moving] { z-index: 4; }
+.app-rt-week__slotted[data-moving] .app-rt-week__event {
+  background: color-mix(in srgb, var(--app-rt-series) 32%, var(--piq-color-surface));
+  box-shadow: var(--piq-shadow-overlay, 0 2px 8px rgb(0 0 0 / 0.2));
+  outline: 2px dashed var(--app-rt-series);
+  outline-offset: -2px;
+}
+.app-rt-week__slotted[data-moving="saving"] { opacity: 0.7; }
+.app-rt-week__slotted[data-moving="saving"] .app-rt-week__event { cursor: progress; }
 
 @media (forced-colors: active) {
-  .app-rt-week__event, .app-rt-agenda__event { border: 1px solid ButtonText; }
+  .app-rt-week__event { border: 1px solid ButtonText; }
+  .app-rt-week__resize::before { background: ButtonText; }
   .app-rt-week__now { border-color: Highlight; }
 }
 
@@ -474,6 +477,38 @@
 span.app-rt-grid__more { cursor: default; }
 button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); color: var(--piq-color-text-strong); }
 .app-rt-grid__more:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+
+/* One day at a time, where the grid is narrow: the week's days to switch between, each with its total. */
+.app-rt-grid__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--piq-space-1); }
+.app-rt-grid__daypick {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: var(--piq-size-target-touch);
+  padding: var(--piq-space-1) 2px;
+  border: var(--piq-border-default);
+  border-radius: var(--piq-radius-control);
+  background: var(--piq-color-surface);
+  color: var(--piq-color-text-muted);
+  font: var(--piq-font-weight-regular) var(--piq-font-size-label) / var(--piq-line-height-tight) var(--piq-font-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.app-rt-grid__daypick[data-weekend] { background: var(--piq-color-surface-sunken); }
+.app-rt-grid__daypick:hover { border-color: var(--piq-color-text-muted); }
+.app-rt-grid__daypick:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+.app-rt-grid__daypick[aria-pressed="true"] { border-color: var(--piq-color-accent); background: var(--piq-color-accent); color: var(--piq-color-on-accent); }
+.app-rt-grid__daypick-date { color: var(--piq-color-text-strong); font-weight: var(--piq-font-weight-strong); font-size: var(--piq-font-size-body); }
+.app-rt-grid__daypick[aria-pressed="true"] .app-rt-grid__daypick-date { color: inherit; }
+.app-rt-grid__daypick[data-today]:not([aria-pressed="true"]) .app-rt-grid__daypick-date { text-decoration: underline; text-underline-offset: 3px; }
+.app-rt-grid__table--day { min-inline-size: 0; }
+.app-rt-grid__table--day .app-rt-grid__line-head,
+.app-rt-grid__table--day .app-rt-grid__line { position: static; min-inline-size: 0; max-inline-size: none; inline-size: 100%; }
+.app-rt-grid__table--day .app-rt-grid__cell { inline-size: calc(var(--piq-space-7) * 1.6); }
+@media (forced-colors: active) {
+  .app-rt-grid__daypick[aria-pressed="true"] { border: 2px solid Highlight; }
+}
 
 .app-rt-grid__entries { display: grid; gap: var(--piq-space-3); margin: 0; padding: 0; list-style: none; }
 .app-rt-grid__entry { display: grid; gap: var(--piq-space-2); padding-block-end: var(--piq-space-3); border-block-end: var(--piq-border-default); }

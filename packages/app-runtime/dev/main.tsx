@@ -42,6 +42,7 @@ function harnessDefinition(): AppDefinition {
   doc = d.addDerived(doc, { record: "booking", name: "project_name", type: "text", expression: { first: [{ map: [{ related: "booking_project_id" }, { var: "row.name" }] }] } });
   doc = d.addAction(doc, { id: "book-time", name: "Book time", record: "booking", kind: "create", inputs: ["title", "project_id", "starts", "ends"], optional: ["ends"], set: { state: "planned" }, roles: ["employee", "manager"] });
   doc = d.addAction(doc, { id: "complete-booking", name: "Mark done", record: "booking", kind: "update", set: { state: "done" }, roles: ["employee", "manager"], preconditions: [{ id: "is-planned", when: { "==": [{ var: "params.target.state" }, "planned"] }, message: "Only planned bookings can be marked done" }] });
+  doc = d.addAction(doc, { id: "move-booking", name: "Move booking", record: "booking", kind: "update", inputs: ["starts", "ends"], roles: ["employee", "manager"] });
   doc = d.putScreen(doc, {
     id: "schedule", title: "Schedule", pattern: "schedule", description: "Booked work for the week.",
     actions: [{ action: "book-time", emphasis: "primary", inputs: [{ parameter: "title" }, { parameter: "project_id", control: "select", options: { record: r("project"), label: f("project", "name") } }, { parameter: "starts", control: "datetime" }, { parameter: "ends", control: "datetime" }], success: { toast: d.rule({ cat: ["Booked ", { var: "input.title" }] }) } }],
@@ -56,6 +57,7 @@ function harnessDefinition(): AppDefinition {
         label: { field: f("booking", "title") }, detail: { derived: "booking_project_name", label: "Project" }, colorBy: { derived: "booking_project_name", label: "Project" },
         hours: { from: 8, to: 18 }, legend: [{ label: "Tip:", description: "choose a booking to mark it done." }],
         eventActions: [{ action: "complete-booking", emphasis: "primary", bind: [{ parameter: "target", from: "row" }], when: d.rule({ "==": [{ var: "row.state" }, "planned"] }), success: { toast: "Marked done" } }],
+        move: { action: "move-booking", bind: [{ parameter: "target", from: "row" }, { parameter: "starts", from: "value", value: d.rule({ var: "move.start" }) }, { parameter: "ends", from: "value", value: d.rule({ var: "move.end" }) }], when: d.rule({ "==": [{ var: "row.state" }, "planned"] }) },
         empty: { title: "Nothing booked this week", message: "Book time to see it here." } },
     ],
   });
