@@ -17,6 +17,7 @@ import { checkExpression, evaluate, parseRule, ExprError } from "./expr.mjs";
 import { CONNECT, indexDefinition, refKey } from "./model.mjs";
 import { makeScope, readSnapshot } from "./engine.mjs";
 import { FILE_FORMATS, FILE_PART_ITEMS, FileError, readFile } from "./files.mjs";
+import { AskError, askProblems, runAsk } from "./ask.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isRule = (v) => v && typeof v === "object" && v.language === "umf.app.expr";
@@ -30,8 +31,9 @@ const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 /* ---------- what a definition declares ---------- */
 
 export function parseHandler(id) {
-  const m = /^(import):([a-z][a-z0-9_-]*)$|^(call):([a-z][a-z0-9_-]*)\.([a-z][a-z0-9_-]*)$/.exec(String(id ?? ""));
+  const m = /^(import):([a-z][a-z0-9_-]*)$|^(call):([a-z][a-z0-9_-]*)\.([a-z][a-z0-9_-]*)$|^(ask):([a-z][a-z0-9_-]*)$/.exec(String(id ?? ""));
   if (!m) return null;
+  if (m[6]) return { kind: "ask", ask: m[7] };
   return m[1] ? { kind: "import", import: m[2] } : { kind: "call", connection: m[4], operation: m[5] };
 }
 
@@ -39,6 +41,7 @@ export function parseHandler(id) {
 export function handlerTarget(connect, handlerId) {
   const h = parseHandler(handlerId);
   if (!h) return null;
+  if (h.kind === "ask") return { ...h, ask: list(connect.asks).find((a) => a.id === h.ask) ?? null, askId: h.ask, connection: null, operation: null };
   const imp = h.kind === "import" ? list(connect.imports).find((i) => i.id === h.import) : null;
   if (imp?.file) return { ...h, imp, connection: null, operation: null, file: imp.file };
   const connection = list(connect.connections).find((c) => c.id === (imp ? imp.connection : h.connection));
@@ -144,11 +147,14 @@ export function connectSemantics(value, context) {
     if (imp.where) ruleProblems(imp.where, `${at}/where`, add);
   });
 
+  askProblems(value, idx, add);
+
   // Actions bound to this profile must name something declared here.
   for (const a of idx.actions.values()) {
     if (a.binding?.kind !== "handler" || a.binding.profile?.id !== CONNECT_PROFILE.id) continue;
     const t = handlerTarget(value, a.binding.handler?.id);
-    if (!t) add("CONNECT_HANDLER", "/", `Action ${a.id}'s handler ${a.binding.handler?.id} is not import:<id> or call:<connection>.<operation>`);
+    if (!t) add("CONNECT_HANDLER", "/", `Action ${a.id}'s handler ${a.binding.handler?.id} is not import:<id>, ask:<id> or call:<connection>.<operation>`);
+    else if (t.kind === "ask") { if (!t.ask) add("CONNECT_HANDLER", "/asks", `Action ${a.id} runs ask ${t.askId}, which is not declared`); }
     else if (t.kind === "import" && !t.imp) add("CONNECT_HANDLER", "/imports", `Action ${a.id} runs import ${t.import}, which is not declared`);
     else if (t.file) continue;
     else if (!t.connection || !t.operation) add("CONNECT_HANDLER", "/connections", `Action ${a.id} calls ${a.binding.handler.id.slice(5)}, which is not declared`);
@@ -270,10 +276,20 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
 /* Handlers for runAction(..., {handlers}). mode "sample" answers every
    operation with its declared sample; mode "live" calls the service, with
    `secret(purpose)` resolving the app's secrets on this host. */
-export function connectorHandlers({ mode = "sample", secret = async () => null, fetch, appId = "" } = {}) {
+export function connectorHandlers({ mode = "sample", secret = async () => null, fetch, appId = "", model } = {}) {
   return {
     [CONNECT_PROFILE.id]: async ({ idx, store, identity, action, params, now }) => {
       const t = handlerTarget(idx.connect, action.binding?.handler?.id);
+      if (t?.kind === "ask") {
+        if (!t.ask) return { ok: false, code: "ASK_UNBOUND", message: `${action.name}: its AI step is not declared` };
+        try {
+          return await runAsk(idx, store, t.ask, { params, identity, now, mode, model: model ? (req) => model({ ...req, appId, identity }) : undefined });
+        } catch (e) {
+          if (e instanceof AskError) return { ok: false, code: e.code, message: e.message };
+          if (e instanceof ExprError) return { ok: false, code: "ASK_FAILED", message: `What the AI step is told could not be worked out: ${e.message}` };
+          throw e;
+        }
+      }
       if (t?.file) return importFile(idx, store, t.imp, { params, identity, now });
       if (!t?.connection || !t.operation) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${action.name}: its connection is not declared` };
       const scope = { ...makeScope(idx, {}, identity, now), params, param: params };

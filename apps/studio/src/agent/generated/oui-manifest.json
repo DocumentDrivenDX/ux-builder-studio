@@ -1,5 +1,5 @@
 {
-  "buildId": "873c57e2237fb232",
+  "buildId": "4333c8c2ed0c4a29",
   "surfaces": [
     {
       "actions": [],
@@ -2785,6 +2785,8 @@
                         "removeConnection",
                         "putImport",
                         "removeImport",
+                        "putAsk",
+                        "removeAsk",
                         "addConnectorAction",
                         "putCheck",
                         "removeCheck",

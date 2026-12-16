@@ -153,6 +153,11 @@ export function ActionsPanel() {
 /* What a connector action does, in words: which service, and what it brings in. */
 function connectorText(idx: any, handler: string) {
   const connect = idx.connect ?? {};
+  const ask = /^ask:(.+)$/.exec(handler ?? "")?.[1];
+  if (ask) {
+    const a = list(connect.asks).find((x: any) => x.id === ask);
+    return a ? `asks the AI model to fill in ${Object.keys(a.write ?? {}).join(", ")} on ${a.record.element} rows` : `runs AI step ${ask}`;
+  }
   const imp = /^import:(.+)$/.exec(handler ?? "")?.[1];
   if (imp) {
     const i = list(connect.imports).find((x: any) => x.id === imp);

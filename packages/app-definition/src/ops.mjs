@@ -760,7 +760,7 @@ const connectOf = (doc) => {
 const tidyConnect = (doc) => {
   const c = doc.extensions["umf.connect"];
   if (!c) return;
-  for (const k of ["secrets", "connections", "imports"]) if (Array.isArray(c[k]) && !c[k].length) delete c[k];
+  for (const k of ["secrets", "connections", "imports", "asks"]) if (Array.isArray(c[k]) && !c[k].length) delete c[k];
   if (!Object.keys(c).length) {
     delete doc.extensions["umf.connect"];
     delete doc.vocabularies["umf.connect"];
@@ -864,6 +864,45 @@ export function removeImport(doc, { id }) {
   return d;
 }
 
+/* An AI step (umf.connect asks): which rows of `record` it asks the host's AI
+   model about, what the model is told about each (input) and once (context),
+   what it answers (typed; a choice lists its values), past rows to learn from
+   (examples), which fields the answers fill in (write), and what it answers on
+   sample data (sample). Values are expressions ({expr} not needed: every
+   value here is a rule). An action runs it with run ask:<id>. */
+export function putAsk(doc, { id, title, description, record, where, limit, instructions, context, input, answer, write, examples, sample }) {
+  need(ID.test(id ?? ""), "OP_ID", `Ask id ${id} must be lower-case letters, digits, dashes or underscores`);
+  need(typeof instructions === "string" && instructions.trim(), "OP_ASK", `Ask ${id} needs instructions: what the model is asked to do`);
+  need(input && typeof input === "object" && Object.keys(input).length, "OP_ASK", `Ask ${id} needs input: what the model is told about each row`);
+  need(answer && typeof answer === "object" && Object.keys(answer).length, "OP_ASK", `Ask ${id} needs answer: what the model answers`);
+  need(write && typeof write === "object" && Object.keys(write).length, "OP_ASK", `Ask ${id} needs write: which fields the answers fill in`);
+  const d = clone(doc);
+  const rec = recordEl(d, record);
+  const rules = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, rule(v)])) : undefined);
+  const c = connectOf(d);
+  c.asks = putById(list(c.asks), {
+    id, title: title ?? humanize(id), ...(description ? { description } : {}), record: ref(d, rec.id),
+    ...(where !== undefined ? { where: rule(where) } : {}), ...(limit ? { limit } : {}),
+    instructions: instructions.trim(),
+    ...(context ? { context: rules(context) } : {}),
+    input: rules(input),
+    answer: Object.fromEntries(Object.entries(answer).map(([k, a]) => [k, { type: a?.type ?? "text", ...(a?.description ? { description: a.description } : {}), ...(a?.choices !== undefined ? { choices: rule(a.choices) } : {}) }])),
+    write: rules(write),
+    ...(examples ? { examples: { ...(examples.where !== undefined ? { where: rule(examples.where) } : {}), ...(examples.limit !== undefined ? { limit: examples.limit } : {}), answer: rules(examples.answer ?? {}) } } : {}),
+    ...(sample ? { sample: { answer: rules(sample.answer ?? sample) } } : {}),
+  });
+  return d;
+}
+
+export function removeAsk(doc, { id }) {
+  const d = clone(doc);
+  need(![...actionsOf(d).actions].some((a) => a.binding?.kind === "handler" && a.binding.handler?.id === `ask:${id}`), "OP_IN_USE", `Ask ${id} is run by an action; remove the action first`);
+  const c = connectOf(d);
+  c.asks = list(c.asks).filter((x) => x.id !== id);
+  tidyConnect(d);
+  return d;
+}
+
 /* An action that runs a connection: an import (import:<id>) or a call
    (call:<connection>.<operation>). Its inputs are fields of `record` (their
    types type the parameters); the request's rules read them as params.<name>.
@@ -871,7 +910,7 @@ export function removeImport(doc, { id }) {
 export function addConnectorAction(doc, { id, name, description, record, run, inputs = [], optional = [], preconditions = [], roles }) {
   need(ID.test(id ?? ""), "OP_ID", `Action id ${id} must be lower-case letters, digits, dashes or underscores`);
   need(list(roles).length > 0, "OP_ACTION_ROLES", `Action ${id} needs the roles that may run it`);
-  need(/^(import:[a-z][a-z0-9_-]*|call:[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$/.test(run ?? ""), "OP_ACTION_RUN", `run must be import:<import id> or call:<connection>.<operation>, not ${run}`);
+  need(/^(import:[a-z][a-z0-9_-]*|ask:[a-z][a-z0-9_-]*|call:[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*)$/.test(run ?? ""), "OP_ACTION_RUN", `run must be import:<import id>, ask:<ask id> or call:<connection>.<operation>, not ${run}`);
   const d = clone(doc);
   const rec = recordEl(d, record);
   const acts = actionsOf(d).actions;
@@ -884,6 +923,9 @@ export function addConnectorAction(doc, { id, name, description, record, run, in
   });
   const imp = run.startsWith("import:") ? list(d.extensions["umf.connect"]?.imports).find((i) => i.id === run.slice(7)) : null;
   const target = imp ? mod0(d).elements.find((e) => e.kind === "record" && e.id === imp.record.element) : null;
+  const ask = run.startsWith("ask:") ? list(d.extensions["umf.connect"]?.asks).find((a) => a.id === run.slice(4)) : null;
+  need(!run.startsWith("ask:") || ask, "OP_ACTION_RUN", `There is no ask ${run.slice(4)}; add it with putAsk first`);
+  const asked = ask ? mod0(d).elements.find((e) => e.kind === "record" && e.id === ask.record.element) : null;
   const conditionFailures = preconditions.map((p) => ({ code: (p.code ?? p.id).toUpperCase().replace(/[^A-Z0-9]+/g, "_"), message: p.message, retryable: false }));
   acts.push({
     id,
@@ -898,6 +940,12 @@ export function addConnectorAction(doc, { id, name, description, record, run, in
       { code: "CONNECTOR_UNBOUND", message: "The service is not set up for this app on this host", retryable: false },
       { code: "CONNECTOR_FAILED", message: "The service refused or could not be reached", retryable: true },
       { code: "CONNECTOR_NO_SAMPLE", message: "The service has no sample answer to run on sample data", retryable: false },
+      ...(ask ? [
+        { code: "ASK_UNBOUND", message: "The AI model is not set up on this host", retryable: false },
+        { code: "ASK_FAILED", message: "The AI model didn't answer", retryable: true },
+        { code: "ASK_BUDGET", message: "The AI model's budget for now is spent", retryable: true },
+        { code: "ASK_NO_SAMPLE", message: "The AI step has no sample answer to run on sample data", retryable: false },
+      ] : []),
       ...(imp?.file ? [
         { code: "FILE_INVALID", message: "The file can't be read as this import takes it", retryable: false },
         { code: "FILE_TOO_LARGE", message: "Too many items for one run; the app sends a large file in parts", retryable: false },
@@ -906,7 +954,9 @@ export function addConnectorAction(doc, { id, name, description, record, run, in
     reads: [],
     writes: target
       ? [{ id: `${target.id}-import`, record: ref(d, target.id), selector: params.length ? { language: "umf.actions.keys", version: "1", expression: JSON.stringify({ any: true }), references: [] } : rule(true, []), maxEntities: 256, fields: Object.keys(imp.map).map((f) => ref(d, fieldId(target.id, f))), relationships: [], create: true, delete: false }]
-      : [],
+      : asked
+        ? [{ id: `${asked.id}-ask`, record: ref(d, asked.id), selector: ask.where ?? rule(true, []), maxEntities: 50, fields: Object.keys(ask.write).map((f) => ref(d, fieldId(asked.id, f))), relationships: [], create: false, delete: false }]
+        : [],
     binding: { kind: "handler", profile: { id: "umf.connect", version: "0.1.0" }, handler: { id: run, version: "1" } },
     authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },
     attribution: { subject: "person-required" },
@@ -1198,7 +1248,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, setProduct, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, putAsk, removeAsk, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, setProduct, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {

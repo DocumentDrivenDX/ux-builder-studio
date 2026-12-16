@@ -50,6 +50,7 @@ export const BATTEN_BUILDS_WITH = [
   { interface: "batten.identity", requirement: null, uses: "Who is signed in, and roles given to the organisation's groups", add: "Give a role to a group", build: ["addRole", "setRoleGroups"] },
   { interface: "batten.secrets", requirement: "secrets", uses: "Keys and tokens a connection signs in with, by purpose; values are set on the host, never in the app", add: "Connect to a service that needs a key", build: ["putSecret"] },
   { interface: "batten.network.egress", requirement: "connections", uses: "Calls to another service's API over https, only to that service's own host", add: "Ask the App Expert to connect to a service's API", build: ["putConnection", "putImport", "addConnectorAction"] },
+  { interface: "batten.model", requirement: "model", uses: "AI steps inside the app: the host's AI model fills in fields (suggestions, summaries, labels) as an action asks, with typed answers checked before anything is written; one alias per step, within the host's budget", add: "Ask the App Expert for suggestions, summaries or sorting done by AI", build: ["putAsk", "addConnectorAction"] },
   { interface: "batten.jobs.schedules", requirement: "schedules", uses: "Actions the app runs on a clock (reminders, digests, nightly imports), as the app itself with one declared role, on its live data", add: "Ask the App Expert for a reminder or anything that should happen every day, week or hour", build: ["putSchedule"] },
   { interface: "batten.notify", requirement: "channels", uses: "Messages to people (email or chat) from the app's templates, sent by an action's notify step once its changes are saved", add: "Ask the App Expert to tell people when something happens, or to remind them", build: ["putChannel", "addAction"] },
 ];
@@ -133,6 +134,11 @@ export function battenRequirements(doc) {
   }
   if (reachable.length) requires.push(requirement("connections", reachable));
 
+  const asks = connect.asks ?? [];
+  if (asks.length) {
+    requires.push(requirement("model", { aliases: asks.map((a) => ({ id: checkId("AI step", a.id), purpose: a.title, structured: true, max_output_tokens: 4096 })) }));
+  }
+
   const schedules = Array.isArray(idx.app.schedules) ? idx.app.schedules : [];
   if (schedules.length) {
     requires.push(requirement("schedules", schedules.map((x) => ({ id: checkId("schedule", x.id), function: checkId("action", x.action), when: x.when, timezone: x.timezone, catch_up: x.catch_up ?? "none" }))));
@@ -144,8 +150,8 @@ export function battenRequirements(doc) {
     gap(`Messages (${channels.map((c) => c.title ?? c.id).join(", ")})`, "in Batten the operator binds each template's text and a mail or chat backend; the app carries the text it proposes. Batten's Databricks host refuses notification channels until it has a durable send ledger, so there the messages would not be sent");
   }
 
-  if (sources.length || connections.length) {
-    gap("Imports, calls and catalog reads", "the studio runs them declaratively; Batten's hosts reach these capabilities only from operator-supplied hooks until its declarative effects (CONTRACT-030, proposed) are built");
+  if (sources.length || connections.length || asks.length) {
+    gap(`Imports, calls${asks.length ? ", AI steps" : ""} and catalog reads`, "the studio runs them declaratively; Batten's hosts reach these capabilities only from operator-supplied hooks until its declarative effects (CONTRACT-030, proposed) are built");
   }
   const stepped = [...idx.actions.values()].filter((a) => isStepsAction(a) && !singleChange(idx, a));
   if (stepped.length) {

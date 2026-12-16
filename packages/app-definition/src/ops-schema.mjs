@@ -167,11 +167,24 @@ export const OPERATION_SCHEMAS = {
     }, additionalProperties: false },
   },
   removeImport: { description: "Remove an import (not while an action runs it).", args: { type: "object", required: ["id"], properties: { id: id("Import id.") }, additionalProperties: false } },
+  putAsk: {
+    description: "Add or replace an AI step: ask the host's AI model about rows of a record and write its answers into their fields (suggest a narrative from a meeting's title and notes, suggest a project, sum up a week's work for the person approving it, sort or label rows). Every value is an expression. where picks the person's visible rows (over row, params, user; at most limit, default 20, up to 50); input says what the model is told about each row; context what it is told once (e.g. the active projects); answer what it answers for each row: {name: {type: text|number|boolean|date|choice, description, choices}} where choices is an expression listing values or {value, label} (e.g. the projects' keys and names), and only a listed value is ever written; write fills fields from answer.<name> and row (e.g. {suggested_project: answer.project}); examples are past rows to learn from, with the answer people gave ({where, limit, answer: {name: expression over row}}), so suggestions follow how people corrected them; sample says what it answers on sample data ({answer: {name: expression over row and input}}), where no model is called, so previews and checks work. Run it with addConnectorAction run ask:<id>. Write suggestions into their own fields and let people accept them with an ordinary action, rather than overwriting what people wrote.",
+    args: { type: "object", required: ["id", "record", "instructions", "input", "answer", "write"], properties: {
+      id: id("Ask id, e.g. suggest-narrative."), title: str("e.g. Suggest a narrative."), description: str("What it is for."), record: name("Record whose rows it asks about and writes."),
+      where: expr, limit: { type: "integer", minimum: 1, maximum: 50 }, instructions: str("What the model is asked to do, in plain words."),
+      context: { type: "object", additionalProperties: expr }, input: { type: "object", additionalProperties: expr },
+      answer: { type: "object", additionalProperties: { type: "object", required: ["type"], properties: { type: { enum: ["text", "number", "boolean", "date", "choice"] }, description: str("What this answer is."), choices: expr }, additionalProperties: false } },
+      write: { type: "object", description: "{field: expression over answer.<name> and row}", additionalProperties: expr },
+      examples: { type: "object", properties: { where: expr, limit: { type: "integer", minimum: 0, maximum: 40 }, answer: { type: "object", additionalProperties: expr } }, additionalProperties: false },
+      sample: { type: "object", required: ["answer"], properties: { answer: { type: "object", additionalProperties: expr } }, additionalProperties: false },
+    }, additionalProperties: false },
+  },
+  removeAsk: { description: "Remove an AI step (not while an action runs it).", args: { type: "object", required: ["id"], properties: { id: id("Ask id.") }, additionalProperties: false } },
   addConnectorAction: {
     description: "An action that runs a connection or a file import: run is import:<import id> (bring rows in; for a file import the app asks the person for the file, reads it and sends it in parts) or call:<connection id>.<operation id> (send something, e.g. a notification). Its inputs are fields of record (typing the parameters, read by the request as params.<field>); roles and preconditions work as for any action. On sample data it uses the operation's sample answer; on a release it calls the service with the host's secrets.",
     args: { type: "object", required: ["id", "record", "run", "roles"], properties: {
       id: id("Action id, e.g. import-everhour-time."), name: str("Unique action name."), description: str("What happens."), record: name("Record whose fields type the inputs (for an import, usually its record)."),
-      run: str("import:<id> or call:<connection>.<operation>"), inputs: { type: "array", items: { type: "string" } }, optional: { type: "array", items: { type: "string" } },
+      run: str("import:<id>, ask:<id> or call:<connection>.<operation>"), inputs: { type: "array", items: { type: "string" } }, optional: { type: "array", items: { type: "string" } },
       preconditions: { type: "array", items: { type: "object", required: ["id", "when", "message"], properties: { id: id("Condition id."), when: expr, message: str("Shown when it does not hold.") }, additionalProperties: false } },
       roles: { type: "array", items: { type: "string" }, minItems: 1 },
     }, additionalProperties: false },

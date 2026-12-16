@@ -29,7 +29,8 @@ import { configureAccount, getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from
 import { fresh, recordsInUse, useRecords } from "./records.js";
 import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
-import { Auth, userOf, type User } from "./auth.js";
+import { Auth, sessionOf, userOf, type User } from "./auth.js";
+import { appModelFor } from "./app-model.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
 import { importSharing, recordChanges, registerApp, unregisterApp } from "./sharing.js";
 import { catalogFor, catalogInfo, describeTable, mountCatalog } from "./catalog/service.js";
@@ -58,7 +59,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
      sample and never calls out; a release calls the service with this host's
      secrets for the app. */
   const sampleHandlers = connectorHandlers({ mode: "sample" });
-  const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose) });
+  const liveHandlers = (appId: string, req?: Request) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose), model: appModelFor(req ? sessionOf(req)?.catalogToken : null) as any });
   if (webDir) serveWeb(app, webDir);
   // A file brought into an app arrives read, in parts, in one request (at most 10 MB of file).
   app.use(express.json({ limit: "16mb" }));
@@ -482,7 +483,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const action = String(req.params.action);
     refuseIfArchived(String(req.params.id));
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
-    const opts = { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id) };
+    const opts = { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id, req) };
     const idx = indexDefinition(c.doc);
     const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, c.store, c.identity, action, req.body.each, opts) : runAction(idx, c.store, c.identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
     if (result.ok) {

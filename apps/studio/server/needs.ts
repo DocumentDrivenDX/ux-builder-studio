@@ -51,7 +51,7 @@ export type NeedsManifest = {
   missing: string[];
 };
 
-export type HostFacts = { database: boolean; catalog: boolean; signIn: boolean };
+export type HostFacts = { database: boolean; catalog: boolean; signIn: boolean; model?: string | null };
 
 /* What this host offers right now: set once by the API (sign-in) and asked of the database and catalog. */
 let signIn = true;
@@ -62,7 +62,8 @@ export async function hostFacts(): Promise<HostFacts> {
   const db = await database().then(() => true).catch(() => false);
   let catalog = false;
   try { catalog = !!catalogInfo().available; } catch { catalog = false; }
-  return { database: db, catalog, signIn };
+  const { appModelLabel } = await import("./app-model.js");
+  return { database: db, catalog, signIn, model: appModelLabel() };
 }
 
 /** The app's needs as a batten.application document, pinning its exact exported bytes. */
@@ -110,6 +111,10 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
     const where = typeof c.baseUrl === "string" ? new URL(c.baseUrl).host : "an address kept as a secret";
     const secrets = secretsOf(c);
     out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
+  }
+  const asks = connect.asks ?? [];
+  if (asks.length) {
+    out.push(row("service", "model", "model", "batten.model", { title: `AI model for ${asks.length} AI step${asks.length === 1 ? "" : "s"} (${asks.map((a: any) => a.title ?? a.id).join(", ")})`, access: ["complete"], status: facts.model ? "ready" : "missing", detail: facts.model ? `Answered by ${facts.model}${/^databricks:/.test(facts.model) ? ", called as the person running the step" : ""}; on sample data each step uses its sample answer` : "This host has no AI model set up (set ANTHROPIC_API_KEY, or STUDIO_MODEL, for the studio)" }));
   }
   for (const s of idx.app.schedules ?? []) {
     out.push(row("schedule", `schedule:${s.id}`, "schedules", "batten.jobs.schedules", { title: `${s.title ?? s.id}: ${describeWhen(s.when, s.timezone)}`, access: ["run"], status: idx.sources.size ? "missing" : facts.database ? "ready" : "missing", detail: idx.sources.size ? "A schedule runs as the app, and the data catalog answers only as a person" : `The studio runs ${s.action} as the app with the ${s.role} role, on the live data of the newest release` }));

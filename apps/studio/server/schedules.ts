@@ -29,6 +29,7 @@
    app's builders to see; the changes themselves are in the app's audit
    trail, attributed to the schedule. */
 
+import { appModelFor } from "./app-model.js";
 import { connectorHandlers, dueFiring, indexDefinition, nextFirings, runAction } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { AppError, emitChange, getApp, listApps } from "./apps.js";
@@ -97,7 +98,8 @@ export function scheduledRelease(appId: string): number | null {
   return ns.length ? Math.max(...ns) : null;
 }
 
-const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose) });
+// A schedule runs as the app: AI steps use the host's model with no person's token (refused on hosts that call models as a person).
+const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose), model: appModelFor(null) as any });
 
 /** Run a schedule's action once on the live data, as the app, and deliver what it sends. */
 export async function runScheduleLive(appId: string, release: number, doc: AppDefinition, s: Schedule, runKey: string): Promise<{ ok: boolean; code?: string; message?: string; changed: number; delivery: Delivery }> {
