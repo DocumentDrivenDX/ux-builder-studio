@@ -37,3 +37,16 @@ test("a region with no title is named by its kind, and by its id only when that 
   assert.ok(words.includes("a notice on “My time”"), words.join("\n"));
   assert.ok(words.includes("a notice (friday reminder) on “My time”"), words.join("\n"));
 });
+
+test("a screen whose title is worked out per row is named by its id, never as an object", () => {
+  const before = demoDefinition();
+  const title = { language: "umf.app.expr", version: "1", expression: JSON.stringify({ var: "record.name" }), references: [] };
+  const withTitle = structuredClone(before);
+  withTitle.extensions["umf.ux"].screens.find((s) => s.id === "entries").title = title;
+  const after = structuredClone(withTitle);
+  const screen = after.extensions["umf.ux"].screens.find((s) => s.id === "entries");
+  screen.regions = [{ id: "remind", kind: "notice", title, tone: "info" }, ...screen.regions];
+  const words = describeChanges(withTitle, after).items.map((x) => `${x.change} ${x.what}`);
+  assert.ok(words.includes("added a notice (remind) on “entries”"), words.join("\n"));
+  assert.ok(!words.some((w) => w.includes("[object Object]")), words.join("\n"));
+});

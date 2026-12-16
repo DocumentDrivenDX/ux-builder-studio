@@ -68,7 +68,7 @@ export function ReadyPanel() {
   const mayPublish = releases.rights.publish;
   const earlier = (s: ReadyStep) => s.state === "later";
   const channelsBesideGa = (["alpha", "beta"] as const).filter((c) => releases.channels[c] != null);
-  const screens: string[] = (view.definition.extensions?.["umf.ux"]?.screens ?? []).map((x: any) => x.title ?? x.id);
+  const screens: string[] = (view.definition.extensions?.["umf.ux"]?.screens ?? []).map((x: any) => (typeof x.title === "string" && x.title ? x.title : String(x.id).replace(/[-_]+/g, " ")));
 
   const publish = async () => {
     setConfirm(false);

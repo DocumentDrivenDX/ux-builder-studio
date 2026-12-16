@@ -17,10 +17,12 @@ const REGION_WORDS = {
   chart: "chart", "week-grid": "week grid", schedule: "calendar", actions: "buttons", document: "document",
 };
 const humanize = (id) => String(id ?? "").replace(/[-_]+/g, " ").trim();
+/* A screen's name: its title, or its id when the title is worked out per row (an expression). */
+const screenName = (s) => (typeof s.title === "string" && s.title ? s.title : humanize(s.id));
 /* A region in words: its kind and title, or its id when that says more than the kind (never "the list (list)"). */
 const regionName = (r) => {
   const kind = REGION_WORDS[r.kind] ?? humanize(r.kind);
-  if (r.title) return `${kind} ${quote(r.title)}`;
+  if (typeof r.title === "string" && r.title) return `${kind} ${quote(r.title)}`;
   const id = humanize(r.id);
   return id.toLowerCase() === kind.toLowerCase() || id.toLowerCase() === humanize(r.kind).toLowerCase() ? kind : `${kind} (${id})`;
 };
@@ -92,17 +94,17 @@ export function describeChanges(beforeDoc, afterDoc) {
     if (show.screen === screen && region) show.regions[region] = change;
   };
   const screens = byId(a.ux.screens, b.ux.screens);
-  for (const s of screens.added) { push("added", `the screen ${quote(s.title ?? s.id)}`, "screens", { screen: s.id }); mark(s.id, null, "added"); }
-  for (const s of screens.removed) push("removed", `the screen ${quote(s.title ?? s.id)}`, "screens");
+  for (const s of screens.added) { push("added", `the screen ${quote(screenName(s))}`, "screens", { screen: s.id }); mark(s.id, null, "added"); }
+  for (const s of screens.removed) push("removed", `the screen ${quote(screenName(s))}`, "screens");
   for (const [old, s] of screens.changed) {
     const regions = byId(old.regions, s.regions);
-    const on = ` on ${quote(s.title ?? s.id)}`;
+    const on = ` on ${quote(screenName(s))}`;
     for (const r of regions.added) { push("added", `a ${regionName(r)}${on}`, "screens", { screen: s.id, region: r.id }); mark(s.id, r.id, "added"); }
     for (const r of regions.removed) push("removed", `the ${regionName(r)}${on}`, "screens", { screen: s.id });
     for (const [, r] of regions.changed) { push("changed", `the ${regionName(r)}${on}`, "screens", { screen: s.id, region: r.id }); mark(s.id, r.id, "changed"); }
     const rest = (x) => ({ ...x, regions: undefined });
     if (!same(rest(old), rest(s)) || (!regions.added.length && !regions.removed.length && !regions.changed.length && !same(list(old.regions).map((r) => r.id), list(s.regions).map((r) => r.id)))) {
-      push("changed", `the screen ${quote(s.title ?? s.id)}`, "screens", { screen: s.id });
+      push("changed", `the screen ${quote(screenName(s))}`, "screens", { screen: s.id });
       mark(s.id, null, "changed");
     }
   }
