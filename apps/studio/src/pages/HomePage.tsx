@@ -124,7 +124,8 @@ export function HomePage() {
       <Stack gap={6}>
         {me?.builder ? (
         <section className="studio-start" aria-labelledby="studio-start-title">
-          <h1 id="studio-start-title" className="studio-start__title">{greeting(me.name, new Date().getHours())}</h1>
+          {/* With no sign-in the person is the stand-in "Studio owner", which is no one's name: greet without one. */}
+          <h1 id="studio-start-title" className="studio-start__title">{greeting(me.id === "owner" ? null : me.name, new Date().getHours())}</h1>
           <p className="studio-start__lead">{apps === null || statuses === null ? "\u00a0" : summaryLine(items, editable)}</p>
           <AgentSlot active={place === "hero"} className="studio-start__agent" />
           {place === "hero" ? null : (
