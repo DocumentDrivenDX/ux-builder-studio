@@ -186,11 +186,11 @@ then be built with its own tools.
 | An app's in-app inbox | draft [#141](https://github.com/DocumentDrivenDX/batten/pull/141) (design, SD-020; schedules are CONTRACT-020/021, sending CONTRACT-030 and SD-006) |
 | UMF validation a hook can call (`batten.umf` is designed, not built) | draft [#107](https://github.com/DocumentDrivenDX/batten/pull/107) (design, SD-011) |
 
-| A person's own account on another service (OAuth sign-in per person) | SD-021, to open |
-| Groups for the prepared worker, and admitting by group (R11) | SD-022, to open |
-| A service calling the host over HTTP as itself (the studio's server on Databricks) | SD-023, to open |
-| Re-admitting a rebuilt app on the Databricks host | SD-024, to open |
-| Undoing an action's run | SD-025, to open |
+| A person's own account on another service (OAuth sign-in per person) | draft [#153](https://github.com/DocumentDrivenDX/batten/pull/153) (design, SD-021) |
+| Groups for the prepared worker, and admitting by group (R11) | draft [#155](https://github.com/DocumentDrivenDX/batten/pull/155) (design, SD-022) |
+| A service calling the host over HTTP as itself (the studio's server on Databricks) | draft [#156](https://github.com/DocumentDrivenDX/batten/pull/156) (design, SD-023) |
+| Re-admitting a rebuilt app on the Databricks host | draft [#157](https://github.com/DocumentDrivenDX/batten/pull/157) (design, SD-024) |
+| Undoing an action's run | draft [#158](https://github.com/DocumentDrivenDX/batten/pull/158) (design, SD-025) |
 
 #137, #138, #139 and #141 each add a line to the same sentence of Batten's
 SERVICES.md as #107; whichever merges second needs that line rebased.
@@ -264,9 +264,9 @@ so every change carries `issued_at` along with its `key`, the same on a retry.
   person to call the model as, so it is refused until Batten can call a model as the
   app with a stated exception.
 - **A person's own account on another service**: the sign-in, its callback and the
-  tokens are the studio server's (SD-021). The callback address must be registered
+  tokens are the studio server's (SD-021, [#153](https://github.com/DocumentDrivenDX/batten/pull/153)). The callback address must be registered
   with the service, and the studio's `STUDIO_PUBLIC_URL` must be the address people
   reach.
 - **Undo** is kept in the server's memory for ten minutes: a restart forgets it, and
-  two server processes don't share it (SD-025).
+  two server processes don't share it (SD-025, [#158](https://github.com/DocumentDrivenDX/batten/pull/158)).
 
