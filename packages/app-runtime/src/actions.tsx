@@ -31,8 +31,8 @@ interface ActionsValue {
   /** Offer an action: ask for inputs or confirmation as the placement says, then run it. Resolves once it has run, or once a dialog has opened. */
   request(p: Placement, ctx: ActionContext): Promise<void>;
   /** Run an action straight away with its bindings and its inputs' defaults (a week grid's cell). When it needs
-      confirmation, or an input has no value, it asks instead, as request does. quiet: no toast on success. */
-  perform(p: Placement, ctx: ActionContext, opts?: { quiet?: boolean }): Promise<Performed>;
+      confirmation, or an input has no value, it asks instead, as request does. quiet: no toast on success, unless it can be undone and undo says what to show with Undo. */
+  perform(p: Placement, ctx: ActionContext, opts?: { quiet?: boolean; undo?: string }): Promise<Performed>;
 }
 
 const ActionsContext = createContext<ActionsValue | null>(null);
@@ -75,7 +75,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
   }, [toast]);
 
   /* Run with the bound parameters plus input values (run.ts, shared with agents). Returns the failure to show, or null on success. */
-  const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false): Promise<Failure | null> => {
+  const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false, undoMessage?: string): Promise<Failure | null> => {
     const { rt, client, emit, reload, navigate } = appRef.current;
     const out = await runPlacement(rt, client, p, ctx, inputs, values, emit);
     if (!out.ok && out.connect?.url) {
@@ -90,7 +90,8 @@ export function ActionHost({ children }: { children: ReactNode }) {
       return { message: out.message, field: out.field, value: out.field ? values[out.field] : undefined };
     }
     if (out.done === 0) return null; // an empty selection: nothing ran
-    if (!quiet) toast.show({ message: out.message, ...(out.undo && client.undo ? { actionLabel: "Undo", onAction: () => void undoRun(out.undo!) } : {}) });
+    const canUndo = !!(out.undo && client.undo);
+    if (!quiet || (canUndo && undoMessage)) toast.show({ message: quiet ? undoMessage! : out.message, ...(canUndo ? { actionLabel: "Undo", onAction: () => void undoRun(out.undo!) } : {}) });
     ctx.onDone?.();
     await reload();
     if (out.navigate) navigate(out.navigate);
@@ -109,7 +110,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
     if (failure) toast.show({ message: failure.message });
   }, [run, toast]);
 
-  const perform = useCallback(async (p: Placement, ctx: ActionContext, opts: { quiet?: boolean } = {}): Promise<Performed> => {
+  const perform = useCallback(async (p: Placement, ctx: ActionContext, opts: { quiet?: boolean; undo?: string } = {}): Promise<Performed> => {
     const { rt } = appRef.current;
     if (!placementVisible(rt, p, ctx.scope)) return { ok: false, message: `You can't ${actionLabel(rt, p).toLowerCase()} here` };
     const inputs = actionInputs(rt, p);
@@ -119,7 +120,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
       await request(p, ctx);
       return { asked: true };
     }
-    const failure = await run(p, ctx, inputs, values, opts.quiet);
+    const failure = await run(p, ctx, inputs, values, opts.quiet, opts.undo);
     return failure ? { ok: false, message: failure.message } : { ok: true };
   }, [run, request]);
 

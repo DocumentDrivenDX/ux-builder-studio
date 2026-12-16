@@ -77,7 +77,7 @@ export function ScheduleRegion({ region, scope, screenKey, title }: { region: Re
   const move = async (event: ScheduleEvent, span: Span, kind: "move" | "resize"): Promise<boolean> => {
     const r = rowsById.get(event.id);
     if (!region.move || !r) return false;
-    const done = await perform(region.move, { scope: { ...scope, row: r, move: moveVars(span, kind) }, row: r, screenKey }, { quiet: true });
+    const done = await perform(region.move, { scope: { ...scope, row: r, move: moveVars(span, kind) }, row: r, screenKey }, { quiet: true, undo: kind === "resize" ? "Changed" : "Moved" });
     if ("ok" in done && !done.ok) toast.show({ message: done.message });
     return "ok" in done && done.ok;
   };
