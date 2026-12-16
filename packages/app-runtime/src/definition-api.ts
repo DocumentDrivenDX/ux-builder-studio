@@ -4,7 +4,7 @@
    the renderer type-checks the same in any program, whatever ambient
    declaration that program has for the package. Keep in step with those files. */
 
-import type { ActionResult, Identity, Json } from "./contract";
+import type { ActionResult, HistoryEntry, HistoryQuery, Identity, Json } from "./contract";
 
 export type { ActionResult, Identity };
 
@@ -161,6 +161,7 @@ export interface MemoryHost {
   store: unknown;
   snapshot(who?: Identity): Promise<{ records: Record<string, EngineRow[]>; now: string; revision: number }>;
   run(who: Identity, action: string, params: Record<string, unknown>): Promise<ActionResult>;
+  history(who: Identity, query?: HistoryQuery): Promise<HistoryEntry[]>;
   subscribe(listener: () => void): () => void;
 }
 

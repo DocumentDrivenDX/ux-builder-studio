@@ -238,7 +238,7 @@
         "required": ["id", "kind"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "notice", "actions", "document"] },
+          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "notice", "actions", "document", "history"] },
           "title": { "$ref": "#/$defs/text" },
           "description": { "$ref": "#/$defs/text" },
           "when": { "$ref": "#/$defs/rule" },
@@ -260,10 +260,32 @@
           "columns": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
           "fields": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
           "search": { "type": "array", "description": "collection: fields searched by the search box.", "items": { "$ref": "#/$defs/ref" } },
+          "filterBy": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "collection: filters people choose for themselves, in a filter panel beside the list, each applied one shown as a chip they can remove. A field of the region's record: a choice, yes/no, text, email or a key to another record offers its values to tick; a date or date-time offers a from and to date.",
+            "items": {
+              "type": "object",
+              "required": ["field"],
+              "properties": {
+                "field": { "$ref": "#/$defs/ref" },
+                "label": { "$ref": "#/$defs/text" },
+                "options": {
+                  "description": "For a key to another record: how its rows are named (default: the record's name field).",
+                  "type": "object",
+                  "properties": { "record": { "$ref": "#/$defs/ref" }, "label": { "$ref": "#/$defs/ref" } },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "groupBy": { "$ref": "#/$defs/valueRef" },
           "rowActions": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
           "bulkActions": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
           "rowLink": { "$ref": "#/$defs/navigate" },
+          "openBeside": { "type": "boolean", "description": "collection: the row a person opens (rowLink, to a screen of one row) is shown beside the list on a wide window, the list staying in view; on a narrow one it takes the list's place, with a way back." },
           "empty": {
             "type": "object",
             "required": ["title"],
@@ -342,7 +364,7 @@
             "additionalProperties": false
           },
           "bucket": { "enum": ["day", "week", "month", "quarter", "year"], "description": "chart: groups a date or date-time groupBy into periods." },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "chart: the most groups shown (the largest first for bars; the latest for periods)." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "chart: the most groups shown (the largest first for bars; the latest for periods). history: the most changes shown, the latest first (default 50)." },
           "tiles": {
             "type": "array",
             "items": {

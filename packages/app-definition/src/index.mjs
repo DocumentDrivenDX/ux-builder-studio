@@ -22,3 +22,4 @@ export { prdOf, prdMarkdown, PRIORITIES } from "./prd.mjs";
 export { describeChanges } from "./changes.mjs";
 export { recordWords, expressionWords, fieldWords, plural, orList } from "./words.mjs";
 export * from "./services.mjs";
+export { historyRecords, visibleHistory, historyStore, HistoryRefused } from "./history.mjs";

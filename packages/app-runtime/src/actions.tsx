@@ -4,11 +4,12 @@
    fresh snapshot). One host per app holds the open dialog, so a row's menu,
    a header button and a schedule event all ask the same way. */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Checkbox, ChoicePicker, DatePicker, Icon, Notice, Select, Switch, TextArea, TextField, useToast } from "@ux-builder/ui";
+import { Button, Checkbox, ChoicePicker, DatePicker, Icon, Notice, Switch, TextArea, TextField, useToast } from "@ux-builder/ui";
 import { ConfirmDialog, QuickEdit, useFormState } from "@ux-builder/ui/patterns";
 import { useApp } from "./context";
 import type { Placement } from "./definition";
 import { runPlacement } from "./run";
+import { PickOne } from "./pick";
 import {
   actionInputs,
   actionLabel,
@@ -231,7 +232,7 @@ export function InputControl({ spec, form, scope }: { spec: InputSpec; form: For
     case "textarea":
       return <TextArea label={label} hint={spec.hint} {...f} />;
     case "select":
-      return <Select label={label} hint={spec.hint} options={options} placeholder={`Choose ${spec.label.toLowerCase()}`} {...f} />;
+      return <PickOne label={label} hint={spec.hint} options={options} placeholder={`Choose ${spec.label.toLowerCase()}`} id={f.id} name={f.name} value={f.value as string} onChange={f.onChange} onBlur={f.onBlur} error={f.error} />;
     case "choice":
       // ChoicePicker shows no error of its own: the error summary lists it, and a hint repeats it beside the control.
       return (

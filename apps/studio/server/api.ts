@@ -15,7 +15,7 @@ import { AppError, applyOperations, createAppRecord, createVariant, deleteApp, e
 import { forgetSecrets, hostDocument, hostName, hostProfile, secretStore, studioApplicationDocument } from "./host.js";
 import { appApplication, appNeeds, hostFacts, setSignIn } from "./needs.js";
 import { serviceCatalog } from "./services.js";
-import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type StoreContext } from "./db.js";
+import { appStore, describeDatabase, dropAppData, liveSchemaFor, readAudit, schemaFor, schemaStats, type AuditEntry, type StoreContext } from "./db.js";
 import { appActivity, peopleThisMonth, recordUse } from "./usage.js";
 import { appStatus } from "./status.js";
 import { deliver, forgetMessages, inboxOf, liveAddressFor, markRead, sampleAddressing, type Outgoing } from "./notifications.js";
@@ -32,7 +32,7 @@ import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js
 import { Auth, sessionOf, userOf, type User } from "./auth.js";
 import { appModelFor } from "./app-model.js";
 import { forgetUndos, runUndoable, takeUndo } from "./undo.js";
-import { undoChanges } from "@ux-builder/app-definition";
+import { HistoryRefused, undoChanges, visibleHistory } from "@ux-builder/app-definition";
 import { callbackAddress, connectionsFor, disconnect, finishConnect, personTokens, startConnect } from "./person-connections.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
 import { importSharing, recordChanges, registerApp, unregisterApp } from "./sharing.js";
@@ -430,6 +430,31 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     forgetUndos(String(req.params.id), "draft");
     res.json({ ok: true });
   }));
+  /* An app's history as one of its people may read it (its history regions): the records a
+     history region shows them, and of those only the rows they may see now. */
+  const historyFor = async (schema: string, doc: AppDefinition, identity: any, records: Record<string, unknown[]>, req: Request) => {
+    const q = auditQuery(req);
+    const idx = indexDefinition(doc);
+    const rec = q.record ? idx.recordById(q.record) : undefined;
+    const entries = await readAudit(schema, { record: rec?.id ?? q.record, key: q.key, limit: 500 });
+    try {
+      const seen = visibleHistory(idx, identity, records, entries, { record: q.record, key: q.key, limit: req.query.limit ? Number(req.query.limit) : 50 });
+      return seen.map((e: AuditEntry) => ({ id: e.id, at: e.at, actor: { email: e.actor.email, name: e.actor.name }, action: e.action, record: e.record, key: e.key, change: e.change, before: e.before, after: e.after }));
+    } catch (e) {
+      if (e instanceof HistoryRefused) throw new AppError(403, (e as { code: string }).code, (e as Error).message);
+      throw e;
+    }
+  };
+  app.get("/api/apps/:id/runtime/history", wrap(async (req, res) => {
+    mayUseDraft(req, String(req.params.id));
+    const { definition } = await getApp(String(req.params.id));
+    const idx = indexDefinition(definition);
+    const identity = identityOf(req, definition, req.query.as);
+    const { store, reports } = storeFor(req, definition, { audit: false });
+    const read = () => readSnapshot(idx, store, identity, { now: clockOf(definition) });
+    const snap = await (reports ? read() : store.transaction(read)).catch(catalogProblem);
+    res.json({ entries: await historyFor(schemaFor(definition.id), definition, identity, snap.records, req) });
+  }));
   app.get("/api/apps/:id/runtime/audit", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
     res.json({ entries: await readAudit(schemaFor(String(req.params.id)), auditQuery(req)) });
@@ -556,6 +581,13 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: 1 });
     }
     res.status(result.ok ? 200 : 422).json(result);
+  }));
+  app.get("/api/apps/:id/live/history", wrap(async (req, res) => {
+    const c = await liveContext(req, String(req.params.id), req.query.as, { audit: false });
+    const idx = indexDefinition(c.doc);
+    const read = () => readSnapshot(idx, c.store, c.identity, { now: new Date().toISOString() });
+    const snap = await (c.reports ? read() : c.store.transaction(read)).catch(catalogProblem);
+    res.json({ entries: await historyFor(liveSchemaFor(c.doc.id), c.doc, c.identity, snap.records, req) });
   }));
   app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
     const id = String(req.params.id);

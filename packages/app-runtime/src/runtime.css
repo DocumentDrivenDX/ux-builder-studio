@@ -68,6 +68,21 @@
 
 .app-rt-multiline { white-space: pre-line; }
 
+/* A row opened beside its list (a collection's openBeside): a panel with its own
+   level-2 heading, Close, and a way to open it on its own page. */
+.app-rt-beside__panel {
+  padding: var(--piq-space-5);
+  border: 1px solid var(--piq-color-border);
+  border-radius: var(--piq-radius-card);
+  background: var(--piq-color-surface);
+}
+.app-rt-beside__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--piq-space-3); }
+.app-rt-beside__title {
+  margin: 0;
+  color: var(--piq-color-text-strong);
+  font: var(--piq-font-weight-strong) var(--piq-font-size-heading) / var(--piq-line-height-tight) var(--piq-font-heading);
+}
+
 .app-rt-cell { display: inline-grid; gap: var(--piq-space-1); }
 .app-rt-cell__secondary { color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
 

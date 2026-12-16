@@ -70,8 +70,31 @@ export interface DataClient {
    * changed those rows since. Hosts without it offer no undo.
    */
   undo?(token: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /**
+   * The changes this person may read (an app's history regions): who changed which
+   * row, when, by which action, and its values before and after, newest first. Only
+   * records a history region shows them, and only rows they may see now. Hosts
+   * without a history leave it out, and the region says so.
+   */
+  history?(query: HistoryQuery): Promise<HistoryEntry[]>;
   /** Called after data changes (actions, resets, definition changes); returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
+}
+
+/** Which changes: to one record's rows, or to one row of it, the latest limit. */
+export interface HistoryQuery { record?: string; key?: string; limit?: number }
+/** One row change, as the host recorded it. */
+export interface HistoryEntry {
+  id: string;
+  at: string;
+  actor: { email: string | null; name: string | null; roles?: string[] };
+  /** The action that made it, if one did. */
+  action: string | null;
+  record: string;
+  key: string;
+  change: "insert" | "update" | "delete";
+  before: Record<string, Json> | null;
+  after: Record<string, Json> | null;
 }
 
 /** Where the person is in the app: a screen and its one parameter. */

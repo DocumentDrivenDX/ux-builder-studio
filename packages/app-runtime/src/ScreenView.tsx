@@ -6,10 +6,14 @@
    A screen with tabs shows a tab strip across its main content: each region
    is in the tab it names, and regions with no tab stay above the strip. A tab
    with nothing this person may see is left out, and with one tab left there is
-   no strip. The tab chosen is kept while the person moves around the app. */
+   no strip. The tab chosen is kept while the person moves around the app.
+
+   Beside a list (a collection's openBeside), a screen is a panel: a level-2
+   heading with Close and a way to open it on its own page, its actions, and
+   its regions; the list's page keeps the level-1 heading. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Breadcrumbs, Button, Skeleton, Tabs } from "@ux-builder/ui";
-import { ErrorScreen, Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
+import { Cluster, ErrorScreen, Grid, Page, PageHeader, Stack, StatePanel } from "@ux-builder/ui/patterns";
 import { hrefOf, useApp } from "./context";
 import type { Location } from "./contract";
 import type { Placement, Screen } from "./definition";
@@ -19,7 +23,9 @@ import { reveal } from "./reveal";
 import { RegionView } from "./regions";
 import { findRow, placementVisible, regionVisible, resolveNavigate, screenById, scopeWith, text, type Scope } from "./runtime";
 
-export function ScreenView({ screen, param }: { screen: Screen; param?: string }) {
+export interface BesideOptions { onClose(): void; onOpenPage(): void }
+
+export function ScreenView({ screen, param, beside }: { screen: Screen; param?: string; beside?: BesideOptions }) {
   const { rt, loading, navigate, highlight } = useApp();
   const paramRec = screen.param ? rt.idx.record(screen.param.record) : undefined;
   const row = paramRec ? findRow(rt, paramRec.id, param) : undefined;
@@ -33,6 +39,9 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
   const back: Location | undefined = screen.back ? resolveNavigate(screen.back, scope) : undefined;
   const backScreen = back ? screenById(rt, back.screen) : undefined;
 
+  if (screen.param && !loading && !row && beside) {
+    return <StatePanel kind="empty" title={`This ${(paramRec?.title ?? "record").toLowerCase()} is not available`}><p>It may have been removed, or you may not have access to it.</p></StatePanel>;
+  }
   if (screen.param && !loading && !row) {
     return (
       <ErrorScreen kind="not-found" title={`This ${(paramRec?.title ?? "record").toLowerCase()} is not available`}
@@ -70,8 +79,8 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
   // With one tab left (the others hold nothing this person may see), its regions show as any others do.
   const top = tabs.length > 1 ? regions.filter((r) => !inTab(r)) : regions;
   const first = top[0];
-  const hostsHeader = !!first && !description && first.kind === "collection";
-  const formPage = tabs.length < 2 && regions.length === 1 && first?.kind === "form" && !shown.length;
+  const hostsHeader = !beside && !!first && !description && first.kind === "collection";
+  const formPage = !beside && tabs.length < 2 && regions.length === 1 && first?.kind === "form" && !shown.length;
   const marked = tabs.find((x) => x.regions.some((r) => highlight?.[r.id]))?.t.id;
   const [tab, setTab] = useChosenTab(rt.idx.app.name, screen.id, tabs.map((x) => x.t.id), marked);
 
@@ -89,17 +98,40 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
     return view(run[0].r, run[0].i, own);
   });
 
+  const body = (
+    <>
+      {shownRuns(top, true)}
+      {tabs.length > 1 ? (
+        <Tabs className="app-rt-tabs" label={typeof title === "string" ? title : screen.id} value={tab} onChange={setTab}
+          tabs={tabs.map(({ t, regions: own }) => ({ id: t.id, label: text(t.title, scope), panel: <Stack gap={6}>{shownRuns(own)}</Stack> }))} />
+      ) : null}
+    </>
+  );
+  if (beside) {
+    return (
+      <section className="app-rt-beside__panel" aria-labelledby={`app-rt-beside-${screen.id}`}>
+        <Stack gap={5}>
+          <div className="app-rt-beside__head">
+            <h2 id={`app-rt-beside-${screen.id}`} className="app-rt-beside__title">{title}</h2>
+            <Cluster gap={2}>
+              <Button variant="text" size="sm" onClick={beside.onOpenPage}>Open on its own page</Button>
+              <Button variant="secondary" size="sm" onClick={beside.onClose}>Close</Button>
+            </Cluster>
+          </div>
+          {description && <p className="app-rt-region__description">{description}</p>}
+          {actions || secondary ? <Cluster gap={2}>{actions}{secondary}</Cluster> : null}
+          {body}
+        </Stack>
+      </section>
+    );
+  }
   return (
     <Page width={formPage ? "form" : "page"}>
       <Stack gap={6}>
         {!hostsHeader && !formPage && (
           <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} secondaryActions={secondary} />
         )}
-        {shownRuns(top, true)}
-        {tabs.length > 1 ? (
-          <Tabs className="app-rt-tabs" label={typeof title === "string" ? title : screen.id} value={tab} onChange={setTab}
-            tabs={tabs.map(({ t, regions: own }) => ({ id: t.id, label: text(t.title, scope), panel: <Stack gap={6}>{shownRuns(own)}</Stack> }))} />
-        ) : null}
+        {body}
       </Stack>
     </Page>
   );

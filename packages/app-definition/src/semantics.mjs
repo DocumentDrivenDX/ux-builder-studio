@@ -271,6 +271,9 @@ export function appSemantics(value, context) {
   return out;
 }
 
+/* The kinds of field a filter panel can offer: values to tick, or a from and to date. */
+const FILTERABLE = new Set(["choice", "boolean", "text", "email", "date", "datetime"]);
+
 export function uxSemantics(value, context) {
   const out = [];
   const add = (code, path, message, severity = "error", rule) => out.push({ code, path: context.path + path, message: rule ? `${message} [${rule}]` : message, severity });
@@ -519,6 +522,26 @@ export function uxSemantics(value, context) {
         exprDiagnostics(r.filter, `${rat}/filter`, add);
       }
       if (r.kind === "notice" && !r.message && !r.title) add("UX_NOTICE_TEXT", rat, "A notice needs a title or a message");
+      // Filters people choose: fields of the collection's own record, of kinds the filter panel can offer.
+      if (r.filterBy != null && r.kind !== "collection") add("UX_FILTER", `${rat}/filterBy`, `Only a collection has filters people choose; ${r.kind} region ${r.id} can't`);
+      list(r.filterBy).forEach((fb, k) => {
+        const fat = `${rat}/filterBy/${k}`;
+        const f = idx.field(fb.field);
+        if (!f) return add("UX_REF", `${fat}/field`, `Field ${refKey(fb.field)} does not exist`);
+        if (r.record && refKey(f.record) !== refKey(r.record)) add("UX_FILTER", `${fat}/field`, `${f.name} is not a field of ${r.record.element}, the rows this collection lists`);
+        else if (!FILTERABLE.has(f.type) && ![...idx.relationships.values()].some((rel) => rel.fieldName === f.name && refKey(rel.source) === refKey(f.record))) add("UX_FILTER", `${fat}/field`, `${f.name} is a ${f.type}: people can filter by a choice, yes/no, text, email, a key to another record, or a date`);
+        if (fb.options?.record && !idx.record(fb.options.record)) add("UX_REF", `${fat}/options/record`, `Record ${refKey(fb.options.record)} does not exist`);
+        if (fb.options?.label && !idx.field(fb.options.label)) add("UX_REF", `${fat}/options/label`, `Field ${refKey(fb.options.label)} does not exist`);
+      });
+      // A row opened beside the list: the row link opens a screen of one row of the listed record.
+      if (r.openBeside) {
+        const target = r.rowLink ? idx.screens.get(r.rowLink.screen) : null;
+        if (r.kind !== "collection") add("UX_OPEN_BESIDE", `${rat}/openBeside`, `Only a collection opens its rows beside it`);
+        else if (!r.rowLink) add("UX_OPEN_BESIDE", `${rat}/openBeside`, `openBeside shows the row the row link opens: give the collection a rowLink to a screen of one ${r.record?.element ?? "row"}`);
+        else if (target && (!target.param || refKey(target.param.record) !== refKey(r.record))) add("UX_OPEN_BESIDE", `${rat}/rowLink`, `${target.id} doesn't open one ${r.record?.element}, so it can't be shown beside the list`);
+      }
+      // History: the changes to the screen's row, or to the rows of a record.
+      if (r.kind === "history" && !r.record && !s.param) add("UX_REGION_RECORD", rat, `A history region on a screen without a row needs the record whose changes it shows`);
       list(r.sections).forEach((sec, k) => {
         const sat = `${rat}/sections/${k}`;
         let secRec = s.param?.record;

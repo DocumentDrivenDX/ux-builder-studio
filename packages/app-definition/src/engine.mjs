@@ -16,6 +16,7 @@ import { evaluate, holds, parseRule } from "./expr.mjs";
 import { indexDefinition, literalValue, refKey } from "./model.mjs";
 import { isStepsAction, MAX_STEP_ROWS, stepsOf } from "./steps.mjs";
 import { MAX_RECIPIENTS, messageValue, recipientsOf } from "./notify.mjs";
+import { historyStore, visibleHistory } from "./history.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -555,7 +556,11 @@ export function memoryStore(idx, seed = sampleRows(idx)) {
    needs, for tests and for previews that run entirely in the browser. */
 export function memoryHost(doc, { identity, now } = {}) {
   const idx = indexDefinition(doc);
-  const store = memoryStore(idx);
+  // Each change is kept as the person who made it, for history regions.
+  let actor = null;
+  const kept = historyStore(memoryStore(idx), idx, () => actor);
+  const store = kept.store;
+  const as = async (who, action, fn) => { actor = { email: who?.email ?? null, name: who?.name ?? null, roles: who?.roles ?? [], action }; try { return await fn(); } finally { actor = null; } };
   let revision = 0;
   const listeners = new Set();
   const clock = now ?? idx.app.samples?.clock;
@@ -566,13 +571,17 @@ export function memoryHost(doc, { identity, now } = {}) {
       const s = await readSnapshot(idx, store, who, { now: clock });
       return { records: s.records, now: s.now, revision };
     },
+    async history(who, query = {}) {
+      const s = await readSnapshot(idx, store, who, { now: clock });
+      return visibleHistory(idx, who, s.records, kept.entries, query);
+    },
     async run(who, action, params) {
-      const r = await runAction(idx, store, who, action, params, { now: clock });
+      const r = await as(who, action, () => runAction(idx, store, who, action, params, { now: clock }));
       if (r.ok) { revision++; listeners.forEach((l) => l()); }
       return r;
     },
     async runEach(who, action, each) {
-      const r = await runActionEach(idx, store, who, action, each, { now: clock });
+      const r = await as(who, action, () => runActionEach(idx, store, who, action, each, { now: clock }));
       if (r.ok) { revision++; listeners.forEach((l) => l()); }
       return r;
     },

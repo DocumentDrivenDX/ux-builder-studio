@@ -4,7 +4,7 @@
 export { AppView, type AppViewProps } from "./AppView";
 export { WeekSchedule, startOfWeek, weekRangeLabel, type ScheduleEvent, type WeekScheduleProps } from "./WeekSchedule";
 export type { AppEvent } from "./context";
-export type { ActionResult, AppDefinition, DataClient, Identity, Json, Location, Row, Snapshot } from "./contract";
+export type { ActionResult, AppDefinition, DataClient, HistoryEntry, HistoryQuery, Identity, Json, Location, Row, Snapshot } from "./contract";
 export type * from "./definition";
 export {
   EMPTY,

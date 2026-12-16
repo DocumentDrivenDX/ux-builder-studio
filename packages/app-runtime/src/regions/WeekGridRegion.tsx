@@ -21,7 +21,8 @@
    each with its total, and the lines with that day's cell (typed into the
    same way) and their week's total. */
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Dialog, Notice, Select } from "@ux-builder/ui";
+import { Button, Dialog, Notice } from "@ux-builder/ui";
+import { PickOne } from "../pick";
 import { StatePanel } from "@ux-builder/ui/patterns";
 import { useApp } from "../context";
 import type { Row } from "../contract";
@@ -351,11 +352,11 @@ function AddLine({ parts, scope, onAdd, onClose }: {
         const opts = optionsOf(p);
         const name = p.info.name;
         return (
-          <Select key={name} label={i === 0 ? (p.label ?? p.info.title) : `${p.label ?? p.info.title} (optional)`} options={opts} value={choice[name] ?? ""}
+          <PickOne key={name} label={i === 0 ? (p.label ?? p.info.title) : `${p.label ?? p.info.title} (optional)`} options={opts} value={choice[name] ?? ""}
             placeholder={opts.length ? `Choose ${(p.label ?? p.info.title).toLowerCase()}` : "None to choose"}
-            onChange={(e: { target: { value: string } }) => setChoice((c) => {
+            onChange={(v) => setChoice((c) => {
               // A later choice depends on the earlier ones (a task of the chosen project): clear it when they change.
-              const next: Record<string, string> = { ...c, [name]: e.target.value };
+              const next: Record<string, string> = { ...c, [name]: v };
               parts.slice(i + 1).forEach((q) => { delete next[q.info.name]; });
               return next;
             })} />

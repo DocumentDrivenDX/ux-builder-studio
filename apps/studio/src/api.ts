@@ -1,5 +1,5 @@
 /* The studio API, from the browser. */
-import type { ActionResult, AppDefinition, DataClient, Identity, Snapshot } from "@ux-builder/app-runtime/contract";
+import type { ActionResult, AppDefinition, DataClient, HistoryEntry, Identity, Snapshot } from "@ux-builder/app-runtime/contract";
 import type { AppStatus } from "./status-strip";
 export type { AppStatus };
 
@@ -320,6 +320,10 @@ export function httpClient(appId: string, identity: Identity, { live = false }: 
     async undo(token) {
       const res = await fetch(`${base}/undo`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: identity.id, undo: token }) });
       return (await res.json()) as { ok: true } | { ok: false; code: string; message: string };
+    },
+    async history(q): Promise<HistoryEntry[]> {
+      const query = new URLSearchParams({ as: identity.id, ...Object.fromEntries(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])) });
+      return (await call<{ entries: HistoryEntry[] }>("GET", `${base}/history?${query}`)).entries;
     },
     subscribe(listener) {
       // The draft's data changes with definition and data events; the live data with live ones (and new releases).

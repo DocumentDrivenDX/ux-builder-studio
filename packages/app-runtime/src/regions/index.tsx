@@ -17,6 +17,7 @@ import { FormRegion } from "./FormRegion";
 import { ScheduleRegion } from "./ScheduleRegion";
 import { ChartRegion } from "./ChartRegion";
 import { WeekGridRegion } from "./WeekGridRegion";
+import { HistoryRegion } from "./HistoryRegion";
 
 export { ChartRegion, CollectionRegion, FormRegion, ScheduleRegion, WeekGridRegion };
 export type { HeaderSlots };
@@ -86,6 +87,9 @@ export function RegionView(props: RegionProps) {
         break;
       case "document":
         return <DocumentView region={region} row={row} scope={scope} screenKey={screenKey} title={title} description={description} />;
+      case "history":
+        // The log carries its own heading; its empty and failed states sit in a section with the region's.
+        return <HistoryRegion region={region} row={row} title={title} description={description} />;
       default:
         body = null;
     }

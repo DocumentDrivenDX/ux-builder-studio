@@ -53,6 +53,7 @@ import {
   type Scope,
 } from "./runtime";
 import { mayRun } from "./engine";
+import { filtersOf } from "./regions/filters";
 import { addDays, cellEdit, cellScope, GRID_DAYS, gridLines, gridParts, gridSum, isoDay, lineKey, round2, startOfWeek, weekRangeLabel } from "./week-grid";
 import { moveVars, snapMinutes, stepOf } from "./time-grid";
 
@@ -264,6 +265,9 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
         ...reportRows(rt, rows, region, scope, region.id, opts.rows),
         ...(bulk.length ? { bulkActions: bulk.map(({ p, i }) => offerOf(rt, p, `${region.id}/bulkActions/${i}`, { ...scope, selection: [] })) } : {}),
         ...(region.kind === "related" && rows.length && region.totals?.length ? { totals: totalsOf(rt, region.totals, rows, scope, null) } : {}),
+        // Filters people choose, with what each offers here; the report lists every row, unfiltered.
+        ...(region.kind === "collection" && region.filterBy?.length ? { filters: filtersOf(rt, region, rows, scope).map((f) => (f.kind === "values" ? { label: f.label, values: f.options.map((o) => `${o.label} (${o.count})`) } : { label: f.label, dates: true })) } : {}),
+        ...(region.kind === "collection" && region.openBeside && region.rowLink ? { opensBeside: region.rowLink.screen } : {}),
         ...empty,
       };
     }
@@ -309,6 +313,8 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
     }
     case "week-grid":
       return { ...head, ...reportGrid(rt, region, place, opts) };
+    case "history":
+      return { ...head, history: "Who changed what and when, with the values before and after: read from the host when the screen is shown, not part of this report" };
     case "document":
       return { ...head, sections: list(region.sections).map((sec) => reportSection(rt, region, sec, place, opts)) };
     default:

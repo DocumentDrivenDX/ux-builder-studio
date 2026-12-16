@@ -94,7 +94,7 @@ export interface DocumentSection {
   empty?: Text;
 }
 
-export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "notice" | "actions" | "document";
+export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "notice" | "actions" | "document" | "history";
 
 export interface Region {
   id: string;
@@ -113,10 +113,14 @@ export interface Region {
   columns?: ValueRef[];
   fields?: ValueRef[];
   search?: Ref[];
+  /** collection: filters people choose for themselves, each a field of the listed record. */
+  filterBy?: FilterBy[];
   groupBy?: ValueRef;
   rowActions?: Placement[];
   bulkActions?: Placement[];
   rowLink?: Navigate;
+  /** collection: the row its rowLink opens is shown beside the list. */
+  openBeside?: boolean;
   empty?: Empty;
   totals?: ValueRef[];
 
@@ -199,4 +203,12 @@ export interface UxExtension {
     home?: Array<{ roles: string[]; screen: string }>;
   };
   screens: Screen[];
+}
+
+/** A filter people choose on a collection: values of a field to tick, or a from and to date. */
+export interface FilterBy {
+  field: Ref;
+  label?: Text;
+  /** For a key to another record: how its rows are named. */
+  options?: { record?: Ref; label?: Ref };
 }

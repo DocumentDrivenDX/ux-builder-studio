@@ -1,10 +1,17 @@
 /* A collection region: the rows of a record as CollectionList, with search,
-   sort, paging, row actions, selection with bulk actions, and its empty
-   state. The query lives in React state, never in the URL: the renderer is
-   embedded in a host page. */
+   filters people choose (filterBy), sort, paging, row actions, selection with
+   bulk actions, and its empty state. The query lives in React state, never in
+   the URL: the renderer is embedded in a host page.
+
+   With openBeside, the row a person opens (the row link) is shown beside the
+   list, which stays in view (SplitView); on a narrow window it takes the list's
+   place, with a way back to the list. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { StatePanel, CollectionList } from "@ux-builder/ui/patterns";
-import { useApp } from "../context";
+import { Button, Checkbox, DateRangePicker } from "@ux-builder/ui";
+import { StatePanel, CollectionList, FilterSection, SplitView } from "@ux-builder/ui/patterns";
+import { AppContext, useApp } from "../context";
+import { applyFilters, chipsOf, filtersOf, withoutChip, type Applied, type Filter } from "./filters";
+import { ScreenView } from "../ScreenView";
 import type { Row } from "../contract";
 import type { Region, ValueRef } from "../definition";
 
@@ -19,6 +26,7 @@ import {
   rolesAllow,
   rowsOf,
   ruleHolds,
+  screenById,
   text,
   valueFormat,
   valueIsNumeric,
@@ -40,7 +48,8 @@ export interface HeaderSlots {
 type Sort = { key: string; dir: "ascending" | "descending" };
 
 export function CollectionRegion({ region, scope, screenKey, header }: { region: Region; scope: Scope; screenKey?: string; header?: HeaderSlots }) {
-  const { rt, loading } = useApp();
+  const app = useApp();
+  const { rt, loading } = app;
   const items = useActionItems();
   const rec = region.record ? rt.idx.record(region.record) : undefined;
   const columns = region.columns ?? [];
@@ -48,6 +57,8 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
   const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
+  const [applied, setApplied] = useState<Applied>({});
+  const [opened, setOpened] = useState<string | null>(null);
 
   // Rows that pass the region's filter, in the region's default order.
   const base = useMemo(() => {
@@ -55,8 +66,9 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
     return sortRows(rt, rows, scope, (region.sort ?? []).map((s) => ({ vr: s.by, dir: s.direction ?? "ascending" })));
   }, [rt, rec?.id, region.filter, region.sort, scope]);
 
+  const filters = useMemo(() => filtersOf(rt, region, base, scope), [rt, region, base, scope]);
   const shown = useMemo(() => {
-    let rows = base;
+    let rows = applyFilters(base, filters, applied);
     const q = search.trim().toLowerCase();
     if (q) rows = rows.filter((r) => haystack(rt, region, r, scope).includes(q));
     if (sort) {
@@ -64,7 +76,7 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       if (columns[i]) rows = sortRows(rt, rows, scope, [{ vr: columns[i], dir: sort.dir }]);
     }
     return rows;
-  }, [base, search, sort, rt, region, scope, columns]);
+  }, [base, filters, applied, search, sort, rt, region, scope, columns]);
 
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -107,6 +119,9 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
     : undefined;
   const status = loading ? "loading" : shown.length ? "ready" : "empty";
   const searchable = base.length > 0 || search !== "";
+  const chips = chipsOf(filters, applied, rt.snapshot.now);
+  const choose = (next: Applied) => { setApplied(next); setPage(1); };
+  const panel = filters.length && base.length ? <FilterControls filters={filters} applied={applied} onChange={choose} /> : undefined;
   const title = header?.title ?? (region.title ? text(region.title, scope) : rec?.title);
 
   const list = (
@@ -125,7 +140,10 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       search={searchable ? search : undefined}
       onSearchChange={searchable ? (v: string) => { setSearch(v); setPage(1); } : undefined}
       searchLabel={rec ? `Search ${rec.title.toLowerCase()}` : "Search"}
-      onClearFilters={() => { setSearch(""); setPage(1); }}
+      onClearFilters={() => { setSearch(""); choose({}); }}
+      filters={chips}
+      onRemoveFilter={(c: { filter: string; value?: string }) => choose(withoutChip(applied, c))}
+      filterPanel={panel}
       selectable={selectable}
       selected={liveSelected}
       onSelectedChange={setSelected}
@@ -139,7 +157,53 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       onPageChange={setPage}
     />
   );
-  return region.rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{list}</div> : list;
+  const rowsView = region.rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{list}</div> : list;
+  if (!region.openBeside || !region.rowLink) return rowsView;
+
+  // Opening a row (its link, or a click on it) shows it beside the list instead of on its own page.
+  const target = region.rowLink.screen;
+  const screen = screenById(rt, target);
+  const noun = (rec?.title ?? "row").toLowerCase();
+  const besideRow = opened != null && keys.has(opened) ? opened : null;
+  const here = { ...app, navigate: (to: { screen: string; param?: string }) => (to.screen === target && to.param != null ? setOpened(String(to.param)) : app.navigate(to)) };
+  return (
+    <SplitView className="app-rt-beside" show={besideRow ? "secondary" : "primary"} ratio="1:1"
+      primaryLabel={typeof title === "string" ? title : rec?.title}
+      primary={<AppContext.Provider value={here}>{rowsView}</AppContext.Provider>}
+      secondary={besideRow && screen
+        ? <ScreenView key={besideRow} screen={screen} param={besideRow} beside={{ onClose: () => setOpened(null), onOpenPage: () => app.navigate({ screen: target, param: besideRow }) }} />
+        : <StatePanel kind="empty" title={`Choose ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun} to see it here`} />} />
+  );
+}
+
+/* The filter panel: a section per filter, its values to tick with how many rows
+   have each, or a from and to date. */
+function FilterControls({ filters, applied, onChange }: { filters: Filter[]; applied: Applied; onChange(next: Applied): void }) {
+  return (
+    <>
+      {filters.map((f) => {
+        if (f.kind === "dates") {
+          const a = (applied[f.id] as { from?: string; to?: string } | undefined) ?? {};
+          return (
+            <FilterSection key={f.id} title={f.label}>
+              <DateRangePicker label="Between" from={a.from ?? ""} to={a.to ?? ""} onChange={(r: { from: string; to: string }) => onChange({ ...applied, [f.id]: r })} />
+            </FilterSection>
+          );
+        }
+        const ticked = (applied[f.id] as string[] | undefined) ?? [];
+        const toggle = (v: string, on: boolean) => onChange({ ...applied, [f.id]: on ? [...ticked, v] : ticked.filter((x) => x !== v) });
+        return (
+          <FilterSection key={f.id} title={f.label} count={ticked.length || undefined}>
+            {f.options.map((o) => (
+              <Checkbox key={o.value} label={`${o.label} (${o.count})`} checked={ticked.includes(o.value)}
+                onChange={(e: { target: { checked: boolean } }) => toggle(o.value, e.target.checked)} />
+            ))}
+            {ticked.length ? <Button variant="text" size="sm" onClick={() => onChange({ ...applied, [f.id]: [] })}>Clear {f.label.toLowerCase()}</Button> : null}
+          </FilterSection>
+        );
+      })}
+    </>
+  );
 }
 
 /** The text a row is searched by: the region's search fields, else every textual column as shown. */

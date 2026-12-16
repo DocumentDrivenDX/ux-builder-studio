@@ -74,15 +74,29 @@ function harnessDefinition(): AppDefinition {
   const projects = ux.screens.find((s) => s.id === "projects")!;
   projects.regions[0].columns.push({ value: d.rule("Statement"), label: "Statement", link: { screen: "statement", param: d.rule({ var: "row.id" }) } });
   doc = d.putScreen(doc, projects);
-  // A project's sections in tabs: its numbers above the strip, then its details and its time.
+  // A project's sections in tabs: its numbers above the strip, then its details, its time and its history.
   const project = structuredClone(ux.screens.find((s) => s.id === "project")!) as any;
-  project.tabs = [{ id: "details", title: "Details" }, { id: "time", title: "Time" }];
+  project.tabs = [{ id: "details", title: "Details" }, { id: "time", title: "Time" }, { id: "history", title: "History" }];
   project.regions = [
     { id: "numbers", kind: "stats", tiles: [{ label: "Hours logged", value: d.rule({ var: "record.hours_logged" }), format: "hours" }] },
     { ...project.regions[0], tab: "details" },
     { ...project.regions[1], tab: "time" },
+    { id: "changes", kind: "history", title: "Changes to this project", tab: "history" },
   ];
   doc = d.putScreen(doc, project);
+  // Projects open beside their list.
+  const listed = structuredClone(ux.screens.find((s) => s.id === "projects")!) as any;
+  listed.regions[0].rowLink = { screen: "project", param: d.rule({ var: "row.id" }) };
+  listed.regions[0].openBeside = true;
+  doc = d.putScreen(doc, listed);
+  // My time: filters people choose (status, project, day), and the history of the time logged.
+  const mine = structuredClone(ux.screens.find((s) => s.id === "entries")!) as any;
+  mine.regions[0].filterBy = [{ field: f("entry", "status") }, { field: f("entry", "project_id") }, { field: f("entry", "day"), label: "Day" }];
+  mine.regions.push({ id: "log", kind: "history", title: "Changes to my time", record: r("entry") });
+  doc = d.putScreen(doc, mine);
+  // Enough projects that choosing one means typing to find it.
+  const names = ["Acme rollout", "Internal tools", "Billing revamp", "Board pack", "Client portal", "Data migration", "Expense audit", "Forecast model", "Hiring plan", "Intranet refresh", "Legal review", "Office move", "Pricing study", "Security review"];
+  doc = d.setSamples(doc, { record: "project", rows: names.map((name, i) => ({ id: `p${i + 1}`, name, rate: 80 + 10 * (i % 5) })) });
   doc = d.setNavigation(doc, { navigation: [...ux.shell.navigation, { id: "schedule", label: "Schedule", screen: "schedule", icon: "calendar" }] });
   doc = d.setSamples(doc, { record: "booking", rows: [
     { id: "b1", title: "Kick-off", project_id: "p1", starts: "2026-11-09T09:00:00Z", ends: "2026-11-09T10:30:00Z", state: "done" },
@@ -117,6 +131,7 @@ function Harness() {
     identity,
     snapshot: async () => { if (delay) await wait(delay); return host.snapshot(identity) as ReturnType<DataClient["snapshot"]>; },
     run: (action, params) => host.run(identity, action, params),
+    history: (q) => host.history(identity, q),
     subscribe: (l) => host.subscribe(l),
   }), [host, identity]);
   const screens = definition.extensions["umf.ux"].screens.filter((s: { param?: unknown }) => !s.param).map((s: { id: string }) => ({ value: s.id, label: s.id }));
