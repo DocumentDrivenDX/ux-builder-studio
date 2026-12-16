@@ -74,6 +74,15 @@ function harnessDefinition(): AppDefinition {
   const projects = ux.screens.find((s) => s.id === "projects")!;
   projects.regions[0].columns.push({ value: d.rule("Statement"), label: "Statement", link: { screen: "statement", param: d.rule({ var: "row.id" }) } });
   doc = d.putScreen(doc, projects);
+  // A project's sections in tabs: its numbers above the strip, then its details and its time.
+  const project = structuredClone(ux.screens.find((s) => s.id === "project")!) as any;
+  project.tabs = [{ id: "details", title: "Details" }, { id: "time", title: "Time" }];
+  project.regions = [
+    { id: "numbers", kind: "stats", tiles: [{ label: "Hours logged", value: d.rule({ var: "record.hours_logged" }), format: "hours" }] },
+    { ...project.regions[0], tab: "details" },
+    { ...project.regions[1], tab: "time" },
+  ];
+  doc = d.putScreen(doc, project);
   doc = d.setNavigation(doc, { navigation: [...ux.shell.navigation, { id: "schedule", label: "Schedule", screen: "schedule", icon: "calendar" }] });
   doc = d.setSamples(doc, { record: "booking", rows: [
     { id: "b1", title: "Kick-off", project_id: "p1", starts: "2026-11-09T09:00:00Z", ends: "2026-11-09T10:30:00Z", state: "done" },

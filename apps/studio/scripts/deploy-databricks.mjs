@@ -30,7 +30,7 @@
    principal): once, for a new store. */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILD_PYTHON, recordsHostMode, recordsSettings } from "./databricks-app.mjs";
@@ -75,7 +75,9 @@ const me = json(["current-user", "me"]).userName;
 /* The records host's settings, from the workspace (see the top). */
 const records = recordsHostMode() ? recordsFromWorkspace() : {};
 function recordsFromWorkspace() {
-  const host = JSON.parse(cli(["auth", "env"])).env?.DATABRICKS_HOST ?? "";
+  // `auth env` reads no DATABRICKS_CONFIG_PROFILE of its own: it is passed.
+  const profile = process.env.DATABRICKS_CONFIG_PROFILE ? ["--profile", process.env.DATABRICKS_CONFIG_PROFILE] : [];
+  const host = process.env.DATABRICKS_HOST ?? JSON.parse(cli(["auth", "env", ...profile])).env?.DATABRICKS_HOST ?? "";
   const workspaceId = host.match(/adb-(\d+)/)?.[1];
   if (!workspaceId) throw new Error(`The workspace's number isn't in its address (${host}): the records host's roster needs it`);
   const groups = process.env.STUDIO_RECORDS_GROUPS ? process.env.STUDIO_RECORDS_GROUPS.split(",").map((g) => g.trim()).filter(Boolean) : null;
@@ -115,6 +117,19 @@ execFileSync(process.execPath, [join(studio, "scripts", "build-databricks.mjs")]
   env: { ...process.env, ...records, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
 });
 
+/* Each app's draft and live data have their own Postgres roles (its row access), so the
+   app's service principal must be able to create roles in its Lakebase. Databricks Apps
+   adds the principal's role without it; the project's owner turns it on, once. */
+{
+  const branch = app.resources.find((r) => r.name === "postgres")?.postgres?.branch;
+  const role = branch && json(["postgres", "list-roles", branch]).find((r) => r.status?.postgres_role === app.service_principal_client_id);
+  if (!branch || !role) console.log("Lakebase: the app's role isn't listed on its branch yet; if making an app fails with 'permission denied to create role', run this deploy again");
+  else if (!role.status?.attributes?.createrole) {
+    console.log(`Lakebase: letting ${app.service_principal_client_id} create its apps' roles`);
+    cli(["postgres", "update-role", role.name, "spec.attributes.createrole", "--json", JSON.stringify({ spec: { attributes: { createrole: true } } })]);
+  }
+}
+
 /* A new records store: Batten provisions its schemas in the app's Lakebase, as the person
    deploying, and lets the app's service principal use them. Batten can't re-admit a
    changed build on an existing store yet (SD-024, https://github.com/DocumentDrivenDX/batten/pull/157). */
@@ -124,6 +139,9 @@ if (recordsHostMode() && process.env.STUDIO_RECORDS_PROVISION === "1") {
   const setting = (k) => yaml.match(new RegExp(`name: ${k}\\n\\s+value: "([^"]*)"`))?.[1];
   const { python, resource } = recordsSettings({ ...process.env, ...records });
   console.log(`Provisioning the records store in Lakebase for ${app.service_principal_client_id}`);
+  // The deployment documents pin Batten's wheels at the version the app installs: provision with the same ones.
+  const wheels = readdirSync(join(out, "records", "wheels")).filter((f) => f.endsWith(".whl")).map((f) => join(out, "records", "wheels", f));
+  execFileSync("uv", ["pip", "install", "-q", "--python", python ?? BUILD_PYTHON, "--no-deps", "--reinstall", ...wheels], { stdio: "inherit" });
   execFileSync(python ?? BUILD_PYTHON, ["-m", "batten.hosting.databricks", join(out, "records", "studio.records.bab"), join(out, "records", "deployment"), "--provision", app.service_principal_client_id], {
     stdio: "inherit",
     env: { ...process.env, BATTEN_ENVIRONMENT_SHA256: setting("BATTEN_ENVIRONMENT_SHA256"), BATTEN_POSTGRES_RESOURCE: resource, BATTEN_PROVISION_USER: me, PGPORT: process.env.PGPORT ?? "5432" },

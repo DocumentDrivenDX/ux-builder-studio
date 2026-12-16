@@ -445,11 +445,19 @@ export function uxSemantics(value, context) {
       const asks = list(a.parameters).filter((x) => x.required && !bound.has(x.id));
       if (asks.length) add("UX_ON_OPEN", oat, `${a.name ?? a.id} needs ${asks.map((x) => x.id).join(", ")}; bind them, since nobody is asked as the screen opens`);
     });
+    // Tabs: each named once, each with something in it, and each region's tab one of them.
+    const tabIds = new Set();
+    list(s.tabs).forEach((t, j) => {
+      if (tabIds.has(t.id)) add("UX_TAB_DUPLICATE", `${at}/tabs/${j}/id`, `Tab ${t.id} is declared twice on ${s.id}`);
+      tabIds.add(t.id);
+      if (!list(s.regions).some((r) => r.tab === t.id)) add("UX_TAB_EMPTY", `${at}/tabs/${j}`, `Tab ${t.id} on ${s.id} shows nothing: give it a region (the region's tab)`);
+    });
     const regionIds = new Set();
     list(s.regions).forEach((r, j) => {
       const rat = `${at}/regions/${j}`;
       if (regionIds.has(r.id)) add("UX_REGION_DUPLICATE", `${rat}/id`, `Region ${r.id} is declared twice on ${s.id}`);
       regionIds.add(r.id);
+      if (r.tab != null && !tabIds.has(r.tab)) add("UX_REF", `${rat}/tab`, tabIds.size ? `Tab ${r.tab} is not one of ${s.id}'s tabs (${[...tabIds].join(", ")})` : `Screen ${s.id} has no tabs: add them (the screen's tabs) or take the region's tab away`);
       roleList(r.roles, `${rat}/roles`);
       exprDiagnostics(r.when, `${rat}/when`, add);
       exprDiagnostics(r.filter, `${rat}/filter`, add);

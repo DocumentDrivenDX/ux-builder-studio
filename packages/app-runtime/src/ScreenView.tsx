@@ -1,9 +1,14 @@
 /* One screen: its heading (title, description, back link, header actions)
    and its regions in order. The pattern is a hint; the regions decide what
    renders. A collection or form that opens the screen carries the heading
-   itself, so the screen has exactly one level-1 heading. */
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Breadcrumbs, Button, Skeleton } from "@ux-builder/ui";
+   itself, so the screen has exactly one level-1 heading.
+
+   A screen with tabs shows a tab strip across its main content: each region
+   is in the tab it names, and regions with no tab stay above the strip. A tab
+   with nothing this person may see is left out, and with one tab left there is
+   no strip. The tab chosen is kept while the person moves around the app. */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Breadcrumbs, Button, Skeleton, Tabs } from "@ux-builder/ui";
 import { ErrorScreen, Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { hrefOf, useApp } from "./context";
 import type { Location } from "./contract";
@@ -59,9 +64,30 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
   const secondary = others.length ? <>{others.map((p, i) => <ActionButton key={`${p.action}-${i}`} placement={p} ctx={ctx} variant={p.emphasis === "text" ? "text" : "secondary"} />)}</> : undefined;
 
   const regions = loading ? screen.regions ?? [] : (screen.regions ?? []).filter((r) => regionVisible(r, rt, scope));
-  const first = regions[0];
+  const declared = new Set((screen.tabs ?? []).map((t) => t.id));
+  const inTab = (r: Screen["regions"][number]) => !!r.tab && declared.has(r.tab);
+  const tabs = (screen.tabs ?? []).map((t) => ({ t, regions: regions.filter((r) => r.tab === t.id) })).filter((x) => x.regions.length);
+  // With one tab left (the others hold nothing this person may see), its regions show as any others do.
+  const top = tabs.length > 1 ? regions.filter((r) => !inTab(r)) : regions;
+  const first = top[0];
   const hostsHeader = !!first && !description && first.kind === "collection";
-  const formPage = regions.length === 1 && first?.kind === "form" && !shown.length;
+  const formPage = tabs.length < 2 && regions.length === 1 && first?.kind === "form" && !shown.length;
+  const marked = tabs.find((x) => x.regions.some((r) => highlight?.[r.id]))?.t.id;
+  const [tab, setTab] = useChosenTab(rt.idx.app.name, screen.id, tabs.map((x) => x.t.id), marked);
+
+  const view = (r: Screen["regions"][number], i: number, own = false) => {
+    const v = (
+      <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back}
+        header={own && i === 0 && hostsHeader ? { title, breadcrumbs, actions, secondaryActions: secondary } : undefined}
+        page={own && i === 0 && formPage ? { title: typeof title === "string" ? title : "", description, breadcrumbs } : undefined} />
+    );
+    return highlight?.[r.id] ? <Marked key={r.id} change={highlight[r.id]}>{v}</Marked> : v;
+  };
+  const shownRuns = (list: Screen["regions"], own = false) => runs(list).map((run) => {
+    // Charts side by side: two or more in a row sit two across from the medium size up.
+    if (run.length > 1) return <Grid key={run[0].r.id} columns={{ compact: 1, medium: 2 }} gap={4}>{run.map(({ r, i }) => view(r, i))}</Grid>;
+    return view(run[0].r, run[0].i, own);
+  });
 
   return (
     <Page width={formPage ? "form" : "page"}>
@@ -69,24 +95,11 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
         {!hostsHeader && !formPage && (
           <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} secondaryActions={secondary} />
         )}
-        {runs(regions).map((run) => {
-          // Charts side by side: two or more in a row sit two across from the medium size up.
-          if (run.length > 1) return (
-            <Grid key={run[0].r.id} columns={{ compact: 1, medium: 2 }} gap={4}>
-              {run.map(({ r }) => {
-                const view = <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back} />;
-                return highlight?.[r.id] ? <Marked key={r.id} change={highlight[r.id]}>{view}</Marked> : view;
-              })}
-            </Grid>
-          );
-          const { r, i } = run[0];
-          const view = (
-            <RegionView key={r.id} region={r} scope={scope} screenKey={param} row={row} back={back}
-              header={i === 0 && hostsHeader ? { title, breadcrumbs, actions, secondaryActions: secondary } : undefined}
-              page={i === 0 && formPage ? { title: typeof title === "string" ? title : "", description, breadcrumbs } : undefined} />
-          );
-          return highlight?.[r.id] ? <Marked key={r.id} change={highlight[r.id]}>{view}</Marked> : view;
-        })}
+        {shownRuns(top, true)}
+        {tabs.length > 1 ? (
+          <Tabs className="app-rt-tabs" label={typeof title === "string" ? title : screen.id} value={tab} onChange={setTab}
+            tabs={tabs.map(({ t, regions: own }) => ({ id: t.id, label: text(t.title, scope), panel: <Stack gap={6}>{shownRuns(own)}</Stack> }))} />
+        ) : null}
       </Stack>
     </Page>
   );
@@ -102,6 +115,21 @@ function Marked({ change, children }: { change: "added" | "changed"; children: R
       {children}
     </div>
   );
+}
+
+/* The tab chosen on a screen: kept for this app and screen while the person moves
+   around (this browser tab), the first when none was chosen or it is gone, and the
+   tab holding a region the builder just changed, so they see it. */
+function useChosenTab(app: string, screen: string, ids: string[], marked: string | undefined): [string | undefined, (id: string) => void] {
+  const key = `app-rt.tab.${app}.${screen}`;
+  const [chosen, setChosen] = useState<string | null>(() => { try { return globalThis.sessionStorage?.getItem(key) ?? null; } catch { return null; } });
+  useEffect(() => { try { setChosen(globalThis.sessionStorage?.getItem(key) ?? null); } catch { setChosen(null); } }, [key]);
+  useEffect(() => { if (marked) setChosen(marked); }, [marked]);
+  const choose = (id: string) => {
+    setChosen(id);
+    try { globalThis.sessionStorage?.setItem(key, id); } catch { /* private mode: not kept */ }
+  };
+  return [chosen && ids.includes(chosen) ? chosen : ids[0], choose];
 }
 
 /* Regions in order, with neighbouring charts kept together. */

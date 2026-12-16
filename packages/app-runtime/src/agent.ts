@@ -94,7 +94,8 @@ export interface ReportedRow {
   actions?: string[];
 }
 
-export type RegionReport = { id: string; kind: string; title?: string; description?: string } & Record<string, unknown>;
+/** tab: the title of the screen's tab the region is shown in, when the screen has tabs. */
+export type RegionReport = { id: string; kind: string; title?: string; description?: string; tab?: string } & Record<string, unknown>;
 
 export interface ScreenReport {
   person: { id: string; name: string; roles: string[] };
@@ -249,7 +250,8 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
   const { scope } = place;
   const title = region.title ? text(region.title, scope) : "";
   const description = region.description ? text(region.description, scope) : "";
-  const head: RegionReport = { id: region.id, kind: region.kind, ...(title ? { title } : {}), ...(description ? { description } : {}) };
+  const tab = region.tab ? list(place.screen.tabs).find((t) => t.id === region.tab) : undefined;
+  const head: RegionReport = { id: region.id, kind: region.kind, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(tab ? { tab: text(tab.title, scope) } : {}) };
   switch (region.kind) {
     case "collection":
     case "related": {

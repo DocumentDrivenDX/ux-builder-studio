@@ -103,6 +103,8 @@ export interface Region {
   description?: Text;
   when?: Rule;
   roles?: string[];
+  /** The id of the screen's tab this region is shown in; none: above the tab strip. */
+  tab?: string;
 
   record?: Ref;
   relationship?: string;
@@ -174,6 +176,8 @@ export interface Screen {
   actions?: Placement[];
   /** Bring fresh data in from a service as the screen opens, at most once every `minutes` (default 30) per person. */
   onOpen?: Array<{ run: Placement; minutes?: number }>;
+  /** A tab strip across the main content; each region names its tab. */
+  tabs?: Array<{ id: string; title: Text }>;
   regions: Region[];
 }
 
