@@ -11,6 +11,7 @@ export { prepareAppActionGuards } from "./action-preparation.mjs";
 export { runChecks } from "./checks.mjs";
 export { connectorHandlers, connectSemantics, CONNECT_PROFILE, handlerTarget, parseHandler, secretsOf, buildRequest, danglingConnectorActions, fileItemsOf, signsInAsPerson, personalConnections, authorizeAddress, exchangeCode, ConnectorError } from "./connect.mjs";
 export { runAsk, askPrompt, answerSchema, askProblems, ANSWER_TYPES, MAX_ASK_ROWS } from "./ask.mjs";
+export { recordingStore, undoChanges, undoable, MAX_UNDO_ROWS } from "./undo.mjs";
 export { readFile, fileFormat, fileParts, parseCsv, parseIcs, csvRows, columnName, describeFormat, FileError, FILE_FORMATS, FILE_PART_ITEMS, MAX_FILE_BYTES, MAX_FILE_ITEMS } from "./files.mjs";
 export { documentBatches, recordingBatches, recordingMatcher, replayRecording, withId } from "./artifacts.mjs";
 export { battenApplication, battenRequirements, battenPayload, battenId, exportBytes, BATTEN_REQUIREMENTS, BATTEN_BUILDS_WITH, BATTEN_APPLICATION, BATTEN_HOST, BATTEN_ENVIRONMENT, BATTEN_SDK, BATTEN_VOCABULARY_VERSION } from "./batten.mjs";

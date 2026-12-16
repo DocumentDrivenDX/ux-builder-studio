@@ -317,6 +317,10 @@ export function httpClient(appId: string, identity: Identity, { live = false }: 
       const res = await fetch(`${base}/actions/${encodeURIComponent(action)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: identity.id, each }) });
       return (await res.json()) as ActionResult;
     },
+    async undo(token) {
+      const res = await fetch(`${base}/undo`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: identity.id, undo: token }) });
+      return (await res.json()) as { ok: true } | { ok: false; code: string; message: string };
+    },
     subscribe(listener) {
       // The draft's data changes with definition and data events; the live data with live ones (and new releases).
       return onChange((e) => { if (e.appId === appId && (live ? e.kind === "live" || e.kind === "release" : e.kind === "data" || e.kind === "definition")) listener(); });

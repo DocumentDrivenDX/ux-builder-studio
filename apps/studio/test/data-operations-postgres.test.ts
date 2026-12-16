@@ -70,3 +70,30 @@ test("steps run in one Postgres transaction, as the person role, audited row by 
   const each = await runActionEach(idx, appStore(doc, { actor, action: "approve-entry" }), lee, "approve-entry", [{ target: "e1" }], { now: NOW });
   assert.equal(each.ok, false, "e1 is already approved");
 });
+
+test("undo on Postgres: the steps' changes put back in one transaction, stale ones refused", async () => {
+  const { recordingStore, undoChanges } = await import("@ux-builder/app-definition");
+  const { runUndoable, takeUndo } = await import("../server/undo.ts");
+  const { definition: doc } = await getApp(ID);
+  const idx = indexDefinition(doc);
+  const actor = { email: "lee@example.com", name: "Lee", roles: ["lead"] };
+  const read = async () => (await readSnapshot(idx, appStore(doc), lee, { now: NOW })).records;
+  // Back to a pending entry and a draft sheet first, through the store.
+  const store = appStore(doc, { actor, action: "setup" });
+  await store.transaction(async () => { await store.update("entry", "e1", { approval: "pending", approved_by: null }); await store.update("sheet", "s1", { status: "draft" }); });
+  const start = await read();
+  const who = { appId: ID, data: "draft" as const, person: "lee@example.com/lee" };
+  const r: any = await runUndoable(idx, appStore(doc, { actor, action: "approve-week" }), idx.actions.get("approve-week"), (st) => runAction(idx, st, lee, "approve-week", { target: "s1" }, { now: NOW }), who);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.undo, "an undo is offered");
+  const kept = takeUndo(r.undo, who)!;
+  assert.deepEqual(kept.changes.map((c: any) => c.key).sort(), ["e1", "s1"], "e2 was already approved by Lee: rewritten the same, it isn't a change");
+  const back: any = await undoChanges(idx, appStore(doc, { actor, action: "undo" }), kept.changes);
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.deepEqual(await read(), start);
+  const rec = recordingStore(appStore(doc, { actor, action: "approve-entry" }), idx);
+  await runAction(idx, rec, lee, "approve-entry", { target: "e1" }, { now: NOW });
+  const changes = await rec.changes();
+  await store.transaction(() => store.update("entry", "e1", { hours: 9 }));
+  assert.equal((await undoChanges(idx, appStore(doc), changes) as any).code, "UNDO_STALE");
+});

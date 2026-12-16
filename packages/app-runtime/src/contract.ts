@@ -65,6 +65,11 @@ export interface DataClient {
    * refused. Hosts without it get one run() per set.
    */
   runEach?(action: string, each: Array<Record<string, Json>>): Promise<ActionResult>;
+  /**
+   * Put back what a run changed (its result's undo token), while nobody has
+   * changed those rows since. Hosts without it offer no undo.
+   */
+  undo?(token: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** Called after data changes (actions, resets, definition changes); returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
 }

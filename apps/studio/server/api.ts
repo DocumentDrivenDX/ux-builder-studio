@@ -31,6 +31,8 @@ import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, sessionOf, userOf, type User } from "./auth.js";
 import { appModelFor } from "./app-model.js";
+import { forgetUndos, runUndoable, takeUndo } from "./undo.js";
+import { undoChanges } from "@ux-builder/app-definition";
 import { callbackAddress, connectionsFor, disconnect, finishConnect, personTokens, startConnect } from "./person-connections.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
 import { importSharing, recordChanges, registerApp, unregisterApp } from "./sharing.js";
@@ -391,7 +393,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const action = String(req.params.action);
     const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action });
     const opts = { now: clockOf(definition), handlers: sampleHandlers };
-    const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, store, identity, action, req.body.each, opts) : runAction(idx, store, identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
+    const u0 = userOf(req);
+    const result = await runUndoable(idx, store, idx.actions.get(action), (st) => (Array.isArray(req.body?.each) ? runActionEach(idx, st, identity, action, req.body.each, opts) : runAction(idx, st, identity, action, req.body?.params ?? {}, opts)), { appId: definition.id, data: "draft", person: `${u0.email}/${identity.id}` }).catch(actionRefused);
     if (result.ok) {
       emitChange(definition.id, version, "data");
       const u = userOf(req);
@@ -401,11 +404,26 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const sent = await sendMessages(definition, "draft", result, { address: sampleAddressing(definition), sender: identity.name, version });
     res.status(result.ok ? 200 : 422).json(sent);
   }));
+  /* Undo what an action just did, for the person who did it (undo.ts), while nobody has changed those rows since. */
+  app.post("/api/apps/:id/runtime/undo", wrap(async (req, res) => {
+    mayUseDraft(req, String(req.params.id));
+    refuseIfArchived(String(req.params.id));
+    const { definition, version } = await getApp(String(req.params.id));
+    const idx = indexDefinition(definition);
+    const identity = identityOf(req, definition, req.body?.as);
+    const kept = takeUndo(req.body?.undo, { appId: definition.id, data: "draft", person: `${userOf(req).email}/${identity.id}` });
+    if (!kept) return res.status(422).json({ ok: false, code: "UNDO_GONE", message: "This can no longer be undone" });
+    const { store } = storeFor(req, definition, { actor: actorOf(userOf(req), identity), action: "undo" });
+    const result = await undoChanges(idx, store, kept.changes);
+    if (result.ok) emitChange(definition.id, version, "data");
+    res.status(result.ok ? 200 : 422).json(result);
+  }));
   app.post("/api/apps/:id/runtime/reset", wrap(async (req, res) => {
     mayEdit(req, String(req.params.id));
     refuseIfArchived(String(req.params.id));
     await resetData(String(req.params.id));
     await forgetMessages(String(req.params.id), "draft");
+    forgetUndos(String(req.params.id), "draft");
     res.json({ ok: true });
   }));
   app.get("/api/apps/:id/runtime/audit", wrap(async (req, res) => {
@@ -486,7 +504,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const c = await liveContext(req, String(req.params.id), req.body?.as, { action });
     const opts = { now: new Date().toISOString(), handlers: liveHandlers(c.doc.id, req) };
     const idx = indexDefinition(c.doc);
-    const result = await (Array.isArray(req.body?.each) ? runActionEach(idx, c.store, c.identity, action, req.body.each, opts) : runAction(idx, c.store, c.identity, action, req.body?.params ?? {}, opts)).catch(actionRefused);
+    const result = await runUndoable(idx, c.store, idx.actions.get(action), (st) => (Array.isArray(req.body?.each) ? runActionEach(idx, st, c.identity, action, req.body.each, opts) : runAction(idx, st, c.identity, action, req.body?.params ?? {}, opts)), { appId: c.doc.id, data: "live", person: `${c.u.email}/${c.identity.id}`, release: c.got.release }).catch(actionRefused);
     if (result.ok) {
       emitChange(c.doc.id, c.got.release, "live");
       recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: (result as any).runs ?? 1 });
@@ -522,6 +540,18 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const c = await liveContext(req, String(req.params.id), undefined, { audit: false });
     await disconnect(c.doc.id, String(req.params.connection), c.u);
     res.json({ ok: true });
+  }));
+  app.post("/api/apps/:id/live/undo", wrap(async (req, res) => {
+    refuseIfArchived(String(req.params.id));
+    const c = await liveContext(req, String(req.params.id), req.body?.as, { action: "undo" });
+    const kept = takeUndo(req.body?.undo, { appId: c.doc.id, data: "live", person: `${c.u.email}/${c.identity.id}` });
+    if (!kept || kept.release !== c.got.release) return res.status(422).json({ ok: false, code: "UNDO_GONE", message: "This can no longer be undone" });
+    const result = await undoChanges(indexDefinition(c.doc), c.store, kept.changes);
+    if (result.ok) {
+      emitChange(c.doc.id, c.got.release, "live");
+      recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: 1 });
+    }
+    res.status(result.ok ? 200 : 422).json(result);
   }));
   app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
     const id = String(req.params.id);

@@ -25,7 +25,8 @@ import {
 } from "./runtime";
 
 export type RunOutcome =
-  | { ok: true; message: string; navigate?: Location; created?: { record: string; key: string }; done: number; params: Record<string, Json> }
+  /** undo: the hosts' tokens for putting it back, oldest first (one per change the host made). */
+  | { ok: true; message: string; navigate?: Location; created?: { record: string; key: string }; done: number; params: Record<string, Json>; undo?: string[] }
   /** done: how many of a selection ran before one was refused (each in its own change). */
   | { ok: false; code: string; message: string; field?: string; done: number; connect?: ConnectPrompt };
 
@@ -49,6 +50,7 @@ export async function runPlacement(
   const keys = perSelection ? (ctx.selection ?? []) : [null];
   let last: ActionResult | null = null;
   let done = 0;
+  const undo: string[] = [];
   if (perSelection && client.runEach && keys.length) {
     // A selection runs as one change on the host: every row, or none.
     const each = keys.map((key) => ({ ...params, [perSelection]: key }));
@@ -59,6 +61,7 @@ export async function runPlacement(
     }
     emit({ type: "action", action: p.action, params: { ...params, [perSelection]: keys }, result: last });
     done = last.ok ? keys.length : 0;
+    if (last.ok && last.undo) undo.push(last.undo);
   }
   for (const key of last ? [] : keys) {
     const sent = key == null ? params : { ...params, [perSelection!]: key };
@@ -71,6 +74,7 @@ export async function runPlacement(
     emit({ type: "action", action: p.action, params: sent, result });
     last = result;
     if (!result.ok) break;
+    if (result.undo) undo.push(result.undo);
     done++;
   }
   if (!last) return { ok: true, message: "", done: 0, params };
@@ -92,6 +96,7 @@ export async function runPlacement(
     params: runParams,
     ...(last.created ? { created: last.created } : {}),
     ...(p.success?.navigate ? { navigate: resolveNavigate(p.success.navigate, scope) } : {}),
+    ...(undo.length && undo.length === done ? { undo } : {}),
   };
 }
 
@@ -117,16 +122,22 @@ async function runFile(rt: Runtime, client: DataClient, p: Placement, ctx: Actio
     try { return await fn(); } catch (e) { return { ok: false as const, code: "CLIENT", message: e instanceof Error ? e.message : "The file could not be sent. Try again." }; }
   };
   let done = 0;
+  const undo: string[] = [];
+  let runs = 0;
   if (client.runEach && each.length > 1) {
     last = await send(() => client.runEach!(p.action, each));
     add(last);
     done = last.ok ? each.length : 0;
+    runs = 1;
+    if (last.ok && last.undo) undo.push(last.undo);
   } else {
     last = { ok: true, changed: [] };
     for (const one of each) {
       last = await send(() => client.run(p.action, one));
       if (!last.ok) break;
       add(last);
+      runs++;
+      if (last.undo) undo.push(last.undo);
       done++;
     }
   }
@@ -135,5 +146,5 @@ async function runFile(rt: Runtime, client: DataClient, p: Placement, ctx: Actio
   const counted = [totals.created && `${totals.created} added`, totals.updated && `${totals.updated} updated`, totals.skipped && `${totals.skipped} left out`].filter(Boolean).join(", ");
   const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: rest, param: rest };
   const message = p.success?.toast ? text(p.success.toast, scope) : `${file.name}: ${counted || "nothing new"}`;
-  return { ok: true, message, done: 1, params: rest, ...(p.success?.navigate ? { navigate: resolveNavigate(p.success.navigate, scope) } : {}) };
+  return { ok: true, message, done: 1, params: rest, ...(p.success?.navigate ? { navigate: resolveNavigate(p.success.navigate, scope) } : {}), ...(undo.length && undo.length === runs ? { undo } : {}) };
 }

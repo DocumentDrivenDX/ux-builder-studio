@@ -62,6 +62,18 @@ export function ActionHost({ children }: { children: ReactNode }) {
   const appRef = useRef(app);
   appRef.current = app;
 
+  /* Undo puts back what the run changed (newest change first), unless someone has changed those rows since. */
+  const undoRun = useCallback(async (tokens: string[]) => {
+    const { client, reload } = appRef.current;
+    let refused: string | null = null;
+    for (const t of [...tokens].reverse()) {
+      const r = await client.undo!(t).catch((e: unknown) => ({ ok: false as const, code: "CLIENT", message: e instanceof Error ? e.message : "The undo could not be sent. Try again." }));
+      if (!r.ok) { refused = r.message; break; }
+    }
+    await reload();
+    toast.show({ message: refused ?? "Undone" });
+  }, [toast]);
+
   /* Run with the bound parameters plus input values (run.ts, shared with agents). Returns the failure to show, or null on success. */
   const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false): Promise<Failure | null> => {
     const { rt, client, emit, reload, navigate } = appRef.current;
@@ -78,12 +90,12 @@ export function ActionHost({ children }: { children: ReactNode }) {
       return { message: out.message, field: out.field, value: out.field ? values[out.field] : undefined };
     }
     if (out.done === 0) return null; // an empty selection: nothing ran
-    if (!quiet) toast.show({ message: out.message });
+    if (!quiet) toast.show({ message: out.message, ...(out.undo && client.undo ? { actionLabel: "Undo", onAction: () => void undoRun(out.undo!) } : {}) });
     ctx.onDone?.();
     await reload();
     if (out.navigate) navigate(out.navigate);
     return null;
-  }, [toast]);
+  }, [toast, undoRun]);
 
   const request = useCallback(async (p: Placement, ctx: ActionContext) => {
     const { rt } = appRef.current;
