@@ -156,6 +156,26 @@ console.log(`${doc.id}${args.release ? ` release ${args.release}` : args.file ? 
   store    ${store}${fresh ? " (new: Batten provisions it and seeds the sample rows)" : readmit ? " (kept: this build re-admitted on it)" : " (reused)"}
   people   ${prepared.actors.map((a) => `${a.name} (${a.roles.join(", ")})`).join("; ")}
   open     http://127.0.0.1:${args.port}/`);
-const child = spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(fresh ? ["--init", "--prepared-sha256", digest] : readmit ? ["--readmit", "--prepared-sha256", digest] : []), ...install], { stdio: "inherit" });
-child.on("exit", (code) => process.exit(code ?? 0));
+const runOn = (how) => spawn(RUNTIME, ["run", bab, "--data", store, "--port", String(args.port), ...(how === "init" ? ["--init", "--prepared-sha256", digest] : how === "readmit" ? ["--readmit", "--prepared-sha256", digest] : []), ...install], { stdio: ["inherit", "inherit", "pipe"] });
+/* Batten's re-admission replays the install plan and refuses any statement it doesn't
+   know yet (a table or column comment, which UMF writes for a described record, is one:
+   Batten draft PR #166). Rather than stop the studio, a refused re-admission sets the old
+   store aside, as a change to its tables does, and starts a new one. */
+const start = (how) => {
+  const child = runOn(how);
+  let said = "";
+  child.stderr.on("data", (d) => { said = (said + d).slice(-4000); process.stderr.write(d); });
+  child.on("exit", (code) => {
+    if (how === "readmit" && code && /unsupported PostgreSQL install statement/.test(said)) {
+      const aside = `${store}.${Date.now()}`;
+      renameSync(store, aside);
+      console.warn(`batten:local: Batten couldn't re-admit this build on the store (above), so the old store is kept at ${aside}
+  and a new one starts from the sample rows.`);
+      return start("init");
+    }
+    process.exit(code ?? 0);
+  });
+  for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => child.kill(sig));
+};
+start(fresh ? "init" : readmit ? "readmit" : "run");
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

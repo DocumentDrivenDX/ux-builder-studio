@@ -106,3 +106,19 @@ test("a check that no longer holds fails, saying which step and why", async () =
   bad.extensions["umf.app"].checks[0].steps[0].as = "nobody";
   assert.ok((await validateDefinition(bad)).errors.some((e: any) => e.code === "APP_CHECK_PERSON"));
 });
+
+test("an export loads in batches that each name only what is already there", () => {
+  const doc: any = {
+    umf: "1.0.0", id: "app.x", vocabularies: {}, modules: [{ id: "app", extensions: { "umf.actions": { actions: [{ id: "a" }] } } }],
+    extensions: { "umf.app": { name: "X", roles: [], actionSteps: [{ action: "a" }], schedules: [{ id: "s", action: "a" }], checks: [{ id: "c" }], backlog: [{ id: "b", checks: ["c"] }], samples: { identities: [], records: [] } }, "umf.ux": { screens: [] } },
+  };
+  const batches = documentBatches(doc) as any[];
+  const holding = (path: string) => batches.findIndex((b) => b.operations.some((o: any) => o.path === path || JSON.stringify(o.value ?? null).includes(`"${path.split("/").pop()}":`)));
+  const at = (summary: RegExp) => batches.findIndex((b) => summary.test(b.summary));
+  assert.equal(holding("/extensions/umf.app/actionSteps"), at(/^Actions$/), "steps come with the actions");
+  assert.equal(holding("/extensions/umf.app/schedules"), at(/^Actions$/), "schedules come with the actions");
+  assert.equal(holding("/extensions/umf.app/backlog"), at(/^Checks/), "the backlog comes with the checks");
+  const noChecks = structuredClone(doc);
+  delete noChecks.extensions["umf.app"].checks;
+  assert.equal((documentBatches(noChecks) as any[]).at(-1).summary, "Backlog");
+});

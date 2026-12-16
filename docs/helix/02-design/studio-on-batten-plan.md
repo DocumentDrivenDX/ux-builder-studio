@@ -192,6 +192,7 @@ then be built with its own tools.
 | Re-admitting a rebuilt app on the Databricks host | draft [#157](https://github.com/DocumentDrivenDX/batten/pull/157) (design, SD-024) |
 | Reading a service's answer page by page, and calling once per value | draft [#163](https://github.com/DocumentDrivenDX/batten/pull/163) (design, SD-026) |
 | An app signing in to a service as itself with a signed token | draft [#164](https://github.com/DocumentDrivenDX/batten/pull/164) (design, SD-027) |
+| Re-admitting a local store whose install plan describes its tables and fields (table and column comments) | draft [#166](https://github.com/DocumentDrivenDX/batten/pull/166) (fix) |
 | Undoing an action's run | draft [#158](https://github.com/DocumentDrivenDX/batten/pull/158) (design, SD-025) |
 
 #137, #138, #139 and #141 each add a line to the same sentence of Batten's
