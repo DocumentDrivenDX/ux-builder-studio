@@ -49,7 +49,8 @@ export function statusFacts(s: AppStatus): Fact[] {
   out.push(!s.sharing.shared
     ? { id: "sharing", label: "Not shared yet", tone: "warn" }
     : { id: "sharing", label: s.sharing.team && !s.sharing.principals ? "Shared with its team" : `Shared with ${n(s.sharing.principals, "person or group", "people or groups")}${s.sharing.team ? " and its team" : ""}`, tone: "good" });
-  out.push({ id: "people", label: `${n(s.people, "person", "people")} this month`, tone: "neutral" });
+  // Building is not using: a draft nobody else has opened has no one to count, and "Draft" already says so.
+  if (s.release || s.people) out.push({ id: "people", label: `${n(s.people, "person", "people")} this month`, tone: "neutral" });
   return out;
 }
 

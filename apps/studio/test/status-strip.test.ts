@@ -26,7 +26,7 @@ const may = { share: true };
 const labels = (s: AppStatus) => statusFacts(s).map((f) => `${f.label} (${f.tone})`);
 
 test("a new draft that works says so, and asks to be shared for review", () => {
-  assert.deepEqual(labels(ready), ["Draft (neutral)", "14 of 14 checks pass (good)", "Services ready (good)", "Not shared yet (warn)", "0 people this month (neutral)"]);
+  assert.deepEqual(labels(ready), ["Draft (neutral)", "14 of 14 checks pass (good)", "Services ready (good)", "Not shared yet (warn)"]);
   assert.deepEqual(nextStep(ready, may), { says: "Next: try it as each person, then share it for review", button: { label: "Share for review", go: "ready" } });
 });
 

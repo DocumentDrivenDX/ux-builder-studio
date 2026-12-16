@@ -157,7 +157,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       .filter((x) => audience(u, x.id))
       .map((x) => ({ x, a: accessOf(x.id), lc: lifecycleOf(x.id) }))
       .filter(({ a, lc }) => lc.state !== "archived" || canEdit(u, a))
-      .map(({ x, a, lc }) => ({ ...x, access: rights(u, a), released: releasedTo(u, x.id), lifecycle: lc, peopleThisMonth: people.get(x.id) ?? 0 }));
+      .map(({ x, a, lc }) => ({ ...x, access: rights(u, a), released: releasedTo(u, x.id), published: readReleases(x.id).releases.length > 0, lifecycle: lc, peopleThisMonth: people.get(x.id) ?? 0 }));
     res.json({ apps, me: u });
   }));
 

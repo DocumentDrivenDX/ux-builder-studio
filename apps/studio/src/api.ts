@@ -8,7 +8,7 @@ export type Verdict = { valid: boolean; renderable: boolean; errors: Diagnostic[
 export type VersionMeta = { version: number; at: string; by: string; summary: string; operations: Array<{ op: string }> };
 export type AppRights = { owner: string | null; edit: boolean; share: boolean; mine: boolean; team: { id: string; name: string } | null };
 export type AppView = { definition: AppDefinition; summary: any; verdict: Verdict; version: number; history: VersionMeta[]; access?: AppRights };
-export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; brandKitVersion?: number | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number };
+export type CatalogEntry = { id: string; name: string; description?: string; useCase?: string; version: string; revision: number; updatedAt?: string; variantOf: { id: string; version: string } | null; theme?: string; brandKit?: string | null; brandKitVersion?: number | null; access?: AppRights; lifecycle?: Lifecycle; peopleThisMonth?: number; published?: boolean };
 
 /* An app's lifecycle, use and notices (server/lifecycle.ts, usage.ts, notices.ts). */
 export type Lifecycle = { state: "active" | "archiving" | "archived"; archiveAt: string | null; archivedBy: string | null; reason: string | null };

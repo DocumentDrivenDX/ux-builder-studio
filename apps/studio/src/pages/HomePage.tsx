@@ -251,7 +251,8 @@ export function HomePage() {
                           {a.brandKit ? <> · a library brand kit{a.brandKitVersion ? ` (version ${a.brandKitVersion})` : ""}</> : a.theme ? <> · {a.theme}</> : null}
                         </p>
                         {a.access && !a.access.mine && a.access.owner ? <p className="studio-meta">Shared with you by {a.access.owner}{a.access.edit ? ", to change" : ", to use"}</p> : null}
-                        <p className="studio-meta">{a.peopleThisMonth ? `${a.peopleThisMonth} ${a.peopleThisMonth === 1 ? "person" : "people"} this month` : "Nobody has used it this month"}</p>
+                        {/* Building is not using (usage.ts): an unpublished app's own builders previewing it are not counted. */}
+                        <p className="studio-meta">{a.peopleThisMonth ? `${a.peopleThisMonth} ${a.peopleThisMonth === 1 ? "person" : "people"} this month` : a.published === false ? "Not published yet: previews by the people building it don't count as use" : "Nobody has used it this month"}</p>
                         {a.lifecycle?.state === "archived" ? <StatusPill state="closed">Archived: only you and its editors see it</StatusPill>
                           : a.lifecycle?.state === "archiving" ? <StatusPill state="limited">{`To be archived ${new Date(a.lifecycle.archiveAt!).toLocaleDateString()}`}</StatusPill> : null}
                         {a.variantOf ? <StatusPill state="evaluation">Variant</StatusPill> : null}
