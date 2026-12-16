@@ -137,6 +137,8 @@ DM Sans for display, headings and body; DM Mono for code, commands and paths.
 - **Code**: DM Mono on `ground-recessed`, copy button, no line numbers on commands.
 - **Tables**: 0.875 rem, header weight 500, horizontal scroll rather than wrapping below medium.
 
+What apps built in the studio get of ux-builder's design system, part by part, is in [design-system-coverage.md](design-system-coverage.md).
+
 ## Accessibility
 
 WCAG 2.1 AA. One `main` landmark per page, a skip link, headings in order,

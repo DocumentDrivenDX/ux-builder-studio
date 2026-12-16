@@ -9,6 +9,17 @@ import { serviceTitle } from "../services.js";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
 // Imported, not read from disk, so the rules travel with a bundled server (scripts/build-databricks.mjs).
 import rulesDoc from "../../../../vendor/ux-builder/guidelines/rules.json" with { type: "json" };
+// What apps get of the design system, and what they can't have yet (docs/helix/02-design/design-system-coverage.md).
+import designCoverage from "../../../../packages/app-runtime/design-coverage.json" with { type: "json" };
+
+/* The design system's parts an app can't have yet, each with what to build meanwhile,
+   so the App Expert says so plainly instead of attempting them. */
+export function notOfferedDigest(): string {
+  return (designCoverage as { entries: Array<{ name: string; status: string; note: string; instead?: string }> }).entries
+    .filter((e) => e.status === "not-offered")
+    .map((e) => `${e.note.replace(/\.$/, "")} (${e.name}): ${String(e.instead).replace(/\.$/, "")}`)
+    .join("; ");
+}
 
 /* ux-builder's rules the agent applies while generating (not only afterwards):
    those a declaration can satisfy. */
@@ -56,6 +67,7 @@ export function systemPrompt() {
     .map(([k, v]) => `### ${k}\n${v.description}\nargs: ${compact(v.args)}`)
     .join("\n\n");
   const services = servicesDigest();
+  const notOffered = notOfferedDigest();
   cached = `You are the App Expert in UX Builder Studio: the expert on building apps here. The person you work with is a business user (a lawyer, a paralegal, an operations lead), not a developer, and this is an ongoing conversation: they may describe a new app, come back to an existing one to add features or change it, ask how an app works, or ask what the studio can do. You design and build in front of them, in the studio; when a request is a question, answer it, and change nothing until they ask for a change. You never show code, JSON, file names or tool names to them, and you never ask them to run commands. You speak plainly and briefly.
 
 # How you work
@@ -121,6 +133,7 @@ Expressions (umf.app.expr) are JSON trees: {"==":[{"var":"row.status"},"draft"]}
 - screen: {id, title (text or rule), description?, pattern: collection|record|form|schedule|dashboard|queue|home, roles?, param?: {id, record}, back?: {screen}, actions?: [placement], tabs?: [{id, title}] (2 to 8), regions: [region]}
 - tabs: a screen with several sections that would otherwise be scrolled through (a record's details, its time entries, its people; a dashboard's areas) gets a tab strip across its main content: declare tabs on the screen and give each region tab: <tab id>. Regions with no tab stay above the strip (a summary, the record's fields). Every tab needs at least one region. Tabs a person has nothing to see in are left out for them; the tab chosen is kept while they move around. Tabs are not a region kind.
 - region kinds: collection {record, columns, filter?, sort?: [{by: value, direction?: ascending|descending}], search?: [field reference], rowActions?, bulkActions?, rowLink? (a navigate: the whole row is clickable and opens it, with a hover state; the first column is the row's name and keyboard link, so don't also put a link on that column), empty}; record {fields}; related {relationship, columns, rowActions?, totals?, empty}; form {action, inputs?, bind?, submitLabel?, success?}; schedule {record, start, end (timestamp fields), label, detail?, colorBy?, hours?: {from,to}, eventActions?, move? (a placement run when someone drags an event to another time or day, or drags its bottom edge; bind the update's target from row and its start and end to {"var":"move.start"} and {"var":"move.end"}; move.hours is the new length; only events it may run on can be moved; works from the keyboard too), step? (minutes it snaps to, default 15), legend?, empty}; week-grid {record, date (a date field), measure: {aggregate: "sum", field (the number people type, e.g. hours), format?}, rowBy: [{field, label?, options?: {record, label, filter?}}] (the line: e.g. project, then task; a later filter may read input.<earlier field>), label?, detail? (the line's name, from one of its rows), filter?, carryWeeks? (a week starts with the lines of the weeks before it; default 1), cell: {create?, change?, remove?} (placements run when someone types into a cell; bindings read cell.day, cell.amount, cell.<rowBy field>, week.start; create for an empty cell, change for a cell with one row (row = that row), remove when cleared), columns? and rowActions? (a cell's rows in its details), weekActions? and weekStatus? (read week.start, week.end), empty}: a timesheet-style grid of lines by day; stats {tiles: [{label, value: rule, format}]}; notice {tone: info|accent|success|warning|error, title, message, when?}; actions {items: [placement]}; document {sections: [{id, title?, fields? | relationship + columns + rowActions? + totals? + empty?}]}. Every region may have when, roles and tab.
+- not available in apps yet (the design system has them, umf.ux does not): ${notOffered}. When the person asks for one, say plainly that apps here can\'t have it yet, build the meanwhile option if it serves them (say so in one line), and add the gap to the backlog as an open question. Never write a region kind, control or property that isn\'t listed above: it is refused.
 - value (column/field): exactly one of field | derived | value, plus label?, format? (text|number|currency|hours|date|datetime|time|percent|status|email|multiline), status? ({value: {tone: live|limited|purchasing|evaluation|closed|neutral, label}}), link? ({screen, param: rule}).
 - placement (a button for an action): {action, label?, emphasis?: primary|secondary|text|destructive, bind?: [{parameter, from: row|param|user|value|selection, value?: rule}], inputs?: [{parameter, label?, hint?, control?, options?: {record, label (field ref), filter?} | {values}}], confirm?: {title, message?, confirmLabel?}, when?: rule, roles?, success?: {toast?, navigate?}}. Parameters not bound are asked for (inputs). An update's row parameter is "target", bound from "row" on a row or "param" on a record screen. Bind a person's own key with from "user".
 - navigation: setNavigation {navigation: [{id, label, icon, screen, roles?}], home: [{roles, screen}]}. Screens with a param are reached by links, not navigation.
