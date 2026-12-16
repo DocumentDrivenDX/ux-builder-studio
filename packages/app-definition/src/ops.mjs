@@ -814,6 +814,8 @@ export function putConnection(doc, { id, title, description, baseUrl, auth = { k
       ...(o.headers ? { headers: values(o.headers) } : {}),
       ...(o.body !== undefined ? { body: toValue(o.body) } : {}),
       ...(o.items !== undefined ? { items: o.items } : {}),
+      ...(o.each !== undefined ? { each: o.each?.language ? o.each : rule(o.each?.expr ?? o.each) } : {}),
+      ...(o.paging ? { paging: o.paging } : {}),
       ...(o.sample ? { sample: o.sample } : {}),
     };
   });

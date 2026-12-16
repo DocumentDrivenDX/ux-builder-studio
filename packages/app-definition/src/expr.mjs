@@ -48,6 +48,7 @@ export const OPERATORS = {
   sum: [1, 2, "Sum an array of numbers, or of a field of each item."],
   count: [1, 2, "Number of items in an array; with an expression, of the items it holds for (item as row)."],
   first: [1, 1, "The first item of an array (null when empty)."],
+  last: [1, 1, "The last item of an array (null when empty), e.g. the name in split(\"acme/web\", \"/\")."],
   distinct: [1, 1, "The array without repeated values."],
   lower: [1, 1, "Lower-case text."],
   join: [1, 2, "Join an array's items as text with a separator (default \", \")."],
@@ -263,6 +264,7 @@ export function evaluate(tree, scope = {}) {
       case "sum": return field(A(0) ?? [], args[1] === undefined ? undefined : typeof args[1] === "string" ? args[1] : args[1]).reduce((s, v) => s + num(v), 0);
       case "count": return args.length > 1 ? (A(0) ?? []).filter((x) => truthy(ev(args[1], withRow(x)))).length : (A(0) ?? []).length;
       case "first": { const a = A(0); return Array.isArray(a) && a.length ? a[0] : null; }
+      case "last": { const a = A(0); return Array.isArray(a) && a.length ? a[a.length - 1] : null; }
       case "distinct": { const a = A(0) ?? []; return [...new Set(a.map((v) => (v != null && typeof v === "object" ? JSON.stringify(v) : v)))].map((v) => (typeof v === "string" && /^[[{]/.test(v) ? JSON.parse(v) : v)); }
       case "join": { const a = A(0) ?? []; return a.filter((v) => v != null && v !== "").join(args.length > 1 ? String(A(1)) : ", "); }
       case "lower": { const v = A(0); return v == null ? v : String(v).toLowerCase(); }

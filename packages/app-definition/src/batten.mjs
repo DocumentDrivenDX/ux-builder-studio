@@ -123,6 +123,12 @@ export function battenRequirements(doc) {
     if (c.auth?.kind === "oauth2-user") {
       gap(`connection ${c.title}`, "each person signs in with their own account (OAuth 2 authorization code); Batten keeps secrets per app, not each person's tokens, and has no sign-in flow to another service yet");
     }
+    if (c.auth?.kind === "jwt-exchange") {
+      gap(`connection ${c.title}`, "the app signs in as itself with a token it signs with its private key and trades at the service (an app installed in an organisation); Batten's egress has no such sign-in yet");
+    }
+    if ((c.operations ?? []).some((o) => o.paging || o.each)) {
+      gap(`connection ${c.title}`, "an operation is called once per value (each) or reads its answer page by page (paging); Batten's egress makes one request per call");
+    }
     if ((c.auth?.kind === "oauth2-client-credentials" || c.auth?.kind === "oauth2-user") && c.auth.tokenUrl && new URL(c.auth.tokenUrl).hostname !== url.hostname) {
       gap(`connection ${c.title}`, `it gets its token from another host (${new URL(c.auth.tokenUrl).hostname}); a Batten connection reaches one host`);
     }

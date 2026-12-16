@@ -8,7 +8,9 @@ import { ErrorScreen, Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patte
 import { hrefOf, useApp } from "./context";
 import type { Location } from "./contract";
 import type { Placement, Screen } from "./definition";
-import { ActionButton } from "./actions";
+import { ActionButton, useActions } from "./actions";
+import { mayRun } from "./engine";
+import { reveal } from "./reveal";
 import { RegionView } from "./regions";
 import { findRow, placementVisible, regionVisible, resolveNavigate, screenById, scopeWith, text, type Scope } from "./runtime";
 
@@ -22,6 +24,7 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
     return scopeWith(rt, { record: row ?? null, row: row ?? null, params, param: params });
   }, [rt, row, screen.param, param]);
 
+  useBringInOnOpen(screen, param, scope, row);
   const back: Location | undefined = screen.back ? resolveNavigate(screen.back, scope) : undefined;
   const backScreen = back ? screenById(rt, back.screen) : undefined;
 
@@ -92,7 +95,7 @@ export function ScreenView({ screen, param }: { screen: Screen; param?: string }
 /* A region the host marks as just added or changed: outlined, labelled, and scrolled into view. */
 function Marked({ change, children }: { change: "added" | "changed"; children: ReactNode }) {
   const at = useRef<HTMLDivElement>(null);
-  useEffect(() => { at.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, []);
+  useEffect(() => { if (at.current) reveal(at.current); }, []);
   return (
     <div ref={at} className="app-rt-marked" data-change={change}>
       <span className="app-rt-marked__tag">{change === "added" ? "New" : "Changed"}</span>
@@ -119,3 +122,31 @@ function backTitle(rt: ReturnType<typeof useApp>["rt"], s: Screen | undefined, t
   const params = s.param && to.param != null ? { [s.param.id]: to.param } : {};
   return text(s.title, scopeWith(rt, { record: row ?? null, row: row ?? null, params, param: params })) || "Back";
 }
+
+/* A screen's onOpen: actions that bring fresh data in from a service as the
+   screen opens (umf.ux onOpen), quietly, at most once every so many minutes
+   for this person in this browser. Ones the person may not run, or that need
+   their answer, don't run. A person who must connect an account is offered to. */
+function useBringInOnOpen(screen: Screen, param: string | undefined, scope: Scope, row: unknown) {
+  const { rt, loading } = useApp();
+  const { perform } = useActions();
+  const ran = useRef<string | null>(null);
+  const opens = screen.onOpen ?? [];
+  useEffect(() => {
+    if (loading || !opens.length) return;
+    const at = `${screen.id}/${param ?? ""}`;
+    if (ran.current === at) return;
+    ran.current = at;
+    for (const [i, o] of opens.entries()) {
+      if (!mayRun(rt.idx, o.run.action, rt.identity) || !placementVisible(rt, o.run, scope)) continue;
+      const key = `app-rt.open.${rt.idx.app.name}.${at}.${i}.${rt.identity.id}`;
+      const last = Number(safeGet(key) ?? 0);
+      if (Date.now() - last < (o.minutes ?? 30) * 60_000) continue;
+      safeSet(key, String(Date.now()));
+      void perform(o.run, { scope, row: row as never, screenKey: param }, { quiet: true, background: true });
+    }
+  }, [loading, screen.id, param]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+const safeGet = (k: string) => { try { return globalThis.localStorage?.getItem(k) ?? null; } catch { return null; } };
+const safeSet = (k: string, v: string) => { try { globalThis.localStorage?.setItem(k, v); } catch { /* private mode: run each time */ } };
+

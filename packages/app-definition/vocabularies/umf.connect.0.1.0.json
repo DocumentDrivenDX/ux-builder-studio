@@ -79,6 +79,30 @@
               "params": { "type": "object", "description": "More values for the sign-in address, e.g. access_type: offline.", "additionalProperties": { "type": "string", "maxLength": 200 } }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "description": "The app signs in as itself, with a short token it signs with its private key (RS256) and trades for an access token at the service: how an app installed in an organisation signs in (a GitHub App's installation). Works on schedules, since no person is needed.",
+            "required": ["kind", "issuer", "privateKey", "exchange"],
+            "properties": {
+              "kind": { "const": "jwt-exchange" },
+              "issuer": { "description": "Who the signed token says it is from (iss), e.g. the app's id at the service.", "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "object", "required": ["secret"], "properties": { "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false }] },
+              "audience": { "type": "string", "description": "Who the signed token is for (aud), when the service asks for one." },
+              "privateKey": { "type": "object", "description": "The secret holding the app's PEM private key.", "required": ["secret"], "properties": { "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false },
+              "values": { "type": "object", "description": "Values for {name} placeholders in the exchange address, e.g. the installation's id.", "additionalProperties": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "object", "required": ["secret"], "properties": { "secret": { "$ref": "#/$defs/id" } }, "additionalProperties": false }] } },
+              "exchange": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": { "type": "string", "pattern": "^https?://", "description": "Where the signed token is traded for an access token; {name} placeholders take values." },
+                  "method": { "enum": ["POST", "GET"] },
+                  "tokenAt": { "type": "string", "pattern": "^/", "description": "JSON pointer to the access token in the answer (default /token)." },
+                  "expiresAt": { "type": "string", "pattern": "^/", "description": "JSON pointer to when it expires: an ISO time or seconds since 1970 (default /expires_at)." }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
           }
         ]
       },
@@ -113,6 +137,23 @@
           "headers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/value" } },
           "body": { "description": "A JSON body; any value in it may be a rule." },
           "items": { "type": "string", "pattern": "^(/.*)?$", "description": "JSON pointer to the list of items in the answer (default: the answer itself; an object answer is one item)." },
+          "each": { "$ref": "#/$defs/rule", "description": "Call once for each value of this list (a rule over params, user and the person's rows, e.g. the repositories they chose; at most 25). Request values and the import's map read the value as each." },
+          "paging": {
+            "type": "object",
+            "description": "How to ask for the next page, on live data: link (the answer's Link header, rel=next), cursor (a value in the answer at next, sent back as param), page (param counts pages from start) or offset (param counts items from start). Stops at the last page, after maxPages, or at 256 items.",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "enum": ["link", "cursor", "page", "offset"] },
+              "next": { "type": "string", "pattern": "^/", "description": "Cursor paging: JSON pointer to the next cursor in the answer." },
+              "more": { "type": "string", "pattern": "^/", "description": "Cursor paging: JSON pointer to whether there is a next page (e.g. /data/issues/pageInfo/hasNextPage)." },
+              "param": { "type": "string", "minLength": 1, "description": "The query parameter that asks for the next page, or with in body a JSON pointer into the body (e.g. /variables/after)." },
+              "in": { "enum": ["query", "body"] },
+              "size": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Page or offset paging: items per page (a shorter page is the last)." },
+              "start": { "type": "integer", "minimum": 0 },
+              "maxPages": { "type": "integer", "minimum": 1, "maximum": 20, "description": "At most this many pages in one run (default 5)." }
+            },
+            "additionalProperties": false
+          },
           "sample": {
             "type": "object",
             "description": "What this operation answers on sample data, where it never calls out.",

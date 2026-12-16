@@ -112,8 +112,11 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
     const where = typeof c.baseUrl === "string" ? new URL(c.baseUrl).host : "an address kept as a secret";
     const secrets = secretsOf(c);
     const personal = c.auth?.kind === "oauth2-user";
+    const installed = c.auth?.kind === "jwt-exchange";
     out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: personal
       ? `Each person connects their own ${c.title} account, and calls go out as them. Register ${callbackAddress()} as the sign-in return address of the app's client with ${c.title}; its client secret is ${c.auth.secret}. On sample data the app uses each operation's sample answer instead`
+      : installed
+      ? `The app signs in to ${c.title} as itself, installed in your organisation: install it there, then set its private key (${c.auth.privateKey?.secret})${secrets.length > 1 ? ` and ${secrets.filter((x: string) => x !== c.auth.privateKey?.secret).join(", ")}` : ""}. On sample data the app uses each operation's sample answer instead`
       : `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
   }
   const asks = connect.asks ?? [];

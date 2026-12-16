@@ -23,7 +23,11 @@ const list = (v) => (Array.isArray(v) ? v : []);
 const isRule = (v) => v && typeof v === "object" && v.language === "umf.app.expr";
 export const CONNECT_PROFILE = Object.freeze({ id: "umf.connect", version: "0.1.0" });
 // row and outer: an item is the row, and inside rows/filter/map the row looked at, with the item as outer.
-const VARS = ["params", "param", "user", "app", "item", "row", "outer"];
+// each: the value an operation is called once for (operation.each), e.g. one of the repositories a person chose.
+const VARS = ["params", "param", "user", "app", "item", "row", "outer", "each"];
+export const MAX_EACH = 25;
+export const MAX_PAGES = 20;
+const PAGING = ["link", "cursor", "page", "offset"];
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 256;
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
@@ -50,7 +54,14 @@ export function handlerTarget(connect, handlerId) {
 }
 
 /* Every secret purpose a connection signs in with (and its address, when that is secret). */
-export const secretsOf = (c) => [c.auth?.secret, typeof c.auth?.clientId === "object" ? c.auth.clientId?.secret : null, typeof c.baseUrl === "object" ? c.baseUrl.secret : null].filter(Boolean);
+export const secretsOf = (c) => [
+  c.auth?.secret,
+  typeof c.auth?.clientId === "object" ? c.auth.clientId?.secret : null,
+  typeof c.baseUrl === "object" ? c.baseUrl.secret : null,
+  c.auth?.kind === "jwt-exchange" ? c.auth.privateKey?.secret : null,
+  typeof c.auth?.issuer === "object" ? c.auth.issuer?.secret : null,
+  ...Object.values(c.auth?.values ?? {}).map((v) => (v && typeof v === "object" ? v.secret : null)),
+].filter(Boolean);
 
 /** Does a connection sign in as each person, with their own account (OAuth 2 authorization code)? */
 export const signsInAsPerson = (c) => c?.auth?.kind === "oauth2-user";
@@ -101,6 +112,13 @@ export function connectSemantics(value, context) {
       if (url && url.protocol !== "https:" && !LOCAL.test(url.hostname)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id} must use https (plain http only to this machine)`);
       if (url && (url.username || url.password)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id}'s address holds credentials; declare a secret and an auth kind instead`);
     }
+    if (c.auth?.kind === "jwt-exchange") {
+      try {
+        const t = new URL(String(c.auth.exchange?.url ?? "").replace(/\{[a-z][a-z0-9_]*\}/gi, "x"));
+        if (t.protocol !== "https:" && !LOCAL.test(t.hostname)) add("CONNECT_URL", `${at}/auth/exchange/url`, `The token address must use https`);
+      } catch { add("CONNECT_URL", `${at}/auth/exchange/url`, `${c.auth.exchange?.url} is not an address`); }
+      for (const m of String(c.auth.exchange?.url ?? "").matchAll(/\{([a-z][a-z0-9_]*)\}/gi)) if (!(c.auth.values && m[1] in c.auth.values)) add("CONNECT_PATH", `${at}/auth/exchange/url`, `The token address uses {${m[1]}}, which the auth's values do not give`);
+    }
     if (c.auth?.kind === "oauth2-client-credentials" || c.auth?.kind === "oauth2-user") {
       for (const k of c.auth.kind === "oauth2-user" ? ["authorizeUrl", "tokenUrl"] : ["tokenUrl"]) {
         try {
@@ -118,6 +136,15 @@ export function connectSemantics(value, context) {
       const placeholders = [...String(o.path).matchAll(/\{([a-z][a-z0-9_]*)\}/gi)].map((m) => m[1]);
       for (const p of placeholders) if (!(o.pathParams && p in o.pathParams)) add("CONNECT_PATH", `${ot}/path`, `${o.path} uses {${p}}, which pathParams does not give`);
       for (const part of ["pathParams", "query", "headers", "body"]) if (o[part] !== undefined) valueProblems(o[part], `${ot}/${part}`, add);
+      if (o.each) ruleProblems(o.each, `${ot}/each`, add, ["params", "param", "user", "app", "row", "outer"]);
+      if (o.paging) {
+        const pg = o.paging;
+        if (!PAGING.includes(pg.kind)) add("CONNECT_PAGING", `${ot}/paging/kind`, `Paging is one of ${PAGING.join(", ")}`);
+        if (pg.kind === "cursor" && !pg.next) add("CONNECT_PAGING", `${ot}/paging`, `Cursor paging says where the next cursor is in the answer (next)`);
+        if (pg.kind !== "link" && !pg.param) add("CONNECT_PAGING", `${ot}/paging`, `${pg.kind} paging names the parameter that asks for the next page (param)`);
+        if ((pg.in ?? "query") === "body" && pg.param && !String(pg.param).startsWith("/")) add("CONNECT_PAGING", `${ot}/paging/param`, `In the body, the parameter is a JSON pointer, e.g. /variables/after`);
+        if (pg.kind === "link" && pg.in === "body") add("CONNECT_PAGING", `${ot}/paging/in`, `Link paging follows the answer's Link header; it has no parameter`);
+      }
       if (!o.sample) add("CONNECT_NO_SAMPLE", ot, `Operation ${c.id}.${o.id} has no sample answer, so previews and checks can't run it`, "warning");
     });
   });
@@ -318,11 +345,12 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
   };
   const base = typeof c.baseUrl === "object" ? await need(c.baseUrl.secret) : c.baseUrl;
   let url;
-  try { url = new URL(base.replace(/\/$/, "") + req.path); } catch { throw new ConnectorError("CONNECTOR_FAILED", `${c.title}'s address is not valid`); }
+  // req.url: a whole address the service gave (the next page), still only on the connection's host.
+  try { url = new URL(req.url ?? base.replace(/\/$/, "") + req.path); } catch { throw new ConnectorError("CONNECTOR_FAILED", `${c.title}'s address is not valid`); }
   const baseHost = new URL(base).host;
   if (url.host !== baseHost) throw new ConnectorError("CONNECTOR_FAILED", `${c.title}: a request may only go to ${baseHost}`);
   if (url.protocol !== "https:" && !LOCAL.test(url.hostname)) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} must be called over https`);
-  for (const [k, v] of req.query) url.searchParams.set(k, String(v));
+  if (!req.url) for (const [k, v] of req.query) url.searchParams.set(k, String(v));
   const headers = { ...req.headers };
   const a = c.auth ?? { kind: "none" };
   if (a.kind === "api-key") {
@@ -333,6 +361,7 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
   else if (a.kind === "basic") headers.authorization = `Basic ${btoa(`${a.username}:${await need(a.secret)}`)}`;
   else if (a.kind === "oauth2-client-credentials") headers.authorization = `Bearer ${await oauthToken(c, await need(a.secret), fetcher, `${appId}/${c.id}`)}`;
   else if (a.kind === "oauth2-user") headers.authorization = `Bearer ${await personToken(c, { need, fetcher, person, identity })}`;
+  else if (a.kind === "jwt-exchange") headers.authorization = `Bearer ${await exchangedToken(c, { need, fetcher, key: `${appId}/${c.id}` })}`;
   let body;
   if (req.body !== undefined && req.method !== "GET") {
     headers["content-type"] ??= "application/json";
@@ -349,7 +378,91 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
   if (!res.ok) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`);
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = text; }
-  return { status: res.status, body: json };
+  return { status: res.status, body: json, link: res.headers?.get?.("link") ?? null };
+}
+
+/* ---------- signing in as the app with a signed token (jwt-exchange) ----------
+   The app proves who it is with a short token it signs with its private key
+   (RS256), and the service trades that for an access token for a while: how
+   an app installed in an organisation signs in (GitHub Apps do this). Works
+   with the Web Crypto API, so it runs on any host. */
+
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const textBytes = (t) => new TextEncoder().encode(t);
+const derLength = (n) => (n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 255]);
+/* A PKCS#1 RSA key ("BEGIN RSA PRIVATE KEY", as GitHub gives it) wrapped as PKCS#8, which Web Crypto reads. */
+function pkcs8Of(pem) {
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (ch) => ch.charCodeAt(0));
+  if (!/BEGIN RSA PRIVATE KEY/.test(pem)) return der;
+  const algo = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
+  const octet = [0x04, ...derLength(der.length), ...der];
+  const body = [0x02, 0x01, 0x00, ...algo, ...octet];
+  return Uint8Array.from([0x30, ...derLength(body.length), ...body]);
+}
+export async function signedToken({ issuer, privateKey, audience, now = Date.now() }) {
+  const header = { alg: "RS256", typ: "JWT" };
+  const iat = Math.floor(now / 1000) - 60; // a minute's leeway for the service's clock
+  const claims = { iss: String(issuer), iat, exp: iat + 600, ...(audience ? { aud: audience } : {}) };
+  const unsigned = `${b64url(textBytes(JSON.stringify(header)))}.${b64url(textBytes(JSON.stringify(claims)))}`;
+  let key;
+  try {
+    key = await crypto.subtle.importKey("pkcs8", pkcs8Of(privateKey), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  } catch {
+    throw new ConnectorError("CONNECTOR_FAILED", "The app's private key could not be read (a PEM RSA private key is expected)");
+  }
+  return `${unsigned}.${b64url(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, textBytes(unsigned)))}`;
+}
+async function exchangedToken(c, { need, fetcher, key }) {
+  const hit = tokens.get(key);
+  if (hit && hit.expiresAt - 60_000 > Date.now()) return hit.token;
+  const a = c.auth;
+  const values = {};
+  for (const [k, v] of Object.entries(a.values ?? {})) values[k] = String(await credential(v, need));
+  const address = String(a.exchange.url).replace(/\{([a-z][a-z0-9_]*)\}/gi, (_, k) => encodeURIComponent(values[k] ?? ""));
+  const jwt = await signedToken({ issuer: await credential(a.issuer, need), privateKey: await need(a.privateKey.secret), audience: a.audience });
+  const res = await fetcher(address, {
+    method: a.exchange.method ?? "POST",
+    headers: { authorization: `Bearer ${jwt}`, accept: "application/json", ...(c.headers ?? {}) },
+    redirect: "error",
+    signal: AbortSignal.timeout(c.timeoutMs ?? 15000),
+  });
+  const body = await res.json().catch(() => ({}));
+  const token = pointer(body, a.exchange.tokenAt ?? "/token");
+  if (!res.ok || !token) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} refused the app's sign-in (${res.status})`);
+  const until = pointer(body, a.exchange.expiresAt ?? "/expires_at");
+  const expiresAt = typeof until === "number" ? (until > 1e12 ? until : until * 1000) : until ? Date.parse(String(until)) : Date.now() + 3600_000;
+  tokens.set(key, { token: String(token), expiresAt: Number.isNaN(expiresAt) ? Date.now() + 3600_000 : expiresAt });
+  return String(token);
+}
+
+/* ---------- paging ----------
+   The next page's request, or null when the answer was the last page. */
+const nextLink = (link) => /<([^>]+)>\s*;\s*rel="?next"?/i.exec(String(link ?? ""))?.[1] ?? null;
+const setPointer = (doc, p, v) => {
+  const parts = String(p).slice(1).split("/").map((k) => k.replace(/~1/g, "/").replace(/~0/g, "~"));
+  const out = structuredClone(doc ?? {});
+  let cur = out;
+  for (const k of parts.slice(0, -1)) cur = cur[k] ??= {};
+  cur[parts.at(-1)] = v;
+  return out;
+};
+function nextRequest(paging, req, answer, got, page) {
+  if (!paging) return null;
+  const set = (v) => {
+    if ((paging.in ?? "query") === "body") return { ...req, body: setPointer(req.body, paging.param, v) };
+    return { ...req, query: [...req.query.filter(([k]) => k !== paging.param), [paging.param, v]] };
+  };
+  switch (paging.kind) {
+    case "link": { const url = nextLink(answer.link); return url ? { ...req, url } : null; }
+    case "cursor": {
+      if (paging.more && !pointer(answer.body, paging.more)) return null;
+      const cursor = pointer(answer.body, paging.next);
+      return cursor == null || cursor === "" ? null : set(cursor);
+    }
+    case "page": return got === 0 || (paging.size && got < paging.size) ? null : set((paging.start ?? 1) + page);
+    case "offset": return got === 0 || (paging.size && got < paging.size) ? null : set((paging.start ?? 0) + page * (paging.size ?? got));
+    default: return null;
+  }
 }
 
 /* Handlers for runAction(..., {handlers}). mode "sample" answers every
@@ -371,19 +484,44 @@ export function connectorHandlers({ mode = "sample", secret = async () => null, 
       }
       if (t?.file) return importFile(idx, store, t.imp, { params, identity, now });
       if (!t?.connection || !t.operation) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${action.name}: its connection is not declared` };
-      const scope = { ...makeScope(idx, {}, identity, now), params, param: params };
       try {
-        const req = buildRequest(t.connection, t.operation, scope);
-        let answer;
-        if (mode === "sample") {
-          if (!t.operation.sample) throw new ConnectorError("CONNECTOR_NO_SAMPLE", `${t.connection.title} has no sample answer for ${t.operation.title ?? t.operation.id}, so it can't run on sample data`);
-          answer = { status: t.operation.sample.status ?? 200, body: structuredClone(t.operation.sample.body) };
-          if (answer.status >= 400) throw new ConnectorError("CONNECTOR_FAILED", `${t.connection.title} answered ${answer.status}`);
-        } else {
-          answer = await callLive(t.connection, req, { secret, fetch, appId, person, identity });
+        // Request values read what the person may see (rows), e.g. the repositories they chose.
+        const snap = await readSnapshot(idx, store, identity, { now });
+        const scope = { ...makeScope(idx, snap.all ?? snap.records, identity, now), params, param: params };
+        const op = t.operation;
+        const eachOf = op.each ? evaluate(parseRule(op.each), scope) : [undefined];
+        const eaches = Array.isArray(eachOf) ? eachOf : eachOf == null ? [] : [eachOf];
+        if (eaches.length > MAX_EACH) throw new ConnectorError("CONNECTOR_FAILED", `${t.connection.title}: ${op.title ?? op.id} would be called ${eaches.length} times; one run calls it at most ${MAX_EACH} times, so choose fewer`);
+        const collected = [];
+        let status = 200, more = false;
+        const maxPages = Math.min(op.paging?.maxPages ?? 5, MAX_PAGES);
+        for (const each of eaches) {
+          let req = buildRequest(t.connection, op, { ...scope, each });
+          for (let page = 1; req; page++) {
+            let answer;
+            if (mode === "sample") {
+              if (!op.sample) throw new ConnectorError("CONNECTOR_NO_SAMPLE", `${t.connection.title} has no sample answer for ${op.title ?? op.id}, so it can't run on sample data`);
+              answer = { status: op.sample.status ?? 200, body: structuredClone(op.sample.body) };
+              if (answer.status >= 400) throw new ConnectorError("CONNECTOR_FAILED", `${t.connection.title} answered ${answer.status}`);
+            } else {
+              answer = await callLive(t.connection, req, { secret, fetch, appId, person, identity });
+            }
+            status = answer.status;
+            if (t.kind === "call") break;
+            const found = pointer(answer.body, op.items);
+            const items = Array.isArray(found) ? found : found == null ? [] : [found];
+            for (const item of items) collected.push({ item, each });
+            if (collected.length >= MAX_ITEMS) { more = collected.length > MAX_ITEMS || !!(mode !== "sample" && nextRequest(op.paging, req, answer, items.length, page)); break; }
+            req = mode === "sample" ? null : nextRequest(op.paging, req, answer, items.length, page);
+            if (req && page >= maxPages) { more = true; req = null; }
+          }
+          if (collected.length >= MAX_ITEMS) break;
         }
-        if (t.kind === "call") return { ok: true, changed: [], status: answer.status };
-        return await importItems(idx, store, t.imp, answer.body, { params, identity, now, operation: t.operation });
+        if (t.kind === "call") return { ok: true, changed: [], status };
+        const kept = collected.slice(0, MAX_ITEMS);
+        const r = await writeItems(idx, store, t.imp, kept.map((x) => x.item), { params, identity, now, eaches: kept.map((x) => x.each) });
+        // More than one run takes: bring in what fits and say so, rather than nothing.
+        return more && r.ok ? { ...r, more: true, message: `${t.imp.title}: brought in the first ${Math.min(collected.length, MAX_ITEMS)}; there is more, so narrow it (e.g. a shorter date range) for the rest` } : r;
       } catch (e) {
         if (e instanceof ConnectorError) return { ok: false, code: e.code, message: e.message, ...(e.connect ? { connect: e.connect } : {}) };
         if (e instanceof ExprError) return { ok: false, code: "CONNECTOR_FAILED", message: `A request value could not be computed: ${e.message}` };
@@ -393,11 +531,6 @@ export function connectorHandlers({ mode = "sample", secret = async () => null, 
   };
 }
 
-async function importItems(idx, store, imp, body, { params, identity, now, operation }) {
-  const found = pointer(body, operation.items);
-  const items = Array.isArray(found) ? found : found == null ? [] : [found];
-  return writeItems(idx, store, imp, items, { params, identity, now });
-}
 
 const validZone = (z) => {
   try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch { return false; }
@@ -428,7 +561,7 @@ async function importFile(idx, store, imp, { params, identity, now }) {
   return writeItems(idx, store, imp, items, { params, identity, now });
 }
 
-async function writeItems(idx, store, imp, items, { params, identity, now }) {
+async function writeItems(idx, store, imp, items, { params, identity, now, eaches = [] }) {
   const rec = idx.record(imp.record);
   // Like any umf.actions write frame, one run writes at most 256 rows: narrow the request (a date range, a page) for more.
   if (items.length > MAX_ITEMS) return { ok: false, code: "CONNECTOR_FAILED", message: `${imp.title} answered ${items.length} items; one run imports at most ${MAX_ITEMS}, so narrow it (e.g. a shorter date range)` };
@@ -439,8 +572,8 @@ async function writeItems(idx, store, imp, items, { params, identity, now }) {
   const base = makeScope(idx, snap.all ?? snap.records, identity, now);
   const changed = [];
   let created = 0, updated = 0, skipped = 0;
-  for (const item of items) {
-    const scope = { ...base, item, row: item, params, param: params };
+  for (const [i, item] of items.entries()) {
+    const scope = { ...base, item, row: item, each: eaches[i], params, param: params };
     if (imp.where && !evaluate(parseRule(imp.where), scope)) { skipped++; continue; }
     const values = {};
     for (const [name, r] of Object.entries(imp.map)) values[name] = coerce(byName.get(name), evaluate(parseRule(r), scope));

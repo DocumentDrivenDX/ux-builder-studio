@@ -172,6 +172,8 @@ export interface Screen {
   param?: { id: string; record: Ref };
   back?: Navigate;
   actions?: Placement[];
+  /** Bring fresh data in from a service as the screen opens, at most once every `minutes` (default 30) per person. */
+  onOpen?: Array<{ run: Placement; minutes?: number }>;
   regions: Region[];
 }
 

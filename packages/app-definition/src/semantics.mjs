@@ -430,6 +430,21 @@ export function uxSemantics(value, context) {
     if (s.param && !idx.record(s.param.record)) add("UX_REF", `${at}/param/record`, `Record ${refKey(s.param.record)} does not exist`);
     checkNavigate(s.back, `${at}/back`, s);
     list(s.actions).forEach((p, j) => checkPlacement(p, `${at}/actions/${j}`, s, s.param?.record));
+    // onOpen: bringing data in from a service as the screen opens, on its own, so nothing to ask and nothing to confirm.
+    list(s.onOpen).forEach((o, j) => {
+      const oat = `${at}/onOpen/${j}/run`;
+      const p = o.run ?? {};
+      checkPlacement(p, oat, s, s.param?.record);
+      const a = idx.actions.get(p.action);
+      if (!a) return;
+      const hid = a.binding?.kind === "handler" ? String(a.binding.handler?.id ?? "") : "";
+      const imp = /^import:(.+)$/.exec(hid) ? list(idx.connect?.imports).find((m) => `import:${m.id}` === hid) : null;
+      if (!imp || imp.file) add("UX_ON_OPEN", `${oat}/action`, `${a.name ?? a.id} isn't an import from a service; only those run as a screen opens`);
+      if (list(p.inputs).length || p.confirm) add("UX_ON_OPEN", oat, `${a.name ?? a.id} runs on its own as the screen opens, so it asks nothing and confirms nothing`);
+      const bound = new Set(list(p.bind).map((b) => b.parameter));
+      const asks = list(a.parameters).filter((x) => x.required && !bound.has(x.id));
+      if (asks.length) add("UX_ON_OPEN", oat, `${a.name ?? a.id} needs ${asks.map((x) => x.id).join(", ")}; bind them, since nobody is asked as the screen opens`);
+    });
     const regionIds = new Set();
     list(s.regions).forEach((r, j) => {
       const rat = `${at}/regions/${j}`;

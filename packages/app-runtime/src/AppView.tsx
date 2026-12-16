@@ -3,6 +3,7 @@
    the signed-in person's roles), and every screen from its regions. The data
    comes from a DataClient: a snapshot of the rows the person may see,
    reloaded when the host says the data changed and after every action. */
+import { reveal } from "./reveal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Icon, ICON_NAMES, ThemeProvider, ToastProvider } from "@ux-builder/ui";
 import { AppShell, ErrorScreen, Page, StatePanel } from "@ux-builder/ui/patterns";
@@ -156,8 +157,10 @@ function AppFrame({ definition, client, location: controlled, onLocationChange, 
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    content.current?.focus({ preventScroll: true });
-    content.current?.scrollIntoView?.({ block: "start" });
+    const el = content.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    reveal(el, { block: "start" });
   }, [screenKey]);
 
   let body;
