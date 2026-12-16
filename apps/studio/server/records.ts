@@ -16,6 +16,10 @@
    A studio whose server can't reach a records host reads nothing here
    (serverRecordsAccess says why). */
 
+import { readFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { dirname, join } from "node:path";
+
 export type Row = Record<string, any>;
 export type Records = Record<string, Row[]>;
 export type Outcome = { ok: true; result: any } | { ok: false; code: string; message: string };
@@ -36,10 +40,9 @@ export const SERVER_ACTOR = "studio-server";
    (recordsHostOver):
 
    - locally, over HTTP, signed in with Batten's local session (localSessionTransport);
-   - on Databricks, as a companion of the host: Batten's design for an app's own server
-     calling its host as itself, over a private socket with a token the host issues
-     (SD-023, https://github.com/DocumentDrivenDX/batten/pull/156). Not built in Batten
-     yet: companionTransport says so. */
+   - on Databricks, as a companion of the host: the app's own server calling its host as
+     itself, over a private socket inside the app with a token the host issues at each
+     start (Batten SD-023; companionTransport). */
 
 export type Reply = { status: number; data: any };
 export interface RecordsTransport {
@@ -54,7 +57,6 @@ export interface RecordsTransport {
 export const RECORDS_HOST_DATABRICKS = "batten-databricks";
 export const onDatabricksRecordsHost = () => process.env.STUDIO_RECORDS_HOST === RECORDS_HOST_DATABRICKS;
 
-export const SD_023 = "Batten has no way yet for an app's own server to call its records host as itself on Databricks (SD-023, https://github.com/DocumentDrivenDX/batten/pull/156)";
 
 export function localSessionTransport(base: string): RecordsTransport {
   const cookies = new Map<string, string>();
@@ -79,13 +81,47 @@ export function localSessionTransport(base: string): RecordsTransport {
   };
 }
 
-/* The studio's server as a companion of Batten's Databricks host (SD-023). When Batten
-   builds it, this sends over the socket the host names, with the token it issues; until
-   then every call is refused, in these words. */
-export function companionTransport(): RecordsTransport {
+/* The studio's server as a companion of Batten's Databricks host (SD-023): the host
+   serves its companions on a Unix socket in the app's container, which the Apps proxy
+   can't reach, and writes each one a fresh token beside it at every start
+   (<socket's folder>/<companion id>.token). The server sends the token with each call,
+   and reads it again when the host says it is wrong (the host restarted). It calls only
+   as itself: people reach the host through the proxy. */
+export const COMPANION_SOCKET = "/tmp/studio-records/studio-server.sock";
+export const companionSocket = () => process.env.STUDIO_RECORDS_COMPANION_SOCKET || COMPANION_SOCKET;
+
+export function companionTransport(socketPath = companionSocket()): RecordsTransport {
+  const tokenFile = join(dirname(socketPath), `${SERVER_ACTOR}.token`);
+  let token: string | null = null;
+  const readToken = () => {
+    try {
+      return readFileSync(tokenFile, "utf8").trim();
+    } catch {
+      throw new RecordsUnavailable("The studio's records host hasn't opened its way in for the studio's server yet: it may still be starting");
+    }
+  };
+  const post = (op: string, body: string, bearer: string) => new Promise<Reply>((resolve, reject) => {
+    const req = httpRequest({ socketPath, method: "POST", path: `/api/operations/${encodeURIComponent(op)}`, headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), authorization: `Bearer ${bearer}` } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => { text += d; });
+      res.on("end", () => {
+        let data: any = null;
+        try { data = JSON.parse(text); } catch { /* not JSON: the status says it */ }
+        resolve({ status: res.statusCode ?? 0, data });
+      });
+    });
+    req.on("error", (e) => reject(new RecordsUnavailable(`The studio's records host can't be reached: ${e.message}`)));
+    req.end(body);
+  });
   return {
-    async send() {
-      throw new RecordsUnavailable(`The studio's server can't read its records on Databricks yet: ${SD_023}`);
+    async send(actor, op, body) {
+      if (actor !== SERVER_ACTOR) throw new RecordsUnavailable("On Databricks the studio's server calls its records host only as itself; people's calls go through the Apps proxy");
+      token ??= readToken();
+      const first = await post(op, body, token);
+      if (first.status !== 401) return first;
+      token = readToken();
+      return post(op, body, token);
     },
   };
 }
@@ -138,11 +174,14 @@ let inUse = false;
 /* Local Batten's host over HTTP, signed in with its local session. */
 export const battenRecordsHost = (base: string): RecordsHost => recordsHostOver(localSessionTransport(base));
 
-/* How this server reaches its records host, or, in plain words, why it can't. When
-   Batten builds SD-023, the Databricks case becomes recordsHostOver(companionTransport()). */
+/* How this server reaches its records host, or, in plain words, why it can't. */
 export function serverRecordsAccess(): { host: RecordsHost; reason: null } | { host: null; reason: string } {
   if (host) return { host, reason: null };
-  if (onDatabricksRecordsHost()) return { host: null, reason: `The studio's records host runs beside this server, but ${SD_023}. Until it does, this server's checks read no records: the sign-in's admin groups are the admins, there are no teams, and who may use an app can't be said.` };
+  if (onDatabricksRecordsHost()) {
+    const down = process.env.STUDIO_RECORDS_DOWN;
+    if (down) return { host: null, reason: down };
+    return { host: (host = recordsHostOver(companionTransport())), reason: null };
+  }
   const url = recordsUrl();
   if (url) return { host: (host = battenRecordsHost(url)), reason: null };
   return { host: null, reason: "Who may use an app is kept on the studio's Batten host, and this studio was started without one" };

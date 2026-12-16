@@ -133,13 +133,13 @@ What still waits on Batten, and how the studio says so:
 
 | Waits on | What it blocks | What the studio does meanwhile |
 |---|---|---|
-| Groups for the worker, and admitting by group ([#155](https://github.com/DocumentDrivenDX/batten/pull/155), SD-022) | Rules that name a group (`group:<id>`) never match, since the worker gets no groups; someone who joins the workspace after a deploy isn't admitted | The roster is made from the workspace's groups at each deploy. A person not on it is told the records host doesn't admit them and why |
-| The studio's server calling its host as itself ([#156](https://github.com/DocumentDrivenDX/batten/pull/156), SD-023) | The server reading the records for its own checks (who may use each app, the teams, the admins), registering apps, and seeding the first admins | The server reads no records there, as with no records host: the sign-in's admin groups are the admins, and making an app says why it can't. The server's records client takes a transport, so the companion transport #156 designs slots in where the local session is used today (`server/records.ts`) |
+| Groups for the worker, and admitting by group ([#155](https://github.com/DocumentDrivenDX/batten/pull/155), SD-022) | Rules that name a group (`group:<id>`) never match, since the worker gets no groups; someone who joins the workspace after a deploy isn't admitted | The roster is made from the workspace's people at each deploy. Only the workspace's admins may list its people: deployed by anyone else, the roster is the person deploying. A person not on it is told the records host doesn't admit them and why |
+| The studio's server calling its host as itself (SD-023: design [#156](https://github.com/DocumentDrivenDX/batten/pull/156), built in draft [#168](https://github.com/DocumentDrivenDX/batten/pull/168); `vendor/batten` follows #168 until it merges) | Nothing, with #168: the server is the records host's companion. It calls the host as itself over a private socket in the app's container, with the token the host writes beside the socket at each start (`server/records.ts`, `companionTransport`). The release lists the operations it may call, worked out from the records (`serverOperations`), and the roster binds its socket and gives it the `service` role (`deploy/databricks/roster.mjs`) | — |
 | Re-admitting a changed build ([#157](https://github.com/DocumentDrivenDX/batten/pull/157), SD-024) | Deploying records whose build changed onto the store provisioned for an earlier one | The records host doesn't start, the studio starts without it, and the records paths answer why |
 
 The first admins of a new store are seeded by the studio's server from
 `STUDIO_FIRST_ADMINS` (the person deploying, by default), with the records' service
-action `seed-admin`; on Databricks that waits on SD-023 too.
+action `seed-admin`, on Databricks too (as the host's companion).
 
 ## Order of work
 

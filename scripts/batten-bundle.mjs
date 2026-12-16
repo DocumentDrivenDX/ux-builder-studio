@@ -26,7 +26,9 @@ export const bunBuild = (args) => execFileSync("bun", ["build", ...args], { cwd:
 /* Write the bundle for `doc` to `at` (a .bab zip path, or a function from the manifest's
    digest to one). Returns the path, its manifest digest and the preparation. Throws, with
    prepareLocalApp's reason, when Batten can't run the app. */
-export function packBundle(doc, at) {
+/* `capabilities`: the release's capability settings (capabilities.json), when it has
+   any: for example the companions its host may serve (Batten SD-023). */
+export function packBundle(doc, at, { capabilities = null } = {}) {
   const source = exportBytes(doc);
   const prepared = prepareLocalApp(source);
   const work = mkdtempSync(join(tmpdir(), "batten-bundle-"));
@@ -39,6 +41,7 @@ export function packBundle(doc, at) {
       "worker.mjs": readFileSync(join(work, "worker.mjs")),
       "app.js": readFileSync(join(work, "web/local-postgres.js")),
       "app.css": readFileSync(join(work, "web/local-postgres.css")),
+      ...(capabilities ? { "capabilities.json": Buffer.from(JSON.stringify(capabilities)) } : {}),
     };
     const manifest = Buffer.from(JSON.stringify({
       format: "batten.bundle/2",

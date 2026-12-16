@@ -661,3 +661,24 @@ export function studioRecords() {
   for (const [op, args] of steps) doc = apply(doc, op, args);
   return doc;
 }
+
+/* The operations the studio's server may call as its records host's companion (Batten
+   SD-023): the snapshot it reads, and each action the `service` role may run. The host
+   allows a companion only the operations its release lists for it, so this list is
+   the records' own answer, never kept by hand. */
+export function serverOperations(doc = studioRecords()) {
+  const ops = new Set(["snapshot"]);
+  for (const mod of doc.modules ?? []) {
+    for (const action of mod.extensions?.["umf.actions"]?.actions ?? []) {
+      if (action.authorization?.roles?.includes("service")) ops.add(action.id);
+    }
+  }
+  return [...ops];
+}
+
+/* The companion the studio's records host serves on Databricks: the studio's server,
+   calling as itself over the host's private socket (Batten SD-023). Its release lists
+   the operations it may call (capabilities.json); the deployment binds its socket and
+   gives it the `service` role (deploy/databricks/roster.mjs). */
+export const COMPANION = "studio-server";
+export const companionCapabilities = (doc = studioRecords()) => ({ companions: [{ id: COMPANION, operations: serverOperations(doc) }] });

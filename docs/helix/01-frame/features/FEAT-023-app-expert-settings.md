@@ -43,11 +43,10 @@ EXP-07. A model's address and key are kept in the host's secret store and read o
 
 ## Design notes
 
-- The studio's server can't read the studio's records on Databricks yet
-  (SD-023, Batten draft #156). So how the server calls each model is kept
-  only in the secret store, set through the studio's server by an admin, and
-  a person's message names a model only by its id: the server never takes an
-  address or key from a person.
+- How the server calls each model is kept only in the secret store, set
+  through the studio's server by an admin, and a person's message names a
+  model only by its id: the server never takes an address or key from a
+  person, and a key is never in the records.
 - A person's choices ride with each message in the turn's context
   (`context.expert`); OUI hands the context to the system prompt and to the
   turn policy, which sets the turn's steps.

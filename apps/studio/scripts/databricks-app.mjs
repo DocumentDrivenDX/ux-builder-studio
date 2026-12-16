@@ -144,13 +144,15 @@ export async function buildRecords(out, settings) {
   if (settings.python && !existsSync(settings.python)) throw new Error(`BATTEN_PYTHON names ${settings.python}, which does not exist`);
   if (!existsSync(settings.roster)) throw new Error(`The roster ${settings.roster} does not exist`);
   const { packBundle, bunBuild } = await import("../../../scripts/batten-bundle.mjs");
-  const { studioRecords } = await import("../deploy/studio-records.mjs");
+  const { studioRecords, companionCapabilities } = await import("../deploy/studio-records.mjs");
   const records = join(out, "records");
   const deployment = join(records, "deployment");
   mkdirSync(deployment, { recursive: true });
 
   console.log("records: the studio's records as a Batten bundle");
-  packBundle(studioRecords(), join(records, "studio.records.bab"));
+  // The studio's server calls the host as its companion (SD-023): the release says which operations.
+  const doc = studioRecords();
+  packBundle(doc, join(records, "studio.records.bab"), { capabilities: companionCapabilities(doc) });
 
   console.log("records: the hosted worker and renderer");
   bunBuild(["packages/app-definition/src/hosted-postgres-worker.mjs", "--target=node", "--outfile", join(deployment, "worker.mjs")]);

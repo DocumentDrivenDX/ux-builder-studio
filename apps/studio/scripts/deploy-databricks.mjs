@@ -79,7 +79,13 @@ function recordsFromWorkspace() {
   const workspaceId = host.match(/adb-(\d+)/)?.[1];
   if (!workspaceId) throw new Error(`The workspace's number isn't in its address (${host}): the records host's roster needs it`);
   const groups = process.env.STUDIO_RECORDS_GROUPS ? process.env.STUDIO_RECORDS_GROUPS.split(",").map((g) => g.trim()).filter(Boolean) : null;
-  const people = peopleFromScim(json(["users", "list"]), { groups });
+  let people = peopleFromScim(json(["users", "list"]), { groups });
+  // Only the workspace's admins may list its people: anyone else is shown nobody, and then
+  // the roster is the person deploying (until Batten admits people by group, SD-022).
+  if (!people.length) {
+    people = peopleFromScim([json(["current-user", "me"])], { groups });
+    console.warn(`The workspace listed nobody to ${me}: only its admins may list its people. The records host admits ${people.length ? "only you" : "nobody"} until someone who may list them deploys (or Batten admits people by group, SD-022, https://github.com/DocumentDrivenDX/batten/pull/155).`);
+  }
   const roster = studioRoster({ people, workspaceId, builderGroups: process.env.STUDIO_BUILDER_GROUPS ?? "*" });
   const file = join(studio, ".deploy", "records-roster.json");
   mkdirSync(dirname(file), { recursive: true });

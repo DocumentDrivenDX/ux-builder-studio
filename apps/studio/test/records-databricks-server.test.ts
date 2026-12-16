@@ -1,8 +1,8 @@
 /* The studio's server and page with the records host inside the Databricks App
    (STUDIO_RECORDS_HOST=batten-databricks), without a workspace:
 
-   - the server can't read its records as itself there until Batten builds companion
-     calls (SD-023): it reads none, as with no records host, and says why;
+   - the server reads its records as itself there, as the host's companion (SD-023): over
+     the host's private socket, with the token the host writes beside it;
    - with the flag off it does what it did: a records URL is read over Batten's local
      session, and no URL is "started without one";
    - a new store with no admin gets the first admins the studio names, seeded by the
@@ -11,7 +11,8 @@
      and a person the roster doesn't name is told why (SD-022). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "studio-records-databricks-"));
@@ -27,20 +28,52 @@ const withEnv = async (env: Record<string, string | undefined>, f: () => unknown
   try { return await f(); } finally { for (const [k, v] of Object.entries(was)) v === undefined ? delete process.env[k] : (process.env[k] = v); }
 };
 
-test("on Databricks the server reads no records until Batten's companion calls exist (SD-023)", async () => {
-  records.configureRecords(null);
-  await withEnv({ STUDIO_RECORDS_HOST: "batten-databricks", STUDIO_RECORDS_URL: "http://127.0.0.1:1" }, async () => {
-    records.useRecords(true);
-    assert.equal(records.recordsInUse(), false);
-    const why = records.recordsUnavailableReason()!;
-    assert.match(why, /SD-023/);
-    assert.match(why, /batten\/pull\/156/);
-    assert.match(why, /the sign-in's admin groups are the admins/);
-    assert.throws(() => records.recordsHost(), /SD-023/);
-    await records.fresh(); // reads nothing, refuses nothing
-    assert.deepEqual(records.rowsOf("studio_admin"), []);
-    await assert.rejects(records.companionTransport().send("studio-server", "snapshot", "{}"), /can't read its records on Databricks yet: .*SD-023/);
+test("on Databricks the server calls its records host as its companion, over the host's socket with the host's token (SD-023)", async () => {
+  // A stand-in for Batten's companion socket: a fresh token per start, written beside the socket.
+  const dir = mkdtempSync(join(tmpdir(), "companion-"));
+  const socket = join(dir, "studio-server.sock");
+  let token = "first-token";
+  const seen: Array<{ path: string; auth: string; forwarded: boolean }> = [];
+  writeFileSync(join(dir, "studio-server.token"), token + "\n", { mode: 0o600 });
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => { body += d; });
+    req.on("end", () => {
+      seen.push({ path: req.url ?? "", auth: String(req.headers.authorization ?? ""), forwarded: Object.keys(req.headers).some((h) => h.startsWith("x-forwarded-")) });
+      if (req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401, { "content-type": "application/json" }); res.end(JSON.stringify({ status: "denied", code: "unauthenticated" })); return; }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "succeeded", invocation: "i1", code: null, result: { records: { studio_admin: [{ id: "a1", principal: "group:admins" }] }, echo: JSON.parse(body) } }));
+    });
   });
+  await new Promise<void>((r) => server.listen(socket, r));
+  try {
+    records.configureRecords(null);
+    await withEnv({ STUDIO_RECORDS_HOST: "batten-databricks", STUDIO_RECORDS_COMPANION_SOCKET: socket, STUDIO_RECORDS_DOWN: undefined }, async () => {
+      records.useRecords(true);
+      assert.equal(records.recordsInUse(), true);
+      assert.equal(records.recordsUnavailableReason(), null);
+      await records.fresh();
+      assert.deepEqual(records.rowsOf("studio_admin"), [{ id: "a1", principal: "group:admins" }], "the server reads its records as itself");
+      assert.deepEqual(seen.at(-1), { path: "/api/operations/snapshot", auth: "Bearer first-token", forwarded: false });
+      // The host restarted: a new token. The server is refused once, reads it again, and goes on.
+      token = "second-token";
+      writeFileSync(join(dir, "studio-server.token"), token, { mode: 0o600 });
+      await records.fresh();
+      assert.deepEqual(seen.slice(-2).map((x) => x.auth), ["Bearer first-token", "Bearer second-token"]);
+      await assert.rejects(records.companionTransport(socket).send("casey", "snapshot", "{}"), /only as itself/);
+    });
+    records.configureRecords(null);
+    await withEnv({ STUDIO_RECORDS_HOST: "batten-databricks", STUDIO_RECORDS_DOWN: "The studio's records host stopped (exit 2)" }, () => {
+      records.useRecords(true);
+      assert.equal(records.recordsInUse(), false, "a records host that didn't start is said, not called");
+      assert.equal(records.recordsUnavailableReason(), "The studio's records host stopped (exit 2)");
+    });
+    await assert.rejects(records.companionTransport(join(dir, "none", "studio-server.sock")).send("studio-server", "snapshot", "{}"), /hasn't opened its way in/);
+  } finally {
+    server.close();
+    records.configureRecords(null);
+    records.useRecords(false);
+  }
 });
 
 test("with the flag off the server does what it did", async () => {

@@ -13,12 +13,18 @@
 
    Each person is a `builder` when one of their groups is a builder group
    (STUDIO_BUILDER_GROUPS, "*" for everyone), else a `person`: the studio records'
-   own roles (deploy/studio-records.mjs). The studio's server (`service`) has no
-   entry: it can't call the host over HTTP as itself (SD-023,
-   https://github.com/DocumentDrivenDX/batten/pull/156). */
+   own roles (deploy/studio-records.mjs). The studio's server is the host's companion
+   (Batten SD-023): it calls the host over a private socket in the app (`socket`), as
+   itself, with the `service` role. */
+
+import { COMPANION } from "../studio-records.mjs";
+
+/* Where the records host serves the studio's server; the server finds it at the same
+   place (server/records.ts COMPANION_SOCKET, or STUDIO_RECORDS_COMPANION_SOCKET for both). */
+export const COMPANION_SOCKET = process.env.STUDIO_RECORDS_COMPANION_SOCKET || "/tmp/studio-records/studio-server.sock";
 
 /* `people`: [{ id: SCIM user id, email, groups: [group display names] }]. */
-export function studioRoster({ people, workspaceId, builderGroups = "*" }) {
+export function studioRoster({ people, workspaceId, builderGroups = "*", socket = COMPANION_SOCKET }) {
   if (!/^[0-9]+$/.test(String(workspaceId ?? ""))) throw new Error(`The workspace id must be its number (the adb-<number> in the workspace's address), not ${JSON.stringify(workspaceId)}`);
   const builders = builderGroups === "*" ? null : new Set(String(builderGroups).split(",").map((g) => g.trim().toLowerCase()).filter(Boolean));
   const seen = new Set();
@@ -35,7 +41,12 @@ export function studioRoster({ people, workspaceId, builderGroups = "*" }) {
     roles[builder ? "builder" : "person"].push(principal);
   }
   if (!bindings.length) throw new Error("Nobody in the workspace would be admitted to the studio's records host: the roster is empty");
-  return { identityBindings: bindings, roles: [{ role: "builder", principals: roles.builder }, { role: "person", principals: roles.person }] };
+  if (!socket.startsWith("/") || Buffer.byteLength(socket) > 100) throw new Error(`The companion's socket must be an absolute path of at most 100 bytes, not ${JSON.stringify(socket)}`);
+  return {
+    identityBindings: bindings,
+    roles: [{ role: "builder", principals: roles.builder }, { role: "person", principals: roles.person }, { role: "service", principals: [`companion:${COMPANION}`] }],
+    companions: [{ id: COMPANION, socket }],
+  };
 }
 
 /** The workspace's people as `databricks users list -o json` lists them (SCIM Users).

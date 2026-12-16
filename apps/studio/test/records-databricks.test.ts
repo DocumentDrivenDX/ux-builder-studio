@@ -219,7 +219,9 @@ test("the roster is the workspace's people, builders by group, as Batten's Datab
     { principal: "user:priya.shah@example.org", subject: "101@7405619521761591", key: "priya.shah@example.org" },
     { principal: "user:casey@example.org", subject: "102@7405619521761591", key: "casey@example.org" },
   ]);
-  assert.deepEqual(roster.roles, [{ role: "builder", principals: ["user:priya.shah@example.org"] }, { role: "person", principals: ["user:casey@example.org"] }]);
+  assert.deepEqual(roster.roles, [{ role: "builder", principals: ["user:priya.shah@example.org"] }, { role: "person", principals: ["user:casey@example.org"] }, { role: "service", principals: ["companion:studio-server"] }]);
+  assert.deepEqual(roster.companions, [{ id: "studio-server", socket: "/tmp/studio-records/studio-server.sock" }], "the studio's server is the host's companion, on a private socket (SD-023)");
+  assert.throws(() => studioRoster({ people, workspaceId: "1", socket: "relative.sock" }), /absolute path/);
   assert.deepEqual(studioRoster({ people, workspaceId: "1" }).roles[0].principals.length, 2, "\"*\" makes everyone a builder");
   assert.throws(() => studioRoster({ people, workspaceId: "adb-1" }), /workspace id must be its number/);
   assert.throws(() => studioRoster({ people: [], workspaceId: "1" }), /roster is empty/);
