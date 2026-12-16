@@ -31,6 +31,10 @@ jobs:
           cache: npm
       - name: Redis (the studio starts it)
         run: sudo apt-get update && sudo apt-get install -y redis-server
+      # Batten's local runtime holds the studio's records; scripts/batten-local.mjs
+      # builds it with a uv-managed Python 3.11 and bun.
+      - uses: astral-sh/setup-uv@v6
+      - uses: oven-sh/setup-bun@v2
       - name: Install
         run: npm ci
       - name: Set up the studio (ux-builder, UMF SDK, test browser)

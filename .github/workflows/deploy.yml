@@ -55,6 +55,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        if: steps.creds.outputs.ready == 'true'
+      - uses: oven-sh/setup-bun@v2
+        if: steps.creds.outputs.ready == 'true'
       - name: Databricks CLI
         if: steps.creds.outputs.ready == 'true'
         run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
