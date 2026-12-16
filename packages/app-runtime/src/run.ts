@@ -3,7 +3,7 @@
    in one change when the host can), and the success says what to show and
    where to go. The screens' buttons (actions.tsx) and an agent driving the
    app (agent.ts) run actions through this one path, so they can't disagree. */
-import { mayRun } from "./engine";
+import { fileImportOf, fileItemsOf, fileParts, mayRun } from "./engine";
 import type { ActionResult, DataClient, Json, Location } from "./contract";
 import type { Placement } from "./definition";
 import type { AppEvent } from "./context";
@@ -14,6 +14,8 @@ import {
   defaultSuccess,
   failureField,
   inputParams,
+  isUpload,
+  UPLOAD_PARAM,
   resolveNavigate,
   text,
   type ActionContext,
@@ -42,6 +44,8 @@ export async function runPlacement(
   if (!a || !mayRun(rt.idx, p.action, rt.identity)) return { ok: false, code: "NOT_ALLOWED", message: `${rt.identity.name} may not ${(a?.name ?? p.action).toLowerCase()}`, done: 0 };
   const { params: bound, perSelection } = boundParams(rt, p, ctx);
   const params: Record<string, Json> = { ...bound, ...inputParams(inputs, values) };
+  const imp = fileImportOf(rt.idx, p.action);
+  if (imp && isUpload(values[UPLOAD_PARAM])) return runFile(rt, client, p, ctx, imp, params, values, emit);
   const keys = perSelection ? (ctx.selection ?? []) : [null];
   let last: ActionResult | null = null;
   let done = 0;
@@ -89,4 +93,47 @@ export async function runPlacement(
     ...(last.created ? { created: last.created } : {}),
     ...(p.success?.navigate ? { navigate: resolveNavigate(p.success.navigate, scope) } : {}),
   };
+}
+
+/* A file import: the file is read here as the host reads it, and sent in
+   parts of at most 256 items, all in one change when the host can. */
+async function runFile(rt: Runtime, client: DataClient, p: Placement, ctx: ActionContext, imp: NonNullable<ReturnType<typeof fileImportOf>>, params: Record<string, Json>, values: Record<string, unknown>, emit: (e: AppEvent) => void): Promise<RunOutcome> {
+  const file = values[UPLOAD_PARAM] as { name: string; text: string };
+  const { [UPLOAD_PARAM]: _file, ...rest } = params;
+  let items: Record<string, unknown>[];
+  try {
+    items = fileItemsOf(rt.idx, imp, file, { params: rest, identity: rt.identity, now: rt.snapshot.now });
+  } catch (e) {
+    return { ok: false, code: "FILE_INVALID", message: e instanceof Error ? e.message : "The file can't be read", field: UPLOAD_PARAM, done: 0 };
+  }
+  if (!items.length) return { ok: false, code: "FILE_INVALID", message: `${file.name} has nothing to bring in`, field: UPLOAD_PARAM, done: 0 };
+  const each = fileParts(items).map((part) => ({ ...rest, [UPLOAD_PARAM]: { name: file.name, items: part } as unknown as Json }));
+  const totals = { created: 0, updated: 0, skipped: 0 };
+  const add = (r: ActionResult) => {
+    if (r.ok && r.imported) for (const k of ["created", "updated", "skipped"] as const) totals[k] += r.imported[k] ?? 0;
+  };
+  let last: ActionResult;
+  const send = async (fn: () => Promise<ActionResult>) => {
+    try { return await fn(); } catch (e) { return { ok: false as const, code: "CLIENT", message: e instanceof Error ? e.message : "The file could not be sent. Try again." }; }
+  };
+  let done = 0;
+  if (client.runEach && each.length > 1) {
+    last = await send(() => client.runEach!(p.action, each));
+    add(last);
+    done = last.ok ? each.length : 0;
+  } else {
+    last = { ok: true, changed: [] };
+    for (const one of each) {
+      last = await send(() => client.run(p.action, one));
+      if (!last.ok) break;
+      add(last);
+      done++;
+    }
+  }
+  emit({ type: "action", action: p.action, params: { ...rest, [UPLOAD_PARAM]: { name: file.name, items: items.length } }, result: last });
+  if (!last.ok) return { ok: false, code: last.code, message: (done > 0 ? `${done} of ${each.length} parts brought in. ` : "") + last.message, done };
+  const counted = [totals.created && `${totals.created} added`, totals.updated && `${totals.updated} updated`, totals.skipped && `${totals.skipped} left out`].filter(Boolean).join(", ");
+  const scope: Scope = { ...ctx.scope, row: ctx.row ?? ctx.scope.row, selection: ctx.selection, input: values, params: rest, param: rest };
+  const message = p.success?.toast ? text(p.success.toast, scope) : `${file.name}: ${counted || "nothing new"}`;
+  return { ok: true, message, done: 1, params: rest, ...(p.success?.navigate ? { navigate: resolveNavigate(p.success.navigate, scope) } : {}) };
 }

@@ -15,12 +15,14 @@
 
 import { checkExpression, evaluate, parseRule, ExprError } from "./expr.mjs";
 import { CONNECT, indexDefinition, refKey } from "./model.mjs";
-import { makeScope } from "./engine.mjs";
+import { makeScope, readSnapshot } from "./engine.mjs";
+import { FILE_FORMATS, FILE_PART_ITEMS, FileError, readFile } from "./files.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isRule = (v) => v && typeof v === "object" && v.language === "umf.app.expr";
 export const CONNECT_PROFILE = Object.freeze({ id: "umf.connect", version: "0.1.0" });
-const VARS = ["params", "param", "user", "app", "item"];
+// row and outer: an item is the row, and inside rows/filter/map the row looked at, with the item as outer.
+const VARS = ["params", "param", "user", "app", "item", "row", "outer"];
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 256;
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
@@ -38,6 +40,7 @@ export function handlerTarget(connect, handlerId) {
   const h = parseHandler(handlerId);
   if (!h) return null;
   const imp = h.kind === "import" ? list(connect.imports).find((i) => i.id === h.import) : null;
+  if (imp?.file) return { ...h, imp, connection: null, operation: null, file: imp.file };
   const connection = list(connect.connections).find((c) => c.id === (imp ? imp.connection : h.connection));
   const operation = list(connection?.operations).find((o) => o.id === (imp ? imp.operation : h.operation));
   return { ...h, imp, connection, operation };
@@ -114,8 +117,17 @@ export function connectSemantics(value, context) {
     const at = `/imports/${i}`;
     if (imports.has(imp.id)) add("CONNECT_DUPLICATE", `${at}/id`, `Import ${imp.id} is declared twice`);
     imports.add(imp.id);
-    const c = connections.get(imp.connection);
-    if (!c) add("CONNECT_REF", `${at}/connection`, `There is no connection ${imp.connection}`);
+    if (imp.file) {
+      if (imp.connection || imp.operation) add("CONNECT_IMPORT_SOURCE", at, `Import ${imp.id} reads a file, so it names no connection or operation`);
+      const formats = list(imp.file.formats);
+      if (!formats.length) add("CONNECT_FILE", `${at}/file/formats`, `Import ${imp.id} must say which files it takes (${FILE_FORMATS.join(", ")})`);
+      for (const f of formats) if (!FILE_FORMATS.includes(f)) add("CONNECT_FILE", `${at}/file/formats`, `${f} is not a file format an import takes (${FILE_FORMATS.join(", ")})`);
+      if (imp.file.timezone && !validZone(imp.file.timezone)) add("CONNECT_FILE", `${at}/file/timezone`, `${imp.file.timezone} is not a time zone`);
+      for (const k of ["from", "to"]) if (imp.file.range?.[k]) ruleProblems(imp.file.range[k], `${at}/file/range/${k}`, add, ["params", "param", "user", "app"]);
+    } else if (!imp.connection || !imp.operation) add("CONNECT_IMPORT_SOURCE", at, `Import ${imp.id} needs a connection and operation, or a file`);
+    const c = imp.file ? null : connections.get(imp.connection);
+    if (imp.file) { /* nothing to resolve */ }
+    else if (!c) add("CONNECT_REF", `${at}/connection`, `There is no connection ${imp.connection}`);
     else if (!list(c.operations).some((o) => o.id === imp.operation)) add("CONNECT_REF", `${at}/operation`, `Connection ${imp.connection} has no operation ${imp.operation}`);
     const rec = idx.record(imp.record);
     if (!rec) return add("CONNECT_REF", `${at}/record`, `Record ${refKey(imp.record)} does not exist`);
@@ -138,6 +150,7 @@ export function connectSemantics(value, context) {
     const t = handlerTarget(value, a.binding.handler?.id);
     if (!t) add("CONNECT_HANDLER", "/", `Action ${a.id}'s handler ${a.binding.handler?.id} is not import:<id> or call:<connection>.<operation>`);
     else if (t.kind === "import" && !t.imp) add("CONNECT_HANDLER", "/imports", `Action ${a.id} runs import ${t.import}, which is not declared`);
+    else if (t.file) continue;
     else if (!t.connection || !t.operation) add("CONNECT_HANDLER", "/connections", `Action ${a.id} calls ${a.binding.handler.id.slice(5)}, which is not declared`);
   }
   return out;
@@ -261,6 +274,7 @@ export function connectorHandlers({ mode = "sample", secret = async () => null, 
   return {
     [CONNECT_PROFILE.id]: async ({ idx, store, identity, action, params, now }) => {
       const t = handlerTarget(idx.connect, action.binding?.handler?.id);
+      if (t?.file) return importFile(idx, store, t.imp, { params, identity, now });
       if (!t?.connection || !t.operation) return { ok: false, code: "CONNECTOR_UNBOUND", message: `${action.name}: its connection is not declared` };
       const scope = { ...makeScope(idx, {}, identity, now), params, param: params };
       try {
@@ -285,14 +299,49 @@ export function connectorHandlers({ mode = "sample", secret = async () => null, 
 }
 
 async function importItems(idx, store, imp, body, { params, identity, now, operation }) {
-  const rec = idx.record(imp.record);
   const found = pointer(body, operation.items);
   const items = Array.isArray(found) ? found : found == null ? [] : [found];
+  return writeItems(idx, store, imp, items, { params, identity, now });
+}
+
+const validZone = (z) => {
+  try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch { return false; }
+};
+
+/* The items of the file a person brought (params.file): {name, text} as the
+   file was chosen, or {name, items} already read from it (the app's upload
+   reads it in the browser and sends it in parts of at most 256 items). */
+export function fileItemsOf(idx, imp, file, { params = {}, identity, now } = {}) {
+  if (!file || typeof file !== "object") throw new FileError("Choose a file to bring in");
+  if (Array.isArray(file.items)) return file.items.filter((x) => x && typeof x === "object");
+  const scope = { ...makeScope(idx, {}, identity, now), params, param: params };
+  const at = (r) => (r ? evaluate(parseRule(r), scope) : undefined);
+  const timezone = imp.file.timezone ?? identity?.attributes?.timezone ?? undefined;
+  return readFile({ name: file.name, text: file.text }, { accepted: list(imp.file.formats).length ? imp.file.formats : FILE_FORMATS, pointer: imp.file.items, timezone, from: at(imp.file.range?.from) ?? undefined, to: at(imp.file.range?.to) ?? undefined, now }).items;
+}
+
+async function importFile(idx, store, imp, { params, identity, now }) {
+  let items;
+  try {
+    items = fileItemsOf(idx, imp, params.file, { params, identity, now });
+  } catch (e) {
+    if (e instanceof FileError) return { ok: false, code: "FILE_INVALID", message: e.message };
+    if (e instanceof ExprError) return { ok: false, code: "FILE_INVALID", message: `The import's dates could not be worked out: ${e.message}` };
+    throw e;
+  }
+  if (items.length > FILE_PART_ITEMS) return { ok: false, code: "FILE_TOO_LARGE", message: `The file holds ${items.length} items; one run brings in at most ${FILE_PART_ITEMS}, so send it in parts (the app's upload does)` };
+  return writeItems(idx, store, imp, items, { params, identity, now });
+}
+
+async function writeItems(idx, store, imp, items, { params, identity, now }) {
+  const rec = idx.record(imp.record);
   // Like any umf.actions write frame, one run writes at most 256 rows: narrow the request (a date range, a page) for more.
   if (items.length > MAX_ITEMS) return { ok: false, code: "CONNECTOR_FAILED", message: `${imp.title} answered ${items.length} items; one run imports at most ${MAX_ITEMS}, so narrow it (e.g. a shorter date range)` };
   const byName = new Map(rec.fields.map((f) => [f.name, f]));
   const existing = new Map((await store.all(rec.id)).map((r) => [String(r[imp.key]), r]));
-  const base = makeScope(idx, {}, identity, now);
+  // Rules may look rows up (a project by its name): they see what the person running it may see.
+  const snap = await readSnapshot(idx, store, identity, { now });
+  const base = makeScope(idx, snap.all ?? snap.records, identity, now);
   const changed = [];
   let created = 0, updated = 0, skipped = 0;
   for (const item of items) {

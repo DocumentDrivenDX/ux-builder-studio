@@ -42,7 +42,7 @@ export interface Binding {
   value?: Rule;
 }
 
-export type ControlKind = "text" | "textarea" | "number" | "currency" | "hours" | "date" | "time" | "datetime" | "select" | "choice" | "checkbox" | "switch" | "email" | "file";
+export type ControlKind = "text" | "textarea" | "number" | "currency" | "hours" | "date" | "time" | "datetime" | "select" | "choice" | "checkbox" | "switch" | "email" | "file" | "upload";
 
 /** The choices of a select or choice: rows of a record (value = key, label = field) or fixed values. */
 export interface ControlOptions {

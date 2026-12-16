@@ -102,7 +102,7 @@ export interface ActionDecl {
   module: string;
   parameters: ActionParameter[];
   preconditions?: ActionPrecondition[];
-  binding?: { kind: string; effects?: ActionEffect[] };
+  binding?: { kind: string; effects?: ActionEffect[]; profile?: { id: string; version?: string }; handler?: { id: string; version?: string } };
   authorization?: { kind: string; roles?: string[] };
 }
 
@@ -135,6 +135,8 @@ export interface DefinitionIndex {
   derived: Map<string, DerivedDecl[]>;
   screens: Map<string, any>;
   roles: Map<string, RoleDecl>;
+  /** The umf.connect extension, when the app has one. */
+  connect?: any;
   record(ref: Ref | string | null | undefined): RecordInfo | undefined;
   field(ref: Ref | string | null | undefined): FieldInfo | undefined;
   recordById(id: string): RecordInfo | undefined;

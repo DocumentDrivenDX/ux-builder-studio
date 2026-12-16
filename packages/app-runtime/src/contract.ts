@@ -46,7 +46,7 @@ export interface Snapshot {
 }
 
 export type ActionResult =
-  | { ok: true; created?: { record: string; key: string }; changed: Array<{ record: string; key: string }>; message?: string }
+  | { ok: true; created?: { record: string; key: string }; changed: Array<{ record: string; key: string }>; message?: string; imported?: { created: number; updated: number; skipped: number }; undo?: string }
   | { ok: false; code: string; message: string; field?: string };
 
 export interface DataClient {

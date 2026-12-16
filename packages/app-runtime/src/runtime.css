@@ -88,6 +88,18 @@
 .app-rt-choice__error { margin: 0; color: var(--piq-color-status-negative); font-size: var(--piq-font-size-small); }
 .app-rt-choice__hint { margin: 0; color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
 
+/* A file to bring in: a button, and dropping as an extra (WCAG 2.5.7). */
+.app-rt-upload { display: grid; gap: var(--piq-space-1); }
+.app-rt-upload__label { font-weight: var(--piq-font-weight-strong); }
+.app-rt-upload__drop {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--piq-space-2);
+  padding: var(--piq-space-4); border: 1px dashed var(--piq-color-border-strong, var(--piq-color-border)); border-radius: var(--piq-radius-medium, 8px);
+}
+.app-rt-upload__drop.is-over { border-style: solid; border-color: var(--piq-color-focus, currentColor); }
+.app-rt-upload__hint { margin: 0; color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
+.app-rt-upload__file { margin: 0; }
+.app-rt-visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* Totals under a table or a document section: label and value pairs, right-aligned. */
 .app-rt-totals {
   display: grid;

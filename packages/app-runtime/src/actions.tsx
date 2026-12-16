@@ -4,7 +4,7 @@
    fresh snapshot). One host per app holds the open dialog, so a row's menu,
    a header button and a schedule event all ask the same way. */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Checkbox, ChoicePicker, DatePicker, Notice, Select, Switch, TextArea, TextField, useToast } from "@ux-builder/ui";
+import { Button, Checkbox, ChoicePicker, DatePicker, Icon, Notice, Select, Switch, TextArea, TextField, useToast } from "@ux-builder/ui";
 import { ConfirmDialog, QuickEdit, useFormState } from "@ux-builder/ui/patterns";
 import { useApp } from "./context";
 import type { Placement } from "./definition";
@@ -189,6 +189,8 @@ export function InputControl({ spec, form, scope }: { spec: InputSpec; form: For
   const label = spec.required || spec.control === "checkbox" || spec.control === "switch" ? spec.label : `${spec.label} (optional)`;
   const options = spec.options?.(scope) ?? [];
   switch (spec.control) {
+    case "upload":
+      return <UploadControl spec={spec} value={form.values[spec.id]} error={f.error} onChange={(v) => f.onChange(v)} />;
     case "textarea":
       return <TextArea label={label} hint={spec.hint} {...f} />;
     case "select":
@@ -224,6 +226,43 @@ export function InputControl({ spec, form, scope }: { spec: InputSpec; form: For
     default:
       return <TextField label={label} hint={spec.hint} {...f} />;
   }
+}
+
+/* ---------- a file to bring in ---------- */
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+function UploadControl({ spec, value, error, onChange }: { spec: InputSpec; value: unknown; error?: string | null; onChange(v: unknown): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = `app-rt-upload-${spec.id}`;
+  const take = async (file: File | undefined) => {
+    setProblem(null);
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) { setProblem(`${file.name} is larger than 10 MB`); onChange(null); return; }
+    onChange({ name: file.name, text: await file.text() });
+  };
+  const chosen = value && typeof value === "object" ? (value as { name: string; text: string }) : null;
+  const said = chosen && spec.describe ? spec.describe(chosen) : null;
+  const message = problem ?? (said && !said.ok ? said.text : null) ?? error ?? null;
+  return (
+    <div className="app-rt-upload">
+      <span className="app-rt-upload__label" id={`${id}-label`}>{spec.label}</span>
+      <div className={`app-rt-upload__drop${over ? " is-over" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer?.files?.[0]); }}>
+        <Icon name="upload" />
+        <input ref={input} id={id} type="file" accept={spec.accept} className="app-rt-visually-hidden" aria-labelledby={`${id}-label`}
+          aria-describedby={`${id}-hint`} onChange={(e) => void take(e.target.files?.[0])} />
+        <Button variant="secondary" onClick={() => input.current?.click()}>{chosen ? "Choose another file" : "Choose a file"}</Button>
+        <span className="app-rt-upload__hint">or drop it here</span>
+      </div>
+      <p className="app-rt-upload__hint" id={`${id}-hint`}>{spec.hint}</p>
+      {said?.ok && <p className="app-rt-upload__file" role="status">{said.text}</p>}
+      {message && <p className="app-rt-choice__error" role="alert">{message}</p>}
+    </div>
+  );
 }
 
 /* ---------- buttons ---------- */

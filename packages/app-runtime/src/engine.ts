@@ -14,4 +14,15 @@ export const evaluate = lib.evaluate as (tree: Expr | null, scope?: Record<strin
 export const makeScope = lib.makeScope as (idx: DefinitionIndex, rowsByRecord: Record<string, EngineRow[]>, identity: Identity | null | undefined, now?: string) => DataScope;
 export const related = lib.related as (idx: DefinitionIndex, rowsByRecord: Record<string, EngineRow[]>, row: EngineRow | null | undefined, name: string) => EngineRow[];
 export const mayRun = lib.mayRun as (idx: DefinitionIndex, actionId: string, identity: Identity | null | undefined) => boolean;
+/** A file import (umf.connect) this action runs, or null. */
+export const fileImportOf = (idx: DefinitionIndex, actionId: string): { id: string; title: string; file: { formats: string[]; title?: string } } | null => {
+  const a = idx.actions.get(actionId);
+  if (a?.binding?.kind !== "handler" || a.binding.profile?.id !== "umf.connect") return null;
+  const t = (lib.handlerTarget as (c: unknown, h: unknown) => any)(idx.connect ?? {}, a.binding.handler?.id);
+  return t?.file ? t.imp : null;
+};
+/** The items of a file for an import, read as the host reads them (FileError when it can't be). */
+export const fileItemsOf = lib.fileItemsOf as (idx: DefinitionIndex, imp: unknown, file: { name: string; text: string }, opts: { params?: Record<string, unknown>; identity?: Identity; now?: string }) => Record<string, unknown>[];
+export const fileParts = lib.fileParts as <T>(items: T[], size?: number) => T[][];
+export const describeFormat = lib.describeFormat as (format: string) => string;
 export const memoryHost = lib.memoryHost as (doc: unknown, options?: { identity?: Identity; now?: string }) => MemoryHost;

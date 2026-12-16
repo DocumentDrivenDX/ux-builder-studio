@@ -156,6 +156,7 @@ function connectorText(idx: any, handler: string) {
   const imp = /^import:(.+)$/.exec(handler ?? "")?.[1];
   if (imp) {
     const i = list(connect.imports).find((x: any) => x.id === imp);
+    if (i?.file) return `brings ${i.record.element} rows in from a file the person chooses (${list(i.file.formats).join(", ")})`;
     const c = list(connect.connections).find((x: any) => x.id === i?.connection);
     return i ? `brings ${i.record.element} rows in from ${c?.title ?? i.connection}` : `runs import ${imp}`;
   }

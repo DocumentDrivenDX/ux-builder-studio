@@ -64,6 +64,11 @@ export const OPERATORS = {
   "start-of-month": [1, 1, "The first day of the date's month (YYYY-MM-01)."],
   month: [1, 1, "The date's month as YYYY-MM, e.g. 2026-11 (for month locks and monthly totals)."],
   hours: [2, 2, "hours(start, end): the decimal hours between two timestamps."],
+  trim: [1, 1, "Text without spaces at either end (null stays null)."],
+  number: [1, 1, "Text as a number, as people write it: 1,234.50, $12, 15% (null when it isn't one)."],
+  "duration-hours": [1, 1, "A length of time as decimal hours: 1.5, 1:30, 1h 30m, 90m, 1:30:00 (null when it isn't one)."],
+  "parse-date": [1, 2, "parse-date(text, order?): a written date as YYYY-MM-DD; order is MDY (default, 12/31/2026), DMY (31/12/2026) or YMD. ISO dates and timestamps pass through. Null when it isn't a date."],
+  split: [2, 2, "split(text, separator): the text's parts, trimmed, empty ones left out."],
 };
 
 export class ExprError extends Error {
@@ -156,6 +161,54 @@ const toDate = (v) => {
   return new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00Z` : s);
 };
 
+/* Text as people write it, as values. */
+export function toNumber(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (v == null || typeof v === "boolean") return null;
+  let s = String(v).trim().replace(/[\s$€£¥%]/g, "");
+  const negative = /^\(.*\)$/.test(s);
+  if (negative) s = s.slice(1, -1);
+  // 1.234,50 (comma decimals) or 1,234.50 (comma thousands)
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || /^-?\d+,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else s = s.replace(/,/g, "");
+  if (s === "" || Number.isNaN(Number(s))) return null;
+  return negative ? -Number(s) : Number(s);
+}
+
+export function durationHours(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (v == null) return null;
+  const s = String(v).trim().toLowerCase();
+  if (!s) return null;
+  let m = /^(-)?(\d+):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
+  if (m) return Math.round(((Number(m[2]) + Number(m[3]) / 60 + Number(m[4] ?? 0) / 3600) * (m[1] ? -1 : 1)) * 10000) / 10000;
+  m = /^(?:(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+(?:[.,]\d+)?)\s*(?:m|min|mins|minute|minutes))?\s*(?:(\d+)\s*(?:s|sec|secs|seconds?))?$/.exec(s);
+  if (m && (m[1] || m[2] || m[3])) return Math.round((Number((m[1] ?? "0").replace(",", ".")) + Number((m[2] ?? "0").replace(",", ".")) / 60 + Number(m[3] ?? 0) / 3600) * 10000) / 10000;
+  return toNumber(s);
+}
+
+export function parseDate(v, order = "MDY") {
+  if (v == null || v === "") return null;
+  const s = String(v).trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = /^(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})/.exec(s);
+  if (!m) {
+    const t = Date.parse(s);
+    return Number.isNaN(t) ? null : new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  let [, a, b, c] = m;
+  let y, mo, d;
+  const o = String(order ?? "MDY").toUpperCase();
+  if (a.length === 4 || o === "YMD") [y, mo, d] = [a, b, c];
+  else if (o === "DMY") [d, mo, y] = [a, b, c];
+  else [mo, d, y] = [a, b, c];
+  if (String(y).length === 2) y = `20${y}`;
+  const date = `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const t = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== date ? null : date;
+}
+
 /* Evaluate. `scope` holds named values (row, user, params, record…), plus:
      scope.$related(row, relationship) -> rows   (data access for `related`)
      scope.$rows(recordId) -> rows               (data access for `rows`)
@@ -240,6 +293,11 @@ export function evaluate(tree, scope = {}) {
       case "start-of-month": { const v = A(0); return v == null || v === "" ? null : `${String(v).slice(0, 7)}-01`; }
       case "month": { const v = A(0); return v == null || v === "" ? null : String(v).slice(0, 7); }
       case "hours": { const a = toDate(A(0)), b = toDate(A(1)); return Math.round(((b - a) / 36e5) * 100) / 100; }
+      case "trim": { const v = A(0); return v == null ? v : String(v).trim(); }
+      case "number": return toNumber(A(0));
+      case "duration-hours": return durationHours(A(0));
+      case "parse-date": return parseDate(A(0), args.length > 1 ? A(1) : "MDY");
+      case "split": { const v = A(0); return v == null || v === "" ? [] : String(v).split(String(A(1))).map((x) => x.trim()).filter(Boolean); }
       default: throw new ExprError("EXPR_OPERATOR", `Unknown operator "${op}"`);
     }
   };

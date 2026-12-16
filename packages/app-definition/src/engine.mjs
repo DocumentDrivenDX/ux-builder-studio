@@ -240,15 +240,19 @@ export async function runActionEach(idx, store, identity, actionId, each = [], {
   const work = async () => {
     const changed = [];
     const notifications = [];
-    let created;
+    let created, imported;
     for (let i = 0; i < each.length; i++) {
       const r = await performAction(idx, store, identity, a, each[i] ?? {}, { now, handlers });
-      if (!r.ok) throw new Refusal(r.code, each.length > 1 ? `Nothing was changed: ${r.message} (row ${i + 1} of ${each.length})` : r.message, r.field);
+      if (!r.ok) throw new Refusal(r.code, each.length > 1 ? `Nothing was changed: ${r.message} (${r.imported !== undefined || each[i]?.file ? "part" : "row"} ${i + 1} of ${each.length})` : r.message, r.field);
       changed.push(...list(r.changed));
       notifications.push(...list(r.notifications));
       created ??= r.created;
+      if (r.imported) {
+        imported ??= { created: 0, updated: 0, skipped: 0 };
+        for (const k of Object.keys(imported)) imported[k] += r.imported[k] ?? 0;
+      }
     }
-    return { ok: true, ...(created ? { created } : {}), changed, ...(notifications.length ? { notifications } : {}), runs: each.length };
+    return { ok: true, ...(created ? { created } : {}), changed, ...(notifications.length ? { notifications } : {}), ...(imported ? { imported } : {}), runs: each.length };
   };
   try {
     return await (store.transaction ? store.transaction(work) : work());

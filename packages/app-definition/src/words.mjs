@@ -198,6 +198,10 @@ function say(idx, tree, ctx) {
     case "start-of-month": { const a = t(args[0]); return a ? { text: `the first day of the month of ${a.text}` } : null; }
     case "add-days": { const [a, n] = [t(args[0]), args[1]]; return a && typeof n === "number" ? { text: `${n} day${Math.abs(n) === 1 ? "" : "s"} ${n < 0 ? "before" : "after"} ${a.text}`.replace(/^-/, "") } : null; }
     case "hours": { const [a, b] = [t(args[0]), t(args[1])]; return a && b ? { text: `the hours from ${a.text} to ${b.text}` } : null; }
+    case "trim": { const a = t(args[0]); return a ? { text: a.text } : null; }
+    case "number": { const a = t(args[0]); return a ? { text: `${a.text} as a number` } : null; }
+    case "duration-hours": { const a = t(args[0]); return a ? { text: `${a.text} in hours` } : null; }
+    case "parse-date": { const a = t(args[0]); return a ? { text: `${a.text} as a date` } : null; }
     default: return null;
   }
 }

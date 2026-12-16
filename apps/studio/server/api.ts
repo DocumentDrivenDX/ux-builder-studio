@@ -60,7 +60,8 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   const sampleHandlers = connectorHandlers({ mode: "sample" });
   const liveHandlers = (appId: string) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose) });
   if (webDir) serveWeb(app, webDir);
-  app.use(express.json({ limit: "4mb" }));
+  // A file brought into an app arrives read, in parts, in one request (at most 10 MB of file).
+  app.use(express.json({ limit: "16mb" }));
 
   app.get("/api/health", wrap(async (_req, res) => {
     const { version } = await loadUmf();

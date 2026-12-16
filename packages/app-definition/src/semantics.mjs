@@ -176,6 +176,9 @@ export function appSemantics(value, context) {
       const a = idx.actions.get(s.action);
       if (!a) return add("APP_CHECK_ACTION", `${st}/action`, `Check ${c.id} step ${j + 1} runs ${s.action}, which is not an action of this app`);
       const paramIds = new Set(list(a.parameters).map((p) => p.id));
+      // A file import's file arrives as params.file (umf.connect).
+      const hid = a.binding?.kind === "handler" ? String(a.binding.handler?.id ?? "") : "";
+      if (hid.startsWith("import:") && list(idx.connect?.imports).some((i) => i.id === hid.slice(7) && i.file)) paramIds.add("file");
       for (const k of [...Object.keys(s.params ?? {}), ...Object.keys(s.bind ?? {})]) if (!paramIds.has(k)) add("APP_CHECK_PARAM", `${st}`, `Action ${a.id} has no parameter ${k} (it has ${[...paramIds].join(", ")})`);
       for (const [k, r] of Object.entries(s.bind ?? {})) exprDiagnostics(r, `${st}/bind/${k}`, add);
       const code = s.outcome;

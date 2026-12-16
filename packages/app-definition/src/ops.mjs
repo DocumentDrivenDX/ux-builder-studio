@@ -831,14 +831,25 @@ export function removeConnection(doc, { id }) {
   return d;
 }
 
-export function putImport(doc, { id, title, description, connection, operation, record, key, map, where, mode }) {
+export function putImport(doc, { id, title, description, connection, operation, file, record, key, map, where, mode }) {
   need(ID.test(id ?? ""), "OP_ID", `Import id ${id} must be lower-case letters, digits, dashes or underscores`);
   need(map && typeof map === "object" && Object.keys(map).length, "OP_IMPORT_MAP", `Import ${id} needs a map of fields to expressions`);
+  need(!!file !== !!(connection || operation), "OP_IMPORT_SOURCE", `Import ${id} reads either a file or a connection's operation, not both`);
+  need(!!file || (connection && operation), "OP_IMPORT_SOURCE", `Import ${id} needs a connection and operation, or a file`);
+  const fileSpec = file
+    ? {
+        formats: list(file.formats).length ? [...new Set(file.formats)] : ["csv"],
+        ...(file.title ? { title: file.title } : {}),
+        ...(file.timezone ? { timezone: file.timezone } : {}),
+        ...(file.range ? { range: Object.fromEntries(Object.entries(file.range).filter(([, v]) => v != null).map(([k, v]) => [k, rule(v)])) } : {}),
+        ...(file.items ? { items: file.items } : {}),
+      }
+    : null;
   const d = clone(doc);
   const rec = recordEl(d, record);
   const c = connectOf(d);
   c.imports = putById(list(c.imports), {
-    id, title: title ?? humanize(id), ...(description ? { description } : {}), connection, operation, record: ref(d, rec.id), key: key ?? rec.keys[0].fields[0].element.split("__")[1],
+    id, title: title ?? humanize(id), ...(description ? { description } : {}), ...(fileSpec ? { file: fileSpec } : { connection, operation }), record: ref(d, rec.id), key: key ?? rec.keys[0].fields[0].element.split("__")[1],
     map: Object.fromEntries(Object.entries(map).map(([k, v]) => [k, rule(v)])), ...(where !== undefined ? { where: rule(where) } : {}), ...(mode ? { mode } : {}),
   });
   return d;
@@ -887,10 +898,14 @@ export function addConnectorAction(doc, { id, name, description, record, run, in
       { code: "CONNECTOR_UNBOUND", message: "The service is not set up for this app on this host", retryable: false },
       { code: "CONNECTOR_FAILED", message: "The service refused or could not be reached", retryable: true },
       { code: "CONNECTOR_NO_SAMPLE", message: "The service has no sample answer to run on sample data", retryable: false },
+      ...(imp?.file ? [
+        { code: "FILE_INVALID", message: "The file can't be read as this import takes it", retryable: false },
+        { code: "FILE_TOO_LARGE", message: "Too many items for one run; the app sends a large file in parts", retryable: false },
+      ] : []),
     ],
     reads: [],
     writes: target
-      ? [{ id: `${target.id}-import`, record: ref(d, target.id), selector: { language: "umf.actions.keys", version: "1", expression: JSON.stringify({ any: true }), references: [] }, maxEntities: 256, fields: Object.keys(imp.map).map((f) => ref(d, fieldId(target.id, f))), relationships: [], create: true, delete: false }]
+      ? [{ id: `${target.id}-import`, record: ref(d, target.id), selector: params.length ? { language: "umf.actions.keys", version: "1", expression: JSON.stringify({ any: true }), references: [] } : rule(true, []), maxEntities: 256, fields: Object.keys(imp.map).map((f) => ref(d, fieldId(target.id, f))), relationships: [], create: true, delete: false }]
       : [],
     binding: { kind: "handler", profile: { id: "umf.connect", version: "0.1.0" }, handler: { id: run, version: "1" } },
     authorization: { kind: "roles", profile: { id: "umf.app.roles", version: "1" }, roles },

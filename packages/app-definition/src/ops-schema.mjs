@@ -153,15 +153,22 @@ export const OPERATION_SCHEMAS = {
   },
   removeConnection: { description: "Remove a connection (not while an import or action uses it).", args: { type: "object", required: ["id"], properties: { id: id("Connection id.") }, additionalProperties: false } },
   putImport: {
-    description: "Add or replace an import: run a connection's operation and write each answered item as a row of a record. map gives each field an expression over item (the answered item, e.g. item.user.name) and params; key is the field matching rows already there (upsert updates them, insert leaves them). Map every required field and the record's key. where keeps only matching items.",
-    args: { type: "object", required: ["id", "connection", "operation", "record", "map"], properties: {
-      id: id("Import id."), title: str("e.g. Time from Everhour."), description: str("What it brings in."), connection: id("Connection id."), operation: id("Operation id."), record: name("Record id."),
+    description: "Add or replace an import: write each item as a row of a record. The items come from a connection's operation (connection + operation), or from a file a person brings (file: a CSV spreadsheet, a calendar's .ics export, or a JSON list; no connection, no secret, works the same on sample data). map gives each field an expression over item and params; key is the field matching rows already there (upsert updates them, insert leaves them). Map every required field and the record's key. where keeps only matching items. CSV items are the rows by heading (item.Date, item.Task name) and by lower-case name with underscores (item.task_name); use trim, number, duration-hours and parse-date to read written values, and rows with outer.<column> to find a row by name, e.g. a project's key: {\"first\": [{\"map\": [{\"rows\": [\"project\", {\"==\": [{\"lower\": {\"var\": \"row.name\"}}, {\"lower\": {\"var\": \"outer.project\"}}]}]}, {\"var\": \"row.id\"}]}]} (inside rows, row is the project and outer the item). Calendar items: id (one per occurrence, a good key), uid, summary, description, location, start, end, date, all_day, hours, busy, status, organizer, attendees [{email, name, response}], attendee_emails, attendee_count, recurring, calendar.",
+    args: { type: "object", required: ["id", "record", "map"], properties: {
+      id: id("Import id."), title: str("e.g. Meetings from your calendar."), description: str("What it brings in."), connection: id("Connection id (not with file)."), operation: id("Operation id (not with file)."),
+      file: { type: "object", required: ["formats"], properties: {
+        formats: { type: "array", minItems: 1, items: { enum: ["csv", "ics", "json"] } }, title: str("What file to choose, e.g. Your calendar exported as .ics, or the old tool's time export (CSV)."),
+        timezone: str("IANA zone calendar times are written in (default: the person's, else the calendar's own)."),
+        range: { type: "object", description: "For calendars: {from, to} expressions over params, user and now giving the dates (inclusive) to bring in; repeating meetings are expanded within them.", properties: { from: expr, to: expr }, additionalProperties: false },
+        items: str("For JSON: pointer to the list in the file."),
+      }, additionalProperties: false },
+      record: name("Record id."),
       key: name("Field that identifies an item (default the record's key)."), map: { type: "object", description: "{field: expression}", additionalProperties: expr }, where: expr, mode: { enum: ["upsert", "insert"] },
     }, additionalProperties: false },
   },
   removeImport: { description: "Remove an import (not while an action runs it).", args: { type: "object", required: ["id"], properties: { id: id("Import id.") }, additionalProperties: false } },
   addConnectorAction: {
-    description: "An action that runs a connection: run is import:<import id> (bring rows in) or call:<connection id>.<operation id> (send something, e.g. a notification). Its inputs are fields of record (typing the parameters, read by the request as params.<field>); roles and preconditions work as for any action. On sample data it uses the operation's sample answer; on a release it calls the service with the host's secrets.",
+    description: "An action that runs a connection or a file import: run is import:<import id> (bring rows in; for a file import the app asks the person for the file, reads it and sends it in parts) or call:<connection id>.<operation id> (send something, e.g. a notification). Its inputs are fields of record (typing the parameters, read by the request as params.<field>); roles and preconditions work as for any action. On sample data it uses the operation's sample answer; on a release it calls the service with the host's secrets.",
     args: { type: "object", required: ["id", "record", "run", "roles"], properties: {
       id: id("Action id, e.g. import-everhour-time."), name: str("Unique action name."), description: str("What happens."), record: name("Record whose fields type the inputs (for an import, usually its record)."),
       run: str("import:<id> or call:<connection>.<operation>"), inputs: { type: "array", items: { type: "string" } }, optional: { type: "array", items: { type: "string" } },

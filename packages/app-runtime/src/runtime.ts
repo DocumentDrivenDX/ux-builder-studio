@@ -3,7 +3,7 @@
    placements they may see, and how an action placement's parameters are bound
    or asked for. No React here; the components read everything through this. */
 
-import { evaluate, humanize, indexDefinition, makeScope, mayRun, parseRule, refKey, related } from "./engine";
+import { describeFormat, evaluate, fileImportOf, fileItemsOf, humanize, indexDefinition, makeScope, mayRun, parseRule, refKey, related } from "./engine";
 import type { ActionDecl, ActionParameter, DataScope, DefinitionIndex, DerivedDecl, FieldInfo, RecordInfo, Rule } from "./definition-api";
 import type { AppDefinition, Identity, Json, Location, Row, Snapshot } from "./contract";
 import type { Binding, Control, ControlKind, ControlOptions, Format, Navigate, Placement, Region, Screen, StatusMap, Text, Tone, UxExtension, ValueRef } from "./definition";
@@ -360,6 +360,14 @@ export interface Option {
   label: string;
 }
 
+/** The parameter a file import's file travels in (umf.connect: params.file). */
+export const UPLOAD_PARAM = "file";
+const FORMAT_ACCEPT: Record<string, string> = { csv: ".csv,.tsv,.txt,text/csv", ics: ".ics,text/calendar", json: ".json,application/json" };
+
+/** A file the person chose, as read in the browser. */
+export interface UploadValue { name: string; text: string }
+export const isUpload = (v: unknown): v is UploadValue => !!v && typeof v === "object" && typeof (v as UploadValue).text === "string" && typeof (v as UploadValue).name === "string";
+
 export interface InputSpec {
   id: string;
   param: ActionParameter;
@@ -372,6 +380,9 @@ export interface InputSpec {
   integer: boolean;
   options?: (scope: Scope) => Option[];
   default?: Rule;
+  /** For an upload: the file types to offer, and what a chosen file holds (or why it can't be read). */
+  accept?: string;
+  describe?: (file: UploadValue) => { ok: boolean; text: string };
 }
 
 function recordOptions(rt: Runtime, rec: RecordInfo, labelField: FieldInfo | undefined, filter: Rule | undefined) {
@@ -442,6 +453,33 @@ export function actionInputs(rt: Runtime, p: { action: string; bind?: Binding[];
   const key = createKeyParam(rt, a);
   const out: InputSpec[] = [];
   const seen = new Set<string>();
+  // A file import asks for its file first: the host reads its items as the import says.
+  const imp = fileImportOf(rt.idx, p.action);
+  if (imp) {
+    const formats = list(imp.file.formats);
+    out.push({
+      id: UPLOAD_PARAM,
+      param: { id: UPLOAD_PARAM, kind: "value", required: true },
+      label: imp.file.title ?? "File",
+      hint: `${formats.map(describeFormat).join(" or ").replace(/^./, (c) => c.toUpperCase())}`,
+      control: "upload",
+      required: true,
+      integer: false,
+      accept: formats.map((f) => FORMAT_ACCEPT[f] ?? "").filter(Boolean).join(","),
+      describe: (file) => {
+        try {
+          const items = fileItemsOf(rt.idx, imp, file, { identity: rt.identity, now: rt.snapshot.now });
+          if (!items.length) return { ok: false, text: `${file.name} has nothing to bring in` };
+          const dates = items.map((i) => (typeof i.date === "string" ? i.date : null)).filter((d): d is string => !!d).sort();
+          const span = dates.length ? `, ${dates[0] === dates[dates.length - 1] ? `on ${dates[0]}` : `from ${dates[0]} to ${dates[dates.length - 1]}`}` : "";
+          return { ok: true, text: `${file.name}: ${items.length} ${items.length === 1 ? "item" : "items"}${span}` };
+        } catch (e) {
+          return { ok: false, text: e instanceof Error ? e.message : "The file can't be read" };
+        }
+      },
+    });
+    seen.add(UPLOAD_PARAM);
+  }
   for (const c of list(p.inputs)) {
     const prm = list(a.parameters).find((x) => x.id === c.parameter);
     if (!prm || seen.has(prm.id) || bound.has(prm.id)) continue;
@@ -464,6 +502,7 @@ export function initialValues(inputs: InputSpec[], scope: Scope): Record<string,
     const v = s.default ? evalRule(s.default, scope) : undefined;
     if (s.control === "checkbox" || s.control === "switch") out[s.id] = v === true || v === "true";
     else if (s.control === "datetime") out[s.id] = v == null ? "" : toLocalInput(String(v));
+    else if (s.control === "upload") out[s.id] = null;
     else out[s.id] = v == null ? "" : String(v);
   }
   return out;
@@ -488,6 +527,10 @@ export function validateInputs(inputs: InputSpec[], values: Record<string, unkno
   for (const s of inputs) {
     const v = values[s.id];
     const lower = s.label.toLowerCase();
+    if (s.control === "upload") {
+      if (!isUpload(values[s.id])) errors[s.id] = "Choose a file";
+      continue;
+    }
     if (s.control === "checkbox" || s.control === "switch" || s.control === "file") continue;
     if (blank(v)) {
       if (s.required) errors[s.id] = CHOOSE_CONTROLS.has(s.control) ? `Choose ${article(lower)} ${lower}` : `Enter the ${lower}`;
@@ -510,6 +553,7 @@ export function inputParams(inputs: InputSpec[], values: Record<string, unknown>
   for (const s of inputs) {
     const v = values[s.id];
     if (s.control === "checkbox" || s.control === "switch") { out[s.id] = !!v; continue; }
+    if (s.control === "upload") { out[s.id] = isUpload(v) ? { name: v.name, text: v.text } : null; continue; }
     if (blank(v)) { out[s.id] = null; continue; }
     const numericField = s.field && ["integer", "decimal", "float"].includes(s.field.scalarType);
     if (NUMBER_CONTROLS.has(s.control) || numericField) out[s.id] = Number(v);
