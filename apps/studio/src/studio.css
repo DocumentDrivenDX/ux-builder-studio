@@ -361,6 +361,9 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 .notice-row { display: grid; gap: var(--piq-space-1, 0.25rem); }
 
 /* A person's messages from the app, above it (components/Inbox.tsx). */
+.accounts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--piq-space-2, 0.5rem) var(--piq-space-4, 1rem); padding: var(--piq-space-2, 0.5rem) var(--piq-space-4, 1rem); border-block-end: var(--piq-border-default, 1px) solid var(--piq-color-border); }
+.accounts__list { display: flex; flex-wrap: wrap; gap: var(--piq-space-4, 1rem); margin: 0; padding: 0; list-style: none; }
+.accounts__item { display: flex; align-items: center; gap: var(--piq-space-2, 0.5rem); }
 .inbox { display: grid; gap: var(--piq-space-2, 0.5rem); padding: var(--piq-space-3, 0.75rem) var(--piq-space-4, 1rem); border-block-end: var(--piq-border-default, 1px) solid var(--piq-color-border); }
 /* Above the app in the preview: its own height (at most a third of the frame), scrolling inside. */
 .builder__frame > .inbox { flex: 0 0 auto; max-block-size: 33%; overflow: auto; }

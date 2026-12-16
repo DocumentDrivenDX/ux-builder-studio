@@ -120,7 +120,10 @@ export function battenRequirements(doc) {
     const url = new URL(c.baseUrl);
     if (url.protocol !== "https:") gap(`connection ${c.title}`, "Batten's egress is https only");
     if (!BATTEN_HOSTNAME.test(url.hostname)) gap(`connection ${c.title}`, `Batten's egress needs a public host name, not ${url.hostname}`);
-    if (c.auth?.kind === "oauth2-client-credentials" && c.auth.tokenUrl && new URL(c.auth.tokenUrl).hostname !== url.hostname) {
+    if (c.auth?.kind === "oauth2-user") {
+      gap(`connection ${c.title}`, "each person signs in with their own account (OAuth 2 authorization code); Batten keeps secrets per app, not each person's tokens, and has no sign-in flow to another service yet");
+    }
+    if ((c.auth?.kind === "oauth2-client-credentials" || c.auth?.kind === "oauth2-user") && c.auth.tokenUrl && new URL(c.auth.tokenUrl).hostname !== url.hostname) {
       gap(`connection ${c.title}`, `it gets its token from another host (${new URL(c.auth.tokenUrl).hostname}); a Batten connection reaches one host`);
     }
     const methods = [...new Set((c.operations ?? []).map((o) => o.method))];

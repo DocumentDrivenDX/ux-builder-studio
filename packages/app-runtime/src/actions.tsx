@@ -23,6 +23,7 @@ import {
 } from "./runtime";
 
 type Failure = { message: string; field?: string; value?: unknown };
+type Connect = { title: string; url: string; label: string };
 
 export type Performed = { ok: true } | { ok: false; message: string } | { asked: true };
 
@@ -56,6 +57,7 @@ export function ActionHost({ children }: { children: ReactNode }) {
   const { rt } = app;
   const toast = useToast();
   const [current, setCurrent] = useState<Open | null>(null);
+  const [connect, setConnect] = useState<Connect | null>(null);
   const seq = useRef(0);
   const appRef = useRef(app);
   appRef.current = app;
@@ -64,6 +66,13 @@ export function ActionHost({ children }: { children: ReactNode }) {
   const run = useCallback(async (p: Placement, ctx: ActionContext, inputs: InputSpec[], values: Record<string, unknown>, quiet = false): Promise<Failure | null> => {
     const { rt, client, emit, reload, navigate } = appRef.current;
     const out = await runPlacement(rt, client, p, ctx, inputs, values, emit);
+    if (!out.ok && out.connect?.url) {
+      // The person connects their own account to the service, and comes back here to try again.
+      const back = typeof window !== "undefined" ? window.location.pathname + window.location.search + window.location.hash : "/";
+      setCurrent((c) => (c ? { ...c, open: false } : c));
+      setConnect({ title: out.connect.title, url: `${out.connect.url}?return=${encodeURIComponent(back)}`, label: actionLabel(rt, p) });
+      return null;
+    }
     if (!out.ok) {
       if (out.done > 0) await reload();
       return { message: out.message, field: out.field, value: out.field ? values[out.field] : undefined };
@@ -131,6 +140,12 @@ export function ActionHost({ children }: { children: ReactNode }) {
     <ActionsContext.Provider value={value}>
       {children}
       {dialog}
+      {connect && (
+        <ConfirmDialog open title={`Connect your ${connect.title} account`}
+          consequence={`To ${connect.label.toLowerCase()}, this app uses your own ${connect.title} account. You'll sign in to ${connect.title}, come back here, and can then try again. You can disconnect it at any time.`}
+          confirmLabel={`Connect ${connect.title}`} onCancel={() => setConnect(null)}
+          onConfirm={() => { window.location.assign(connect.url); }} />
+      )}
     </ActionsContext.Provider>
   );
 }

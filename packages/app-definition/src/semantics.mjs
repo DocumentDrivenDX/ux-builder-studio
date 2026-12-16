@@ -222,6 +222,11 @@ export function appSemantics(value, context) {
     if (roleIds.has(x.role) && !roles.includes(x.role)) add("APP_SCHEDULE_ROLE", `${at}/role`, `Schedule ${x.id} runs ${a.id} as ${x.role}, which may not run it (${roles.join(", ")} may)`);
     if (a.attribution?.subject !== "actor-profile" || a.attribution?.profile?.id !== "umf.app.actor") add("APP_SCHEDULE_ATTRIBUTION", `${at}/action`, `Action ${a.id} runs on a schedule, so its attribution is the umf.app.actor profile (a person or the app's schedule), not ${a.attribution?.subject}`);
     if (sourceRecords.size) add("APP_SCHEDULE_CATALOG", `${at}`, `Schedule ${x.id} would run as the app, but this app reads the data catalog, which answers only as a person`);
+    // A call on a connection people sign in to with their own account needs a person.
+    const hid = a.binding?.kind === "handler" ? String(a.binding.handler?.id ?? "") : "";
+    const connId = /^call:([^.]+)\./.exec(hid)?.[1] ?? list(idx.connect?.imports).find((m) => `import:${m.id}` === hid)?.connection;
+    const conn = connId ? list(idx.connect?.connections).find((c) => c.id === connId) : null;
+    if (conn?.auth?.kind === "oauth2-user") add("APP_SCHEDULE_PERSON", `${at}/action`, `Schedule ${x.id} runs ${a.id} as the app, but ${conn.title} is called with each person's own account`);
   });
 
   // The backlog: what the app is for and where it stands. Its references must hold; a built requirement should say what proves it.

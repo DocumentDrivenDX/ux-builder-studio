@@ -214,6 +214,10 @@ export const api = {
   notices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices`),
   allNotices: (id: string) => call<{ notices: AppNotice[]; lifecycle: Lifecycle }>("GET", `/api/apps/${encodeURIComponent(id)}/notices?all`),
   // Posting, changing, removing and dismissing notices are on Batten (app-records.ts).
+  /* The services people connect their own account to (umf.connect oauth2-user), as the signed-in person. */
+  connections: (id: string) => call<{ connections: Array<{ id: string; title: string; connected: boolean }>; callback: string }>("GET", `/api/apps/${encodeURIComponent(id)}/live/connections`),
+  disconnect: (id: string, connection: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/live/connections/${encodeURIComponent(connection)}`),
+  connectAddress: (id: string, connection: string, back: string) => `/api/apps/${encodeURIComponent(id)}/live/connections/${encodeURIComponent(connection)}/connect?return=${encodeURIComponent(back)}`,
   inbox: (id: string, { live, as }: { live: boolean; as?: string }) => call<{ messages: InboxMessage[]; unread: number }>("GET", live ? `/api/apps/${encodeURIComponent(id)}/live/inbox` : `/api/apps/${encodeURIComponent(id)}/runtime/inbox?as=${encodeURIComponent(as ?? "")}`),
   inboxRead: (id: string, { live, as, message }: { live: boolean; as?: string; message?: string }) => call<{ ok: true }>("POST", `/api/apps/${encodeURIComponent(id)}/${live ? "live" : "runtime"}/inbox/read`, { as, id: message }),
   schedules: (id: string) => call<{ release: number | null; schedules: ScheduleState[] }>("GET", `/api/apps/${encodeURIComponent(id)}/schedules`),

@@ -16,6 +16,7 @@ import { useKitTokens } from "../brand/brand";
 import { previewPeople } from "../studio";
 import { NoticeBar } from "../panels/NoticesPanel";
 import { Inbox } from "../components/Inbox";
+import { Accounts } from "../components/Accounts";
 import { useSession } from "../session";
 
 const message = (e: any) => String(e?.body?.message ?? e?.message ?? e);
@@ -73,6 +74,7 @@ function LiveRun({ appId }: { appId: string }) {
       </div>
       <NoticeBar appId={appId} />
       <Inbox appId={appId} live />
+      <Accounts appId={appId} />
       <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
     </div>
   );

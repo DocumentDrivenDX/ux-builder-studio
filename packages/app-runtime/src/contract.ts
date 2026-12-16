@@ -47,7 +47,10 @@ export interface Snapshot {
 
 export type ActionResult =
   | { ok: true; created?: { record: string; key: string }; changed: Array<{ record: string; key: string }>; message?: string; imported?: { created: number; updated: number; skipped: number }; undo?: string }
-  | { ok: false; code: string; message: string; field?: string };
+  | { ok: false; code: string; message: string; field?: string; connect?: ConnectPrompt };
+
+/** A person must connect their own account to a service before the action can run (umf.connect oauth2-user). */
+export interface ConnectPrompt { connection: string; title: string; url?: string }
 
 export interface DataClient {
   /** The signed-in person. */

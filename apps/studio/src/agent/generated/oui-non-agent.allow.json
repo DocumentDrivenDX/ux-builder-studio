@@ -1,6 +1,10 @@
 {
   "$comment": "nonAgent controls that are, on purpose, the only way into what they do: the assistant cannot reach what they do. Written by `oui generate --allow-non-agent`; it may only shrink. Bind a control, or name the action the assistant uses instead in its reason ('(the.action.id)'), and it leaves the list.",
   "files": {
+    "src/components/Accounts.tsx": {
+      "connecting one's own account to a service is the person's own decision, and they sign in to it themselves": 1,
+      "disconnecting one's own account from a service is the person's own decision": 1
+    },
     "src/components/Library.tsx": {
       "adding from the library is the person's own decision": 1,
       "adds the library item to the app": 1,

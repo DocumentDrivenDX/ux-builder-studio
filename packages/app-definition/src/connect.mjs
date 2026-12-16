@@ -50,7 +50,13 @@ export function handlerTarget(connect, handlerId) {
 }
 
 /* Every secret purpose a connection signs in with (and its address, when that is secret). */
-export const secretsOf = (c) => [c.auth?.secret, typeof c.baseUrl === "object" ? c.baseUrl.secret : null].filter(Boolean);
+export const secretsOf = (c) => [c.auth?.secret, typeof c.auth?.clientId === "object" ? c.auth.clientId?.secret : null, typeof c.baseUrl === "object" ? c.baseUrl.secret : null].filter(Boolean);
+
+/** Does a connection sign in as each person, with their own account (OAuth 2 authorization code)? */
+export const signsInAsPerson = (c) => c?.auth?.kind === "oauth2-user";
+
+/** The connections people sign in to with their own account. */
+export const personalConnections = (connect) => list(connect?.connections).filter(signsInAsPerson);
 
 /* ---------- semantic validation ---------- */
 
@@ -95,11 +101,13 @@ export function connectSemantics(value, context) {
       if (url && url.protocol !== "https:" && !LOCAL.test(url.hostname)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id} must use https (plain http only to this machine)`);
       if (url && (url.username || url.password)) add("CONNECT_URL", `${at}/baseUrl`, `Connection ${c.id}'s address holds credentials; declare a secret and an auth kind instead`);
     }
-    if (c.auth?.kind === "oauth2-client-credentials") {
-      try {
-        const t = new URL(c.auth.tokenUrl);
-        if (t.protocol !== "https:" && !LOCAL.test(t.hostname)) add("CONNECT_URL", `${at}/auth/tokenUrl`, "The token address must use https");
-      } catch { add("CONNECT_URL", `${at}/auth/tokenUrl`, `${c.auth.tokenUrl} is not an address`); }
+    if (c.auth?.kind === "oauth2-client-credentials" || c.auth?.kind === "oauth2-user") {
+      for (const k of c.auth.kind === "oauth2-user" ? ["authorizeUrl", "tokenUrl"] : ["tokenUrl"]) {
+        try {
+          const t = new URL(c.auth[k]);
+          if (t.protocol !== "https:" && !LOCAL.test(t.hostname)) add("CONNECT_URL", `${at}/auth/${k}`, `The ${k === "tokenUrl" ? "token" : "sign-in"} address must use https`);
+        } catch { add("CONNECT_URL", `${at}/auth/${k}`, `${c.auth[k]} is not an address`); }
+      }
     }
     for (const [k, h] of Object.entries(c.headers ?? {})) if (/^(authorization|cookie|x-api-key)$/i.test(k)) add("CONNECT_HEADER", `${at}/headers/${k}`, `Fixed header ${k} would hold a credential in the definition; use auth with a secret`), void h;
     const ops = new Set();
@@ -170,10 +178,11 @@ export function danglingConnectorActions(doc) {
 
 /* ---------- running ---------- */
 
-class ConnectorError extends Error {
-  constructor(code, message) {
+export class ConnectorError extends Error {
+  constructor(code, message, connect) {
     super(message);
     this.code = code;
+    if (connect) this.connect = connect;
   }
 }
 
@@ -216,6 +225,75 @@ export function buildRequest(connection, operation, scope) {
 
 const tokens = new Map(); // connection key -> {token, expiresAt}
 
+/* The value of a credential that is a literal or a secret purpose. */
+const credential = async (v, need) => (v && typeof v === "object" ? need(v.secret) : v);
+
+/* A person's own access token for a connection: their stored one while it lasts,
+   else a fresh one from their refresh token. `person` is the host's store of
+   each person's tokens ({get, put, remove}); without a stored token the person
+   must connect their account first. */
+async function personToken(c, { need, fetcher, person, identity }) {
+  const signIn = () => new ConnectorError("CONNECTOR_SIGN_IN", `Connect your ${c.title} account first`, { connection: c.id, title: c.title });
+  if (!person || !identity?.email) throw signIn();
+  const held = await person.get(c.id, identity);
+  if (!held) throw signIn();
+  if (held.access_token && (!held.expires_at || held.expires_at - 60_000 > Date.now())) return held.access_token;
+  if (!held.refresh_token) { await person.remove(c.id, identity); throw signIn(); }
+  const res = await fetcher(c.auth.tokenUrl, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: held.refresh_token, client_id: String(await credential(c.auth.clientId, need)), client_secret: await need(c.auth.secret) }),
+    redirect: "error",
+    signal: AbortSignal.timeout(c.timeoutMs ?? 15000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) {
+    // A refresh token the service no longer takes (revoked, expired): the person connects again.
+    if (res.status === 400 || res.status === 401) { await person.remove(c.id, identity); throw signIn(); }
+    throw new ConnectorError("CONNECTOR_FAILED", `${c.title} refused to sign you in (${res.status})`);
+  }
+  await person.put(c.id, identity, { ...held, access_token: body.access_token, refresh_token: body.refresh_token ?? held.refresh_token, expires_at: Date.now() + Number(body.expires_in ?? 3600) * 1000 });
+  return body.access_token;
+}
+
+/** The address a person is sent to, to connect their account (OAuth 2 authorization code with PKCE). */
+export async function authorizeAddress(c, { secret, state, redirectUri, challenge }) {
+  const need = async (purpose) => {
+    const v = await secret(purpose);
+    if (v == null || v === "") throw new ConnectorError("CONNECTOR_UNBOUND", `${c.title} needs the secret "${purpose}", which is not set up for this app yet`);
+    return String(v);
+  };
+  const url = new URL(c.auth.authorizeUrl);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", String(await credential(c.auth.clientId, need)));
+  url.searchParams.set("redirect_uri", redirectUri);
+  if (list(c.auth.scopes).length) url.searchParams.set("scope", c.auth.scopes.join(" "));
+  url.searchParams.set("state", state);
+  url.searchParams.set("code_challenge", challenge);
+  url.searchParams.set("code_challenge_method", "S256");
+  for (const [k, v] of Object.entries(c.auth.params ?? {})) url.searchParams.set(k, String(v));
+  return url.toString();
+}
+
+/** Trade the code the service sent back for the person's tokens. */
+export async function exchangeCode(c, { secret, code, redirectUri, verifier, fetch: fetcher = globalThis.fetch }) {
+  const need = async (purpose) => {
+    const v = await secret(purpose);
+    if (v == null || v === "") throw new ConnectorError("CONNECTOR_UNBOUND", `${c.title} needs the secret "${purpose}", which is not set up for this app yet`);
+    return String(v);
+  };
+  const res = await fetcher(c.auth.tokenUrl, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier, client_id: String(await credential(c.auth.clientId, need)), client_secret: await need(c.auth.secret) }),
+    redirect: "error",
+    signal: AbortSignal.timeout(c.timeoutMs ?? 15000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) throw new ConnectorError("CONNECTOR_FAILED", `${c.title} didn't accept the sign-in (${res.status}${body.error ? `: ${body.error}` : ""})`);
+  return { access_token: body.access_token, refresh_token: body.refresh_token ?? null, expires_at: body.expires_in ? Date.now() + Number(body.expires_in) * 1000 : null, scope: body.scope ?? null };
+}
+
 async function oauthToken(c, secretValue, fetcher, key) {
   const hit = tokens.get(key);
   if (hit && hit.expiresAt - 60_000 > Date.now()) return hit.token;
@@ -232,7 +310,7 @@ async function oauthToken(c, secretValue, fetcher, key) {
   return body.access_token;
 }
 
-async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, appId }) {
+async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, appId, person, identity }) {
   const need = async (purpose) => {
     const v = await secret(purpose);
     if (v == null || v === "") throw new ConnectorError("CONNECTOR_UNBOUND", `${c.title} needs the secret "${purpose}", which is not set up for this app yet`);
@@ -254,6 +332,7 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
   } else if (a.kind === "bearer") headers.authorization = `Bearer ${await need(a.secret)}`;
   else if (a.kind === "basic") headers.authorization = `Basic ${btoa(`${a.username}:${await need(a.secret)}`)}`;
   else if (a.kind === "oauth2-client-credentials") headers.authorization = `Bearer ${await oauthToken(c, await need(a.secret), fetcher, `${appId}/${c.id}`)}`;
+  else if (a.kind === "oauth2-user") headers.authorization = `Bearer ${await personToken(c, { need, fetcher, person, identity })}`;
   let body;
   if (req.body !== undefined && req.method !== "GET") {
     headers["content-type"] ??= "application/json";
@@ -276,7 +355,7 @@ async function callLive(c, req, { secret, fetch: fetcher = globalThis.fetch, app
 /* Handlers for runAction(..., {handlers}). mode "sample" answers every
    operation with its declared sample; mode "live" calls the service, with
    `secret(purpose)` resolving the app's secrets on this host. */
-export function connectorHandlers({ mode = "sample", secret = async () => null, fetch, appId = "", model } = {}) {
+export function connectorHandlers({ mode = "sample", secret = async () => null, fetch, appId = "", model, person } = {}) {
   return {
     [CONNECT_PROFILE.id]: async ({ idx, store, identity, action, params, now }) => {
       const t = handlerTarget(idx.connect, action.binding?.handler?.id);
@@ -301,12 +380,12 @@ export function connectorHandlers({ mode = "sample", secret = async () => null, 
           answer = { status: t.operation.sample.status ?? 200, body: structuredClone(t.operation.sample.body) };
           if (answer.status >= 400) throw new ConnectorError("CONNECTOR_FAILED", `${t.connection.title} answered ${answer.status}`);
         } else {
-          answer = await callLive(t.connection, req, { secret, fetch, appId });
+          answer = await callLive(t.connection, req, { secret, fetch, appId, person, identity });
         }
         if (t.kind === "call") return { ok: true, changed: [], status: answer.status };
         return await importItems(idx, store, t.imp, answer.body, { params, identity, now, operation: t.operation });
       } catch (e) {
-        if (e instanceof ConnectorError) return { ok: false, code: e.code, message: e.message };
+        if (e instanceof ConnectorError) return { ok: false, code: e.code, message: e.message, ...(e.connect ? { connect: e.connect } : {}) };
         if (e instanceof ExprError) return { ok: false, code: "CONNECTOR_FAILED", message: `A request value could not be computed: ${e.message}` };
         throw e;
       }

@@ -142,7 +142,7 @@ export const OPERATION_SCHEMAS = {
     args: { type: "object", required: ["id", "baseUrl", "operations"], properties: {
       id: id("Connection id, e.g. everhour."), title: str("The service's name."), description: str("What the app uses it for."),
       baseUrl: { description: "https://host[/base path], or {secret: <secret id>} when the address itself is secret (an incoming webhook)." },
-      auth: { type: "object", description: "One of {kind:none}; {kind:api-key, in:header|query, name, secret}; {kind:bearer, secret}; {kind:basic, username, secret}; {kind:oauth2-client-credentials, tokenUrl, clientId, secret, scopes?}. secret is a declared secret id." },
+      auth: { type: "object", description: "One of {kind:none}; {kind:api-key, in:header|query, name, secret}; {kind:bearer, secret}; {kind:basic, username, secret}; {kind:oauth2-client-credentials, tokenUrl, clientId, secret, scopes?}; {kind:oauth2-user, authorizeUrl, tokenUrl, clientId (text, or {secret}), secret, scopes, params?}: each person connects their own account (their calendar, their repositories) and calls go out as them. secret is a declared secret id." },
       headers: { type: "object", description: "Fixed, non-secret headers." }, timeoutMs: { type: "integer", minimum: 1000, maximum: 60000 },
       operations: { type: "array", minItems: 1, items: { type: "object", required: ["id", "path"], properties: {
         id: id("Operation id, e.g. list-time."), title: str("What it does."), method: { enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] }, path: str("Path after the base URL; {name} placeholders come from pathParams."),

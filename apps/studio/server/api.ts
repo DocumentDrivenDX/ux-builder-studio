@@ -31,6 +31,7 @@ import { copyOwnKit, mountAccount } from "./account-routes.js";
 import { forgetAppAssets, getAsset, mayRead, type AppRights } from "./library.js";
 import { Auth, sessionOf, userOf, type User } from "./auth.js";
 import { appModelFor } from "./app-model.js";
+import { callbackAddress, connectionsFor, disconnect, finishConnect, personTokens, startConnect } from "./person-connections.js";
 import { canEdit, canShare, canUse, isOwner, readAccess, validPrincipal, type AppAccess } from "./access.js";
 import { importSharing, recordChanges, registerApp, unregisterApp } from "./sharing.js";
 import { catalogFor, catalogInfo, describeTable, mountCatalog } from "./catalog/service.js";
@@ -59,7 +60,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
      sample and never calls out; a release calls the service with this host's
      secrets for the app. */
   const sampleHandlers = connectorHandlers({ mode: "sample" });
-  const liveHandlers = (appId: string, req?: Request) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose), model: appModelFor(req ? sessionOf(req)?.catalogToken : null) as any });
+  const liveHandlers = (appId: string, req?: Request) => connectorHandlers({ mode: "live", appId, secret: (purpose: string) => secretStore().get(appId, purpose), model: appModelFor(req ? sessionOf(req)?.catalogToken : null) as any, person: personTokens(appId) as any });
   if (webDir) serveWeb(app, webDir);
   // A file brought into an app arrives read, in parts, in one request (at most 10 MB of file).
   app.use(express.json({ limit: "16mb" }));
@@ -490,8 +491,37 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
       emitChange(c.doc.id, c.got.release, "live");
       recordUse({ appId: c.doc.id, person: c.u.email, name: c.u.name, release: c.got.release, kind: "change", count: (result as any).runs ?? 1 });
     }
+    // A person who hasn't connected their own account to the service is sent to connect it.
+    const signIn = (result as any).connect;
+    if (signIn?.connection) signIn.url = `/api/apps/${encodeURIComponent(c.doc.id)}/live/connections/${encodeURIComponent(signIn.connection)}/connect`;
     const sent = await sendMessages(c.doc, "live", result, { address: await liveAddressFor(c.doc, c.store), sender: c.u.name, version: c.got.release });
     res.status(result.ok ? 200 : 422).json(sent);
+  }));
+
+  /* People's own accounts on the app's services (umf.connect oauth2-user):
+     which they have connected, connecting one (to the service and back), and
+     disconnecting. Their tokens are kept per app, connection and person. */
+  app.get("/api/apps/:id/live/connections", wrap(async (req, res) => {
+    const c = await liveContext(req, String(req.params.id), undefined, { audit: false });
+    res.json({ connections: await connectionsFor(c.doc.id, c.doc, c.u), callback: callbackAddress() });
+  }));
+  app.get("/api/apps/:id/live/connections/:connection/connect", wrap(async (req, res) => {
+    const c = await liveContext(req, String(req.params.id), undefined, { audit: false });
+    const conn = (c.doc.extensions?.["umf.connect"]?.connections ?? []).find((x: any) => x.id === String(req.params.connection) && x.auth?.kind === "oauth2-user");
+    if (!conn) throw new AppError(404, "CONNECTION_NOT_FOUND", "This app has no service people connect their own account to by that name");
+    res.redirect(302, await startConnect(c.doc.id, conn, c.u, req.query.return));
+  }));
+  app.get("/api/connections/callback", wrap(async (req, res) => {
+    try {
+      res.redirect(302, await finishConnect(req.query as Record<string, unknown>, userOf(req)));
+    } catch (e: any) {
+      res.status(e?.status ?? 502).type("text/plain").send(`${e?.message ?? e}`);
+    }
+  }));
+  app.delete("/api/apps/:id/live/connections/:connection", wrap(async (req, res) => {
+    const c = await liveContext(req, String(req.params.id), undefined, { audit: false });
+    await disconnect(c.doc.id, String(req.params.connection), c.u);
+    res.json({ ok: true });
   }));
   app.get("/api/apps/:id/live/audit", wrap(async (req, res) => {
     const id = String(req.params.id);

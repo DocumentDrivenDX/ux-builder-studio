@@ -22,6 +22,7 @@ import type { AppDefinition } from "@ux-builder/app-runtime/contract";
 import { binding, hostProfile, secretStore, sha256, type UmfDocument } from "./host.js";
 import { capability } from "./batten.js";
 import { STUDIO_PROVIDES } from "./services.js";
+import { callbackAddress } from "./person-connections.js";
 
 export type NeedStatus = "ready" | "missing" | "unchecked";
 export type Need = {
@@ -110,7 +111,10 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
   for (const c of connect.connections ?? []) {
     const where = typeof c.baseUrl === "string" ? new URL(c.baseUrl).host : "an address kept as a secret";
     const secrets = secretsOf(c);
-    out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
+    const personal = c.auth?.kind === "oauth2-user";
+    out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: personal
+      ? `Each person connects their own ${c.title} account, and calls go out as them. Register ${callbackAddress()} as the sign-in return address of the app's client with ${c.title}; its client secret is ${c.auth.secret}. On sample data the app uses each operation's sample answer instead`
+      : `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
   }
   const asks = connect.asks ?? [];
   if (asks.length) {

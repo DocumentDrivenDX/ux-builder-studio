@@ -4,7 +4,7 @@
    where to go. The screens' buttons (actions.tsx) and an agent driving the
    app (agent.ts) run actions through this one path, so they can't disagree. */
 import { fileImportOf, fileItemsOf, fileParts, mayRun } from "./engine";
-import type { ActionResult, DataClient, Json, Location } from "./contract";
+import type { ActionResult, ConnectPrompt, DataClient, Json, Location } from "./contract";
 import type { Placement } from "./definition";
 import type { AppEvent } from "./context";
 import {
@@ -27,7 +27,7 @@ import {
 export type RunOutcome =
   | { ok: true; message: string; navigate?: Location; created?: { record: string; key: string }; done: number; params: Record<string, Json> }
   /** done: how many of a selection ran before one was refused (each in its own change). */
-  | { ok: false; code: string; message: string; field?: string; done: number };
+  | { ok: false; code: string; message: string; field?: string; done: number; connect?: ConnectPrompt };
 
 /** Run a placement as the runtime's person, with its bindings and these input values. */
 export async function runPlacement(
@@ -77,7 +77,7 @@ export async function runPlacement(
   if (!last.ok) {
     const field = failureField(rt, p.action, last, inputs);
     const prefix = perSelection && done > 0 ? `${done} of ${keys.length} done. ` : "";
-    return { ok: false, code: last.code, message: prefix + last.message, ...(field ? { field } : {}), done };
+    return { ok: false, code: last.code, message: prefix + last.message, ...(field ? { field } : {}), ...(last.connect ? { connect: last.connect } : {}), done };
   }
   // After a create, the new row's key is known: success text and navigation can use it as params.<key>.
   const created = last.created?.key;
