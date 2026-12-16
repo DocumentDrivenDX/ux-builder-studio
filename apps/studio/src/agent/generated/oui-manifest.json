@@ -1,5 +1,5 @@
 {
-  "buildId": "ba0e5ad7dbe9645f",
+  "buildId": "0f96baed616799e1",
   "surfaces": [
     {
       "actions": [],
@@ -2781,6 +2781,7 @@
                         "setIdentities",
                         "putSecret",
                         "removeSecret",
+                        "useService",
                         "putConnection",
                         "removeConnection",
                         "putImport",

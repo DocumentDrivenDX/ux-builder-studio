@@ -12,6 +12,7 @@ import { indexDefinition, refKey, toLiteral, humanize } from "./model.mjs";
 import { actionMessages, actionWrites, MAX_STEP_ROWS, STEP_FAILURES, STEPS_PROFILE, stepsHandlerId, stepsOf } from "./steps.mjs";
 import { CHANNEL_KINDS, MAX_VALUES, placeholders, templateOf } from "./notify.mjs";
 import { describeWhen, parseWhen, ScheduleError, validTimeZone } from "./schedule.mjs";
+import { SERVICES, fillValues } from "./services.mjs";
 
 export class OpError extends Error {
   constructor(code, message) {
@@ -823,6 +824,43 @@ export function putConnection(doc, { id, title, description, baseUrl, auth = { k
   return d;
 }
 
+/* A ready-made connection to a well-known service (services.mjs): its secrets
+   and its connection, with the app's own values (which repositories, whose
+   login, which dates) put into its operations. signIn: person (each person's
+   own account) or app (installed in the organisation, for schedules). */
+export function useService(doc, { service, signIn = "person", id, title, baseUrl, values = {}, operations }) {
+  const s = SERVICES[service];
+  need(s, "OP_SERVICE", `There is no ready-made service ${service}; there are ${Object.keys(SERVICES).join(", ")}`);
+  const kind = s[signIn];
+  need(kind, "OP_SERVICE", `${s.title} has no ${signIn} sign-in; it has ${["person", "app"].filter((k) => s[k]).join(" and ")}`);
+  let ops = kind.connection.operations;
+  if (operations) {
+    const unknown = list(operations).filter((o) => !ops.some((x) => x.id === o));
+    need(!unknown.length, "OP_SERVICE", `${s.title} has no operation ${unknown.join(", ")}; it has ${ops.map((o) => o.id).join(", ")}`);
+    ops = ops.filter((o) => operations.includes(o.id));
+  }
+  for (const k of Object.keys(values ?? {})) need(k in (s.values ?? {}), "OP_SERVICE", `${s.title} takes no value ${k}; it takes ${Object.keys(s.values ?? {}).join(", ")}`);
+  const vals = {};
+  for (const [k, spec] of Object.entries(s.values ?? {})) vals[k] = values?.[k] !== undefined ? (values[k]?.expr ?? values[k]) : spec.default;
+  const uses = (node, out = new Set()) => {
+    if (Array.isArray(node)) node.forEach((x) => uses(x, out));
+    else if (node && typeof node === "object") { if ("$value" in node) out.add(node.$value); else Object.values(node).forEach((x) => uses(x, out)); }
+    return out;
+  };
+  for (const o of ops) for (const k of uses(o)) need(vals[k] != null, "OP_SERVICE_VALUE", `${s.title}'s ${o.id} needs values.${k}: ${s.values[k].description} (or leave ${o.id} out with operations)`);
+  let d = doc;
+  const have = new Set(list(doc.extensions?.["umf.connect"]?.secrets).map((x) => x.id));
+  for (const sec of kind.secrets) if (!have.has(sec.id)) d = putSecret(d, sec);
+  let auth = structuredClone(kind.connection.auth);
+  if (baseUrl) {
+    // A self-managed install: its sign-in lives on its own host too.
+    const from = new URL(kind.connection.baseUrl).origin, to = new URL(baseUrl).origin;
+    for (const k of ["authorizeUrl", "tokenUrl"]) if (auth[k]?.startsWith(from)) auth[k] = to + auth[k].slice(from.length);
+    if (auth.exchange?.url?.startsWith(from)) auth.exchange.url = to + auth.exchange.url.slice(from.length);
+  }
+  return putConnection(d, { id: id ?? service, title: title ?? kind.connection.title, description: s.description, baseUrl: baseUrl ?? kind.connection.baseUrl, auth, ...(kind.connection.headers ? { headers: kind.connection.headers } : {}), operations: fillValues(ops, vals) });
+}
+
 export function removeConnection(doc, { id }) {
   const d = clone(doc);
   const c = connectOf(d);
@@ -1250,7 +1288,7 @@ export const OPERATIONS = {
   setIdentity, setLook, setShell, addRole, removeRole, setRoleGroups, addSource, removeSource, setSourceAccess, addRecord, addField, updateField, removeField, removeRecord,
   addRelationship, addDerived, removeDerived, addAccess, addAction, removeAction, putScreen, removeScreen,
   setNavigation, setSamples, setIdentities, putCheck, removeCheck,
-  putSecret, removeSecret, putConnection, removeConnection, putImport, removeImport, putAsk, removeAsk, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, setProduct, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
+  putSecret, removeSecret, putConnection, useService, removeConnection, putImport, removeImport, putAsk, removeAsk, addConnectorAction, putDataStep, removeDataStep, putBacklogItem, removeBacklogItem, setProduct, putChannel, removeChannel, putSchedule, removeSchedule, makeVariant, applyPatch,
 };
 
 export function apply(doc, operation, args) {

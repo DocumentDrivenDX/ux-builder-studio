@@ -137,6 +137,14 @@ export const OPERATION_SCHEMAS = {
     args: { type: "object", required: ["id", "title"], properties: { id: id("Secret id, e.g. everhour-api-key."), title: str("What it is, e.g. Everhour API key."), description: str("Where an administrator gets it."), required: { type: "boolean", description: "Must it be set before the app is released? Default true." } }, additionalProperties: false },
   },
   removeSecret: { description: "Remove a secret declaration.", args: { type: "object", required: ["id"], properties: { id: id("Secret id.") }, additionalProperties: false } },
+  useService: {
+    description: "Add a ready-made connection to a well-known service (github, gitlab, jira, linear, google-calendar; the knowledge lists each one's operations and values) with its secrets, rather than writing it with putConnection: its address, sign-in, paging and sample answers are already right. signIn person (default): each person connects their own account; app: installed in the organisation, signing in as itself (GitHub; schedules can use it). values are expressions the operations need, e.g. {repos: <list of owner/name from the person's rows>, login: <their login>, from: params.week, to: add-days(params.week, 7)}; from and to default to this week. operations: only these. Then putImport from its operations as usual.",
+    args: { type: "object", required: ["service"], properties: {
+      service: { enum: ["github", "gitlab", "jira", "linear", "google-calendar"] }, signIn: { enum: ["person", "app"] },
+      id: id("Connection id (default: the service's id)."), title: str("Its name in the app."), baseUrl: str("A self-managed install's API address, e.g. https://gitlab.example.com/api/v4."),
+      values: { type: "object", description: "Expression per value the operations read." }, operations: { type: "array", items: { type: "string" }, description: "Only these operations." },
+    }, additionalProperties: false },
+  },
   putConnection: {
     description: "Add or replace a connection to another service's HTTP API: its base URL (https), how requests sign in (auth, naming declared secrets), and the operations the app may call. Values in pathParams, query, headers and body are literals or {\"expr\": <expression>} computed per request from params.<input> (the running action's inputs), user, now and the person's rows (rows(repository, row.tracked)). each (an expression giving a list, at most 25) calls the operation once per value, read as each in request values and in the import's map. paging fetches more pages on live data. items is a JSON pointer to the list in the answer. Give every operation a sample answer (sample: {status?, body}): on sample data (drafts, previews, checks) operations never call out and answer with their sample.",
     args: { type: "object", required: ["id", "baseUrl", "operations"], properties: {
