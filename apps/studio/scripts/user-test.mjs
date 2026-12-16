@@ -91,6 +91,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") consoleLog.push(`[${m.type()}] ${m.text()}`); });
 page.on("pageerror", (e) => consoleLog.push(`[pageerror] ${e.message}`));
+// The browser logs a failed request without its address; keep the address beside it.
+page.on("response", (r) => { if (r.status() >= 400) consoleLog.push(`[http ${r.status()}] ${r.request().method()} ${r.url()}`); });
 const preview = page.locator(".builder__frame");
 let n = 0;
 const shot = async (name, target = page) => {
@@ -114,18 +116,47 @@ async function step(name, fn) {
   console.log(`${entry.ok ? "PASS" : "FAIL"} ${name} (${Math.round(entry.ms / 1000)} s)${entry.error ? ` — ${entry.error}` : ""}`);
 }
 const visible = (loc) => loc.locator("visible=true").first();
-/* The builder has two tabs: App preview (the live app and its toolbar, shown first) and App configuration (the panels). */
+/* The builder's tabs: Preview (the live app and its toolbar, shown first), then a tab per
+   task, each with its panels in a nav beside the one shown (src/studio.tsx PANELS). */
+const PANEL_TABS = {
+  Overview: "Design", "Brand and style": "Design", Screens: "Design", Actions: "Design", Backlog: "Design",
+  Data: "Data", Services: "Data",
+  "Get it ready": "Check and publish", Rules: "Check and publish", Versions: "Check and publish", Releases: "Check and publish",
+  Activity: "Run", Notices: "Run", "Schedules and messages": "Run",
+  "Requirements document": "Advanced", Diagrams: "Advanced", Database: "Advanced",
+};
 const showTab = async (name) => {
-  const tab = page.getByRole("tab", { name, exact: true });
+  const tab = page.getByRole("tablist", { name: "Builder" }).getByRole("tab", { name, exact: true });
   if ((await tab.getAttribute("aria-selected")) !== "true") { await tab.click(); await wait(400); }
 };
 const panels = () => page.locator(".builder__config-section");
-const panelTab = async (name) => { await showTab("App configuration"); await page.getByRole("navigation", { name: /^Configuration: / }).getByRole("link", typeof name === "string" ? { name, exact: true } : { name }).click(); };
+const panelTab = async (name) => {
+  const label = Object.keys(PANEL_TABS).find((l) => (typeof name === "string" ? l === name : name.test(l)));
+  if (!label) throw new Error(`No builder panel ${name}`);
+  await showTab(PANEL_TABS[label]);
+  // A panel's link can carry a count, as Rules (2) does.
+  await page.getByRole("navigation", { name: `${PANEL_TABS[label]}: panels` }).getByRole("link", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\(\\d+\\))?$`) }).click();
+  await panels().locator(".builder__section-title", { hasText: label }).waitFor({ timeout: 30000 });
+};
 const COMPOSER = /Message the App Expert/;
 const settle = async () => { await preview.locator(".piq-skeleton").first().waitFor({ state: "detached", timeout: 90000 }).catch(() => {}); await wait(600); };
 const until = async (t) => { await visible(preview.getByText(t)).waitFor({ timeout: 90000 }); await settle(); };
-const signIn = async (id, expect) => { await showTab("App preview"); await page.getByLabel("Signed in as").selectOption(id); await wait(800); if (expect) await until(expect); else await settle(); };
-const go = async (label, expect) => { await showTab("App preview"); await visible(preview.getByRole("link", { name: label, exact: true })).click(); await wait(600); if (expect) await until(expect); else await settle(); };
+/* "See it as": a few sample people are buttons named "Name, role", more are a list. */
+const signIn = async (id, expect) => {
+  await showTab("Preview");
+  const list = page.getByRole("combobox", { name: /^(See it as|Previewing as)$/ });
+  if (await list.count()) await list.selectOption(id);
+  else {
+    const people = (await apiJson(`/api/apps/${encodeURIComponent(appId)}`)).definition.extensions["umf.app"].samples?.identities ?? [];
+    // In the order of the app's sample people (two can share a name, with different roles).
+    const at = people.findIndex((p) => p.id === id);
+    if (at < 0) throw new Error(`No sample person ${id}`);
+    await page.getByRole("radiogroup", { name: /^(See it as|Previewing as)$/ }).getByRole("radio").nth(at).click();
+  }
+  await wait(800);
+  if (expect) await until(expect); else await settle();
+};
+const go = async (label, expect) => { await showTab("Preview"); await visible(preview.getByRole("link", { name: label, exact: true })).click(); await wait(600); if (expect) await until(expect); else await settle(); };
 const text = async () => (await preview.innerText()).replace(/\s+/g, " ");
 const gone = async (t) => { for (let i = 0; i < 60 && (await text()).includes(t); i++) await wait(500); return !(await text()).includes(t); };
 const rowMenu = async (rowText, item) => {
@@ -154,6 +185,13 @@ const switchTo = async (who) => {
   await page.getByRole("button", { name: "Switch person" }).click();
   await logIn(who, { atChooser: true });
 };
+/* The home page leads with the App Expert; the New app form opens from a button under it. */
+const openForm = async () => {
+  const toggle = page.getByRole("button", { name: "Or set it up yourself, with a form" });
+  await toggle.waitFor({ timeout: 30000 });
+  await toggle.click();
+  await page.getByLabel("App name").waitFor({ timeout: 30000 });
+};
 const toast = async () => (await page.locator(".piq-toast, [role=status]").allInnerTexts()).join(" | ");
 
 let appId = null;
@@ -174,7 +212,7 @@ await step("Sign in as yourself, then an empty catalog", async ({ check, shot })
   session = await apiJson("/api/agent/session").catch(() => null);
   LIVE = !!session && session.model !== "scripted";
   check(await page.locator(".studio__me-name").innerText().then((t) => t.includes("Alex Morgan") && t.includes("Builder")), "the top bar says who is signed in");
-  check(await page.getByRole("heading", { name: "Your apps" }).isVisible(), "the catalog page shows");
+  check(await page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Alex\.$/ }).isVisible(), "the home page greets him");
   check(await page.getByText("No apps yet").isVisible(), "there are no apps yet");
   check(await page.getByRole("textbox", { name: COMPOSER }).isVisible(), "the assistant's composer is ready");
   await shot("catalog-empty");
@@ -273,7 +311,7 @@ await step("UMF validated every version the assistant saved", async ({ check, sh
 await step("The builder shows what the app is made of", async ({ check, shot }) => {
   await panelTab("Data");
   await wait(800);
-  for (const t of ["Person", "Project", "Rate", "Invoice", "Calendar event", "Expense"]) check(await panels().getByRole("heading", { name: t, exact: true }).isVisible(), `the Data panel lists ${t}`);
+  for (const t of ["Person", "Project", "Rate", "Invoice", "Calendar event", "Expense"]) check(await panels().getByText(t, { exact: true }).first().isVisible(), `the Data panel lists ${t}`);
   await shot("data-panel");
   await panelTab("Actions");
   await wait(800);
@@ -432,18 +470,18 @@ await step("Sam (employee) connects his calendar", async ({ check, shot }) => {
 });
 
 await step("Change the look: another theme, and dark", async ({ check, shot }) => {
-  await showTab("App preview");
+  await showTab("Preview");
   await page.getByLabel("Theme").selectOption("synaptiq");
   // The new look is a new version of the definition, which UMF validates first.
   const becomes = async (attr, v) => { for (let i = 0; i < 120; i++) { if ((await preview.locator(`[${attr}]`).first().getAttribute(attr).catch(() => null)) === v) return true; await wait(500); } return false; };
   check(await becomes("data-theme", "synaptiq"), "the preview uses the synaptiq theme");
   await shot("theme-synaptiq");
-  await page.getByRole("radio", { name: "Dark" }).click();
+  await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Dark" }).click();
   await wait(4000);
   check(await becomes("data-appearance", "dark"), "the preview is dark");
   await shot("theme-synaptiq-dark");
   await page.getByLabel("Theme").selectOption("plain");
-  await page.getByRole("radio", { name: "Light" }).click();
+  await page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Light" }).click();
   await wait(3000);
 });
 
@@ -540,7 +578,7 @@ await step("Bring in the firm's brand from its website: three options, one chose
   check(await thumb.evaluate((el) => el === document.activeElement), "Escape closes the large screenshot and focus returns to it");
   await page.keyboard.press("Escape");
   await sources.waitFor({ state: "hidden", timeout: 5000 });
-  await showTab("App preview");
+  await showTab("Preview");
   const app = preview.locator(".app-rt").first();
   for (let i = 0; i < 40 && !(await app.getAttribute("data-brand-kit")); i++) await wait(500);
   check((await app.getAttribute("data-brand-kit")) === "evergreen-legal", "the preview wears the kit");
@@ -630,7 +668,7 @@ await step("Publish it: its people use the release, on live data, and every chan
 await step("Start a new app with its look decided up front: a red brand's website", async ({ check, shot }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(WEB, { waitUntil: "networkidle" });
-  await wait(1000);
+  await openForm();
   await page.getByLabel("App name").fill("Advisory matters");
   await page.getByLabel("What should it do?").fill("Track advisory matters for each client.");
   check((await page.getByRole("radiogroup", { name: "How should it look?" }).getByRole("radio", { name: "Our website's brand" }).getAttribute("aria-checked")) === "true", "a new app starts from the organisation's website by default");
@@ -652,7 +690,7 @@ await step("Start a new app with its look decided up front: a red brand's websit
   check(!!look.brandKit && look.brandKitVersion === 1, "the new app wears its own brand, version 1, before anything else is built");
   const shelf = await apiJson(`/api/library?kind=brand-kit`);
   check(!shelf.items.some((k) => k.id === look.brandKit), "the app's own brand is not in the library until someone saves it there");
-  await showTab("App preview");
+  await showTab("Preview");
   check((await page.locator(".builder__kit").innerText()).includes("Crimson & Co."), "the preview toolbar names the kit");
   const tokens = await apiJson(`/api/library/${encodeURIComponent(look.brandKit)}/tokens?version=1`);
   const structure = tokens.light["piq-color-structure"];
@@ -720,8 +758,8 @@ await step("A reporting app from the catalog: a dashboard at once, read as the p
   await page.getByRole("button", { name: "Create app", exact: true }).click();
   await page.waitForURL(/\/apps\/app\.matter-dashboard/, { timeout: 60000 });
   reportId = "app.matter-dashboard";
-  await showTab("App preview");
-  check((await page.getByLabel("Previewing as").locator("option").allInnerTexts()).some((o) => /Alex Morgan \(you\)/.test(o)), "the preview runs as him, not as sample people");
+  await showTab("Preview");
+  check((await page.getByRole("radiogroup", { name: "Previewing as" }).or(page.getByRole("combobox", { name: "Previewing as" })).first().innerText()).includes("Alex Morgan (you)"), "the preview runs as him, not as sample people");
   await preview.locator(".app-rt-chart__svg").first().waitFor({ timeout: 60000 });
   await settle();
   check(await preview.locator(".app-rt-chart__svg").count() >= 2, "the dashboard has charts: budget by month and matters by practice group");
@@ -733,7 +771,6 @@ await step("A reporting app from the catalog: a dashboard at once, read as the p
 });
 
 await step("Alex shares it with the litigation group; Priya sees only litigation, with budgets masked", async ({ check, shot }) => {
-  await showTab("App configuration");
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByLabel("Share with").selectOption("group:litigation");
   await page.getByRole("button", { name: "Share", exact: true }).last().click();
@@ -761,8 +798,10 @@ await step("On your own: the whole builder, with no organisation and no data cat
   await page.getByRole("button", { name: "Start building" }).click();
   await page.locator(".studio__me-name", { hasText: "On your own" }).waitFor({ timeout: 30000 });
   check(!(await page.getByRole("navigation", { name: "Studio" }).getByRole("link", { name: "Data catalog" }).count()), "no data catalog without an organisation");
+  check(await page.getByRole("textbox", { name: COMPOSER }).isVisible(), "the App Expert is there");
+  await openForm();
+  check(await page.getByRole("button", { name: "Create app", exact: true }).isVisible(), "and the New app form");
   check(!(await page.getByRole("radiogroup", { name: "What kind of app?" }).count()), "new apps have their own data");
-  check(await page.getByRole("button", { name: "Create app", exact: true }).isVisible() && await page.getByRole("textbox", { name: COMPOSER }).isVisible(), "the New app form and the App Expert are there");
   check(!/Matter dashboard/.test(await page.locator(".studio__main").innerText()), "the organisation's apps stay with the organisation");
   await shot("on-your-own");
 });

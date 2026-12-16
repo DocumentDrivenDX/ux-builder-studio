@@ -50,7 +50,8 @@ function toolTitle(name: string, args: any) {
 const ASKS = new Set(["present_options", "confirm_action", "request_user_decision"]);
 
 /* A change the App Expert saved in a turn: the version before, the version it made, and its checks then. */
-type Applied = { previous: number | null; version: number; checks: { ran: number; failed: number } | null; step: number | null };
+/* A version a turn saved, and the app it saved it in (unknown in conversations from before apps were named). */
+type Applied = { app: string | null; previous: number | null; version: number; checks: { ran: number; failed: number } | null; step: number | null };
 const APPLY = "app_apply_operations";
 /* A room action's name and input, whether called directly or through ui_act. */
 const actionOf = (tc: any): { name: string; input: any } => tc.name === "ui_act" ? { name: String(tc.arguments?.action ?? ""), input: tc.arguments?.input ?? {} } : { name: tc.name, input: tc.arguments ?? {} };
@@ -65,7 +66,7 @@ function appliedBy(tc: any): Applied | null {
   while (d && typeof d.version !== "number" && (d.data || d.result)) d = d.data ?? d.result;
   if (!d || r?.ok === false || typeof d.version !== "number" || d.unchanged) return null;
   const step = Number(actionOf(tc).input?.step);
-  return { previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null, step: Number.isInteger(step) && step > 0 ? step : null };
+  return { app: typeof d.app === "string" ? d.app : null, previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null, step: Number.isInteger(step) && step > 0 ? step : null };
 }
 
 /* The App Expert's plan, as the card the person approves (its answers are present_options buttons). */
@@ -290,7 +291,8 @@ function LiveChat({ session }: { session: AgentSession }) {
     if (!appId) return out;
     turns.forEach((t: any, i: number) => {
       if (t.role !== "assistant" || (busy && i === turns.length - 1)) return;
-      const r = rangeOf(t.applied ?? []);
+      // Only the versions saved in the app that is open: the same conversation stays open in another app.
+      const r = rangeOf((t.applied ?? []).filter((a: Applied) => !a.app || a.app === appId));
       if (r) out.set(t.id, r);
     });
     return out;
@@ -334,7 +336,7 @@ function LiveChat({ session }: { session: AgentSession }) {
   useEffect(() => {
     const last: any = turns.at(-1);
     const plan: Plan | undefined = [...turns].reverse().find((t: any) => t.plan)?.plan;
-    const a: Applied | undefined = busy && last?.role === "assistant" ? (last.applied ?? []).filter((x: Applied) => x.step).at(-1) : undefined;
+    const a: Applied | undefined = busy && last?.role === "assistant" ? (last.applied ?? []).filter((x: Applied) => x.step && (!x.app || x.app === appId)).at(-1) : undefined;
     if (!appId || !a || !plan) { reportBuilding({ appId, done: true }); return; }
     reportBuilding({ appId, step: a.step!, of: plan.steps.length, title: plan.steps[a.step! - 1]?.title ?? "" });
     if (followed.current === a.version) return;

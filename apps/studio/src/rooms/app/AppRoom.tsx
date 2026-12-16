@@ -119,8 +119,8 @@ export function AppRoom() {
           ? `${c.failed} of ${c.ran} checks fail: ${c.failing.map((f) => `${f.id} "${f.title}" (step ${f.step}): ${f.message}`).join("; ")}. Fix each: if the app is wrong, change the app; if the check is wrong (a step runs as someone who can't see the row, or expects the wrong code), change the check.`
           : `All ${c.ran} checks pass.`;
         if (r.unchanged) return { ok: true, data: { version: r.version, unchanged: "These operations change nothing in the app, so no version was saved.", checks } };
-        // previous and checkCount are for the person's change card (ChatPanel), not the model.
-        return { ok: true, data: { version: r.version, previous, databaseRedeployed: r.redeployed, checks, ...(c ? { checkCount: { ran: c.ran, failed: c.failed } } : {}) } };
+        // app, previous and checkCount are for the person's change card (ChatPanel), not the model.
+        return { ok: true, data: { app: s.appId, version: r.version, previous, databaseRedeployed: r.redeployed, checks, ...(c ? { checkCount: { ran: c.ran, failed: c.failed } } : {}) } };
       }
       const problems = (r.errors ?? []).slice(0, 25).map(describeProblem);
       return { ok: false, code: r.code, message: problems.length ? `${r.message}\n- ${problems.join("\n- ")}` : r.message };

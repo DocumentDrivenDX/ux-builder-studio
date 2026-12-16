@@ -87,7 +87,9 @@ export function agentConfig(session: { realtimeUrl: string | null; token: string
     deleteConversations: async (conversationIds: string[]) => {
       await json(await fetch("/api/agent/conversations/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationIds }) }));
     },
-    activeConversationKey: "ux-builder-studio.activeConversation",
+    // Remembered per person (the token starts with their realtime user id), so the next person
+    // to sign in on this tab doesn't try to reopen someone else's conversation.
+    activeConversationKey: `ux-builder-studio.activeConversation.${session.token.split(".")[0]}`,
     grantApproval: (grant: any) => (ouiRuntime as any).grantApproval(grant),
     settledWork: { subscribe: (listener: any) => (ouiRuntime as any).onSettled(listener) },
     // The studio's own address unless the server names another: it passes /socket.io/ to OUI's realtime server.
