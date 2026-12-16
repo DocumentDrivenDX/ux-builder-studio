@@ -121,7 +121,7 @@ export function ReadyPanel() {
                 <h3 className="ready__title">{st.title}<span className="piq-visually-hidden">{st.state === "done" ? " (done)" : st.state === "now" ? " (to do now)" : " (after the step before)"}</span></h3>
                 <p>{st.says}</p>
                 {st.warn ? <p className="ready__warn">{st.warn}</p> : null}
-                {st.blocked ? <Notice tone="warning" title="First, this needs sorting out"><ul>{st.blocked.map((b) => <li key={b}>{b}</li>)}</ul></Notice> : null}
+                {st.blocked ? <Notice tone="warning" title="First, this needs sorting out">{/* The notice's body is a paragraph, so each item is a line in it, not a list. */}{st.blocked.map((b) => <span key={b} className="ready__blocked">{b}</span>)}</Notice> : null}
                 {st.id === "publish" && st.state !== "done" && channelsBesideGa.length ? (
                   <p className="studio-meta">{`People on the ${channelsBesideGa.join(" and ")} channel${channelsBesideGa.length > 1 ? "s" : ""} keep ${channelsBesideGa.length > 1 ? "their" : "its"} release; change that in Releases.`}</p>
                 ) : null}

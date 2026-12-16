@@ -167,6 +167,8 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 .ready__body > p { margin: 0; }
 .ready__title { margin: 0; font-size: var(--piq-font-size-body, 1rem); font-weight: var(--piq-font-weight-strong); color: var(--piq-color-text-strong); }
 .ready__warn { color: var(--piq-state-limited); }
+.ready__blocked { display: block; }
+.ready__blocked::before { content: "• "; }
 .ready__see { display: flex; flex-direction: column; gap: var(--piq-space-3); padding: var(--piq-space-4); border-radius: var(--piq-radius-card); background: var(--piq-color-surface-sunken, var(--piq-color-background)); }
 .ready__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--piq-space-2) var(--piq-space-3); margin: 0; }
 .ready__facts dt { color: var(--piq-color-text-muted); }

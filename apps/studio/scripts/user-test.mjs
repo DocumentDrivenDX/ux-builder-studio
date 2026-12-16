@@ -229,7 +229,10 @@ await step("Ask the assistant for the app, in plain language", async ({ check, s
   let last = "";
   let working = false;
   let idleSince = 0;
-  while (Date.now() - t0 < 30 * 60 * 1000) {
+  let needsSince = 0;
+  let nudged = false;
+  // A real model plans first and asks before it builds, so the test answers as the person would.
+  while (Date.now() - t0 < (LIVE ? 60 : 30) * 60 * 1000) {
     await wait(5000);
     const chat = (await page.locator(".studio-chat").innerText()).replace(/\s+/g, " ");
     const head = await page.locator(".studio-chat__head").innerText().catch(() => "");
@@ -237,6 +240,23 @@ await step("Ask the assistant for the app, in plain language", async ({ check, s
     if (/\/apps\//.test(page.url()) && tools !== seen && seen < 12) { seen = tools; await shot(`building-${String(seen).padStart(2, "0")}`); }
     last = chat;
     if (!LIVE && /Your time tracker is ready|couldn't finish|stops here/i.test(chat)) break;
+    // Once the person has said to go on, a turn that ends on next-step choices is a finished build.
+    if (LIVE && nudged && /Needs you/.test(head)) { idleSince ||= Date.now(); if (Date.now() - idleSince > 15000) break; continue; }
+    if (LIVE && /Needs you/.test(head)) {
+      const build = page.locator(".studio-chat").getByRole("button", { name: "Build it", exact: true });
+      if (await build.isVisible().catch(() => false)) { await shot("plan"); await build.click(); needsSince = 0; continue; }
+      // Any other question: after a minute, answer once as the person who asked would.
+      needsSince ||= Date.now();
+      if (!nudged && Date.now() - needsSince > 60000) {
+        nudged = true;
+        await shot("question");
+        const box = page.getByRole("textbox", { name: COMPOSER });
+        await box.fill("Use your recommendations and go on.");
+        await box.press("Enter");
+        needsSince = 0;
+        continue;
+      }
+    } else needsSince = 0;
     if (/Working|Needs you/.test(head)) { working = true; idleSince = 0; }
     else if (working && /Ready|Problem/.test(head)) { idleSince ||= Date.now(); if (Date.now() - idleSince > 15000) break; }
   }
@@ -252,6 +272,7 @@ await step("Ask the assistant for the app, in plain language", async ({ check, s
 let view = null;
 if (LIVE) {
   await step("UMF validated the app the model built", async ({ check, shot }) => {
+    if (!appId) throw new Error("the assistant did not make an app, so there is nothing to validate");
     view = await apiJson(`/api/apps/${encodeURIComponent(appId)}`);
     writeFileSync(join(OUT, "app.definition.json"), JSON.stringify(view.definition, null, 2));
     check(view.verdict.valid && view.verdict.renderable, "the current definition is valid UMF and renders");
