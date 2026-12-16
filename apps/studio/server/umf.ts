@@ -4,6 +4,9 @@
    deployment SQL compiled by UMF from umf.tables declarations. */
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import Ajv from "ajv";
 import { dirname, join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -87,9 +90,40 @@ export async function validateDefinition(doc: AppDefinition): Promise<Verdict> {
     complete: main.complete && actions.complete,
     diagnostics: [...main.diagnostics, ...actions.diagnostics.filter((d) => !main.diagnostics.some((m) => m.code === d.code && m.path === d.path))],
   };
-  const result = verdict(combined, profile);
+  const result = verdict({ ...combined, diagnostics: withAllowedValues(doc, combined.diagnostics) }, profile);
   verdicts.set(key, result);
   return result;
+}
+
+/* UMF says only "must be equal to one of the allowed values" when an extension's value is
+   not one its vocabulary allows. The vocabulary's own schema, checked here, names them, so
+   whoever reads the message (a person or the App Expert) can pick one without guessing. */
+const require = createRequire(import.meta.url);
+const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
+const extensionChecks = new Map<string, ReturnType<typeof ajv.compile> | null>();
+function extensionCheck(id: string) {
+  if (!extensionChecks.has(id)) {
+    let check: ReturnType<typeof ajv.compile> | null = null;
+    try {
+      const file = require.resolve(`@ux-builder/app-definition/vocabularies/${id}.0.1.0.json`);
+      const { schema } = JSON.parse(readFileSync(file, "utf8"));
+      const { $schema: _ignored, ...rest } = schema;
+      check = ajv.compile(rest);
+    } catch { check = null; }
+    extensionChecks.set(id, check);
+  }
+  return extensionChecks.get(id) ?? null;
+}
+function withAllowedValues(doc: AppDefinition, diagnostics: Diagnostic[]): Diagnostic[] {
+  const vague = (d: Diagnostic) => d.code === "EXTENSION_STRUCTURE" && /allowed values$/.test(d.message) && d.path.startsWith("/extensions/");
+  if (!diagnostics.some(vague)) return diagnostics;
+  const allowed = new Map<string, unknown[]>();
+  for (const id of new Set(diagnostics.filter(vague).map((d) => d.path.split("/")[2]))) {
+    const check = extensionCheck(id);
+    if (!check || check((doc.extensions as Record<string, unknown>)?.[id])) continue;
+    for (const e of check.errors ?? []) if (e.keyword === "enum") allowed.set(`/extensions/${id}${e.instancePath}`, (e.params as { allowedValues: unknown[] }).allowedValues);
+  }
+  return diagnostics.map((d) => (vague(d) && allowed.has(d.path) ? { ...d, message: `${d.message}: ${allowed.get(d.path)!.map((v) => JSON.stringify(v)).join(", ")}` } : d));
 }
 
 /* Validate a Batten document (batten.application, batten.host or

@@ -89,6 +89,23 @@ function whyNot(tree, scope, at = "") {
       }
       return null;
     }
+    if ((op === "some" || op === "all") && args.length === 2) {
+      // Over a list: name the row nearest to holding (some) or the first that doesn't (all), and why.
+      const items = evaluate(args[0], scope);
+      const pre = at ? `${at}: ` : "";
+      if (!Array.isArray(items) || !items.length) return `${pre}there are no rows to look at`;
+      const inner = (x) => ({ ...scope, row: x, item: x, outer: scope.row });
+      const holds1 = (t, sc) => { try { return !!evaluate(t, sc); } catch { return false; } };
+      const named = (x) => (x && typeof x === "object" ? x.id ?? x.name ?? x.title : x);
+      if (op === "all") {
+        const bad = items.find((x) => !holds1(args[1], inner(x)));
+        return bad === undefined ? null : `${pre}row ${shown(named(bad))}: ${whyNot(args[1], inner(bad)) ?? "did not hold"}`;
+      }
+      const parts = Object.keys(args[1] ?? {})[0] === "and" ? args[1].and : [args[1]];
+      const score = (x) => parts.filter((t) => holds1(t, inner(x))).length;
+      const near = items.reduce((b, x) => (score(x) > score(b) ? x : b), items[0]);
+      return `${pre}none of ${items.length} rows held; nearest, ${shown(named(near))}: ${whyNot(args[1], inner(near)) ?? "did not hold"}`;
+    }
     if (COMPARE.has(op) && args.length === 2) {
       const [l, r] = args.map((a) => evaluate(a, scope));
       return `${at ? `${at}: ` : ""}${shown(l)}, not ${op} ${shown(r)}`;

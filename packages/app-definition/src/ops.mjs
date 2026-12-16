@@ -286,7 +286,7 @@ export function addDerived(doc, { id, record, name, title, type = "number", form
   const scalar = { number: "decimal", money: "decimal", hours: "decimal", integer: "integer", text: "string", boolean: "boolean", date: "date", datetime: "timestamp" }[type] ?? "decimal";
   const fmt = format ?? { money: "currency", hours: "hours", date: "date", datetime: "datetime", boolean: "text", text: "text" }[type] ?? "number";
   const did = id ?? `${rec.id}_${name}`;
-  need(!list(app(d).derived).some((x) => x.id === did), "OP_EXISTS", `Derived value ${did} already exists`);
+  need(!list(app(d).derived).some((x) => x.id === did), "OP_EXISTS", `Derived value ${did} already exists; to change it, put removeDerived {id: "${did}"} before this addDerived in the same batch`);
   app(d).derived.push({ id: did, record: ref(d, rec.id), name, title: title ?? humanize(name), ...(description ? { description } : {}), scalarType: scalar, format: fmt, expression: rule(expression) });
   return d;
 }
@@ -341,7 +341,7 @@ function addRecipeAction(doc, { id, name, description, record, kind, target = "t
   const d = clone(doc);
   const rec = recordEl(d, record);
   const acts = actionsOf(d).actions;
-  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists`);
+  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists; to change it, put removeAction {id: "${id}"} before this one in the same batch`);
   const actionName = name ?? humanize(id);
   need(!acts.some((a) => a.name === actionName), "OP_EXISTS", `Another action is already named "${actionName}"; action names are unique in the app (placements can still label the button differently)`);
   const fieldRef = (n) => {
@@ -442,7 +442,7 @@ function addStepsAction(doc, { id, name, description, record, kind, target, inpu
   const d = clone(doc);
   const rec = recordEl(d, record);
   const acts = actionsOf(d).actions;
-  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists`);
+  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists; to change it, put removeAction {id: "${id}"} before this one in the same batch`);
   const actionName = name ?? humanize(id);
   need(!acts.some((a) => a.name === actionName), "OP_EXISTS", `Another action is already named "${actionName}"; action names are unique in the app (placements can still label the button differently)`);
   const recByName = (n) => recordEl(d, n);
@@ -954,7 +954,7 @@ export function addConnectorAction(doc, { id, name, description, record, run, in
   const d = clone(doc);
   const rec = recordEl(d, record);
   const acts = actionsOf(d).actions;
-  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists`);
+  need(!acts.some((a) => a.id === id), "OP_EXISTS", `Action ${id} already exists; to change it, put removeAction {id: "${id}"} before this one in the same batch`);
   const actionName = name ?? humanize(id);
   need(!acts.some((a) => a.name === actionName), "OP_EXISTS", `Another action is already named "${actionName}"`);
   const params = inputs.map((n) => {
