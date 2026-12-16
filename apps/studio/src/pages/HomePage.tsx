@@ -1,13 +1,13 @@
 /* The home page. For a builder it opens on the App Expert: a greeting that
    says what needs them, the conversation itself in the middle of the page
    (agent/presentation.tsx), the apps that want something, examples to start
-   from, and their apps. The form for those who would rather set an app up
+   from, and the few apps they worked on last (every app is under Apps). The form for those who would rather set an app up
    themselves stays one click away. Once the conversation is about one app, the
    studio opens that app and the conversation moves beside it. The App Expert
    uses the same catalog room to create and open apps. */
 import { useEffect, useState } from "react";
 import { Card, Notice, StatusPill } from "@ux-builder/ui";
-import { Grid, Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
+import { Page, PageHeader, Stack } from "@ux-builder/ui/patterns";
 import { Button, ChoicePicker, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, onChange, type AppKind, type CatalogEntry, type CatalogInfo, type CatalogTree, type LibraryItem } from "../api";
 import { buildTeams, useAccount } from "../account";
@@ -19,6 +19,7 @@ import { greeting, needsYou, summaryLine, type NeedsYou } from "../home";
 import type { AppStatus } from "../status-strip";
 import { CatalogRoom } from "../rooms/catalog/CatalogRoom";
 import { useSession } from "../session";
+import { AppGrid, recentApps } from "./AppsPage";
 
 const KINDS: Array<{ value: AppKind; label: string; about: string }> = [
   { value: "reporting", label: "Reporting on our data", about: "Dashboards, charts and lists over tables in the data catalog. Read only; everyone sees what the catalog lets them see." },
@@ -233,62 +234,21 @@ export function HomePage() {
         ) : null}
         {apps === null ? null : apps.length === 0 ? (
           <Notice tone="info" title="No apps yet">{me?.builder ? "The apps you make will be here." : "Nobody has shared an app with you yet."}</Notice>
+        ) : me?.builder ? (
+          // Home is for what's next: the few apps worked on last; every app is under Apps.
+          <section aria-labelledby="apps-recent">
+            <div className="studio-home__recent-head">
+              <h2 id="apps-recent" className="studio-group-title">Recent apps</h2>
+              <Button variant="text" onClick={() => navigate("/apps")} agent={{ nonAgent: "going to the list of apps is the person's own navigation" }}>{`All apps (${apps.length})`}</Button>
+            </div>
+            <AppGrid apps={recentApps(apps)} />
+          </section>
         ) : (
-          <Stack gap={6}>
-            {groupApps(apps).map((g) => (
-              <section key={g.key} aria-labelledby={`apps-${g.key}`}>
-                <h2 id={`apps-${g.key}`} className="studio-group-title">{g.title}</h2>
-                <Grid columns={{ compact: 1, medium: 2, expanded: 3 }} gap={4}>
-                  {g.apps.map((a) => (
-                    <Card key={a.id} title={a.name} actions={a.access && !a.access.edit
-                      ? <Button variant="secondary" onClick={() => navigate(`/run/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "using an app is the person's own; the App Expert opens apps to change them" }}>Use</Button>
-                      : <Button variant="secondary" onClick={() => navigate(`/apps/${encodeURIComponent(a.id)}`)} agent={{ nonAgent: "opening an app is the catalog room's open-app action" }}>Open</Button>}>
-                      <Stack gap={2}>
-                        <p>{a.description || a.useCase || "No description yet."}</p>
-                        <p className="studio-meta">
-                          v{a.version} · revision {a.revision}
-                          {a.variantOf ? <> · variant of {a.variantOf.id}</> : null}
-                          {a.brandKit ? <> · a library brand kit{a.brandKitVersion ? ` (version ${a.brandKitVersion})` : ""}</> : a.theme ? <> · {a.theme}</> : null}
-                        </p>
-                        {a.access && !a.access.mine && a.access.owner ? <p className="studio-meta">Shared with you by {a.access.owner}{a.access.edit ? ", to change" : ", to use"}</p> : null}
-                        {/* Building is not using (usage.ts): an unpublished app's own builders previewing it are not counted. */}
-                        <p className="studio-meta">{a.peopleThisMonth ? `${a.peopleThisMonth} ${a.peopleThisMonth === 1 ? "person" : "people"} this month` : a.published === false ? "Not published yet: previews by the people building it don't count as use" : "Nobody has used it this month"}</p>
-                        {a.lifecycle?.state === "archived" ? <StatusPill state="closed">Archived: only you and its editors see it</StatusPill>
-                          : a.lifecycle?.state === "archiving" ? <StatusPill state="limited">{`To be archived ${new Date(a.lifecycle.archiveAt!).toLocaleDateString()}`}</StatusPill> : null}
-                        {a.variantOf ? <StatusPill state="evaluation">Variant</StatusPill> : null}
-                      </Stack>
-                    </Card>
-                  ))}
-                </Grid>
-              </section>
-            ))}
-          </Stack>
+          <AppGrid apps={apps} />
         )}
       </Stack>
     </Page>
   );
-}
-
-/* Apps grouped by where they live: the person's own, each team's, then the
-   ones others shared with them. With no teams it is one group. */
-function groupApps(apps: CatalogEntry[]) {
-  const mine: CatalogEntry[] = [];
-  const shared: CatalogEntry[] = [];
-  const teams = new Map<string, { title: string; apps: CatalogEntry[] }>();
-  for (const a of apps) {
-    const team = a.access?.team;
-    if (team) {
-      if (!teams.has(team.id)) teams.set(team.id, { title: `Team: ${team.name}`, apps: [] });
-      teams.get(team.id)!.apps.push(a);
-    } else if (!a.access || a.access.mine || !a.access.owner) mine.push(a);
-    else shared.push(a);
-  }
-  const groups = [
-    ...(mine.length ? [{ key: "mine", title: teams.size || shared.length ? "Yours" : "Your apps", apps: mine }] : []),
-    ...[...teams.entries()].map(([id, t]) => ({ key: `team-${id}`, title: t.title, apps: t.apps })),
-    ...(shared.length ? [{ key: "shared", title: "Shared with you", apps: shared }] : []),
-  ];
-  return groups;
 }
 
 /* The apps that want something from the person: what, and two ways on (ask

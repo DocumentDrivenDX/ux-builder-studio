@@ -1,5 +1,6 @@
 import { AppPage } from "./pages/AppPage";
 import { HomePage } from "./pages/HomePage";
+import { AppsPage } from "./pages/AppsPage";
 import { RunPage } from "./pages/RunPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { ServicesPage } from "./pages/ServicesPage";
@@ -11,6 +12,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/apps" element={<AppsPage />} />
       <Route path="/apps/:appId" element={<AppPage />} />
       <Route path="/run/:appId" element={<RunPage />} />
       <Route path="/catalog" element={<CatalogPage />} />

@@ -11,6 +11,7 @@ import type { Plan } from "../rooms/plan";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
+import { describeProgress, type ProgressInput } from "./progress";
 import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
 import { DockControls, MinimizedBar, useDock } from "./ChatDock";
@@ -130,7 +131,7 @@ function toConversation(messages: any[]) {
     } else if (m.role === "assistant" && m.content) {
       turn.parts.push({ type: "text", text: m.content });
     }
-    if (m.isStreaming) turn.status = "streaming";
+    if (m.isStreaming) { turn.status = "streaming"; if (m.role === "assistant") turn.writing = true; }
   }
   return out;
 }
@@ -349,8 +350,9 @@ function LiveChat({ session }: { session: AgentSession }) {
       return r ? { ...t, parts: [...t.parts, { type: "adaptive-card", id: `change-${r.to}`, card: changeCard(r, cards[keyOf(r)]) }] } : t;
     });
     const last = out.at(-1);
-    // An assistant reply in progress before its first word or step.
+    // An assistant reply in progress before its first word or step; and one between its steps is still in progress.
     if (busy && (!last || last.role === "user")) out.push({ id: "pending-reply", role: "assistant", status: "streaming", parts: [] });
+    else if (busy && last.role === "assistant" && last.status === "done") out[out.length - 1] = { ...last, status: "streaming" };
     return out;
   }, [turns, ranges, cards, busy]);
   // A conversation is filed under the app it worked on: the one open when a turn
@@ -362,8 +364,9 @@ function LiveChat({ session }: { session: AgentSession }) {
     }
     wasBusy.current = busy;
   }, [busy, appId, agent.conversationId]);
-  // The reply in progress says it is working (with its phrases); this line adds what the step is, when OUI says.
-  const activity = busy ? (status.activity ?? null) : null;
+  // Where the work stands, at the foot of the conversation: the step running, the plan step, the time, an estimate.
+  const progress = useProgress({ turns, busy, state, problem, offered: !!agent.presentedOptions?.options?.length, appId, conversationId: agent.conversationId ?? null });
+  const activity = busy ? (progress?.text ?? status.activity ?? null) : null;
   const label = busy ? "Working" : state === "needs-you" ? "Needs you" : state === "problem" ? "Problem" : "Ready";
   const tone = busy ? "evaluation" : state === "needs-you" ? "limited" : state === "problem" ? "closed" : "live";
   // A choice the App Expert offered (OUI's present_options): its answers are buttons; a
@@ -449,7 +452,6 @@ function LiveChat({ session }: { session: AgentSession }) {
         </div>
       </header>
       <p className="studio-chat__model" title={session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{session.model === "scripted" ? "Scripted builder (no AI model configured)" : modelName(session.model)}</p>
-      <p className="studio-chat__activity" role="status" aria-live="polite">{activity ?? ""}</p>
       {problem ? <Notice tone="warning" title="The App Expert can't reply yet">{problem}</Notice> : null}
       <ApprovalCard
         components={{
@@ -481,10 +483,71 @@ function LiveChat({ session }: { session: AgentSession }) {
         onOpenFile={(f: PreviewFile) => setPreviewing(f)}
         onCardAction={onCardAction}
         draftRequest={draftRequest ?? undefined}
+        progress={progress ?? undefined}
       />
       )}
       <FilePreview file={previewing} load={thumbs.fileOf} onClose={() => setPreviewing(null)} />
     </aside>
     </>
   );
+}
+
+/* The progress line's facts, from the conversation: what is running, the plan
+   being built and its step, and when the turn started and last moved. */
+function useProgress({ turns, busy, state, problem, offered, appId, conversationId }: { turns: any[]; busy: boolean; state: string; problem: string | null; offered: boolean; appId: string | null; conversationId: string | null }) {
+  const last: any = turns.at(-1)?.role === "assistant" ? turns.at(-1) : null;
+  const runningPart = last ? [...last.parts].reverse().find((p: any) => p.type === "tool" && p.status === "running") : null;
+  const textLength = last ? last.parts.filter((p: any) => p.type === "text").reduce((n: number, p: any) => n + String(p.text ?? "").length, 0) : 0;
+  // The turn's clock: kept for the conversation in this tab, so a reload mid-turn keeps counting.
+  const key = conversationId ? `ux-builder-studio.turnStarted.${conversationId}` : null;
+  const [clock, setClock] = useState<{ startedAt: number | null; lastMs: number | null }>({ startedAt: null, lastMs: null });
+  const was = useRef(false);
+  useEffect(() => { setClock({ startedAt: null, lastMs: null }); was.current = false; }, [conversationId]);
+  useEffect(() => {
+    if (busy && !was.current) {
+      const stored = key ? Number(sessionStorage.getItem(key) ?? 0) : 0;
+      const startedAt = stored && Date.now() - stored < 6 * 3600_000 ? stored : Date.now();
+      if (key) sessionStorage.setItem(key, String(startedAt));
+      setClock({ startedAt, lastMs: null });
+    } else if (busy && key && clock.startedAt && !sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, String(clock.startedAt));
+    } else if (!busy && was.current) {
+      setClock((c) => ({ startedAt: null, lastMs: c.startedAt ? Date.now() - c.startedAt : null }));
+      if (key) sessionStorage.removeItem(key);
+    }
+    was.current = busy;
+  }, [busy, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // When anything last happened: a new step, a step finishing, more words.
+  const signature = `${turns.length}:${last?.parts.length ?? 0}:${runningPart?.id ?? ""}:${textLength}`;
+  const [lastEventAt, setLastEventAt] = useState<number | null>(null);
+  useEffect(() => { setLastEventAt(Date.now()); }, [signature]);
+  // Building a plan it showed: the plan, the steps saved before this turn, and the step saved last.
+  const building = useMemo<ProgressInput["building"]>(() => {
+    if (!busy) return null;
+    let planAt = -1;
+    turns.forEach((t: any, i: number) => { if (t.plan) planAt = i; });
+    const plan = planAt >= 0 ? turns[planAt].plan : null;
+    const current = turns.length - 1;
+    if (!plan?.steps?.length || planAt >= current || !last) return null;
+    const stepsIn = (t: any) => (t.applied ?? []).filter((a: any) => a.step && (!a.app || !appId || a.app === appId)).map((a: any) => a.step as number);
+    const before = Math.max(0, ...turns.slice(planAt + 1, current).flatMap(stepsIn));
+    const now = Math.max(0, ...stepsIn(last));
+    if (!now && !before && planAt !== current - 2) return null;
+    const step = Math.max(before, now);
+    if (before >= plan.steps.length) return null;
+    return { step, of: plan.steps.length, title: plan.steps[step - 1]?.title ?? "", nextTitle: plan.steps[step]?.title, planMinutes: plan.minutes ?? null, before };
+  }, [turns, busy, last, appId]);
+  const replied = !!last && last.parts.some((p: any) => p.type === "text" && String(p.text ?? "").trim());
+  return useMemo(() => {
+    const base: Omit<ProgressInput, "now"> = {
+      busy, state, problem, offered, building,
+      running: runningPart ? { name: runningPart.name, args: runningPart.input } : null,
+      writing: !!last?.writing && !runningPart,
+      startedAt: clock.startedAt, lastEventAt,
+      last: last && (last.status === "done" || last.status === "streaming") ? { ms: clock.lastMs, replied } : null,
+    };
+    const p = describeProgress({ ...base, now: Date.now() });
+    if (!p) return null;
+    return { text: p.text, state: p.state, lines: busy ? (now: number) => describeProgress({ ...base, now })?.lines ?? [] : p.lines };
+  }, [busy, state, problem, offered, building, runningPart, last, clock, lastEventAt, replied]);
 }

@@ -1,7 +1,7 @@
 {
-  "buildId": "0f96baed616799e1",
+  "buildId": "aa9141c10c2e197a",
   "overview": {
-    "content": "Every page: sidebar groups, then their pages; a page opened from another is indented under it (from the control that opens it). After each, what it offers, by where it is (a menu, a tab), most telling first; \"…\": more.\nOpened by address only:\n- Account /account: The organisation (or your own studio): its teams and their members, who its admins are, and who owns each app.\n- App /apps/:appId: Create variant, Adjust a brand option, Use a brand kit, Get brand from a website, Use a brand option, Note what the studio can't build, Run a schedule now on the sample data, Set preview, Stop using the brand kit, Use the latest version of the brand kit, Ask for a logo file, Draft a notice, Propose a plan, Set the studio's appearance, Get brand, Use the theme instead, Update kit, Share, Run checks, Download SVG, Download Mermaid, Download Markdown, Print or save as PDF, See the checks, Set up services, Try it as each person, Mark as read, The app's default appearance, Style (design system), Kit name, Website, Builder, Diagram, Fit to width, Appearance, Theme, People may dismiss it, Until (optional), Only for groups (optional), Message, Roles, Title (optional), Tone, Document for, Person, Person list, They can, Belongs to, Share with, Name, What differs; The Preview tab: Use the preview as a sample person, Read the preview; The builder's Screens: Read part of the app; None: Try an expression on the sample data …\n- Catalog /catalog: Make an app with it …\n- Home /: Create app, Propose a plan, Set the studio's appearance, What kind of app?, Brand kit, How should it look?, App name, Where it lives, Theme, What should it do?, Website …\n- Library /library: Kept for …\n- Run /run/:appId: Mark as read, Using it as, Person …\n- Services /services: The platform services apps here can use (Batten's), what each is for, and the gaps the App Expert has noted for the studio's builders.\nGo to any page by its address with [app_navigate]. An item's page (its route has an :id) opens from the page above it.",
+    "content": "Every page: sidebar groups, then their pages; a page opened from another is indented under it (from the control that opens it). After each, what it offers, by where it is (a menu, a tab), most telling first; \"…\": more.\nOpened by address only:\n- Account /account: The organisation (or your own studio): its teams and their members, who its admins are, and who owns each app.\n- App /apps/:appId: Create variant, Adjust a brand option, Use a brand kit, Get brand from a website, Use a brand option, Note what the studio can't build, Run a schedule now on the sample data, Set preview, Stop using the brand kit, Use the latest version of the brand kit, Ask for a logo file, Draft a notice, Propose a plan, Set the studio's appearance, Get brand, Use the theme instead, Update kit, Share, Run checks, Download SVG, Download Mermaid, Download Markdown, Print or save as PDF, See the checks, Set up services, Try it as each person, Mark as read, The app's default appearance, Style (design system), Kit name, Website, Builder, Diagram, Fit to width, Appearance, Theme, People may dismiss it, Until (optional), Only for groups (optional), Message, Roles, Title (optional), Tone, Document for, Person, Person list, They can, Belongs to, Share with, Name, What differs; The Preview tab: Use the preview as a sample person, Read the preview; The builder's Screens: Read part of the app; None: Try an expression on the sample data …\n- Apps /apps: Create app, Propose a plan, Set the studio's appearance …\n- Catalog /catalog: Make an app with it …\n- Home /: Create app, Propose a plan, Set the studio's appearance, What kind of app?, Brand kit, How should it look?, App name, Where it lives, Theme, What should it do?, Website …\n- Library /library: Kept for …\n- Run /run/:appId: Mark as read, Using it as, Person …\n- Services /services: The platform services apps here can use (Batten's), what each is for, and the gaps the App Expert has noted for the studio's builders.\nGo to any page by its address with [app_navigate]. An item's page (its route has an :id) opens from the page above it.",
     "title": "The app’s pages"
   },
   "pages": [
@@ -61,6 +61,44 @@
         "title": "App"
       },
       "surface": "page:AppPage"
+    },
+    {
+      "adjacent": [],
+      "detail": {
+        "content": "Offers Create app, Propose a plan, Set the studio's appearance and Open app.\nWhere: reached by address (/apps) or from another page.\n\nApp catalog (on this page): Every app built in this studio. Creating an app opens it in the builder, where its data, screens and actions are designed.\nActions:\n- Set the studio's appearance [catalog_set_studio_appearance]: The sun/moon button in the studio's top bar. Takes appearance (required): one of light|dark|system.\n- Create app [catalog_create_app]: The New app form on the catalog page. Takes name (required): Short app name, e.g; useCase: What the person asked for, in their words; description: One sentence on what the app does; ….\n- Propose a plan [catalog_propose_plan]: The plan card in the App Expert's conversation. Takes title (required): What is being built; summary (required): In a sentence or two, in the person's words; people: Who uses it, one line per role; ….\n- Open app [catalog_open_app]: An app's Open button in the catalog. Takes appId (required): The app's id.\nWhat it reports: catalog — The apps in the catalog dataCatalog — The organisation's data catalog as the signed-in person sees it: who they are, and every table they may read, with what they may do with it services — The platform's services on the host the studio runs on and publishes to (the Services page): which provider answers each service apps built here can use, and which platform services apps built here can't use yet problems — What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.\n\nWhat the page reports: state (its fields, lists and unavailable controls) and problems.",
+        "title": "Apps (/apps)"
+      },
+      "recipes": [
+        {
+          "name": "Create app and style it",
+          "steps": [
+            "Make it with catalog_create_app; the result names it and it is selected.",
+            "Read catalog and problems; if something is not drawn, fix that before saying it is done."
+          ],
+          "trigger": "Making something new with Create app in the App catalog"
+        },
+        {
+          "name": "Fix what the App catalog reports",
+          "steps": [
+            "Read problems: each says what is wrong, what it hides, and which action resolves it.",
+            "Resolve each with the action it names, using one of the choices it offers.",
+            "Read catalog and problems; if something is not drawn, fix that before saying it is done."
+          ],
+          "trigger": "problems lists anything, or the user cannot see something"
+        }
+      ],
+      "relationships": {
+        "content": "These make something new and select it: Create app.",
+        "title": "Apps: how things relate"
+      },
+      "routes": [
+        "/apps"
+      ],
+      "summary": {
+        "content": "Apps (/apps): Offers Create app, Propose a plan, Set the studio's appearance and Open app.",
+        "title": "Apps"
+      },
+      "surface": "page:AppsPage"
     },
     {
       "adjacent": [

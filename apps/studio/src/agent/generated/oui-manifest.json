@@ -1,5 +1,5 @@
 {
-  "buildId": "0f96baed616799e1",
+  "buildId": "aa9141c10c2e197a",
   "surfaces": [
     {
       "actions": [],
@@ -1554,6 +1554,103 @@
         "/apps/:appId"
       ],
       "title": "App"
+    },
+    {
+      "actions": [],
+      "description": "Offers Create app, Propose a plan, Set the studio's appearance and Open app.",
+      "id": "page:AppsPage",
+      "kind": "page",
+      "observations": [
+        {
+          "description": "What the page shows now.",
+          "id": "state",
+          "schema": {
+            "properties": {
+              "lists": {
+                "description": "The rows each list-row control is showing, by binding id: their ids (keys) and titles",
+                "type": "object"
+              },
+              "shown": {
+                "description": "What the page shows that is not a control, by display: its binding id, heading and facts, each as text by its label; facts that describe one row of a list (a card each) carry the row as item, and a long list of them keeps an index of its rows",
+                "items": {
+                  "type": "object"
+                },
+                "type": "array",
+                "x-rows": {
+                  "index": [
+                    "id"
+                  ],
+                  "ref": "item.key",
+                  "title": "item.title"
+                }
+              },
+              "unavailable": {
+                "description": "Controls that cannot be used right now",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "values": {
+                "description": "Each field's current value, by binding id",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+          "id": "problems",
+          "schema": {
+            "description": "What is wrong that a person would see: what the page cannot show, load or do, as its banners and messages say it. Empty when nothing is wrong.",
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "object"
+                },
+                "hides": {
+                  "description": "Ids of what is not shown because of it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "kind": {
+                  "description": "What kind of problem it is, in the page’s own vocabulary",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "The words the page shows for it",
+                  "type": "string"
+                },
+                "resolve": {
+                  "description": "The action that resolves it, and the choices it offers",
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "choices": {
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        }
+      ],
+      "routes": [
+        "/apps"
+      ],
+      "title": "Apps"
     },
     {
       "actions": [
@@ -4440,7 +4537,8 @@
         }
       ],
       "routes": [
-        "/"
+        "/",
+        "/apps"
       ],
       "title": "App catalog"
     },
@@ -4460,7 +4558,7 @@
                 "type": "object"
               },
               "path": {
-                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /account (Account), /apps/:appId (App), /catalog (Catalog), /library (Library), /run/:appId (Run), /services (Services).",
+                "description": "The page’s address, with an id in place of each :parameter (or the route as listed, with params). The pages: / (Home), /account (Account), /apps (Apps), /apps/:appId (App), /catalog (Catalog), /library (Library), /run/:appId (Run), /services (Services).",
                 "type": "string"
               }
             },
@@ -4542,6 +4640,7 @@
       "routes": [
         "/",
         "/account",
+        "/apps",
         "/apps/:appId",
         "/catalog",
         "/library",
