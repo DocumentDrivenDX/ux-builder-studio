@@ -1,7 +1,10 @@
 /* The studio's own layout, styled only with ux-builder role tokens. */
 html, body { margin: 0; }
 .studio-root { min-height: 100dvh; background: var(--piq-color-ground); color: var(--piq-color-text); font-family: var(--piq-font-body); }
-.studio { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+.studio { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); height: 100dvh; }
+.studio > .studio-nav { grid-column: 1; grid-row: 1 / -1; }
+.studio > .studio__main { grid-column: 2; grid-row: 1; }
+.studio > .studio-dock { grid-column: 3; grid-row: 1; }
 .studio__bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--piq-space-4); padding: var(--piq-space-3) var(--piq-space-5); border-block-end: var(--piq-border-default) solid var(--piq-color-border); background: var(--piq-color-surface); }
 /* The page behind the studio (overscroll, the scrollbar) follows the studio's appearance; ThemeProvider sets it for everything inside. */
 :root:has(> body > #root > .studio-root[data-appearance="dark"]) { color-scheme: dark; }
@@ -278,9 +281,9 @@ pre.studio-file-preview__text { font-family: var(--piq-font-mono, ui-monospace, 
 @media (max-width: 1000px) { .studio-brand__popout-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .studio-brand__popout-stage { grid-template-columns: minmax(0, 1fr); } .studio-brand__specimen--large { min-block-size: 0; } }
 @media (max-width: 1100px) {
-  .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 40dvh); }
+  .studio { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 40dvh); }
   .studio-chat { border-inline-start: 0; border-block-start: var(--piq-border-default) solid var(--piq-color-border); }
-  .studio-dock[data-mode="docked"] { inline-size: auto; grid-column: 1 / -1; }
+  .studio > .studio-dock[data-mode="docked"] { inline-size: auto; grid-column: 2; grid-row: 2; }
 }
 
 /* A website's screenshot: as tall as it was kept, in a frame that scrolls; activating it opens it full size. */

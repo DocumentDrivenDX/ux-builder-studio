@@ -4,7 +4,8 @@ import "@ux-builder/ui/ui.css";
 import "@ux-builder/ui/patterns.css";
 import "@ux-builder/app-runtime/runtime.css";
 import "./studio.css";
-import { StrictMode, useState } from "react";
+import "./nav.css";
+import { StrictMode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Icon, ThemeProvider, ToastProvider, Tooltip, registerIcons } from "@ux-builder/ui";
@@ -19,6 +20,7 @@ import { StudioAppearanceProvider, useStudioAppearance } from "./appearance";
 import { navigate, useLocationPath } from "./router";
 import { SessionProvider, useSession } from "./session";
 import { SignInPage } from "./pages/SignInPage";
+import { StudioNav, useNavMode } from "./components/StudioNav";
 
 registerIcons(iconSun, iconMoon);
 
@@ -28,7 +30,7 @@ function AppearanceToggle() {
   const next = appearance === "dark" ? "light" : "dark";
   const label = `Switch to ${next} mode`;
   return (
-    <Tooltip content={label} placement="bottom" className="studio__appearance">
+    <Tooltip content={label} placement="top" className="studio__appearance">
       <Button variant="text" className="studio__appearance-button" aria-label={label} data-appearance-now={appearance} onClick={() => choose(next)}
         agent={{ nonAgent: "the studio's light or dark mode; the App Expert uses the set-studio-appearance action" }}>
         <Icon name={appearance === "dark" ? "sun" : "moon"} />
@@ -60,24 +62,6 @@ function Me() {
       ) : null}
       <Button variant="text" onClick={() => void signOut()} agent={{ nonAgent: "signing out is the person's own choice" }}>Sign out</Button>
     </div>
-  );
-}
-
-function Nav({ path }: { path: string }) {
-  const { catalog, me } = useSession();
-  const solo = !!me?.solo;
-  const link = (to: string, label: string, current: boolean) => (
-    <a className="studio__nav-link" href={to} aria-current={current ? "page" : undefined} onClick={(e) => { e.preventDefault(); navigate(to); }}>{label}</a>
-  );
-  return (
-    <nav className="studio__nav" aria-label="Studio">
-      {link("/", "Home", path === "/")}
-      {link("/apps", "Apps", path === "/apps" || path.startsWith("/apps/"))}
-      {catalog ? link("/catalog", "Data catalog", path.startsWith("/catalog")) : null}
-      {link("/library", "Library", path.startsWith("/library"))}
-      {link("/services", "Services", path.startsWith("/services"))}
-      {link("/account", solo ? "Your studio" : "Organisation", path.startsWith("/account"))}
-    </nav>
   );
 }
 
@@ -120,23 +104,41 @@ function Studio() {
   );
 }
 
-/* The studio's frame: its bar, the page, and the App Expert, which is in the
-   middle of the home page or beside every other page (agent/presentation.tsx). */
+/* A media query, as it stands now and as it changes. */
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const change = () => setOn(m.matches);
+    m.addEventListener("change", change);
+    return () => m.removeEventListener("change", change);
+  }, [query]);
+  return on;
+}
+
+/* The studio's frame: its menu on the left (open, a rail, or tucked away;
+   always tucked away on a phone), the page, and the App Expert, which is in
+   the middle of the home page or beside every other page (agent/presentation.tsx). */
 function StudioFrame({ session, path }: { session: AgentSession | null; path: string }) {
   const place = useAgentPlace();
   const presentation = usePresentation()!;
+  const [chosen, setMode] = useNavMode();
+  const phone = useMedia("(max-width: 47.99rem)");
+  const mode = phone ? "tucked" : chosen;
   return (
-            <div className="studio" data-agent={place}>
-              <header className="studio__bar">
-                <a className="studio__brand" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>UX Builder Studio</a>
-                <Nav path={path} />
-                <span className="studio-meta">
-                  Apps are <a className="studio-link" href="https://github.com/DocumentDrivenDX/umf" target="_blank" rel="noreferrer">UMF</a> definitions, rendered with{" "}
-                  <a className="studio-link" href="https://github.com/DocumentDrivenDX/ux-builder" target="_blank" rel="noreferrer">ux-builder</a>
-                </span>
-                <Me />
-                <AppearanceToggle />
-              </header>
+            <div className="studio" data-agent={place} data-nav={mode}>
+              <StudioNav path={path} mode={mode} setMode={setMode} foot={(compact) => (
+                <>
+                  <Me />
+                  <AppearanceToggle />
+                  {compact ? null : (
+                    <span className="studio-meta studio-nav__about">
+                      Apps are <a className="studio-link" href="https://github.com/DocumentDrivenDX/umf" target="_blank" rel="noreferrer">UMF</a> definitions, rendered with{" "}
+                      <a className="studio-link" href="https://github.com/DocumentDrivenDX/ux-builder" target="_blank" rel="noreferrer">ux-builder</a>
+                    </span>
+                  )}
+                </>
+              )} />
               <main className="studio__main"><AppRoutes /></main>
               <ChatDock>{createPortal(<ChatPanel session={session} />, presentation.node)}</ChatDock>
             </div>
