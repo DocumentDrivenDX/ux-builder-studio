@@ -153,8 +153,8 @@ export function AppRoom() {
       if (!shown.ok) return shown;
       const at = await previewAt(input);
       if (!at.ok) return at;
-      const { ref, row, selection, inputs, line, day, amount, week } = input;
-      const out = await runOffer(at.rt, at.client, at.location, { ref, row, selection, inputs, line, day, amount, week });
+      const { ref, row, selection, inputs, line, day, amount, week, start, end } = input;
+      const out = await runOffer(at.rt, at.client, at.location, { ref, row, selection, inputs, line, day, amount, week, start, end });
       if (!out.ok) return { ok: false, code: out.code, message: out.message };
       // Where the person is now: where the action took them, else the same screen; read afresh.
       const next = "navigate" in out && out.navigate ? out.navigate : at.location;

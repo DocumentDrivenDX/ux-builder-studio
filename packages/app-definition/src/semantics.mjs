@@ -19,6 +19,26 @@ const STEP_VARS = SCOPE_VARS;
 /* A week grid's cell and week placements also read the cell (day, amount, its line's values) and the week shown. */
 const GRID_VARS = [...SCOPE_VARS, "cell", "week"];
 const WEEK_VARS = [...SCOPE_VARS, "week"];
+/* A schedule's move placement also reads the moved event's new times (move.start, move.end, move.day, move.minutes, move.hours, move.kind). */
+const MOVE_VARS = [...SCOPE_VARS, "move"];
+
+/* Does a rule read a variable under `head` (e.g. move.start for "move")? */
+function readsVar(r, head) {
+  let tree;
+  try { tree = parseRule(r); } catch { return false; }
+  let found = false;
+  const walk = (node) => {
+    if (found || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    for (const [op, args] of Object.entries(node)) {
+      const path = op === "var" ? (Array.isArray(args) ? args[0] : args) : null;
+      if (typeof path === "string" && (path === head || path.startsWith(`${head}.`))) found = true;
+      else walk(args);
+    }
+  };
+  walk(tree);
+  return found;
+}
 
 function exprDiagnostics(r, path, add, vars = SCOPE_VARS) {
   if (r == null || typeof r === "string") return;
@@ -368,6 +388,17 @@ export function uxSemantics(value, context) {
     list(r.weekActions).forEach((p, k) => checkPlacement(p, `${rat}/weekActions/${k}`, s, null, WEEK_VARS));
   };
 
+  /* A schedule's move: a placement on the event's row that changes it (never deletes it), with bindings that read the new times. */
+  const checkScheduleMove = (r, rat, s) => {
+    const p = r.move;
+    checkPlacement(p, `${rat}/move`, s, r.record, MOVE_VARS);
+    const a = idx.actions.get(p.action);
+    if (!a) return;
+    const rec = r.record && idx.record(r.record);
+    if (rec && actionWrites(idx, a).some((w) => w.record === rec.id && w.kind === "delete")) add("UX_SCHEDULE_MOVE", `${rat}/move/action`, `Moving an event runs ${a.id}, which deletes the event's row; it should change its times`);
+    if (!list(p.bind).some((b) => b.value && readsVar(b.value, "move"))) add("UX_SCHEDULE_MOVE", `${rat}/move/bind`, `The move placement binds nothing to the new times; bind the start and end parameters to {"var":"move.start"} and {"var":"move.end"}`);
+  };
+
   // Shell and navigation.
   list(value.shell?.navigation).forEach((n, i) => {
     const at = `/shell/navigation/${i}`;
@@ -430,6 +461,7 @@ export function uxSemantics(value, context) {
         }
         checkValue(r.label, `${rat}/label`, r.record);
         if (r.colorBy) checkValue(r.colorBy, `${rat}/colorBy`, r.record);
+        if (r.move) checkScheduleMove(r, rat, s);
       }
       if (r.kind === "week-grid" && r.record && idx.record(r.record)) checkWeekGrid(r, rat, s);
       if (r.kind === "form") {
