@@ -858,7 +858,7 @@ export function useService(doc, { service, signIn = "person", id, title, baseUrl
     for (const k of ["authorizeUrl", "tokenUrl"]) if (auth[k]?.startsWith(from)) auth[k] = to + auth[k].slice(from.length);
     if (auth.exchange?.url?.startsWith(from)) auth.exchange.url = to + auth.exchange.url.slice(from.length);
   }
-  return putConnection(d, { id: id ?? service, title: title ?? kind.connection.title, description: s.description, baseUrl: baseUrl ?? kind.connection.baseUrl, auth, ...(kind.connection.headers ? { headers: kind.connection.headers } : {}), operations: fillValues(ops, vals) });
+  return putConnection(d, { id: id ?? service, title: title ?? kind.connection.title, description: `${s.description}${s.setup?.[signIn] ? ` To set it up: ${s.setup[signIn]}` : ""}`.slice(0, 2000), baseUrl: baseUrl ?? kind.connection.baseUrl, auth, ...(kind.connection.headers ? { headers: kind.connection.headers } : {}), operations: fillValues(ops, vals) });
 }
 
 export function removeConnection(doc, { id }) {

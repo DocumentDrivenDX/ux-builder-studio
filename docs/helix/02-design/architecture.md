@@ -133,6 +133,8 @@ request to Batten; the status column says which exist):
 | Usage records for an app's host | `usage.ts` | To open ([proposal 4](../../upstream-proposals.md)) |
 | Groups as principals on the Databricks host | `auth.ts` reads groups from SCIM | To open |
 | A person's own account on another service (OAuth sign-in per person, tokens kept per person) for an app's `umf.connect` connections | `person-connections.ts`: the sign-in, the callback and the tokens, in the studio's secrets | draft [#153](https://github.com/DocumentDrivenDX/batten/pull/153) (design, SD-021) |
+| Reading a service's answer page by page, calling an operation once per value, and requests built from the person's rows | The studio's connector code (`packages/app-definition/src/connect.mjs`) | draft [#163](https://github.com/DocumentDrivenDX/batten/pull/163) (design, SD-026) |
+| An app signing in to a service as itself with a signed token (a GitHub App installed in the organisation) | The studio's connector code (`jwt-exchange`) | draft [#164](https://github.com/DocumentDrivenDX/batten/pull/164) (design, SD-027) |
 | Undoing an action's run (the rows before and after, put back while unchanged since) | `undo.ts` keeps each run's changes for ten minutes in the server's memory; the engine's `undo.mjs` does the work | draft [#158](https://github.com/DocumentDrivenDX/batten/pull/158) (design, SD-025) |
 
 Some things apps do need no new Batten service, only the studio's handler running where

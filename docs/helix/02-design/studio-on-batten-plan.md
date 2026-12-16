@@ -190,6 +190,8 @@ then be built with its own tools.
 | Groups for the prepared worker, and admitting by group (R11) | draft [#155](https://github.com/DocumentDrivenDX/batten/pull/155) (design, SD-022) |
 | A service calling the host over HTTP as itself (the studio's server on Databricks) | draft [#156](https://github.com/DocumentDrivenDX/batten/pull/156) (design, SD-023) |
 | Re-admitting a rebuilt app on the Databricks host | draft [#157](https://github.com/DocumentDrivenDX/batten/pull/157) (design, SD-024) |
+| Reading a service's answer page by page, and calling once per value | draft [#163](https://github.com/DocumentDrivenDX/batten/pull/163) (design, SD-026) |
+| An app signing in to a service as itself with a signed token | draft [#164](https://github.com/DocumentDrivenDX/batten/pull/164) (design, SD-027) |
 | Undoing an action's run | draft [#158](https://github.com/DocumentDrivenDX/batten/pull/158) (design, SD-025) |
 
 #137, #138, #139 and #141 each add a line to the same sentence of Batten's
@@ -277,4 +279,15 @@ so every change carries `issued_at` along with its `key`, the same on a retry.
   reach.
 - **Undo** is kept in the server's memory for ten minutes: a restart forgets it, and
   two server processes don't share it (SD-025, [#158](https://github.com/DocumentDrivenDX/batten/pull/158)).
+- **Bringing in from services beyond one request** (paging, calling once per chosen
+  item, request values read from the person's rows) and **an app installed in an
+  organisation signing in as itself** run in the studio's connector code (SD-026,
+  [#163](https://github.com/DocumentDrivenDX/batten/pull/163); SD-027,
+  [#164](https://github.com/DocumentDrivenDX/batten/pull/164)). A run still writes at
+  most 256 rows and says when there is more.
+- **Ready-made connections** (GitHub, GitLab, Jira, Linear, Google Calendar) are
+  definitions the studio carries (`packages/app-definition/src/services.mjs`); an app
+  gets an ordinary `umf.connect` connection from one, so nothing changes on Batten.
+- **Bringing data in as a screen opens** (`umf.ux` `onOpen`) is the app's renderer
+  running an import action; it needs nothing new from Batten.
 

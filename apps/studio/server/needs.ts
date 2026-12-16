@@ -114,9 +114,9 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
     const personal = c.auth?.kind === "oauth2-user";
     const installed = c.auth?.kind === "jwt-exchange";
     out.push(row("service", `service:${c.id}`, "connections", "batten.network.egress", { title: `${c.title} (${where})`, access: ["call"], status: "unchecked", detail: personal
-      ? `Each person connects their own ${c.title} account, and calls go out as them. Register ${callbackAddress()} as the sign-in return address of the app's client with ${c.title}; its client secret is ${c.auth.secret}. On sample data the app uses each operation's sample answer instead`
+      ? `Each person connects their own ${c.title} account, and calls go out as them. Register ${callbackAddress()} as the sign-in return address of the app's client with ${c.title}; its client secret is ${c.auth.secret}.${setupOf(c)} On sample data the app uses each operation's sample answer instead`
       : installed
-      ? `The app signs in to ${c.title} as itself, installed in your organisation: install it there, then set its private key (${c.auth.privateKey?.secret})${secrets.length > 1 ? ` and ${secrets.filter((x: string) => x !== c.auth.privateKey?.secret).join(", ")}` : ""}. On sample data the app uses each operation's sample answer instead`
+      ? `The app signs in to ${c.title} as itself, installed in your organisation: install it there, then set its private key (${c.auth.privateKey?.secret})${secrets.length > 1 ? ` and ${secrets.filter((x: string) => x !== c.auth.privateKey?.secret).join(", ")}` : ""}.${setupOf(c)} On sample data the app uses each operation's sample answer instead`
       : `Calls go out over https${secrets.length ? `, signed in with ${secrets.join(", ")}` : ""}; on sample data the app uses each operation's sample answer instead` }));
   }
   const asks = connect.asks ?? [];
@@ -133,3 +133,7 @@ export async function appNeeds(doc: AppDefinition, facts: HostFacts): Promise<Ne
   const missing = out.filter((n) => n.required && n.status === "missing").map((n) => n.title);
   return { application: document as UmfDocument, requirements: out, gaps, host: { id: host.id, mode: host.mode, identity: host.identity }, ready: missing.length === 0, missing };
 }
+
+/* How to set a ready-made service up (useService writes it into the connection's description). */
+const setupOf = (c: any) => { const m = /To set it up: (.*)$/s.exec(String(c.description ?? "")); return m ? ` ${m[1]}` : ""; };
+
