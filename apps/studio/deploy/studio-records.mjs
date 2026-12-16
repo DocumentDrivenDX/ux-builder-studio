@@ -548,6 +548,87 @@ const steps = [
     id: "remove-release-group-member", name: "Take someone out of a release group", record: "release_group_member", kind: "delete", roles: ["builder", "person", "service"],
     preconditions: [{ id: "not_owner", when: mayShare(v("params.target.app")), message: "Only the app's owner, its team's admins or the organisation's admins choose its release groups" }],
   }],
+  /* ---------- the App Expert: the models it may use, and how each person likes it to work ----------
+
+     The organisation's admins add the models the App Expert may use: here, what
+     people choose from (a name, the provider and the model). How the studio's
+     server calls each one (its address and API key) is kept in the host's
+     secret store, never here, and only the server reads it
+     (server/agent/settings.ts). Each person chooses how it works with them:
+     plan first, build straight away or interview them first; how thorough to
+     be; whether to keep going until done; and which model. Their tab sends
+     those choices with each message. */
+  ["addRecord", {
+    id: "expert_model",
+    title: "App Expert model",
+    description: "A model the App Expert may use, added by the organisation's admins",
+    fields: [
+      { name: "label", type: "text", title: "Name" },
+      { name: "provider", type: "text", title: "Provider", values: ["anthropic", "openai", "databricks", "openai-compatible", "ollama"] },
+      { name: "model", type: "text", title: "Model", description: "The provider's model id, or a Databricks serving endpoint" },
+      { name: "base_url", type: "text", title: "Address", required: false, description: "For an OpenAI-compatible service or Ollama" },
+      { name: "added_by", type: "email", title: "Added by" },
+      { name: "added_at", type: "datetime", title: "Added at" },
+    ],
+  }],
+  ["addAccess", { id: "expert_model_seen", record: "expert_model", roles: ["builder", "person", "service"], description: "Everyone may see which models the App Expert may use (never their keys)" }],
+  ["addAction", {
+    id: "add-expert-model", name: "Add a model", record: "expert_model", kind: "create",
+    inputs: ["id", "label", "provider", "model", "base_url"], optional: ["base_url"],
+    compute: { added_by: v("user.email"), added_at: { now: [] } },
+    roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_admin", when: isAdmin, message: "Only the organisation's admins add models" },
+      { id: "label_given", when: ne(v("params.label"), ""), message: "Give the model a name people will recognise" },
+      { id: "model_given", when: ne(v("params.model"), ""), message: "Say which model (the provider's model id, or the serving endpoint)" },
+      { id: "address_needed", when: or(and(ne(v("params.provider"), "openai-compatible"), ne(v("params.provider"), "ollama")), { present: [{ var: ["params.base_url", null] }] }), message: "An OpenAI-compatible service or Ollama needs its address" },
+    ],
+  }],
+  ["addAction", {
+    id: "rename-expert-model", name: "Rename a model", record: "expert_model", kind: "update",
+    inputs: ["label"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_admin", when: isAdmin, message: "Only the organisation's admins rename models" },
+      { id: "label_given", when: ne(v("params.label"), ""), message: "Give the model a name people will recognise" },
+    ],
+  }],
+  ["addAction", {
+    id: "remove-expert-model", name: "Remove a model", record: "expert_model", kind: "delete", roles: ["builder", "person"],
+    preconditions: [{ id: "not_admin", when: isAdmin, message: "Only the organisation's admins remove models" }],
+  }],
+  ["addRecord", {
+    id: "expert_preference",
+    title: "How the App Expert works with you",
+    description: "One person's choices for the App Expert",
+    fields: [
+      { name: "person", type: "email", title: "Person" },
+      { name: "working", type: "text", title: "How it works with you", values: ["plan-first", "build-now", "interview"] },
+      { name: "thoroughness", type: "text", title: "Thoroughness", values: ["quick", "thorough"] },
+      { name: "keep_going", type: "boolean", title: "Keep going until done" },
+      { name: "model", type: "text", title: "Model", required: false, description: "An App Expert model's id; none means the studio's own" },
+    ],
+  }],
+  ["addAccess", { id: "expert_preference_own", record: "expert_preference", roles: ["builder", "person"], when: eq(lower(v("row.person")), lower(v("user.email"))), description: "Each person sees only their own choices" }],
+  ["addAccess", { id: "expert_preference_server", record: "expert_preference", roles: ["service"], description: "The studio's server reads each person's choices as their turn starts" }],
+  ["addAction", {
+    id: "set-expert-preference", name: "Choose how the App Expert works with you", record: "expert_preference", kind: "create",
+    inputs: ["id", "working", "thoroughness", "keep_going", "model"], optional: ["model"],
+    compute: { person: lower(v("user.email")) },
+    roles: ["builder", "person"],
+    preconditions: [
+      { id: "preference_exists", when: not(some(rows("expert_preference"), eq(lower(v("row.person")), lower(v("user.email"))))), message: "You have chosen already: change your choices instead" },
+      { id: "model_unknown", when: or(not({ present: [{ var: ["params.model", null] }] }), some(rows("expert_model"), eq(v("row.id"), v("params.model")))), message: "There is no such model" },
+    ],
+  }],
+  ["addAction", {
+    id: "change-expert-preference", name: "Change how the App Expert works with you", record: "expert_preference", kind: "update",
+    inputs: ["working", "thoroughness", "keep_going", "model"], optional: ["working", "thoroughness", "keep_going", "model"], roles: ["builder", "person"],
+    preconditions: [
+      { id: "not_yours", when: eq(lower(v("params.target.person")), lower(v("user.email"))), message: "These are someone else's choices" },
+      { id: "model_unknown", when: or(not({ present: [{ var: ["params.model", null] }] }), some(rows("expert_model"), eq(v("row.id"), v("params.model")))), message: "There is no such model" },
+    ],
+  }],
+
   /* Unregistering an app (the studio's server removed it): defined last, as it removes
      the rows every record above keeps about the app. */
   ["addAction", {

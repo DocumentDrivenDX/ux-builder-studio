@@ -4,6 +4,7 @@ import type { AgentClientConfig } from "@ouispec/agent-react";
 import { resolveKnowledge } from "@ouispec/bindings";
 import { ouiRuntime, uiKnowledge } from "./oui-runtime";
 import { STUDIO_ATTACHMENT_LIMITS, mediaTypeOf, unreadableReason } from "../attachment-types";
+import { expertContext } from "./expert-settings";
 
 /* One file into a conversation's file area, with its progress. The bytes are
    the body; the name and type ride in headers. Refused files reject with the
@@ -49,7 +50,8 @@ export function agentConfig(session: { realtimeUrl: string | null; token: string
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           content,
-          context: { ...context, oui: ouiRuntime.snapshot(), uiKnowledge: resolveKnowledge(uiKnowledge, currentPath) },
+          // The person's App Expert settings ride with each message (server/agent/settings.ts).
+          context: { ...context, expert: expertContext(), oui: ouiRuntime.snapshot(), uiKnowledge: resolveKnowledge(uiKnowledge, currentPath) },
           ...(approval ? { approval } : {}),
           ...(resume ? { resume } : {}),
           ...(attachments?.length ? { attachments: attachments.map((a: { id: string }) => a.id) } : {}),

@@ -42,6 +42,7 @@ ddx:
 | FEAT-020 | The organisation, teams and studio roles | Admins, builders and members; teams own apps together; one person alone needs none of it | unprioritised | operator to assign | ADR-007; `account.ts` | — |
 | FEAT-021 | The library | Brand kits, connections and channels kept for a person, a team or everyone, versioned, shared on purpose | unprioritised | operator to assign | ADR-007; `library.ts` | — |
 | FEAT-022 | The app's requirements document | A HELIX PRD made from the app itself, shown in the studio and downloaded as Markdown or PDF | unprioritised | operator to assign | `umf.app` product; `prd.mjs`, `server/prd.ts` | — |
+| FEAT-023 | App Expert settings | How the App Expert works with each person, and the models admins let it use | unprioritised | operator to assign | `server/agent/settings.ts`, `ExpertSettings.tsx` | — |
 
 ## Dependencies
 
@@ -66,6 +67,7 @@ ddx:
 | FEAT-020 | FEAT-001, FEAT-005 | Required | Roles and teams need who the person is, and extend app ownership |
 | FEAT-021 | FEAT-007, FEAT-009, FEAT-020 | Required | Items are kits, connections and channels; who sees them follows scopes |
 | FEAT-022 | FEAT-003, FEAT-006, FEAT-018 | Required | Made from the definition, its backlog and checks; a release's document is the release's |
+| FEAT-023 | FEAT-020 | Required | Only the organisation's admins add models |
 
 ## Diagram
 
@@ -84,7 +86,7 @@ ddx:
 - FEAT-001, FEAT-005, FEAT-020
 
 ### Building
-- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014, FEAT-018, FEAT-021, FEAT-022
+- FEAT-002, FEAT-003, FEAT-008, FEAT-009, FEAT-011, FEAT-012, FEAT-014, FEAT-018, FEAT-021, FEAT-022, FEAT-023
 
 ### Data and release
 - FEAT-004, FEAT-006, FEAT-007, FEAT-013, FEAT-019

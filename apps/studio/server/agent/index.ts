@@ -10,8 +10,10 @@ import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import { historyOf, loadBuiltinTools, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
 import { generateText } from "ai";
-import { pickModel, describeModel } from "./model.js";
+import { pickModel, describeModel, modelOf, TURN_EXTRAS, type ModelSettings } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
+import { instructions, keyAvailable, KEEP_GOING_ROUNDS, modelSettings, modelStatus, preferencesOf, roundsFor, saveModel, forgetModel, SettingsError } from "./settings.js";
+import { isAdmin } from "../account.js";
 import { ConversationError, conversations, type Scope } from "./conversations.js";
 import { listApps } from "../apps.js";
 import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
@@ -34,15 +36,23 @@ function userOfToken(token: string) {
 }
 
 /* A turn's rounds, and its last one. Building an app is many changes in a row;
-   when a turn uses its rounds, its last step calls no tool and writes the
-   reply, so the person always hears what was built, what was refused and what
-   is left, never an empty "Used 24 tools". */
-const MAX_ROUNDS = 24;
-const LAST_STEP_NOTE = `This is the last step of this turn: you have used the ${MAX_ROUNDS} rounds a turn may take, so no tool can run now. Write your reply as text: what you built and checked this turn, any change that was refused (and what you will do about it), what is left, and that you will carry on when the person says go on.`;
+   a turn takes the rounds the person's choices allow (settings.ts: many more
+   when they asked it to keep going until done). When a turn uses them, its last
+   step calls no tool and writes the reply, so the person always hears what was
+   built, what was refused and what is left, never an empty "Used 24 tools". */
+const lastStepNote = (rounds: number) => `This is the last step of this turn: you have used the ${rounds} rounds a turn may take, so no tool can run now. Write your reply as text: what you built and checked this turn, any change that was refused (and what you will do about it), what is left, and that you will carry on when the person says go on.`;
 const turnPolicy = {
   classifyTurn: () => "normal",
-  prepareStep: async ({ steps }: { steps: unknown[] }) => (steps.length >= MAX_ROUNDS - 1 ? { toolChoice: "none" as const, note: LAST_STEP_NOTE } : {}),
+  prepareStep: async ({ steps, turn }: { steps: unknown[]; turn?: { context?: unknown } }) => {
+    const rounds = roundsFor(preferencesOf(turn?.context));
+    return steps.length >= rounds - 1 ? { toolChoice: "none" as const, note: lastStepNote(rounds) } : {};
+  },
 };
+/* A turn that keeps going has time to: the whole plan built and checked. */
+const TURN_DEADLINE_MS = 45 * 60_000;
+
+/* The model each running turn uses, when its person chose one an admin set up. */
+const turnModels = new Map<string, ModelSettings>();
 
 /* Which turn runs in each conversation now (only while this process runs). */
 const running = new Map<string, string>();
@@ -69,6 +79,17 @@ const store = {
   runningTurn: (conversationId: string) => running.get(conversationId) ?? null,
   turnEnded(turnId: string) { for (const [c, t] of running) if (t === turnId) running.delete(c); },
 };
+
+/* One tiny request, to see that a model answers. */
+const ping = (model: unknown) => generateText({ model, prompt: "Reply with the word ok.", maxOutputTokens: 8 } as any);
+
+/* Why a model didn't answer, in plain words. */
+function problemOf(e: any, keyHint: string) {
+  const raw = e?.data?.error?.message ?? e?.message ?? String(e);
+  if (/credit balance/i.test(raw)) return "The AI provider account has no credits. Add credits in the provider's console (for Claude: Settings → Billing); the assistant starts working as soon as they land.";
+  if (/api.key|authentication|x-api-key|401/i.test(raw)) return `The AI provider rejected the API key. ${keyHint}`;
+  return `The AI model is not available: ${raw}`;
+}
 
 export async function startAgent({ webOrigins, realtimePort = 3331, workerPort = 8091 }: { webOrigins: string[]; realtimePort?: number; workerPort?: number }) {
   const internalKey = randomBytes(24).toString("hex");
@@ -100,7 +121,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   // Tabs reach the realtime server through the studio's own address (/socket.io/, see proxy.ts), unless it is published elsewhere.
   const publicRealtimeUrl = process.env.STUDIO_REALTIME_PUBLIC_URL ?? null;
 
-  const { model, modelFor, extras, label } = pickModel();
+  const { model, modelFor, label } = pickModel();
+  const extras = label === "scripted" ? {} : TURN_EXTRAS;
 
   /* Is the model usable right now? A tiny request at start-up, then every
      minute while it is not, so the assistant panel can say why (no credits, a
@@ -112,17 +134,12 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   const check = async () => {
     if (label === "scripted" || modelFor) return;
     try {
-      await generateText({ model, prompt: "Reply with the word ok.", maxOutputTokens: 8, ...(extras.temperature === null ? {} : {}) } as any);
+      await ping(model);
       health.ok = true;
       health.problem = null;
     } catch (e: any) {
       health.ok = false;
-      const raw = e?.data?.error?.message ?? e?.message ?? String(e);
-      health.problem = /credit balance/i.test(raw)
-        ? "The AI provider account has no credits. Add credits in the Claude Console (Settings → Billing); the assistant starts working as soon as they land."
-        : /api.key|authentication|x-api-key|401/i.test(raw)
-          ? "The AI provider rejected the API key. Check ANTHROPIC_API_KEY / OPENAI_API_KEY in apps/studio/.env and restart the studio."
-          : `The AI model is not available: ${raw}`;
+      health.problem = problemOf(e, "Check ANTHROPIC_API_KEY / OPENAI_API_KEY in apps/studio/.env and restart the studio.");
     }
     health.checkedAt = new Date().toISOString();
     if (!health.ok) setTimeout(check, 60000).unref();
@@ -130,19 +147,26 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   void check();
   const worker = await startContainerAgentWorker({
     model,
-    // Asked once per turn: the model is called with that person's token.
-    ...(modelFor ? { modelFactory: (turn: { userToken?: string }) => modelFor(turn) } : {}),
+    // Asked once per turn: the model the person chose, else the studio's; a
+    // Databricks one is called with that person's token.
+    modelFactory: ({ turnId, userToken }: { turnId: string; userToken?: string }) => {
+      const chosen = turnModels.get(turnId);
+      if (chosen) return modelOf(chosen, userToken);
+      return modelFor ? modelFor({ userToken }) : model;
+    },
     ...extras,
     realtime: { url: realtimeUrl, apiKey: internalKey },
-    systemPrompt: () => systemPrompt(),
+    // The studio's instructions, then how this person asked it to work with them.
+    systemPrompt: ({ context }: { context?: unknown }) => `${systemPrompt()}\n\n${instructions(preferencesOf(context))}`,
     // OUI's own ways to ask the person: a choice as buttons (present_options), a yes or no
     // (confirm_action) and an open decision (request_user_decision). Each ends the turn;
     // the panel shows the choices as buttons, and the one clicked is the person's reply.
     tools: loadBuiltinTools(),
     // The files a person attaches: given to the model with their message, and reachable with the attachment tools.
     attachments: { store: attachmentStore(realtimeUserOf), perMessage: LIMITS.perMessage, pdfAsDocument: false },
-    maxRounds: MAX_ROUNDS,
+    maxRounds: KEEP_GOING_ROUNDS,
     turnPolicy,
+    turnDeadlineMs: TURN_DEADLINE_MS,
     // Building an app runs UMF validation and a Postgres deploy inside a page action;
     // give the tab time to answer.
     uiActions: { resultTimeoutMs: 240000 },
@@ -150,7 +174,10 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     getDb: async () => ({}),
     getHistory: async (conversationId: string, _db: unknown, turn: { turnId: string }) => store.historyFor(conversationId, turn.turnId),
     persistMessages: async ({ turnId, conversationId, messages }: any) => { store.persist(conversationId, turnId, historyOf(messages)); },
-    onTurnEnd: (outcome: any) => store.turnEnded(outcome.turnId),
+    onTurnEnd: (outcome: any) => {
+      store.turnEnded(outcome.turnId);
+      turnModels.delete(outcome.turnId);
+    },
     port: workerPort,
     workerApiKey: workerKey,
   } as any);
@@ -166,6 +193,32 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     app.get("/api/agent/session", (req, res) => {
       res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
+    /* The App Expert's models, as this server calls them. Everyone may ask which
+       of them it can call (never a key); only the organisation's admins set one
+       up, check it or remove it. The records keep what people choose from. */
+    const settingsRoute = (fn: (req: express.Request) => Promise<unknown>, adminOnly = true) => async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      try {
+        if (adminOnly && !isAdmin(userOf(req))) return res.status(403).json({ ok: false, code: "NOT_ADMIN", message: "Only the organisation's admins set up the App Expert's models" });
+        res.json(await fn(req));
+      } catch (e) {
+        if (e instanceof SettingsError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });
+        next(e);
+      }
+    };
+    app.get("/api/expert/models", settingsRoute(async (req) => ({ studio: { label, available: health.ok, problem: health.problem }, models: await modelStatus(String(req.query.ids ?? "").split(",").filter(Boolean)) }), false));
+    app.put("/api/expert/models/:id", settingsRoute(async (req) => ({ ok: true, ...(await saveModel(String(req.params.id), req.body ?? {})) })));
+    app.delete("/api/expert/models/:id", settingsRoute(async (req) => { await forgetModel(String(req.params.id)); return { ok: true }; }));
+    app.post("/api/expert/models/:id/check", settingsRoute(async (req) => {
+      const s = await modelSettings(String(req.params.id));
+      if (!s) throw new SettingsError(404, "NOT_FOUND", "This studio has no settings for that model: save them first");
+      if (!keyAvailable(s)) return { ok: false, problem: "It has no API key, and the studio has none for its provider: add one." };
+      try {
+        await ping(modelOf(s, sessionOf(req)?.catalogToken ?? null));
+        return { ok: true, problem: null };
+      } catch (e) {
+        return { ok: false, problem: problemOf(e, "Save its key again.") };
+      }
+    }));
     // Each person's conversations are their own.
     const mine = (req: express.Request, ids: string[]) => {
       const who = userOf(req).email;
@@ -184,7 +237,12 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         // A message's files travel by reference: each must be one of this conversation's, not removed.
         const attachments = approval || resume ? [] : refsFor(conversationId, req.body?.attachments);
         if (!approval && !resume && !String(content).trim() && !attachments.length) return res.status(400).json({ ok: false, code: "EMPTY", message: "Write a message or attach a file" });
+        // The model the person chose: only ever one an admin set up on this server.
+        const chosen = preferencesOf(context).model;
+        const settings = chosen ? await modelSettings(chosen) : null;
+        if (chosen && (!settings || !keyAvailable(settings))) return res.status(409).json({ ok: false, code: "MODEL_UNAVAILABLE", message: "The model you chose for the App Expert isn't set up on this studio. Choose another in the App Expert's settings (the gear above the conversation)." });
         const turnId = randomUUID();
+        if (settings) turnModels.set(turnId, settings);
         const socketRoom = `turn:${turnId}`;
         const userId = realtimeUserOf(userOf(req).email);
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
@@ -202,7 +260,10 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
           ...(previous ? { supersedes: [previous] } : {}),
         } as AgentTurnPayload;
         const sent = await fetch(`${workerUrl}/turns`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": workerKey }, body: JSON.stringify(payload) });
-        if (sent.status !== 202) return res.status(502).json({ ok: false, code: "WORKER", message: `The agent did not take the turn: ${sent.status} ${await sent.text()}` });
+        if (sent.status !== 202) {
+          turnModels.delete(turnId);
+          return res.status(502).json({ ok: false, code: "WORKER", message: `The agent did not take the turn: ${sent.status} ${await sent.text()}` });
+        }
         res.json({ turnId, socketRoom, roomToken: token });
       } catch (e) {
         if (e instanceof ConversationError) return res.status(e.status).json({ ok: false, code: e.code, message: e.message });

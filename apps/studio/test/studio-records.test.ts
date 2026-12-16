@@ -130,6 +130,24 @@ test("on a running Batten host: gaps record who and when; admins, teams, app sha
     const gone = await records.snapshot("studio-server");
     for (const r of ["app_share", "app_notice", "notice_dismissal", "schedule_pause", "app_release", "release_channel", "release_group_member"]) assert.deepEqual(gone[r] ?? [], [], `${r} goes with the app`);
 
+    // The App Expert's models: only the organisation's admins add them; their keys and addresses are never here.
+    assert.equal(await code("casey", "add-expert-model", { id: "m1", label: "Opus", provider: "anthropic", model: "claude-opus-5-5" }), "NOT_ADMIN");
+    assert.equal(await code("alex", "add-expert-model", { id: "m2", label: "Local", provider: "openai-compatible", model: "qwen" }), "ADDRESS_NEEDED");
+    assert.equal(await code("alex", "add-expert-model", { id: "m1", label: "Opus", provider: "anthropic", model: "claude-opus-5-5" }), "ok");
+    const model = (await records.snapshot("casey")).expert_model[0];
+    assert.equal(model.added_by, "alex.morgan@harborvale.example");
+    assert.equal(await code("casey", "rename-expert-model", { target: "m1", label: "Mine" }), "NOT_ADMIN");
+    assert.equal(await code("alex", "rename-expert-model", { target: "m1", label: "Claude Opus" }), "ok");
+    // Each person's own choices, seen only by them and the studio's server.
+    assert.equal(await code("casey", "set-expert-preference", { id: "pc", working: "build-now", thoroughness: "quick", keep_going: true, model: "nope" }), "MODEL_UNKNOWN");
+    assert.equal(await code("casey", "set-expert-preference", { id: "pc", working: "build-now", thoroughness: "quick", keep_going: true, model: "m1" }), "ok");
+    assert.equal(await code("casey", "set-expert-preference", { id: "pc2", working: "plan-first", thoroughness: "quick", keep_going: false }), "PREFERENCE_EXISTS");
+    assert.equal((await records.snapshot("casey")).expert_preference[0].person, "casey.brooks@harborvale.example");
+    assert.deepEqual((await records.snapshot("alex")).expert_preference ?? [], [], "someone else's choices are not seen");
+    assert.equal(await code("alex", "change-expert-preference", { target: "pc", working: "interview" }), "NOT_FOUND", "nor changed");
+    assert.equal(await code("casey", "change-expert-preference", { target: "pc", working: "interview", model: "" }), "ok");
+    assert.equal((await records.snapshot("studio-server")).expert_preference[0].working, "interview");
+
     assert.equal(await code("sam", "remove-team", { target: "lit" }), "ok", "a team admin removes it, with its members, in one transaction");
     assert.deepEqual((await records.snapshot("studio-server")).team_member, []);
   } finally {

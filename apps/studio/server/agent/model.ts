@@ -30,36 +30,42 @@ export function databricksModel(endpoint: string, token: string | null | undefin
   return createOpenAI({ baseURL: `${needHost()}/serving-endpoints`, apiKey: "databricks", fetch: withToken }).chat(endpoint);
 }
 
-export function pickModel(): { model: any; modelFor?: (turn: { userToken?: string }) => any; extras: Record<string, unknown>; label: string } {
+/* How to call one model: its provider, the provider's model id (or a Databricks
+   serving endpoint), and for some an address and a key. A model with no key of
+   its own uses the studio's (ANTHROPIC_API_KEY, OPENAI_API_KEY). */
+export const PROVIDERS = ["anthropic", "openai", "databricks", "openai-compatible", "ollama"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+export type ModelSettings = { provider: Provider; model: string; baseUrl?: string | null; key?: string | null };
+
+/* The model a turn calls; a Databricks one as the signed-in person (userToken). */
+export function modelOf(s: ModelSettings, userToken?: string | null): any {
+  switch (s.provider) {
+    case "anthropic": return createAnthropic({ apiKey: s.key || process.env.ANTHROPIC_API_KEY })(s.model);
+    case "openai": return createOpenAI({ apiKey: s.key || process.env.OPENAI_API_KEY }).chat(s.model);
+    case "databricks": return databricksModel(s.model, userToken);
+    case "openai-compatible": return createOpenAI({ baseURL: s.baseUrl ?? undefined, apiKey: s.key || "none" }).chat(s.model);
+    case "ollama": return createOpenAI({ baseURL: s.baseUrl || process.env.OLLAMA_URL || "http://localhost:11434/v1", apiKey: "ollama" }).chat(s.model);
+  }
+}
+
+/* What every turn is called with, whichever model it uses: none of these models
+   takes forced tool choice or (Claude) sampling parameters, and Claude's prompt
+   cache is marked (other providers ignore the mark). */
+export const TURN_EXTRAS = { promptCacheBreakpoint: PROMPT_CACHE_BREAKPOINTS.anthropic, forcedToolChoice: false, temperature: null, maxTokens: 32000 };
+
+export function pickModel(): { model: any; modelFor?: (turn: { userToken?: string }) => any; settings: ModelSettings | null; label: string } {
   const choice =
     process.env.STUDIO_MODEL ??
     (process.env.ANTHROPIC_API_KEY ? "anthropic:claude-opus-5-5" : process.env.OPENAI_API_KEY ? "openai:gpt-4.1" : "scripted");
   const [provider, ...rest] = choice.split(":");
   const id = rest.join(":");
-  if (provider === "anthropic") {
-    const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    // Current Claude models reject forced tool choice and sampling parameters.
-    return { model: anthropic(id || "claude-opus-5-5"), extras: { promptCacheBreakpoint: PROMPT_CACHE_BREAKPOINTS.anthropic, forcedToolChoice: false, temperature: null, maxTokens: 32000 }, label: `anthropic:${id || "claude-opus-5-5"}` };
-  }
-  if (provider === "openai") {
-    const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    return { model: openai.chat(id || "gpt-4.1"), extras: {}, label: `openai:${id || "gpt-4.1"}` };
-  }
-  if (provider === "databricks") {
-    const endpoint = id || "databricks-claude-opus-5-5";
-    const claude = /claude/i.test(endpoint);
-    return {
-      model: databricksModel(endpoint, null),
-      modelFor: ({ userToken }) => databricksModel(endpoint, userToken),
-      extras: { forcedToolChoice: false, ...(claude ? { temperature: null, maxTokens: 32000 } : {}) },
-      label: `databricks:${endpoint}`,
-    };
-  }
-  if (provider === "ollama") {
-    const ollama = createOpenAI({ baseURL: process.env.OLLAMA_URL ?? "http://localhost:11434/v1", apiKey: "ollama" });
-    return { model: ollama.chat(id), extras: { forcedToolChoice: false }, label: `ollama:${id}` };
-  }
-  return { model: scriptedModel(), extras: {}, label: "scripted" };
+  const fallback: Record<string, string> = { anthropic: "claude-opus-5-5", openai: "gpt-4.1", databricks: "databricks-claude-opus-5-5" };
+  if (!(PROVIDERS as readonly string[]).includes(provider) || provider === "openai-compatible") return { model: scriptedModel(), settings: null, label: "scripted" };
+  const settings: ModelSettings = { provider: provider as Provider, model: id || fallback[provider] || "" };
+  const label = `${provider}:${settings.model}`;
+  // A Databricks endpoint is called as the person whose turn it is (ADR-002).
+  if (provider === "databricks") return { model: modelOf(settings, null), modelFor: ({ userToken }) => modelOf(settings, userToken), settings, label };
+  return { model: modelOf(settings), settings, label };
 }
 
 export function describeModel(label: string) {

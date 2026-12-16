@@ -4,7 +4,8 @@
    widgets, so an irreversible step waits for the person's click. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard, useAgent, useAgentStatus } from "@ouispec/agent-react";
-import { Button, Card, Icon, MenuButton, Notice, StatusPill } from "@ux-builder/ui";
+import { Button, Card, Icon, MenuButton, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
+import { iconSettings } from "@ux-builder/ui/icons";
 import { api, type VersionChanges } from "../api";
 import { ASK, START, reportBuilding, showChange, type Panel } from "../studio";
 import type { Plan } from "../rooms/plan";
@@ -20,6 +21,10 @@ import { useSession } from "../session";
 import { ACCEPT } from "../attachment-types";
 import { useThumbnails } from "./thumbnails";
 import { FilePreview, type PreviewFile } from "./FilePreview";
+import { ExpertSettings } from "./ExpertSettings";
+import { loadExpertSettings, useExpertSettings } from "./expert-settings";
+
+registerIcons(iconSettings);
 
 const CONVERSATION_STRINGS = { assistant: "App Expert", replying: REPLYING_PHRASES, replyingStatus: "Working on a reply…" };
 
@@ -265,6 +270,12 @@ function LiveChat({ session }: { session: AgentSession }) {
   const { me } = useSession();
   const appId = inApp ? decodeURIComponent(path.split("/apps/")[1]?.split("/")[0] ?? "") || null : null;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const expert = useExpertSettings();
+  // This person's App Expert settings, which ride with each of their messages.
+  useEffect(() => { if (me) void loadExpertSettings(me); }, [me?.id]);
+  const studioLabel = session.model === "scripted" ? "scripted builder" : modelName(session.model);
+  const chosenModel = expert.models.find((m) => m.id === expert.preferences.model) ?? null;
   const historyAvailable = !!agent.history?.available;
   const problem = useModelProblem(session.problem);
   const status = (useAgentStatus() as any) ?? {};
@@ -439,6 +450,9 @@ function LiveChat({ session }: { session: AgentSession }) {
               <DockControls />
             </>
           )}
+          <Button variant="text" size="sm" onClick={() => setSettingsOpen(true)} aria-label="App Expert settings: how it works with you, and its model" title="Settings">
+            <Icon name="settings" />
+          </Button>
           <MenuButton icon="more" buttonLabel="More: export this conversation" variant="text" size="sm" align="end" items={[
             { label: "Export conversation (Markdown)", onSelect: exportMarkdown, disabled: !(agent.messages ?? []).length },
             { label: "Export full session record (JSON)", onSelect: exportJson, disabled: !(agent.messages ?? []).length },
@@ -451,7 +465,8 @@ function LiveChat({ session }: { session: AgentSession }) {
           ) : null}
         </div>
       </header>
-      <p className="studio-chat__model" title={session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{session.model === "scripted" ? "Scripted builder (no AI model configured)" : modelName(session.model)}</p>
+      <p className="studio-chat__model" title={chosenModel ? `${chosenModel.provider}:${chosenModel.model}` : session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{chosenModel ? chosenModel.label : session.model === "scripted" ? "Scripted builder (no AI model configured)" : studioLabel}</p>
+      <ExpertSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} studioLabel={studioLabel} />
       {problem ? <Notice tone="warning" title="The App Expert can't reply yet">{problem}</Notice> : null}
       <ApprovalCard
         components={{

@@ -353,6 +353,13 @@ a model of your choice. Calls are billed to your own account.
    name, for example `anthropic:claude-opus-5-5`. If the key is wrong or
    has no credit, the panel says so.
 
+   The gear at the top of the panel opens the App Expert's settings: how it
+   works with you (plan first, build straight away, or interview you first),
+   how thorough it is, whether it keeps going until it's done, and which
+   model it uses for you. Admins can add more models there, each with its
+   own API key; keys added there are kept in the studio's secret store, not
+   in `.env`.
+
 The key is a secret. `apps/studio/.env` is ignored by git, so it is never
 committed; don't paste keys into chats, pull requests or screenshots. Restart
 the studio after changing `.env`.
