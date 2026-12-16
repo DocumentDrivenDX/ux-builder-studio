@@ -93,7 +93,7 @@ export function AppRoom() {
     const def = s.view?.definition;
     if (!def) return { ok: false as const, code: "NO_APP", message: "No app is open" };
     const person = s.people.find((p) => p.id === (input.person ?? s.person?.id)) ?? s.people[0];
-    if (!person) return { ok: false as const, code: "NO_PEOPLE", message: "The app has no sample people" };
+    if (!person) return { ok: false as const, code: "NO_PEOPLE", message: "The app has no sample people yet: add them (setIdentities, with a person for each role) before using the preview" };
     const client = httpClient(def.id, person);
     const rt = createRuntime(def, indexOf(def), person, await client.snapshot());
     const location = input.screen ? { screen: input.screen, ...(input.param != null ? { param: input.param } : {}) } : input.person && input.person !== s.person?.id ? null : s.location ?? null;
@@ -166,7 +166,7 @@ export function AppRoom() {
     async tryExpression(input) {
       if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
       const person = s.people.find((p) => p.id === (input.person ?? s.person?.id)) ?? s.people[0];
-      if (!person) return { ok: false, code: "NO_PEOPLE", message: "The app has no sample people" };
+      if (!person) return { ok: false, code: "NO_PEOPLE", message: "The app has no sample people yet: add them (setIdentities, with a person for each role) before using the preview" };
       const early = tryExpression(s.view.definition, null, person, input);
       if (early) return early;
       try {

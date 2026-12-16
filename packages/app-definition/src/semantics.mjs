@@ -415,7 +415,11 @@ export function uxSemantics(value, context) {
     reached.add(h.screen);
     roleList(h.roles, `/shell/home/${i}/roles`);
   });
+  // A role only the app's schedules run as, given to no sample person, is the app itself: nobody signs in with it.
+  const peopleRoles = new Set(list(idx.app.samples?.identities).flatMap((p) => list(p.roles)));
+  const scheduleOnly = new Set(list(idx.app.schedules).map((x) => x.role).filter((r) => !peopleRoles.has(r)));
   for (const r of roleIds) {
+    if (scheduleOnly.has(r)) continue;
     const navFor = list(value.shell?.navigation).filter((n) => !list(n.roles).length || list(n.roles).includes(r));
     if (!navFor.length) add("UX_ROLE_NO_NAV", "/shell/navigation", `Role ${r} has no navigation destination`);
   }

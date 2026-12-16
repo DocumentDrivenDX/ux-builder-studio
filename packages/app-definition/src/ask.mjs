@@ -58,7 +58,7 @@ export function askProblems(value, idx, add) {
     if (idx.sources?.has(rec.id)) add("CONNECT_SOURCE", `${at}/record`, `${rec.name} reads the data catalog; an ask writes the app's own records`);
     const names = new Set(rec.fields.map((f) => f.name));
     if (a.where) ruleProblems(a.where, `${at}/where`, add, ROW_VARS);
-    for (const [k, r] of rulesOf(a.context)) ruleProblems(r, `${at}/context/${k}`, add, ["params", "param", "user", "app"]);
+    for (const [k, r] of rulesOf(a.context)) ruleProblems(r, `${at}/context/${k}`, add, ["params", "param", "user", "app", "row", "outer"]);
     for (const [k, r] of rulesOf(a.input)) ruleProblems(r, `${at}/input/${k}`, add, ROW_VARS);
     if (!rulesOf(a.input).length) add("ASK_INPUT", `${at}/input`, `Ask ${a.id} must say what the model is told about each row`);
     const answers = rulesOf(a.answer);

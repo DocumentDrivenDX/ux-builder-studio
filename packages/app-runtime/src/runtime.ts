@@ -535,7 +535,7 @@ export function validateInputs(inputs: InputSpec[], values: Record<string, unkno
     }
     if (s.control === "checkbox" || s.control === "switch" || s.control === "file") continue;
     if (blank(v)) {
-      if (s.required) errors[s.id] = CHOOSE_CONTROLS.has(s.control) ? `Choose ${article(lower)} ${lower}` : `Enter the ${lower}`;
+      if (s.required) errors[s.id] = CHOOSE_CONTROLS.has(s.control) ? `Choose ${article(lower)} ${lower}` : (/[?:]$/.test(s.label.trim()) || s.label.trim().split(/\s+/).length > 4 ? `Fill in “${s.label.trim()}”` : `Enter the ${lower}`);
       continue;
     }
     if (NUMBER_CONTROLS.has(s.control) || s.field?.scalarType === "integer" || s.field?.scalarType === "decimal") {
