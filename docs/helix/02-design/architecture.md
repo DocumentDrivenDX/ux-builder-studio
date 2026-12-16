@@ -132,6 +132,20 @@ request to Batten; the status column says which exist):
 | Destroying an app's assets | `lifecycle.ts` purge | To open ([proposal 3](../../upstream-proposals.md)) |
 | Usage records for an app's host | `usage.ts` | To open ([proposal 4](../../upstream-proposals.md)) |
 | Groups as principals on the Databricks host | `auth.ts` reads groups from SCIM | To open |
+| A person's own account on another service (OAuth sign-in per person, tokens kept per person) for an app's `umf.connect` connections | `person-connections.ts`: the sign-in, the callback and the tokens, in the studio's secrets | SD-021, to open |
+| Undoing an action's run (the rows before and after, put back while unchanged since) | `undo.ts` keeps each run's changes for ten minutes in the server's memory; the engine's `undo.mjs` does the work | SD-025, to open |
+
+Some things apps do need no new Batten service, only the studio's handler running where
+Batten's would:
+
+- **Files people bring in** (`umf.connect` imports with `file`: CSV, calendar `.ics`,
+  JSON). The browser reads the file and sends its items in parts of 256; the import
+  runs as an action like any other. On Batten it is the same `umf.connect` handler gap
+  as imports and calls from services.
+- **AI steps inside an app** (`umf.connect` asks). They call `batten.model`
+  (CONTRACT-024) through an alias the app declares (structured output, a token
+  limit), so the app's host needs a model binding. In the studio they run through
+  `app-model.ts`, with an hourly token budget per app.
 
 The vendored Batten (`vendor/batten`) is pinned behind the tip of its integration branch
 (pull request #11's branch); the inventory above is read from that branch.
@@ -143,6 +157,8 @@ The vendored Batten (`vendor/batten`) is pinned behind the tip of its integratio
 | Who is the person, their groups | Their forwarded token, SCIM `/Me` (`auth.ts`) | Same |
 | Catalog and SQL reads and changes | Their forwarded token (`catalog/unity.ts`) | Same |
 | App Expert model calls | The person (`agent/model.ts`, per turn through OUI's `modelFactory`) | The person |
+| An app's AI steps (`umf.connect` asks) | The person who ran the action (`app-model.ts`); a schedule's AI step on Databricks has no person and is refused in plain words | The person |
+| An app's calls with a person's own account (`oauth2-user`) | That person's token on the other service, refreshed by the studio (`person-connections.ts`) | The person |
 | Start-up model health check | None: not called for the Databricks model (`agent/index.ts`) | None: no call without a person |
 | App connection secrets (write, and read for live calls) | **Service principal** (`host.ts`) | The person, or a listed exception |
 | Identity in `databricks-cli` mode | The signed-in CLI user's token from `serviceToken()`, which is the app's principal when `DATABRICKS_CLIENT_ID` and `_SECRET` are set (`auth.ts`, `databricks.ts`) | The person; a developer-machine mode only |
