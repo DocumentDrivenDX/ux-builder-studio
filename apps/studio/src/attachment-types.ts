@@ -54,5 +54,34 @@ export function unreadableReason(name: string, mediaType: string) {
   return `The App Expert can't read ${ext ? `.${ext} files` : "this kind of file"}. It reads pictures, PDFs, Word and Excel files, and text.`;
 }
 
+/* How much text one message may bring: about 30,000 tokens, what the App Expert is
+   given of a turn's files (OUI's DEFAULT_TURN_ATTACHMENT_TOKENS). More is not read
+   well in one go, so it is refused rather than half-read. Word and Excel files are
+   counted by their size, a little over their text. */
+export const TEXT_BYTES_PER_MESSAGE = 120_000;
+
+export type Brought = { name: string; size: number; type?: string | null };
+const kb = (n: number) => `${Math.max(1, Math.round(n / 1000))} KB`;
+const AFTER = "Attach the few that matter most (for a product's documents: the vision, the requirements and the feature list), and the App Expert asks for others when it needs them.";
+
+/** Why a batch of files is refused whole, or null when the message can take them all. The
+    composer checks it before any upload; the server checks a message's files again. */
+export function overloadReason({ adding, onMessage = [], inConversation = 0 }: { adding: Brought[]; onMessage?: Brought[]; inConversation?: number }): string | null {
+  const { perMessage, perConversation } = STUDIO_ATTACHMENT_LIMITS;
+  const all = [...onMessage, ...adding];
+  const what = adding.length === 1 ? "That file wasn't" : `None of those ${adding.length} files were`;
+  if (all.length > perMessage) {
+    return `${what} attached: a message takes at most ${perMessage} files, and this would make ${all.length}. ${AFTER}`;
+  }
+  if (inConversation + adding.length > perConversation) {
+    return `${what} attached: a conversation takes at most ${perConversation} files, and it has ${inConversation}. Start a new chat for another set. ${AFTER}`;
+  }
+  const text = all.filter((f) => kindOf(mediaTypeOf(f.name, f.type)) === "text").reduce((n, f) => n + f.size, 0);
+  if (text > TEXT_BYTES_PER_MESSAGE) {
+    return `${what} attached: one message takes about ${kb(TEXT_BYTES_PER_MESSAGE)} of text, and this would be ${kb(text)}. ${AFTER}`;
+  }
+  return null;
+}
+
 /** What the file picker offers. */
 export const ACCEPT = [...STUDIO_ATTACHMENT_LIMITS.mediaTypes.image, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.pdf, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.text, ...Object.keys(BY_EXTENSION).map((e) => `.${e}`)].join(",");

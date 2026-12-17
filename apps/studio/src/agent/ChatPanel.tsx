@@ -8,7 +8,7 @@ import { Button, Card, Icon, MenuButton, Notice, StatusPill, registerIcons } fro
 import { iconSettings } from "@ux-builder/ui/icons";
 import { api, type VersionChanges } from "../api";
 import { ASK, START, reportBuilding, showChange, type Panel } from "../studio";
-import type { Plan } from "../rooms/plan";
+import { fitCounts, type Plan } from "../rooms/plan";
 import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
@@ -18,13 +18,19 @@ import { HistoryView } from "./HistoryView";
 import { DockControls, MinimizedBar, useDock } from "./ChatDock";
 import { useAgentPlace, usePresentation } from "./presentation";
 import { useSession } from "../session";
-import { ACCEPT } from "../attachment-types";
+import { ACCEPT, overloadReason } from "../attachment-types";
 import { useThumbnails } from "./thumbnails";
 import { FilePreview, type PreviewFile } from "./FilePreview";
 import { ExpertSettings } from "./ExpertSettings";
 import { loadExpertSettings, useExpertSettings } from "./expert-settings";
 
 registerIcons(iconSettings);
+
+/* Why a message didn't go (OUI's sendMessage answers notSent): said to the person, with their words put back in the box. */
+const NOT_SENT: Record<string, string> = {
+  file_refused: "Your message wasn't sent: a file on it can't go (it's marked in red). Take it off, then send again.",
+  conversation_changed: "Your message wasn't sent: its files were attached in another conversation. Take them off and attach them here again.",
+};
 
 const CONVERSATION_STRINGS = { assistant: "App Expert", replying: REPLYING_PHRASES, replyingStatus: "Working on a reply…" };
 
@@ -75,6 +81,25 @@ function appliedBy(tc: any): Applied | null {
   return { app: typeof d.app === "string" ? d.app : null, previous: typeof d.previous === "number" ? d.previous : null, version: d.version, checks: d.checkCount ?? null, step: Number.isInteger(step) && step > 0 ? step : null };
 }
 
+/* What was asked for, and what the studio can and can't build of it: first on the plan, so nothing is a surprise later. */
+function fitSections(asked?: Plan["asked"]) {
+  if (!asked?.length) return [];
+  const n = fitCounts(asked);
+  const group = (label: string, fit: string, detail: boolean) => {
+    const items = asked.filter((a) => a.fit === fit);
+    return items.length ? [
+      { type: "TextBlock", text: `${label} (${items.length})`, weight: "Bolder", spacing: "Small", wrap: true, ...(fit === "cannot" ? { color: "Attention" } : fit === "partly" ? { color: "Warning" } : {}) },
+      { type: "TextBlock", text: items.map((a) => `- ${a.what}${detail ? `: ${a.how}${a.instead ? `. Meanwhile: ${a.instead}` : ""}` : ""}`).join("\n"), wrap: true },
+    ] : [];
+  };
+  return [
+    { type: "TextBlock", text: `What you asked for: ${n.builds} of ${n.asked} can be built${n.partly ? `, ${n.partly} partly` : ""}${n.cannot ? `, ${n.cannot} not yet` : ""}`, weight: "Bolder", spacing: "Medium", wrap: true },
+    ...group("Can't build yet", "cannot", true),
+    ...group("Only partly", "partly", true),
+    ...group("Can build", "builds", false),
+  ];
+}
+
 /* The App Expert's plan, as the card the person approves (its answers are present_options buttons). */
 function planCard(p: Plan) {
   const section = (label: string, items?: string[], ordered = false) => (items?.length ? [
@@ -86,6 +111,7 @@ function planCard(p: Plan) {
     body: [
       { type: "TextBlock", text: `Here is my plan: ${p.title}`, weight: "Bolder", size: "Medium", wrap: true },
       { type: "TextBlock", text: p.summary, wrap: true },
+      ...fitSections(p.asked),
       ...section("People and roles", p.people),
       ...section("What it keeps", p.keeps),
       ...section("Screens", p.screens),
@@ -383,9 +409,34 @@ function LiveChat({ session }: { session: AgentSession }) {
   // A choice the App Expert offered (OUI's present_options): its answers are buttons; a
   // click, or anything typed instead, is the person's reply and puts the choice away.
   const offered: Array<{ label: string; value: string }> = !busy && agent.presentedOptions?.options?.length ? agent.presentedOptions.options : [];
+  // Files and messages the App Expert won't take: refused whole, with why, never half-taken.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  useEffect(() => { setRefusal(null); }, [agent.conversationId]);
+  const attach = (files: Iterable<File> | ArrayLike<File>) => {
+    const adding = Array.from(files as ArrayLike<File>);
+    const items = (agent.attachments?.items ?? []).filter((i: any) => i.status !== "refused");
+    const onMessage = items.map((i: any) => ({ name: i.name, size: i.bytes, type: i.mediaType }));
+    const inConversation = (agent.messages ?? []).flatMap((m: any) => m.attachments ?? []).filter((r: any) => !r.removed).length + items.length;
+    const why = overloadReason({ adding: adding.map((f) => ({ name: f.name, size: f.size, type: f.type })), onMessage, inConversation });
+    if (why) { setRefusal(why); return; }
+    setRefusal(null);
+    thumbs.attached(adding);
+    agent.attachments.attach(adding);
+  };
   const send = (text: string) => {
+    setRefusal(null);
     setPending(Date.now());
-    return agent.presentedOptions ? agent.selectOption(text) : agent.sendMessage(text);
+    if (agent.presentedOptions) return agent.selectOption(text);
+    const sent = agent.sendMessage(text);
+    // Not sent (a refused file on it): no "Thinking", the words back in the box, and why.
+    Promise.resolve(sent).then((r: any) => {
+      const reason = r?.notSent?.reason;
+      if (!reason) return;
+      setPending(null);
+      setDraftRequest({ id: Date.now(), text: r.notSent.content ?? text });
+      if (NOT_SENT[reason]) setRefusal(NOT_SENT[reason]);
+    }, () => {});
+    return sent;
   };
   const exportMarkdown = () => download(`studio-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.md`, "text/markdown", sessionMarkdown(agent.messages ?? [], session));
   const exportJson = () => {
@@ -468,6 +519,12 @@ function LiveChat({ session }: { session: AgentSession }) {
       <p className="studio-chat__model" title={chosenModel ? `${chosenModel.provider}:${chosenModel.model}` : session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{chosenModel ? chosenModel.label : session.model === "scripted" ? "Scripted builder (no AI model configured)" : studioLabel}</p>
       <ExpertSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} studioLabel={studioLabel} />
       {problem ? <Notice tone="warning" title="The App Expert can't reply yet">{problem}</Notice> : null}
+      {refusal ? (
+        <Notice tone="error" role="alert" title="The App Expert can't take that">
+          {refusal}{" "}
+          <Button variant="text" size="sm" onClick={() => setRefusal(null)}>Dismiss</Button>
+        </Notice>
+      ) : null}
       <ApprovalCard
         components={{
           Card: ({ title, subtitle, children, actions }: any) => (
@@ -491,7 +548,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         onSend={send}
         onStop={busy ? () => { setPending(null); agent.stopTurn(); } : undefined}
         suggestions={offered.length ? offered.map((o) => ({ label: o.label, prompt: o.value || o.label })) : conversation.length ? [] : inApp ? START_OPEN : START_NEW}
-        attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items), onAttach: (files: Iterable<File> | ArrayLike<File>) => { thumbs.attached(files); agent.attachments.attach(files); }, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
+        attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items), onAttach: attach, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"

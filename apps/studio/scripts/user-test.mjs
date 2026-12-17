@@ -218,6 +218,18 @@ await step("Sign in as yourself, then an empty catalog", async ({ check, shot })
   await shot("catalog-empty");
 });
 
+await step("Too many files at once are refused whole, with why", async ({ check, shot }) => {
+  const docs = Array.from({ length: 6 }, (_, i) => ({ name: `US-00${i + 1}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# Story ${i + 1}\n`) }));
+  await page.locator(".studio-chat input[type=file]").setInputFiles(docs);
+  const alert = page.getByRole("alert").filter({ hasText: "The App Expert can't take that" });
+  await alert.waitFor({ timeout: 10000 });
+  check(/None of those 6 files were attached: a message takes at most 5 files/.test(await alert.innerText()), "it says none were attached, and why");
+  check((await page.locator(".studio-chat .piq-file").count()) === 0, "no file is left on the message");
+  await shot("too-many-files");
+  await alert.getByRole("button", { name: "Dismiss" }).click();
+  check(!(await alert.isVisible()), "the person can put the notice away");
+});
+
 const REQUEST = "I need a time tracking and invoicing app: employees log time from their calendar, put it on invoices with expenses and receipts, and submit them to accounts payable, who review, return or approve them and mark them paid.";
 await step("Ask the assistant for the app, in plain language", async ({ check, shot }) => {
   const composer = page.getByRole("textbox", { name: COMPOSER });

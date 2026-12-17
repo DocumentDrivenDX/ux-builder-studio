@@ -37,8 +37,8 @@
 .studio-nav__modes { display: flex; flex-wrap: wrap; gap: var(--piq-space-1); }
 .studio-nav[data-mode="rail"] .studio-nav__modes { flex-direction: column; align-items: center; }
 .studio-nav__mode { color: var(--piq-color-text-muted); font-size: var(--piq-font-size-small); }
-/* Who is signed in, in the foot: their name and role, then their buttons. */
-.studio-nav .studio__me { margin: 0; flex-direction: column; align-items: stretch; }
+/* Who is signed in, in the foot: their name and role, then their buttons, down the left edge (never centred under the name). */
+.studio-nav .studio__me { margin: 0; flex-direction: column; align-items: flex-start; gap: var(--piq-space-1); }
 .studio-nav .studio__me-name { text-align: start; }
 .studio-nav[data-mode="rail"] .studio__me { display: none; }
 .studio-nav .studio__appearance { margin: 0; }

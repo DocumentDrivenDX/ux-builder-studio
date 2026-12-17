@@ -253,6 +253,27 @@ test("a message carries its files by reference; removing one marks it removed; d
   assert.deepEqual(left.items, [], "its files' bytes are gone");
 });
 
+test("too much at once is refused whole, with why: more than 5 files, a full conversation, more text than one message takes", async () => {
+  const { overloadReason, TEXT_BYTES_PER_MESSAGE } = await import("../src/attachment-types.ts");
+  const doc = (i: number, size = 2_000) => ({ name: `US-${i}.md`, size, type: "text/markdown" });
+  const docs = Array.from({ length: 51 }, (_, i) => doc(i));
+  assert.match(overloadReason({ adding: docs })!, /^None of those 51 files were attached: a message takes at most 5 files/);
+  assert.equal(overloadReason({ adding: [doc(1), doc(2)], onMessage: [doc(3), doc(4), doc(5)] }), null, "five in all is fine");
+  assert.match(overloadReason({ adding: [doc(6)], onMessage: [doc(1), doc(2), doc(3), doc(4), doc(5)] })!, /^That file wasn't attached: .* this would make 6/);
+  assert.match(overloadReason({ adding: [doc(1)], inConversation: 50 })!, /a conversation takes at most 50 files, and it has 50/);
+  assert.match(overloadReason({ adding: [doc(1, 60_000), doc(2, 70_000)] })!, /takes about 120 KB of text, and this would be 130 KB/);
+  assert.equal(overloadReason({ adding: [doc(1, TEXT_BYTES_PER_MESSAGE)] }), null, "up to the budget is fine");
+  assert.equal(overloadReason({ adding: [{ name: "big.png", size: 5_000_000, type: "image/png" }] }), null, "pictures aren't text");
+
+  // The server refuses such a message too, whatever the composer let through.
+  conversations.create("conv-heavy", ada);
+  const big = Buffer.from("# Notes\n" + "x".repeat(70_000));
+  const a = await attach({ conversationId: "conv-heavy", person: ada, name: "a.md", type: "text/markdown", bytes: big });
+  const b = await attach({ conversationId: "conv-heavy", person: ada, name: "b.md", type: "text/markdown", bytes: big });
+  assert.throws(() => refsFor("conv-heavy", [a.id, b.id]), (e: any) => e.status === 400 && /of text/.test(e.message));
+  assert.equal(refsFor("conv-heavy", [a.id]).length, 1);
+});
+
 test("StorageError never carries a native path", async () => {
   const s = localObjects(join(dir, "objects-errors"));
   try {

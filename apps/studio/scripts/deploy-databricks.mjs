@@ -27,7 +27,9 @@
      deploying).
    STUDIO_RECORDS_PROVISION=1 provisions the records store in the app's Lakebase before
    deploying (Batten's --provision, as the person deploying, for the app's service
-   principal): once, for a new store. */
+   principal): once, for a new store. A store provisioned again in the same Lakebase, after
+   the old one's schemas (app_data, batten_guard) were renamed aside, also needs
+   STUDIO_RECORDS_ADOPT_ROLES=1: Batten's guard roles are already there. */
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -142,7 +144,9 @@ if (recordsHostMode() && process.env.STUDIO_RECORDS_PROVISION === "1") {
   // The deployment documents pin Batten's wheels at the version the app installs: provision with the same ones.
   const wheels = readdirSync(join(out, "records", "wheels")).filter((f) => f.endsWith(".whl")).map((f) => join(out, "records", "wheels", f));
   execFileSync("uv", ["pip", "install", "-q", "--python", python ?? BUILD_PYTHON, "--no-deps", "--reinstall", ...wheels], { stdio: "inherit" });
-  execFileSync(python ?? BUILD_PYTHON, ["-m", "batten.hosting.databricks", join(out, "records", "studio.records.bab"), join(out, "records", "deployment"), "--provision", app.service_principal_client_id], {
+  // A store provisioned again in the same Lakebase, after the old one was set aside, reuses Batten's guard roles.
+  const adopt = process.env.STUDIO_RECORDS_ADOPT_ROLES === "1" ? ["--adopt-roles"] : [];
+  execFileSync(python ?? BUILD_PYTHON, ["-m", "batten.hosting.databricks", join(out, "records", "studio.records.bab"), join(out, "records", "deployment"), "--provision", app.service_principal_client_id, ...adopt], {
     stdio: "inherit",
     env: { ...process.env, BATTEN_ENVIRONMENT_SHA256: setting("BATTEN_ENVIRONMENT_SHA256"), BATTEN_POSTGRES_RESOURCE: resource, BATTEN_PROVISION_USER: me, PGPORT: process.env.PGPORT ?? "5432" },
   });
@@ -157,6 +161,13 @@ cli(["workspace", "import-dir", join(studio, ".deploy", "databricks"), target, "
 if (app.compute_status?.state !== "ACTIVE") {
   console.log(`Starting ${name}'s compute (${app.compute_status?.state})`);
   cli(["apps", "start", name], { inherit: true, timeout: 900_000 });
+  // Starting the compute redeploys the app's last code, and Databricks refuses another deploy until that one ends.
+  const deploying = (a) => [a.pending_deployment, a.active_deployment].some((d) => d?.status?.state === "IN_PROGRESS");
+  for (let waited = 0; deploying(json(["apps", "get", name])); waited += 15) {
+    if (waited >= 1_200) throw new Error(`${name}'s start-up deployment is still running after 20 minutes`);
+    if (waited % 60 === 0) console.log(`Waiting for ${name}'s start-up deployment to finish`);
+    execFileSync("sleep", ["15"]);
+  }
 }
 console.log(`Deploying ${name}`);
 cli(["apps", "deploy", name, "--source-code-path", target], { inherit: true, timeout: 1_200_000 });

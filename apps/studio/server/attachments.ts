@@ -31,7 +31,7 @@ import { randomBytes } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import type { AttachmentContent, AttachmentLoadAs, AttachmentOwner, AttachmentStore } from "@ouispec/agent-worker";
-import { DOCX, STUDIO_ATTACHMENT_LIMITS, XLSX, kindOf, mediaTypeOf, unreadableReason } from "../src/attachment-types.js";
+import { DOCX, STUDIO_ATTACHMENT_LIMITS, XLSX, kindOf, mediaTypeOf, overloadReason, unreadableReason } from "../src/attachment-types.js";
 import { conversations, ConversationError, type FileRecord } from "./agent/conversations.js";
 import { objectStore, sha256Of, StorageError } from "./objects.js";
 
@@ -219,11 +219,15 @@ export function refsFor(conversationId: string, ids: unknown): AttachmentRef[] {
   const wanted = (Array.isArray(ids) ? ids : []).map((x: any) => String(typeof x === "string" ? x : x?.id ?? ""));
   if (wanted.length > LIMITS.perMessage) throw refuse(`A message takes at most ${LIMITS.perMessage} files.`, 400);
   const files = conversations.files(conversationId);
-  return wanted.map((id) => {
+  const records = wanted.map((id) => {
     const r = files.find((f) => f.id === id && !f.removed);
     if (!r) throw new ConversationError(400, "FILE_NOT_FOUND", "A file on that message is not in this conversation");
-    return refOf(r);
+    return r;
   });
+  // More text than the App Expert reads in one go: the message is refused whole, never half-read.
+  const why = overloadReason({ adding: records.map((r) => ({ name: r.name, size: r.bytes, type: r.mediaType })) });
+  if (why) throw refuse(why, 400);
+  return records.map(refOf);
 }
 
 /* ---------- the worker's seam ---------- */

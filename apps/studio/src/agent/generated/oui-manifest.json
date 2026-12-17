@@ -1,5 +1,5 @@
 {
-  "buildId": "aa9141c10c2e197a",
+  "buildId": "68f6d84b6a54af8e",
   "surfaces": [
     {
       "actions": [],
@@ -3169,12 +3169,55 @@
           "title": "Note what the studio can't build"
         },
         {
-          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. (The plan card in the App Expert's conversation)",
+          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): everything they asked for and whether you can build each (builds, partly, cannot), who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. (The plan card in the App Expert's conversation)",
           "effect": "view",
           "id": "app/action/propose-plan",
           "input": {
             "additionalProperties": false,
             "properties": {
+              "asked": {
+                "description": "Everything the person asked for, one entry per feature or service: from the conversation, or every feature, requirement or story of the documents they gave (keeping its id). For each, whether the studio can build it with what apps can do today (the region kinds, controls, actions, connections, AI steps, imports, schedules and Platform services you know): builds, partly (say what is left out) or cannot (say what is missing). Never mark builds anything that needs something apps can't have; never leave out something asked for",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fit": {
+                      "description": "builds: the app does all of it; partly: some of it; cannot: apps here can't do it yet",
+                      "enum": [
+                        "builds",
+                        "partly",
+                        "cannot"
+                      ],
+                      "type": "string"
+                    },
+                    "how": {
+                      "description": "builds: how the app does it, in a few words. partly or cannot: what the studio is missing (the service, view or step apps don't have)",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "instead": {
+                      "description": "partly or cannot: what you'll build meanwhile, when something genuinely serves the need",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "what": {
+                      "description": "The feature in the person's words, with its id when it has one (FEAT-002 Screenshot intake)",
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "what",
+                    "fit",
+                    "how"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 40,
+                "minItems": 1,
+                "type": "array"
+              },
               "checks": {
                 "description": "The rules its checks will prove, in words (A lead approves only their own project's time)",
                 "items": {
@@ -3274,6 +3317,7 @@
             "required": [
               "title",
               "summary",
+              "asked",
               "steps"
             ],
             "type": "object"
@@ -4248,12 +4292,55 @@
           "title": "Open app"
         },
         {
-          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. For a new app, propose the plan here, before create-app; create it once the person says build it. (The plan card in the App Expert's conversation)",
+          "description": "Propose a plan: Shows the person your plan as a card in the chat, before you build a new app or any change bigger than a small edit (new records, screens, or several actions): everything they asked for and whether you can build each (builds, partly, cannot), who uses it, what it keeps, its screens, the rules its checks will prove, the steps you'll build in, what you still assume, and about how long. Then offer Build it and Change the plan with present_options and end your turn. Changes nothing. For a new app, propose the plan here, before create-app; create it once the person says build it. (The plan card in the App Expert's conversation)",
           "effect": "view",
           "id": "catalog/action/propose-plan",
           "input": {
             "additionalProperties": false,
             "properties": {
+              "asked": {
+                "description": "Everything the person asked for, one entry per feature or service: from the conversation, or every feature, requirement or story of the documents they gave (keeping its id). For each, whether the studio can build it with what apps can do today (the region kinds, controls, actions, connections, AI steps, imports, schedules and Platform services you know): builds, partly (say what is left out) or cannot (say what is missing). Never mark builds anything that needs something apps can't have; never leave out something asked for",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fit": {
+                      "description": "builds: the app does all of it; partly: some of it; cannot: apps here can't do it yet",
+                      "enum": [
+                        "builds",
+                        "partly",
+                        "cannot"
+                      ],
+                      "type": "string"
+                    },
+                    "how": {
+                      "description": "builds: how the app does it, in a few words. partly or cannot: what the studio is missing (the service, view or step apps don't have)",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "instead": {
+                      "description": "partly or cannot: what you'll build meanwhile, when something genuinely serves the need",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "what": {
+                      "description": "The feature in the person's words, with its id when it has one (FEAT-002 Screenshot intake)",
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "what",
+                    "fit",
+                    "how"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 40,
+                "minItems": 1,
+                "type": "array"
+              },
               "checks": {
                 "description": "The rules its checks will prove, in words (A lead approves only their own project's time)",
                 "items": {
@@ -4353,6 +4440,7 @@
             "required": [
               "title",
               "summary",
+              "asked",
               "steps"
             ],
             "type": "object"

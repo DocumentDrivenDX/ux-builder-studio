@@ -35,3 +35,24 @@ test("showing the plan tells the App Expert to ask before building, and how many
   assert.match(data.next, /Build it/);
   assert.match(data.next, /1 to 3/);
 });
+
+test("a plan says what was asked for and what can't be built, and the App Expert is told to say so and note the gaps", () => {
+  const asked = PLAN_INPUT.properties.asked;
+  assert.ok((PLAN_INPUT.required as readonly string[]).includes("asked"), "every plan maps what was asked for");
+  assert.deepEqual([...asked.items.properties.fit.enum], ["builds", "partly", "cannot"]);
+  const plan = {
+    title: "PulseReach", summary: "Sellers find warm introductions to target accounts.",
+    asked: [
+      { what: "FEAT-001 Weekly dashboard", fit: "builds" as const, how: "stats and lists on a Today screen" },
+      { what: "FEAT-002 Screenshot intake", fit: "cannot" as const, how: "apps can't read text out of pictures", instead: "a CSV import of the same rows" },
+      { what: "FEAT-010 Company research", fit: "partly" as const, how: "needs a connection to a search service; nobody has chosen one" },
+    ],
+    steps: [{ title: "Data" }, { title: "Today" }],
+  };
+  const data = (planShown(plan) as unknown as { data: { fit: Record<string, number>; next: string } }).data;
+  assert.deepEqual(data.fit, { asked: 3, builds: 1, partly: 1, cannot: 1 });
+  assert.match(data.next, /what can't be built here yet \(1\) and what only partly \(1\)/);
+  assert.match(data.next, /note-studio-gap/);
+  const none = (planShown({ ...plan, asked: [plan.asked[0]] }) as unknown as { data: { next: string } }).data;
+  assert.doesNotMatch(none.next, /can't be built/, "nothing to flag when everything builds");
+});
