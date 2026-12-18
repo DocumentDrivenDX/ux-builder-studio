@@ -34,7 +34,7 @@ const appUrl = process.env.STUDIO_DATABRICKS_APP_URL;
 if (!appUrl) throw new Error("Set STUDIO_DATABRICKS_APP_URL to the app's address (databricks apps get <name> shows it)");
 const builderGroups = process.env.STUDIO_BUILDER_GROUPS ?? "*";
 const model = process.env.STUDIO_DATABRICKS_MODEL ?? "databricks-claude-opus-5-5";
-const umfVersion = JSON.parse(readFileSync(join(studio, ".umf", "installed.json"), "utf8")).version;
+const umfPin = JSON.parse(readFileSync(join(studio, "deploy", "umf.json"), "utf8"));
 // Read before anything is built, so a missing setting stops the build at once.
 const withRecords = recordsHostMode() ? recordsSettings() : null;
 
@@ -89,7 +89,7 @@ execFileSync(
 }
 
 cpSync(join(studio, "deploy", "databricks", "install.mjs"), join(out, "install.mjs"));
-writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfVersion));
+writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfPin.version).replace("__UMF_PACKAGE__", umfPin.package));
 const records = withRecords ? await buildRecords(out, withRecords) : null;
 writeFileSync(
   join(out, "app.yaml"),

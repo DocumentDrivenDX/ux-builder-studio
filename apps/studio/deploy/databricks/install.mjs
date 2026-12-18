@@ -6,8 +6,9 @@
    - Valkey (a Redis-compatible server, BSD-licensed) for OUI's realtime
      server: the release build for Ubuntu 22.04 (the Apps runtime), checked
      against the SHA-256 pinned here;
-   - UMF's SDK (@umf/core), a platform-specific GitHub release asset, checked
-     against the release's SHA256SUMS, then installed with its dependencies.
+   - UMF's SDK (@umf/core): UMF's npm package (@documentdrivendx/umf-core,
+     with its Linux addon) at the version deploy/umf.json pins, installed by
+     npm with its dependencies under the name the server imports.
 
    Both are skipped when already installed at the same version. */
 
@@ -28,6 +29,7 @@ const VALKEY_SHA256 = {
   arm64: "4a70e88c5781532309141ad02e3026c004c33f61d24c4ac489891318cf6e460a",
 };
 const UMF = process.env.UMF_VERSION ?? "__UMF_VERSION__";
+const UMF_PACKAGE = "__UMF_PACKAGE__";
 
 async function get(url) {
   const res = await fetch(url, { redirect: "follow" });
@@ -55,22 +57,15 @@ async function valkey() {
 
 async function umf() {
   const dir = join(root, "umf");
-  const umfArch = { x86_64: "x86_64", arm64: "aarch64" }[ARCH];
-  const asset = `umf-sdk-${UMF}-linux-${umfArch}.tgz`;
+  const asset = `${UMF_PACKAGE}@${UMF}`;
   if (installed(dir, asset)) return console.log(`UMF SDK ${UMF} already installed`);
-  const base = `https://github.com/DocumentDrivenDX/umf/releases/download/umf-v${UMF}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  console.log(`Downloading ${asset}`);
-  const [tgz, sums] = await Promise.all([get(`${base}/${asset}`), get(`${base}/SHA256SUMS`)]);
-  const expected = sums.toString("utf8").split("\n").map((l) => l.trim().split(/\s+/)).find(([, name]) => name?.replace(/^\*/, "") === asset)?.[0];
-  if (!expected) throw new Error(`${asset} is not in UMF ${UMF}'s SHA256SUMS: UMF publishes no SDK for linux/${umfArch}`);
-  if (sha256(tgz) !== expected) throw new Error(`Checksum mismatch for ${asset}: expected ${expected}, got ${sha256(tgz)}`);
-  writeFileSync(join(dir, asset), tgz);
+  console.log(`Installing ${asset} as @umf/core`);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "studio-umf-sdk", private: true, type: "module" }, null, 2));
-  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--no-save", "--omit=dev", `./${asset}`], { cwd: dir, stdio: "inherit" });
-  rmSync(join(dir, asset));
-  writeFileSync(join(dir, "installed.json"), JSON.stringify({ version: UMF, asset, sha256: expected }, null, 2));
+  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--no-save", "--omit=dev", `@umf/core@npm:${asset}`], { cwd: dir, stdio: "inherit" });
+  if (!existsSync(join(dir, "node_modules", "@umf", "core", "dist", `umf_core_node-linux-${arch()}.node`))) throw new Error(`${asset} has no addon for linux/${arch()}`);
+  writeFileSync(join(dir, "installed.json"), JSON.stringify({ version: UMF, asset }, null, 2));
 }
 
 /* A self-contained Chromium (the @sparticuz/chromium npm package, installed
