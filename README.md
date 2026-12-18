@@ -150,6 +150,8 @@ says what works there and what still waits on Batten.
 
 How an app goes from draft to preview to published in a real environment (Databricks or elsewhere, through Batten): [docs/previews-and-deployments.md](docs/previews-and-deployments.md) (proposal).
 
+What the studio aims to do over the next three months, and what each step waits on: [docs/roadmap.md](docs/roadmap.md).
+
 | Path | What |
 |---|---|
 | `apps/studio` | The studio: server (UMF, Postgres, Redis, the App Expert) and UI |
