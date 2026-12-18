@@ -79,12 +79,13 @@ record its failures.
 A teammate's test showed what happens when the App Expert gets a full product
 document set (52 discovery and framing documents): files past the fifth were
 refused without a clear message, and the message never went. That is fixed:
-it now refuses with the reason, and every plan says what can and can't be
-built. The rest of this theme is about doing well with big inputs.
+it now refuses with the reason, every plan says what can and can't be
+built, and a folder of documents now goes as one document set. The rest of
+this theme is about doing well with big inputs.
 
 | Item | Status | Horizon | Waits on |
 |---|---|---|---|
-| **A document set as one thing.** Accept a folder or zip of product documents (HELIX or similar). The App Expert reads the index first (vision, requirements, feature list) and opens the rest as it needs them, within the per-turn text budget rather than the five-file limit | Potential | 1–4 | — |
+| **A document set as one thing.** Accept a folder or zip of product documents (HELIX or similar). The App Expert reads the index first (vision, requirements, feature list) and opens the rest as it needs them, within the per-turn text budget rather than the five-file limit. Built: "Attach a folder", a .zip, or the offer on a refusal; up to 200 documents and 600,000 characters | Committed | 1–4 | — |
 | **Large requests in priority order.** The App Expert still builds as much as it can at once, but highest priority first (P0 before P1), so a long build that stops early leaves the most important parts working. The fit list carries over between turns, so nothing asked for is dropped | Potential | 1–4 | — |
 | **A message that can't go keeps its text in the chat box itself**, not only in the studio's workaround (ux-builder patch 11) | Potential | 1–4 | — |
 | **The gap list drives the studio's work.** The App Expert records each "can't build yet" as a studio gap. Review them every few weeks and feed the most-requested into theme 4 | Committed | ongoing | — |

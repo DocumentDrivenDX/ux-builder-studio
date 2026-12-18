@@ -14,7 +14,7 @@
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -220,7 +220,7 @@ await step("Sign in as yourself, then an empty catalog", async ({ check, shot })
 
 await step("Too many files at once are refused whole, with why", async ({ check, shot }) => {
   const docs = Array.from({ length: 6 }, (_, i) => ({ name: `US-00${i + 1}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# Story ${i + 1}\n`) }));
-  await page.locator(".studio-chat input[type=file]").setInputFiles(docs);
+  await page.locator(".studio-chat input[type=file]:not([data-testid=attach-folder])").setInputFiles(docs);
   const alert = page.getByRole("alert").filter({ hasText: "The App Expert can't take that" });
   await alert.waitFor({ timeout: 10000 });
   check(/None of those 6 files were attached: a message takes at most 5 files/.test(await alert.innerText()), "it says none were attached, and why");
@@ -228,6 +228,52 @@ await step("Too many files at once are refused whole, with why", async ({ check,
   await shot("too-many-files");
   await alert.getByRole("button", { name: "Dismiss" }).click();
   check(!(await alert.isVisible()), "the person can put the notice away");
+});
+
+await step("Documents go as one document set: refused files on offer, or a whole folder", async ({ check, shot }) => {
+  const chips = page.locator(".studio-chat .piq-file");
+  try {
+  const ready = async (re) => {
+    const chip = chips.filter({ hasText: re });
+    await chip.first().waitFor({ timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => ![...document.querySelectorAll(".studio-chat .piq-file")].some((c) => c.getAttribute("data-status") === "uploading"), null, { timeout: 20000 }).catch(() => {});
+    return chip;
+  };
+  // Files a message can't take one by one: the refusal offers them as one set.
+  const docs = Array.from({ length: 6 }, (_, i) => ({ name: `US-00${i + 1}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# Story ${i + 1}\nAs a rep I want ${i + 1}.\n`) }));
+  await page.locator(".studio-chat input[type=file]:not([data-testid=attach-folder])").setInputFiles(docs);
+  const alert = page.getByRole("alert").filter({ hasText: "The App Expert can't take that" });
+  await alert.waitFor({ timeout: 10000 });
+  check(/Attach them as one document set instead/.test(await alert.innerText()), "the refusal says a document set can take them");
+  await alert.getByRole("button", { name: "Attach the 6 documents as one set" }).click();
+  const set = await ready(/Documents \(6 documents\)/);
+  check((await set.count()) === 1 && (await set.getAttribute("data-status")) === "ready", "the six go as one file: Documents (6 documents)");
+  check(!(await alert.isVisible()), "the refusal is put away");
+  await shot("document-set-offered");
+  await set.getByRole("button", { name: /Remove/ }).click();
+  // A whole folder, as the HELIX documents of a product come.
+  const folder = join(OUT, "PulseReach");
+  rmSync(folder, { recursive: true, force: true });
+  const put = (p, text) => { mkdirSync(dirname(join(folder, p)), { recursive: true }); writeFileSync(join(folder, p), text); };
+  put("00-discover/product-vision.md", "# Product Vision\nPulseReach helps account teams reach clients.\n");
+  put("01-frame/prd.md", "# Product Requirements Document\nFR-1 A weekly list of clients to contact.\n");
+  put("01-frame/feature-registry.md", "# Feature registry\n| FEAT-001 | Weekly dashboard | P0 |\n");
+  for (let i = 1; i <= 22; i++) put(`01-frame/features/FEAT-${String(i).padStart(3, "0")}.md`, `# FEAT-${String(i).padStart(3, "0")}\nFeature ${i}.\n`);
+  for (let i = 1; i <= 22; i++) put(`01-frame/user-stories/US-${String(i).padStart(3, "0")}.md`, `# US-${String(i).padStart(3, "0")}\nStory ${i}.\n`);
+  put("01-frame/diagram.png", "not a document");
+  await page.getByTestId("attach-folder").setInputFiles(folder);
+  const whole = await ready(/PulseReach \(47 documents\)/);
+  check((await whole.count()) === 1 && (await whole.getAttribute("data-status")) === "ready", "a folder of 47 documents (and a picture) goes as one file: PulseReach (47 documents)");
+  check(!(await page.getByRole("alert").filter({ hasText: "The App Expert can't take that" }).isVisible()), "nothing is refused");
+  await shot("document-set-folder");
+  await whole.getByRole("button", { name: /Remove/ }).click();
+  await page.waitForFunction(() => !document.querySelector(".studio-chat .piq-file"), null, { timeout: 10000 }).catch(() => {});
+  check((await chips.count()) === 0, "taken off again, the message has no files");
+  } finally {
+    // Whatever happened, the next steps start with no files on the message and no notice.
+    for (let i = 0; i < 5 && (await chips.count()); i++) await chips.first().getByRole("button", { name: /Remove/ }).click().catch(() => {});
+    await page.getByRole("alert").filter({ hasText: "The App Expert can't take that" }).getByRole("button", { name: "Dismiss" }).click({ timeout: 1000 }).catch(() => {});
+  }
 });
 
 const REQUEST = "I need a time tracking and invoicing app: employees log time from their calendar, put it on invoices with expenses and receipts, and submit them to accounts payable, who review, return or approve them and mark them paid.";

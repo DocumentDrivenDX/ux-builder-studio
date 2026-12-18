@@ -3,15 +3,17 @@
 import type { AgentClientConfig } from "@ouispec/agent-react";
 import { resolveKnowledge } from "@ouispec/bindings";
 import { ouiRuntime, uiKnowledge } from "./oui-runtime";
-import { STUDIO_ATTACHMENT_LIMITS, mediaTypeOf, unreadableReason } from "../attachment-types";
+import { STUDIO_ATTACHMENT_LIMITS, isDocumentSetUpload, mediaTypeOf, unreadableReason } from "../attachment-types";
 import { expertContext } from "./expert-settings";
 
 /* One file into a conversation's file area, with its progress. The bytes are
    the body; the name and type ride in headers. Refused files reject with the
    studio's reason, which the composer shows on the file's chip. */
 function uploadFile(file: File, { conversationId, signal, onProgress }: { conversationId: string; signal: AbortSignal; onProgress?: (f: number) => void }) {
-  const type = mediaTypeOf(file.name, file.type);
-  const why = unreadableReason(file.name, type);
+  // A .zip is a document set (server/document-set.ts); anything else must be a kind the App Expert reads.
+  const set = isDocumentSetUpload(file.name, file.type);
+  const type = set ? "application/zip" : mediaTypeOf(file.name, file.type);
+  const why = set ? null : unreadableReason(file.name, type);
   if (why) return Promise.reject(new Error(why));
   return new Promise<any>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

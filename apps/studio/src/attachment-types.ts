@@ -60,9 +60,37 @@ export function unreadableReason(name: string, mediaType: string) {
    counted by their size, a little over their text. */
 export const TEXT_BYTES_PER_MESSAGE = 120_000;
 
+/* A document set: a folder of documents, or a .zip of one, given to the App Expert as one
+   file whose first part is its index (each document's path, title and where it starts),
+   with the documents after it. The message gives the index; the App Expert reads the
+   documents it needs from there. It counts as one file on a message, and as its index's
+   size against the text one message takes. */
+export const SET_MAX_DOCUMENTS = 200;
+/** A set's text: about 150,000 tokens, half of what one conversation reads of its files. */
+export const SET_MAX_TEXT_CHARS = 600_000;
+const ZIP_TYPES = new Set(["application/zip", "application/x-zip-compressed", "application/x-zip"]);
+/** Whether an upload is a document set (a .zip), not a file to read as it is (a Word or Excel file is a zip too, and keeps its name). */
+export const isDocumentSetUpload = (name: string, type: string | null | undefined) =>
+  /\.zip$/i.test(name) || (ZIP_TYPES.has(String(type ?? "").split(";")[0].trim().toLowerCase()) && !/\.[a-z0-9]{1,8}$/i.test(name));
+/** Whether a file can be a document of a set: text, a PDF, a Word or an Excel file (not a picture). */
+export function readableInSet(path: string) {
+  const parts = path.split("/");
+  if (parts.some((p) => p.startsWith(".") || p === "__MACOSX")) return false;
+  const kind = kindOf(mediaTypeOf(path, null));
+  return kind === "text" || kind === "pdf";
+}
+/** Why a folder's documents can't be a set, or null when they can (the server checks their text again). */
+export function setReason(documents: Brought[]): string | null {
+  if (!documents.length) return "That folder has no documents the App Expert can read: it reads text and Markdown, PDFs, Word and Excel files.";
+  if (documents.length > SET_MAX_DOCUMENTS) return `That folder wasn't attached: a document set takes at most ${SET_MAX_DOCUMENTS} documents, and it has ${documents.length}. Attach the part that matters for this app (for a HELIX project: its discover and frame documents).`;
+  const text = documents.filter((f) => kindOf(mediaTypeOf(f.name, f.type)) === "text" && !/\.(docx|xlsx)$/i.test(f.name)).reduce((n, f) => n + f.size, 0);
+  if (text > SET_MAX_TEXT_CHARS) return `That folder wasn't attached: a document set takes about ${kb(SET_MAX_TEXT_CHARS)} of text, and it has ${kb(text)}. Attach the part that matters for this app (for a HELIX project: its discover and frame documents).`;
+  return null;
+}
+
 export type Brought = { name: string; size: number; type?: string | null };
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1000))} KB`;
-const AFTER = "Attach the few that matter most (for a product's documents: the vision, the requirements and the feature list), and the App Expert asks for others when it needs them.";
+const AFTER = "Attach them as one document set instead (a folder, or a .zip of it): the App Expert reads its index first, then the documents it needs. Or attach the few that matter most (for a product's documents: the vision, the requirements and the feature list).";
 
 /** Why a batch of files is refused whole, or null when the message can take them all. The
     composer checks it before any upload; the server checks a message's files again. */
@@ -84,4 +112,4 @@ export function overloadReason({ adding, onMessage = [], inConversation = 0 }: {
 }
 
 /** What the file picker offers. */
-export const ACCEPT = [...STUDIO_ATTACHMENT_LIMITS.mediaTypes.image, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.pdf, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.text, ...Object.keys(BY_EXTENSION).map((e) => `.${e}`)].join(",");
+export const ACCEPT = [...STUDIO_ATTACHMENT_LIMITS.mediaTypes.image, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.pdf, ...STUDIO_ATTACHMENT_LIMITS.mediaTypes.text, ...Object.keys(BY_EXTENSION).map((e) => `.${e}`), ".zip", "application/zip"].join(",");

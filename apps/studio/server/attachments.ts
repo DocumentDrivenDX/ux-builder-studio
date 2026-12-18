@@ -21,7 +21,10 @@
      PNG when it has transparency, else JPEG (OUI's MODEL_IMAGE_* limits);
    - a PDF: its text (pdfAsDocument stays off until a provider eval passes);
    - a Word file: its text; an Excel file: each sheet as CSV under its name;
-   - text: the file's own text (it must be UTF-8).
+   - text: the file's own text (it must be UTF-8);
+   - a document set (a .zip of a folder): its index, then each document's
+     text (document-set.ts); a message gives the index, and a read that
+     starts in it stops at its end.
 
    Files are not scanned for malware here (no file is ever pending): they are
    read by the studio's own parsers and given to the model as text or a
@@ -31,7 +34,8 @@ import { randomBytes } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import type { AttachmentContent, AttachmentLoadAs, AttachmentOwner, AttachmentStore } from "@ouispec/agent-worker";
-import { DOCX, STUDIO_ATTACHMENT_LIMITS, XLSX, kindOf, mediaTypeOf, overloadReason, unreadableReason } from "../src/attachment-types.js";
+import { DOCX, STUDIO_ATTACHMENT_LIMITS, XLSX, isDocumentSetUpload, kindOf, mediaTypeOf, overloadReason, unreadableReason } from "../src/attachment-types.js";
+import { buildDocumentSet, isSetRefusal } from "./document-set.js";
 import { conversations, ConversationError, type FileRecord } from "./agent/conversations.js";
 import { objectStore, sha256Of, StorageError } from "./objects.js";
 
@@ -137,6 +141,16 @@ function utf8(bytes: Buffer) {
   }
 }
 
+/** A document of a set, as text: a picture or a file it can't read is refused, with why. */
+async function documentText(path: string, mediaType: string, bytes: Buffer) {
+  const kind = kindOf(mediaType);
+  if (kind === "pdf") return (await pdfText(bytes)).text;
+  if (mediaType === DOCX) return docxText(bytes);
+  if (mediaType === XLSX) return xlsxText(bytes);
+  if (kind === "text") return utf8(bytes);
+  throw refuse(unreadableReason(path, mediaType) ?? "Not a document.");
+}
+
 /* ---------- the conversation's file area ---------- */
 
 export type Upload = { conversationId: string; person: string; name: string; type: string | null; bytes: Buffer };
@@ -145,10 +159,11 @@ export type Upload = { conversationId: string; person: string; name: string; typ
 export async function attach({ conversationId, person, name: rawName, type, bytes }: Upload): Promise<AttachmentRef> {
   const name = String(rawName ?? "").replace(/[\p{Cc}]/gu, " ").trim().slice(0, 255) || "unnamed";
   if (!bytes.byteLength) throw refuse("The file is empty.");
-  const mediaType = mediaTypeOf(name, type);
-  const why = unreadableReason(name, mediaType);
+  const asSet = isDocumentSetUpload(name, type) && isZip(bytes);
+  const mediaType = asSet ? "application/zip" : mediaTypeOf(name, type);
+  const why = asSet ? null : unreadableReason(name, mediaType);
   if (why) throw refuse(why, 415);
-  const kind = kindOf(mediaType);
+  const kind = asSet ? "other" : kindOf(mediaType);
   if (bytes.byteLength > LIMITS.maxBytes[kind]) throw refuse(`Too large: the App Expert takes files of this kind up to ${Math.round(LIMITS.maxBytes[kind] / (1024 * 1024))} MB.`, 413);
   const existing = conversations.files(conversationId).filter((f) => !f.removed);
   if (existing.length >= LIMITS.perConversation) throw refuse(`A conversation takes at most ${LIMITS.perConversation} files.`, 409);
@@ -159,7 +174,20 @@ export async function attach({ conversationId, person, name: rawName, type, byte
   let model: { bytes: Buffer; mediaType: string } | null = null;
   let text: string | null = null;
   let extra: Partial<FileRecord> = {};
-  if (kind === "image") {
+  let recordName = name;
+  if (asSet) {
+    // One file to the App Expert: its index, then its documents (document-set.ts).
+    try {
+      const set = await buildDocumentSet(name, bytes, documentText);
+      text = set.text;
+      checkedType = "text/markdown";
+      recordName = set.name;
+      extra = { set: { documents: set.documents, leftOut: set.leftOut, indexChars: set.indexChars } };
+    } catch (e) {
+      if (isSetRefusal(e)) throw refuse(e.message);
+      throw e;
+    }
+  } else if (kind === "image") {
     const p = await picture(bytes);
     checkedType = p.mediaType;
     model = p.model;
@@ -187,7 +215,7 @@ export async function attach({ conversationId, person, name: rawName, type, byte
     throw e;
   }
   const record: FileRecord = {
-    id, name, mediaType: checkedType, kind, bytes: bytes.byteLength,
+    id, name: recordName, mediaType: checkedType, kind: asSet ? "text" : kind, bytes: bytes.byteLength,
     ...extra, ...(text != null ? { textChars: text.length } : {}),
     owner: person, at: new Date().toISOString(), sha256: sha256Of(bytes),
   };
@@ -225,7 +253,8 @@ export function refsFor(conversationId: string, ids: unknown): AttachmentRef[] {
     return r;
   });
   // More text than the App Expert reads in one go: the message is refused whole, never half-read.
-  const why = overloadReason({ adding: records.map((r) => ({ name: r.name, size: r.bytes, type: r.mediaType })) });
+  // A document set counts as what a message gives of it: its index.
+  const why = overloadReason({ adding: records.map((r) => ({ name: r.name, size: r.set ? r.set.indexChars : r.bytes, type: r.mediaType })) });
   if (why) throw refuse(why, 400);
   return records.map(refOf);
 }
@@ -267,7 +296,9 @@ export function attachmentStore(realtimeUserOf: (email: string) => string): Atta
         if (r.kind === "image") return { ok: false, reason: "unsupported", message: "A picture has no text; look at it instead" };
         const text = (await store.read(r.textChars != null ? `${base}/text` : `${base}/original`)).toString("utf8").replace(/^﻿/, "");
         const offset = Math.max(0, options?.range?.offset ?? 0);
-        const limit = Math.max(0, options?.range?.limit ?? text.length);
+        let limit = Math.max(0, options?.range?.limit ?? text.length);
+        // A document set: a read that starts in its index stops at the index's end.
+        if (r.set && offset < r.set.indexChars) limit = Math.min(limit, r.set.indexChars - offset);
         return { ok: true, text: text.slice(offset, offset + limit), totalChars: text.length };
       } catch (e) {
         if (e instanceof StorageError && e.code === "not_found") return { ok: false, reason: "gone", message: "The file is no longer stored" };

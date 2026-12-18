@@ -274,6 +274,92 @@ test("too much at once is refused whole, with why: more than 5 files, a full con
   assert.equal(refsFor("conv-heavy", [a.id]).length, 1);
 });
 
+/* ---------- document sets ---------- */
+
+const helixSet = () => {
+  const files: Record<string, Uint8Array> = {
+    "PulseReach/00-discover/product-vision.md": strToU8("---\ntitle: PulseReach product vision\n---\nPulseReach helps account teams reach clients at the right moment."),
+    "PulseReach/01-frame/prd.md": strToU8("# PulseReach PRD\nFR-1 Reps see a daily list of clients to contact."),
+    "PulseReach/01-frame/feature-registry.md": strToU8("# Feature registry\n| FEAT-001 | Daily list | P0 |"),
+    "PulseReach/01-frame/brief.docx": docx("Stakeholders: sales and marketing"),
+    "PulseReach/01-frame/diagram.png": new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+    "PulseReach/01-frame/broken.txt": new Uint8Array([0x00, 0xff, 0xfe, 0x01]),
+    "PulseReach/.DS_Store": new Uint8Array([0, 0, 0, 1]),
+    "__MACOSX/PulseReach/._prd.md": new Uint8Array([0, 5, 22, 7]),
+  };
+  for (let i = 1; i <= 30; i++) {
+    const id = `FEAT-${String(i).padStart(3, "0")}`;
+    files[`PulseReach/01-frame/features/${id}.md`] = strToU8(`# ${id}: Feature ${i}\nPriority: ${i <= 5 ? "P0" : "P1"}\n${"Detail. ".repeat(200)}`);
+  }
+  return Buffer.from(zipSync(files));
+};
+
+test("a .zip of a folder is one document set: an index first, which is all a message gives, then each document", async () => {
+  conversations.create("conv-set", ada);
+  const owner = { userId: userOf(ada), accountId: "studio", conversationId: "conv-set" };
+  const store = attachmentStore(userOf);
+  const ref = await attach({ conversationId: "conv-set", person: ada, name: "PulseReach.zip", type: "application/zip", bytes: helixSet() });
+  assert.equal(ref.name, "PulseReach (34 documents)");
+  assert.equal(ref.kind, "text");
+  assert.equal(ref.mediaType, "text/markdown");
+  const record = conversations.files("conv-set").find((f) => f.id === ref.id)!;
+  assert.deepEqual({ documents: record.set!.documents, leftOut: record.set!.leftOut }, { documents: 34, leftOut: 2 });
+
+  // What a message gives of it (OUI reads from 0, up to 20,000 characters): the index alone.
+  const given: any = await store.load(ref.id, owner, "text", { range: { offset: 0, limit: 20_000 } });
+  const index: string = given.text;
+  assert.equal(index.length, record.set!.indexChars);
+  assert.ok(given.totalChars > index.length + 30 * 1_600, "the documents follow, read when needed");
+  assert.match(index, /^Document set "PulseReach": 34 documents/);
+  const first = index.split("Read these first:\n")[1].split("\n\n")[0].split("\n");
+  assert.match(first[0], /^- 00-discover\/product-vision\.md: "PulseReach product vision"/, "the vision first");
+  assert.match(first[1], /^- 01-frame\/prd\.md: "PulseReach PRD"/, "then the requirements");
+  assert.match(first[2], /^- 01-frame\/feature-registry\.md/, "then the feature list");
+  assert.match(index, /- 01-frame\/brief\.docx \(from \d+/, "a Word file is a document too");
+  assert.match(index, /Left out \(2; .*\):\n- 01-frame\/broken\.txt: not text the studio can read \(it must be UTF-8\)\n- 01-frame\/diagram\.png: a picture/);
+  assert.doesNotMatch(index, /DS_Store|__MACOSX/, "hidden files aren't mentioned");
+  assert.ok(index.indexOf("FEAT-002.md") < index.indexOf("FEAT-010.md"), "documents in their natural order");
+
+  // Each document is where the index says, read with OUI's attachment_read.
+  const at = Number(/- 01-frame\/features\/FEAT-007\.md: "FEAT-007: Feature 7" \(from (\d+), ([\d,]+) characters\)/.exec(index)![1]);
+  const read = attachmentTools({ store, owner, guard: new AttachmentGuard() }).find((t: any) => t.name === "attachment_read") as any;
+  const out: any = await read.execute({ id: ref.id, offset: at, limit: 2_000 }, {});
+  const text = JSON.stringify(out);
+  assert.match(text, /^.*=== 01-frame\/features\/FEAT-007\.md ===\\n# FEAT-007: Feature 7/);
+  const fromIndex: any = await store.load(ref.id, owner, "text", { range: { offset: 10, limit: 20_000 } });
+  assert.equal(fromIndex.text.length, index.length - 10, "a read that starts in the index stops at its end");
+
+  // On a message it counts as one file, and as its index's size against the text a message takes.
+  assert.equal(refsFor("conv-set", [ref.id]).length, 1);
+});
+
+test("a document set that is too large, empty or not a .zip is refused, with why", async () => {
+  conversations.create("conv-set-2", ada);
+  const put = (files: Record<string, Uint8Array>, name = "docs.zip") => attach({ conversationId: "conv-set-2", person: ada, name, type: "application/zip", bytes: Buffer.from(zipSync(files)) });
+  const many: Record<string, Uint8Array> = {};
+  for (let i = 0; i < 201; i++) many[`US-${i}.md`] = strToU8(`# US-${i}`);
+  await assert.rejects(put(many), /201 documents; a set takes at most 200/);
+  await assert.rejects(put({ "a.md": strToU8("a".repeat(400_000)), "b.md": strToU8("b".repeat(400_000)) }), /800,000 characters of text; a set takes at most 600,000/);
+  await assert.rejects(put({ "photo.png": new Uint8Array([1, 2, 3]) }), /no documents the App Expert can read/);
+  await assert.rejects(attach({ conversationId: "conv-set-2", person: ada, name: "broken.zip", type: "application/zip", bytes: Buffer.from("PK\u0003\u0004 not really a zip") }), /couldn't open that \.zip/);
+  // A zip bomb: documents that would unpack to more than 64 MB are refused before they are unpacked.
+  const huge = new Uint8Array(9_500_000).fill(97);
+  await assert.rejects(put(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`big-${i}.md`, huge]))), /unpack to more than 64 MB/);
+});
+
+test("the composer: a .zip is one file and not text; a folder too large for a set is refused before it is zipped", async () => {
+  const { overloadReason, setReason, readableInSet, isDocumentSetUpload } = await import("../src/attachment-types.ts");
+  assert.equal(overloadReason({ adding: [{ name: "PulseReach.zip", size: 3_000_000, type: "application/zip" }] }), null);
+  assert.match(overloadReason({ adding: Array.from({ length: 6 }, (_, i) => ({ name: `US-${i}.md`, size: 100, type: "" })) })!, /Attach them as one document set instead \(a folder, or a \.zip of it\)/);
+  assert.equal(isDocumentSetUpload("PulseReach.zip", ""), true);
+  assert.equal(isDocumentSetUpload("brief.docx", "application/zip"), false, "a Word file a browser calls a zip is still a Word file");
+  assert.deepEqual(["prd.md", "brief.docx", "spec.pdf", "logo.png", ".hidden/x.md", "__MACOSX/a.md", "deck.pptx"].map(readableInSet), [true, true, true, false, false, false, false]);
+  assert.match(setReason([])!, /no documents the App Expert can read/);
+  assert.match(setReason(Array.from({ length: 201 }, (_, i) => ({ name: `US-${i}.md`, size: 10 })))!, /at most 200 documents, and it has 201/);
+  assert.match(setReason([{ name: "a.md", size: 700_000 }])!, /about 600 KB of text, and it has 700 KB/);
+  assert.equal(setReason([{ name: "a.md", size: 1_000 }, { name: "b.docx", size: 5_000_000 }]), null, "a Word file's size isn't its text");
+});
+
 test("StorageError never carries a native path", async () => {
   const s = localObjects(join(dir, "objects-errors"));
   try {

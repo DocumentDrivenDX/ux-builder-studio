@@ -33,7 +33,7 @@ ddx:
 | FEAT-011 | App lifecycle and administration | Directory, versions and variants, try as role, live view, delete | unprioritised | operator to assign | routes in `server/api.ts` | 2026-12-02 |
 | FEAT-012 | Data operations in steps | Actions that change several rows, all or nothing, with values the host works out | unprioritised | operator to assign | ADR-003; `engine.mjs` | — |
 | FEAT-013 | Release data steps | A release changes the rows already in live data, once, in its migration | unprioritised | operator to assign | `data-steps.ts` | — |
-| FEAT-014 | Files in conversations | Pictures, PDFs, Word, Excel and text files given to the App Expert | unprioritised | operator to assign | ADR-004; `attachments.ts` | — |
+| FEAT-014 | Files in conversations | Pictures, PDFs, Word, Excel and text files given to the App Expert; a folder of documents (or a .zip of one) as one document set, read index first | unprioritised | operator to assign | ADR-004; `attachments.ts`, `document-set.ts` | — |
 | FEAT-015 | App use and activity | People, visits and changes; who, for the owner; data held | unprioritised | operator to assign | `usage.ts` | — |
 | FEAT-016 | App notices | Messages above an app, for a while, for some or all of its people | unprioritised | operator to assign | `notices.ts` | — |
 | FEAT-017 | Archive, restore and purge | Retire an app read-only, then remove everything it holds | unprioritised | operator to assign | `lifecycle.ts` | — |

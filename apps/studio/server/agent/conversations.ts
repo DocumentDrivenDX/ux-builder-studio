@@ -31,6 +31,8 @@ export type FileRecord = {
   pages?: number;
   /** The length of the text the model is given, for a document read as text. */
   textChars?: number;
+  /** A document set (a .zip of a folder): how many documents it has, how many were left out, and where its index ends. */
+  set?: { documents: number; leftOut: number; indexChars: number };
   /** Who attached it (their email), when, and its bytes' SHA-256. */
   owner: string;
   at: string;

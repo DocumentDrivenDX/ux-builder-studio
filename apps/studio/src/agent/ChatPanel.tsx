@@ -18,7 +18,8 @@ import { HistoryView } from "./HistoryView";
 import { DockControls, MinimizedBar, useDock } from "./ChatDock";
 import { useAgentPlace, usePresentation } from "./presentation";
 import { useSession } from "../session";
-import { ACCEPT, overloadReason } from "../attachment-types";
+import { ACCEPT, overloadReason, readableInSet, setReason } from "../attachment-types";
+import { folderDocuments, zipDocuments, type SetDocument } from "./document-set-zip";
 import { useThumbnails } from "./thumbnails";
 import { FilePreview, type PreviewFile } from "./FilePreview";
 import { ExpertSettings } from "./ExpertSettings";
@@ -411,20 +412,43 @@ function LiveChat({ session }: { session: AgentSession }) {
   const offered: Array<{ label: string; value: string }> = !busy && agent.presentedOptions?.options?.length ? agent.presentedOptions.options : [];
   // Files and messages the App Expert won't take: refused whole, with why, never half-taken.
   const [refusal, setRefusal] = useState<string | null>(null);
-  useEffect(() => { setRefusal(null); }, [agent.conversationId]);
+  // Documents refused one by one that can go as one document set, if the person chooses.
+  const [asSet, setAsSet] = useState<{ name: string; documents: SetDocument[] } | null>(null);
+  useEffect(() => { setRefusal(null); setAsSet(null); }, [agent.conversationId]);
+  const refuse = (why: string | null, set: { name: string; documents: SetDocument[] } | null = null) => { setRefusal(why); setAsSet(why ? set : null); };
   const attach = (files: Iterable<File> | ArrayLike<File>) => {
     const adding = Array.from(files as ArrayLike<File>);
     const items = (agent.attachments?.items ?? []).filter((i: any) => i.status !== "refused");
     const onMessage = items.map((i: any) => ({ name: i.name, size: i.bytes, type: i.mediaType }));
     const inConversation = (agent.messages ?? []).flatMap((m: any) => m.attachments ?? []).filter((r: any) => !r.removed).length + items.length;
     const why = overloadReason({ adding: adding.map((f) => ({ name: f.name, size: f.size, type: f.type })), onMessage, inConversation });
-    if (why) { setRefusal(why); return; }
-    setRefusal(null);
+    if (why) {
+      const documents = adding.filter((f) => readableInSet(f.name)).map((file) => ({ path: file.name, file }));
+      refuse(why, documents.length > 1 ? { name: "Documents", documents } : null);
+      return;
+    }
+    refuse(null);
     thumbs.attached(adding);
     agent.attachments.attach(adding);
   };
+  // A document set: the documents zipped as one file, read by the App Expert index first.
+  const attachSet = async (name: string, documents: SetDocument[]) => {
+    const why = setReason(documents.map((d) => ({ name: d.path, size: d.file.size, type: d.file.type })));
+    if (why) { refuse(why); return; }
+    try {
+      attach([await zipDocuments(name, documents)]);
+    } catch {
+      refuse("The studio couldn't put those documents together as one set. Zip the folder yourself and attach the .zip.");
+    }
+  };
+  const folderInput = useRef<HTMLInputElement | null>(null);
+  const pickFolder = (files: FileList | null) => {
+    if (!files?.length) return;
+    const { name, documents } = folderDocuments(files);
+    void attachSet(name, documents);
+  };
   const send = (text: string) => {
-    setRefusal(null);
+    refuse(null);
     setPending(Date.now());
     if (agent.presentedOptions) return agent.selectOption(text);
     const sent = agent.sendMessage(text);
@@ -514,6 +538,13 @@ function LiveChat({ session }: { session: AgentSession }) {
           {historyAvailable ? (
             <Button variant="text" size="sm" aria-pressed={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>History</Button>
           ) : null}
+          {agent.attachments?.enabled && !historyOpen ? (
+            <>
+              <Button variant="text" size="sm" onClick={() => folderInput.current?.click()} title="Attach a folder of documents as one document set: the App Expert reads its index first, then the documents it needs">Attach a folder</Button>
+              <input ref={folderInput} type="file" multiple hidden aria-label="Choose a folder of documents" data-testid="attach-folder" {...({ webkitdirectory: "", directory: "" } as any)}
+                onChange={(e) => { pickFolder(e.currentTarget.files); e.currentTarget.value = ""; }} />
+            </>
+          ) : null}
         </div>
       </header>
       <p className="studio-chat__model" title={chosenModel ? `${chosenModel.provider}:${chosenModel.model}` : session.model === "scripted" ? session.description : `${session.model}: ${session.description}`}>{chosenModel ? chosenModel.label : session.model === "scripted" ? "Scripted builder (no AI model configured)" : studioLabel}</p>
@@ -522,7 +553,10 @@ function LiveChat({ session }: { session: AgentSession }) {
       {refusal ? (
         <Notice tone="error" role="alert" title="The App Expert can't take that">
           {refusal}{" "}
-          <Button variant="text" size="sm" onClick={() => setRefusal(null)}>Dismiss</Button>
+          {asSet ? (
+            <Button variant="secondary" size="sm" onClick={() => { const s = asSet; refuse(null); void attachSet(s.name, s.documents); }}>Attach the {asSet.documents.length} documents as one set</Button>
+          ) : null}{" "}
+          <Button variant="text" size="sm" onClick={() => refuse(null)}>Dismiss</Button>
         </Notice>
       ) : null}
       <ApprovalCard
@@ -548,7 +582,7 @@ function LiveChat({ session }: { session: AgentSession }) {
         onSend={send}
         onStop={busy ? () => { setPending(null); agent.stopTurn(); } : undefined}
         suggestions={offered.length ? offered.map((o) => ({ label: o.label, prompt: o.value || o.label })) : conversation.length ? [] : inApp ? START_OPEN : START_NEW}
-        attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items), onAttach: attach, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
+        attachments={agent.attachments?.enabled ? { items: thumbs.composerItems(agent.attachments.items).map((i: any) => (i.ref?.name ? { ...i, name: i.ref.name } : i)), onAttach: attach, onRemove: agent.attachments.remove, accept: ACCEPT, waiting: agent.attachments.waitingToSend } : undefined}
         composerLabel="Message the App Expert"
         strings={CONVERSATION_STRINGS as any}
         label="Conversation with the App Expert"
