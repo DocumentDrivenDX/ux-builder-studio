@@ -9,6 +9,7 @@ import express from "express";
 import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import { createHttpEmitAdapter, historyOf, loadBuiltinTools, startContainerAgentWorker, teeEmitAdapter, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
+import { createReading, TURN_RESENT_TOKENS } from "./reading.js";
 import { createTurnJournal } from "./turn-journal.js";
 import { createTurnLog } from "./turn-log.js";
 import { generateText } from "ai";
@@ -80,6 +81,13 @@ const appOfPath = (path: unknown) => {
   return m ? decodeURIComponent(m[1]) : null;
 };
 
+/* What each running turn has read of its files, with the model it uses (reading.ts). */
+let studioModel: ModelSettings | null = null;
+const reading = createReading((conversationId) => {
+  const turnId = running.get(conversationId);
+  return turnId ? { turnId, settings: turnModels.get(turnId) ?? studioModel } : null;
+});
+
 const store = {
   create: (id: string, owner: string | null = null) => conversations.create(id, owner),
   appendUser(conversationId: string, turnId: string, content: string, scope: Scope | null, attachments: AttachmentRef[] = []) {
@@ -91,6 +99,7 @@ const store = {
   runningTurn: (conversationId: string) => running.get(conversationId) ?? null,
   turnEnded(turnId: string) {
     turnUsers.delete(turnId);
+    reading.end(turnId);
     journal.end(turnId);
     for (const [c, t] of running) if (t === turnId) { running.delete(c); conversations.turnEnded(c, turnId); }
   },
@@ -141,7 +150,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
   // Tabs reach the realtime server through the studio's own address (/socket.io/, see proxy.ts), unless it is published elsewhere.
   const publicRealtimeUrl = process.env.STUDIO_REALTIME_PUBLIC_URL ?? null;
 
-  const { model, modelFor, label } = pickModel();
+  const { model, modelFor, settings, label } = pickModel();
+  studioModel = settings;
   const extras = label === "scripted" ? {} : TURN_EXTRAS;
 
   /* Is the model usable right now? A tiny request at start-up, then every
@@ -188,7 +198,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     // the panel shows the choices as buttons, and the one clicked is the person's reply.
     tools: loadBuiltinTools(),
     // The files a person attaches: given to the model with their message, and reachable with the attachment tools.
-    attachments: { store: attachmentStore(realtimeUserOf), perMessage: LIMITS.perMessage, pdfAsDocument: false },
+    attachments: { store: attachmentStore(realtimeUserOf, reading), perMessage: LIMITS.perMessage, pdfAsDocument: false, turnTokens: TURN_RESENT_TOKENS, conversationTokens: TURN_RESENT_TOKENS },
     maxRounds: KEEP_GOING_ROUNDS,
     turnPolicy,
     turnDeadlineMs: TURN_DEADLINE_MS,

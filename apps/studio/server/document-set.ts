@@ -12,8 +12,8 @@
    A message gives the App Expert the index alone (a read that starts in the
    index stops at its end), so a large set costs a message only its index;
    the App Expert then reads the documents it needs with attachment_read,
-   from the offsets the index gives, under OUI's turn and conversation
-   allowances. */
+   from the offsets the index gives, up to what one reply may read
+   (agent/reading.ts: more than the largest set). */
 
 import { unzipSync } from "fflate";
 import { SET_MAX_DOCUMENTS, SET_MAX_TEXT_CHARS, kindOf, mediaTypeOf, readableInSet } from "../src/attachment-types.js";
@@ -110,7 +110,7 @@ export async function buildDocumentSet(zipName: string, bytes: Uint8Array, textO
   if (!docs.length) throw refusal("That .zip has no documents the App Expert can read: it reads text and Markdown, PDFs, Word and Excel files.");
   if (docs.length > SET_MAX_DOCUMENTS) throw refusal(`That document set has ${docs.length} documents; a set takes at most ${SET_MAX_DOCUMENTS}. Attach the part that matters for this app (for a HELIX project: its discover and frame documents).`);
   const chars = docs.reduce((t, d) => t + d.text.length, 0);
-  if (chars > SET_MAX_TEXT_CHARS) throw refusal(`That document set has ${n(chars)} characters of text; a set takes at most ${n(SET_MAX_TEXT_CHARS)} (about ${n(SET_MAX_TEXT_CHARS / 4)} tokens, half of what a conversation reads of its files). Attach the part that matters for this app (for a HELIX project: its discover and frame documents).`);
+  if (chars > SET_MAX_TEXT_CHARS) throw refusal(`That document set has ${n(chars)} characters of text; a set takes at most ${n(SET_MAX_TEXT_CHARS)} (about ${n(SET_MAX_TEXT_CHARS / 4)} tokens). Attach the part that matters for this app (for a HELIX project: its discover and frame documents).`);
 
   docs.sort((a, b) => a.path.localeCompare(b.path, "en", { numeric: true }));
   leftOut.sort((a, b) => a.path.localeCompare(b.path, "en", { numeric: true }));
@@ -126,7 +126,7 @@ export async function buildDocumentSet(zipName: string, bytes: Uint8Array, textO
     const first = docs.map((d, i) => ({ i, r: firstRank(d.path) })).filter((x) => x.r < 99).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, FIRST);
     return [
       `Document set "${setName}": ${docs.length} documents, ${n(chars)} characters of text.`,
-      "This first part is the set's index; the documents follow it, in the order below. Read a document with attachment_read from its offset: a read from there gives it and the documents after it, up to the read's limit. Read the ones marked to read first, then each other document when you need it.",
+      "This first part is the set's index; the documents follow it, in the order below. Read a document with attachment_read from its offset: a read from there gives it and the documents after it, up to the read's limit (20,000 characters). One reply can usually read the whole set: ask for several parts in one step, and read all of it before you plan an app from it.",
       ...(first.length ? ["", "Read these first:", ...first.map((x) => line(x.i))] : []),
       "", "All documents:", ...docs.map((_, i) => line(i)),
       ...(leftOut.length ? ["", `Left out (${leftOut.length}; the App Expert can't read these):`, ...leftOut.map((l) => `- ${l.path}: ${l.why}`)] : []),

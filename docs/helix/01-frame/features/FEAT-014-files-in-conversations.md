@@ -42,11 +42,14 @@ FIL-04. Limits: 20 MB a picture or PDF, 10 MB a text, Word or Excel file, 50 fil
 FIL-05. A turn reads only its own conversation's files, and only when the conversation is the person's.
 FIL-06. Removing a file removes its bytes; the messages it was on still name it, marked removed. Deleting a conversation removes its files.
 FIL-07. Files are kept in the host's object storage, declared as the studio's own requirement (`storage`, resource `conversation-files`), never in the app definitions or the studio database.
+FIL-08. One reply can read up to 800,000 characters of the conversation's files (about 200,000 tokens as the studio estimates them), more than the largest document set (600,000), and keeps what it read through a build of about 80 steps. A model with a small context, or one the studio doesn't know, reads up to 120,000. Past the limit the App Expert is told what is left, and says which documents it did not read.
+FIL-09. Given a document set, the App Expert reads all of it before it plans. What a reply reads is not kept for the next one, so it reads again the documents for what it builds.
 
 ## Non-Functional Requirements
 
 - **Privacy**: a file's bytes and text reach only the model call of a turn in its conversation; they are not in events, turn records or stored messages.
 - **Data handling**: the App Expert never copies a person's real rows from a file into sample data unless asked.
+- **Cost**: a file read once is sent again with each later step of the reply, so the model's prompt cache must be marked wherever the model has one. On a Databricks endpoint serving Claude the mark is sent as `cache_control` (`agent/model.ts`).
 
 ## Edge Cases and Error Handling
 

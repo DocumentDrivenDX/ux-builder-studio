@@ -263,7 +263,7 @@ export function refsFor(conversationId: string, ids: unknown): AttachmentRef[] {
 
 /* Every call names the turn's user and conversation: a file is given only
    when it is that conversation's and the conversation is that person's. */
-export function attachmentStore(realtimeUserOf: (email: string) => string): AttachmentStore {
+export function attachmentStore(realtimeUserOf: (email: string) => string, reading?: { take(conversationId: string, chars: number): string | null }): AttachmentStore {
   const mine = (owner: AttachmentOwner) => {
     const c = conversations.owned(owner.conversationId);
     if (!c) return null;
@@ -299,7 +299,11 @@ export function attachmentStore(realtimeUserOf: (email: string) => string): Atta
         let limit = Math.max(0, options?.range?.limit ?? text.length);
         // A document set: a read that starts in its index stops at the index's end.
         if (r.set && offset < r.set.indexChars) limit = Math.min(limit, r.set.indexChars - offset);
-        return { ok: true, text: text.slice(offset, offset + limit), totalChars: text.length };
+        const given = text.slice(offset, offset + limit);
+        // Text counts against what one reply reads (agent/reading.ts).
+        const over = reading?.take(owner.conversationId, given.length);
+        if (over) return { ok: false, reason: "refused", message: over };
+        return { ok: true, text: given, totalChars: text.length };
       } catch (e) {
         if (e instanceof StorageError && e.code === "not_found") return { ok: false, reason: "gone", message: "The file is no longer stored" };
         throw e;

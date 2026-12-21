@@ -14,9 +14,40 @@
 
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
+import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
 import { PROMPT_CACHE_BREAKPOINTS } from "@ouispec/agent-worker";
 import { scriptedModel } from "./scripted.js";
 import { needHost } from "../databricks.js";
+
+/* Claude's prompt cache on a serving endpoint. OUI marks where the cache reaches
+   (promptCacheBreakpoint, Claude's own form); the OpenAI-style client drops that
+   mark, and Databricks caches nothing unless a content block carries
+   `cache_control`. So the mark goes in as that client's own breakpoint, on the
+   message's last block, and is renamed as the request leaves. */
+const BREAKPOINT = { type: "ephemeral" };
+const markBlock = (part: any) => ({ ...part, providerOptions: { ...part.providerOptions, openai: { ...part.providerOptions?.openai, promptCacheBreakpoint: BREAKPOINT } } });
+export const claudeCacheMarks: LanguageModelMiddleware = {
+  specificationVersion: "v4",
+  transformParams: async ({ params }) => ({
+    ...params,
+    prompt: params.prompt.map((m: any) => {
+      if (!m.providerOptions?.anthropic?.cacheControl) return m;
+      if (m.role === "system") return m.content ? markBlock(m) : m;
+      const takes = (p: any) => p.type === "tool-result" || p.type === "file" || (p.type === "text" && p.text);
+      const at = m.content.findLastIndex((p: any) => (m.role === "assistant" ? p.type === "text" && p.text : takes(p)));
+      return at < 0 ? m : { ...m, content: m.content.map((p: any, i: number) => (i === at ? markBlock(p) : p)) };
+    }),
+  }),
+};
+function withCacheControl(body: unknown) {
+  if (typeof body !== "string" || !body.includes('"prompt_cache_breakpoint"')) return body;
+  const request = JSON.parse(body);
+  for (const m of request.messages ?? []) {
+    if (!Array.isArray(m.content)) continue;
+    m.content = m.content.map(({ prompt_cache_breakpoint: mark, ...block }: any) => (mark && !(block.type === "text" && !block.text) ? { ...block, cache_control: mark } : block));
+  }
+  return JSON.stringify(request);
+}
 
 /* A serving endpoint called with one person's token. With no token the call is
    refused here, in plain words, rather than made as anyone else. */
@@ -25,9 +56,10 @@ export function databricksModel(endpoint: string, token: string | null | undefin
     if (!token) throw new Error("The AI model is called as the signed-in person, and this request has no sign-in token. Sign in again.");
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${token}`);
-    return fetch(input, { ...init, headers });
+    return fetch(input, { ...init, headers, body: withCacheControl(init.body) as BodyInit });
   };
-  return createOpenAI({ baseURL: `${needHost()}/serving-endpoints`, apiKey: "databricks", fetch: withToken }).chat(endpoint);
+  const model = createOpenAI({ baseURL: `${needHost()}/serving-endpoints`, apiKey: "databricks", fetch: withToken }).chat(endpoint);
+  return /claude/i.test(endpoint) ? wrapLanguageModel({ model, middleware: claudeCacheMarks }) : model;
 }
 
 /* How to call one model: its provider, the provider's model id (or a Databricks
@@ -50,7 +82,7 @@ export function modelOf(s: ModelSettings, userToken?: string | null): any {
 
 /* What every turn is called with, whichever model it uses: none of these models
    takes forced tool choice or (Claude) sampling parameters, and Claude's prompt
-   cache is marked (other providers ignore the mark). */
+   cache is marked (on Databricks through claudeCacheMarks; other providers ignore the mark). */
 export const TURN_EXTRAS = { promptCacheBreakpoint: PROMPT_CACHE_BREAKPOINTS.anthropic, forcedToolChoice: false, temperature: null, maxTokens: 32000 };
 
 export function pickModel(): { model: any; modelFor?: (turn: { userToken?: string }) => any; settings: ModelSettings | null; label: string } {

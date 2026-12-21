@@ -54,10 +54,9 @@ export function unreadableReason(name: string, mediaType: string) {
   return `The App Expert can't read ${ext ? `.${ext} files` : "this kind of file"}. It reads pictures, PDFs, Word and Excel files, and text.`;
 }
 
-/* How much text one message may bring: about 30,000 tokens, what the App Expert is
-   given of a turn's files (OUI's DEFAULT_TURN_ATTACHMENT_TOKENS). More is not read
-   well in one go, so it is refused rather than half-read. Word and Excel files are
-   counted by their size, a little over their text. */
+/* How much text one message may bring as loose files: about 30,000 tokens. More is
+   better read from an index, so it is refused with that advice (a document set, below).
+   Word and Excel files are counted by their size, a little over their text. */
 export const TEXT_BYTES_PER_MESSAGE = 120_000;
 
 /* A document set: a folder of documents, or a .zip of one, given to the App Expert as one
@@ -66,7 +65,7 @@ export const TEXT_BYTES_PER_MESSAGE = 120_000;
    documents it needs from there. It counts as one file on a message, and as its index's
    size against the text one message takes. */
 export const SET_MAX_DOCUMENTS = 200;
-/** A set's text: about 150,000 tokens, half of what one conversation reads of its files. */
+/** A set's text: about 150,000 tokens, within what one reply may read (server/agent/reading.ts). */
 export const SET_MAX_TEXT_CHARS = 600_000;
 const ZIP_TYPES = new Set(["application/zip", "application/x-zip-compressed", "application/x-zip"]);
 /** Whether an upload is a document set (a .zip), not a file to read as it is (a Word or Excel file is a zip too, and keeps its name). */
