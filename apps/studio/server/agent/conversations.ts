@@ -58,7 +58,7 @@ type Conversation = {
   files?: FileRecord[];
   /** The turn answering now: set when the person's message starts it, cleared when it ends.
       Still set when the studio starts, it was cut off (cutOffAll). Its progress is what it
-      has done so far (turn-journal.ts), kept after each step so a crash loses none of it.
+      has done so far (OUI's checkpointMessages), kept after each round so a crash loses none of it.
       Absent in conversations from before it was kept. */
   turn?: { turnId: string; at: string; progress?: TurnHistoryMessage[] } | null;
 };
@@ -174,7 +174,7 @@ export const conversations = {
     save(c);
   },
 
-  /** What the running turn has done so far, kept after each step (turn-journal.ts). */
+  /** What the running turn has done so far, kept after each round (OUI's checkpointMessages). */
   checkpoint(id: string, turnId: string, progress: TurnHistoryMessage[]) {
     const c = load(id);
     if (!c || c.turn?.turnId !== turnId) return;

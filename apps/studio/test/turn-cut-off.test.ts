@@ -88,36 +88,29 @@ test("a waiting tab stops waiting on a turn the server no longer runs", () => {
   assert.deepEqual(judgeTurn({ myTurn: "t1", busy: true, check: { running: "t2", cutOff: null }, misses: 1, reconnected: false }), { stop: true, notice: { kind: "ended-unheard", turnId: "t1" }, misses: 0 });
 });
 
-test("a turn's steps are kept as it goes, and a crash keeps them before the note", async () => {
-  const { createTurnJournal } = await import("../server/agent/turn-journal.ts");
+test("a turn's rounds are kept as it goes, and a crash keeps them before the note", () => {
   conversations.create("d", "pat@example.com");
   conversations.appendUser("d", "t1", "Build it", null);
-  const journal = createTurnJournal((turnId, progress) => conversations.checkpoint("d", turnId, progress));
-  const { observe } = journal;
-  observe("agent:token", { turnId: "t1", text: "Planning the " });
-  observe("agent:token", { turnId: "t1", text: "app." });
-  observe("agent:tool_call_started", { turnId: "t1", toolUseId: "c1", name: "ui_act", input: { action: "plan" } });
-  observe("agent:tool_call_complete", { turnId: "t1", toolUseId: "c1", name: "ui_act", result: { ok: true } });
-  observe("agent:round_end", { turnId: "t1", step: 0 });
-  observe("agent:token", { turnId: "t1", text: "Step 1." });
-  observe("agent:tool_call_started", { turnId: "t1", toolUseId: "c2", name: "ui_act", input: { action: "save" } });
-  observe("agent:tool_call_complete", { turnId: "t1", toolUseId: "c2", name: "ui_act", result: { ok: false, message: "Refused" } });
-  // Still running when the studio died: not kept.
-  observe("agent:tool_call_started", { turnId: "t1", toolUseId: "c3", name: "ui_act", input: { action: "save" } });
-  observe("agent:token", { turnId: "other", text: "another turn's words" });
-  assert.deepEqual(journal.messages("t1").map((m: any) => `${m.role}:${m.content ?? ""}:${(m.tool_calls ?? []).map((c: any) => c.id).join(",")}${m.tool_call_id ?? ""}`), [
-    "assistant:Planning the app.:c1", "tool:{\"ok\":true}:c1", "assistant:Step 1.:c2", "tool:{\"ok\":false,\"message\":\"Refused\"}:c2",
-  ]);
-  // The studio dies here; the next start keeps the steps, then the note.
+  // Each checkpoint is the whole turn so far.
+  const round = (n: number, action: string, result: string) => [
+    { role: "assistant", content: `Step ${n}.`, tool_calls: [{ id: `c${n}`, type: "function", function: { name: "ui_act", arguments: JSON.stringify({ action }) } }] },
+    { role: "tool", content: result, tool_call_id: `c${n}`, name: "ui_act" },
+  ];
+  const [one, two] = [round(1, "plan", '{"ok":true}'), round(2, "save", '{"ok":false,"message":"Refused"}')];
+  conversations.checkpoint("d", "t1", one as any);
+  conversations.checkpoint("d", "t1", [...one, ...two] as any);
+  assert.equal(conversations.get("d").messages.length, 1, "while it runs, the conversation shows only the person's message");
+  // The studio dies here; the next start keeps the rounds, then the note.
   assert.equal(conversations.cutOffAll().length, 1);
   const m = conversations.get("d").messages as any[];
   assert.deepEqual(m.map((x) => x.role), ["user", "assistant", "tool", "assistant", "tool", "assistant"]);
   assert.equal(m[1].toolCalls[0].arguments.action, "plan", "a call keeps its arguments");
   assert.equal(m.at(-1).content, CUT_OFF_NOTE);
-  // A turn that ends normally stores its own messages, not the steps kept on the way.
+  // A turn that ends normally stores its own messages, not the rounds kept on the way; a late checkpoint changes nothing.
   conversations.appendUser("d", "t2", "continue", null);
-  conversations.checkpoint("d", "t2", journal.messages("t1"));
+  conversations.checkpoint("d", "t2", one as any);
   conversations.persist("d", "t2", reply);
+  conversations.checkpoint("d", "t2", one as any);
   assert.equal(conversations.get("d").messages.length, m.length + 2);
   assert.equal(conversations.cutOffAll().length, 0);
 });

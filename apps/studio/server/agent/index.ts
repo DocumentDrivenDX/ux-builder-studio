@@ -10,7 +10,6 @@ import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import { createHttpEmitAdapter, historyOf, loadBuiltinTools, startContainerAgentWorker, teeEmitAdapter, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
 import { createReading, TURN_RESENT_TOKENS } from "./reading.js";
-import { createTurnJournal } from "./turn-journal.js";
 import { createTurnLog } from "./turn-log.js";
 import { generateText } from "ai";
 import { pickModel, describeModel, modelOf, TURN_EXTRAS, type ModelSettings } from "./model.js";
@@ -61,10 +60,6 @@ const turnModels = new Map<string, ModelSettings>();
    each turn is (so a restart can stop it as that person). */
 const running = new Map<string, string>();
 const turnUsers = new Map<string, string>();
-/* Each running turn's steps so far, kept in its conversation after each one, so a crash loses none of them. */
-const journal = createTurnJournal((turnId, progress) => {
-  for (const [c, t] of running) if (t === turnId) conversations.checkpoint(c, turnId, progress);
-});
 /* A lasting record of each reply (turn-log.ts). */
 const turnLog = createTurnLog();
 /* The studio is stopping: no new turns, and a turn stopped now was cut off by the restart. */
@@ -100,7 +95,6 @@ const store = {
   turnEnded(turnId: string) {
     turnUsers.delete(turnId);
     reading.end(turnId);
-    journal.end(turnId);
     for (const [c, t] of running) if (t === turnId) { running.delete(c); conversations.turnEnded(c, turnId); }
   },
 };
@@ -185,11 +179,11 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       return modelFor ? modelFor({ userToken }) : model;
     },
     ...extras,
-    // Turn events go to the tab's room as usual; the journal sees each one first.
+    // Turn events go to the tab's room as usual; the reply record sees each one first.
     realtime: {
       url: realtimeUrl,
       apiKey: internalKey,
-      emit: teeEmitAdapter(createHttpEmitAdapter({ url: realtimeUrl, apiKey: internalKey }), (event, data) => { journal.observe(event, data); turnLog.observe(event, data); }, (e, event) => console.error(`agent: the turn journal could not keep ${event}: ${(e as any)?.message ?? e}`)),
+      emit: teeEmitAdapter(createHttpEmitAdapter({ url: realtimeUrl, apiKey: internalKey }), (event, data) => turnLog.observe(event, data), (e, event) => console.error(`agent: the reply record could not keep ${event}: ${(e as any)?.message ?? e}`)),
     },
     // The studio's instructions, then how this person asked it to work with them.
     systemPrompt: ({ context }: { context?: unknown }) => `${systemPrompt()}\n\n${instructions(preferencesOf(context))}`,
@@ -210,6 +204,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     getHistory: async (conversationId: string, _db: unknown, turn: { turnId: string }) => store.historyFor(conversationId, turn.turnId),
     // A turn stopped while the studio stops was cut off by the restart: the conversation says so.
     persistMessages: async ({ turnId, conversationId, messages, stopped }: any) => { store.persist(conversationId, turnId, historyOf(messages), restarting && !!stopped); },
+    // After each round, what the turn has done so far: a crash then loses none of the finished rounds.
+    checkpointMessages: ({ turnId, conversationId, messages }: any) => conversations.checkpoint(conversationId, turnId, historyOf(messages)),
     onTurnEnd: (outcome: any) => {
       turnLog.end(outcome, restarting);
       store.turnEnded(outcome.turnId);
