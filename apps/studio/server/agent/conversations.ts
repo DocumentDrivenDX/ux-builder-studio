@@ -191,10 +191,10 @@ export const conversations = {
 
   /** At start-up, when nothing runs: every turn still marked as answering was cut off by
       the restart, and so was a conversation from before turns were kept that ends on the
-      person's message. Each gets the note, so a reload says so; returns how many. */
-  cutOffAll(): number {
+      person's message. Each gets the note, so a reload says so; returns which they were. */
+  cutOffAll(): Array<{ conversationId: string; turnId: string; owner: string | null; startedAt: string | null; steps: number }> {
     mkdirSync(ROOT, { recursive: true });
-    let n = 0;
+    const cut: Array<{ conversationId: string; turnId: string; owner: string | null; startedAt: string | null; steps: number }> = [];
     for (const f of readdirSync(ROOT)) {
       if (!f.endsWith(".json")) continue;
       let c: Conversation | null;
@@ -205,12 +205,13 @@ export const conversations = {
       if (!turnId) continue;
       // What it had done, kept step by step, then the note.
       const t = now();
-      for (const msg of c.turn?.progress ?? []) c.entries.push({ turnId, at: t, msg });
+      const progress = c.turn?.progress ?? [];
+      for (const msg of progress) c.entries.push({ turnId, at: t, msg });
+      cut.push({ conversationId: c.conversationId, turnId, owner: c.owner ?? null, startedAt: c.turn?.at ?? last?.at ?? null, steps: progress.filter((m) => m.role === "tool").length });
       cutOff(c, turnId);
       save(c);
-      n++;
     }
-    return n;
+    return cut;
   },
 
   /** What the model is given: every stored message except the running turn's (a file removed since says so). */

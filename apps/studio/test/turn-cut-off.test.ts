@@ -24,7 +24,7 @@ test("a turn is running from the person's message until its messages are kept", 
   conversations.appendUser("a", "t2", "Again", null);
   conversations.turnEnded("a", "t2");
   assert.equal(conversations.turnState("a").turn, null);
-  assert.equal(conversations.cutOffAll(), 0, "nothing was running, so nothing was cut off");
+  assert.equal(conversations.cutOffAll().length, 0, "nothing was running, so nothing was cut off");
 });
 
 test("a turn stopped by a restart keeps what it did, then the note", () => {
@@ -61,12 +61,12 @@ test("at start-up, a turn still running when the studio stopped is cut off, once
     conversationId: "old-done", title: null, createdAt: at, updatedAt: at, lastActiveAt: at, archivedAt: null, scope: null, owner: "sam@example.com",
     entries: [{ turnId: "t8", at, msg: { role: "user", content: "Hi" } }, { turnId: "t8", at, msg: { role: "assistant", content: "Hello" } }],
   }));
-  assert.equal(conversations.cutOffAll(), 2);
+  assert.equal(conversations.cutOffAll().length, 2);
   assert.deepEqual(conversations.turnState("c"), { turn: null, cutOff: "t1" });
   assert.deepEqual(conversations.turnState("old"), { turn: null, cutOff: "t9" });
   assert.deepEqual(conversations.turnState("old-done"), { turn: null, cutOff: null });
   assert.equal((conversations.get("old").messages.at(-1) as any).content, CUT_OFF_NOTE);
-  assert.equal(conversations.cutOffAll(), 0, "a second start adds nothing");
+  assert.equal(conversations.cutOffAll().length, 0, "a second start adds nothing");
 });
 
 test("a waiting tab stops waiting on a turn the server no longer runs", () => {
@@ -109,7 +109,7 @@ test("a turn's steps are kept as it goes, and a crash keeps them before the note
     "assistant:Planning the app.:c1", "tool:{\"ok\":true}:c1", "assistant:Step 1.:c2", "tool:{\"ok\":false,\"message\":\"Refused\"}:c2",
   ]);
   // The studio dies here; the next start keeps the steps, then the note.
-  assert.equal(conversations.cutOffAll(), 1);
+  assert.equal(conversations.cutOffAll().length, 1);
   const m = conversations.get("d").messages as any[];
   assert.deepEqual(m.map((x) => x.role), ["user", "assistant", "tool", "assistant", "tool", "assistant"]);
   assert.equal(m[1].toolCalls[0].arguments.action, "plan", "a call keeps its arguments");
@@ -119,5 +119,5 @@ test("a turn's steps are kept as it goes, and a crash keeps them before the note
   conversations.checkpoint("d", "t2", journal.messages("t1"));
   conversations.persist("d", "t2", reply);
   assert.equal(conversations.get("d").messages.length, m.length + 2);
-  assert.equal(conversations.cutOffAll(), 0);
+  assert.equal(conversations.cutOffAll().length, 0);
 });

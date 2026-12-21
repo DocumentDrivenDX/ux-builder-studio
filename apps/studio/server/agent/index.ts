@@ -10,6 +10,7 @@ import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
 import { createHttpEmitAdapter, historyOf, loadBuiltinTools, startContainerAgentWorker, teeEmitAdapter, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
 import { createTurnJournal } from "./turn-journal.js";
+import { createTurnLog } from "./turn-log.js";
 import { generateText } from "ai";
 import { pickModel, describeModel, modelOf, TURN_EXTRAS, type ModelSettings } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
@@ -63,6 +64,8 @@ const turnUsers = new Map<string, string>();
 const journal = createTurnJournal((turnId, progress) => {
   for (const [c, t] of running) if (t === turnId) conversations.checkpoint(c, turnId, progress);
 });
+/* A lasting record of each reply (turn-log.ts). */
+const turnLog = createTurnLog();
 /* The studio is stopping: no new turns, and a turn stopped now was cut off by the restart. */
 let restarting = false;
 
@@ -107,7 +110,8 @@ function problemOf(e: any, keyHint: string) {
 export async function startAgent({ webOrigins, realtimePort = 3331, workerPort = 8091 }: { webOrigins: string[]; realtimePort?: number; workerPort?: number }) {
   // Nothing runs yet: a turn still marked as answering was cut off when the studio last stopped.
   const cut = conversations.cutOffAll();
-  if (cut) console.log(`agent: ${cut} conversation(s) had a reply cut off by the last restart; each now says so`);
+  turnLog.cutOff(cut);
+  if (cut.length) console.log(`agent: ${cut.length} conversation(s) had a reply cut off by the last restart; each now says so`);
   const internalKey = randomBytes(24).toString("hex");
   const roomSecret = randomBytes(32).toString("hex");
   const approvalKey = randomBytes(32).toString("hex");
@@ -175,7 +179,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     realtime: {
       url: realtimeUrl,
       apiKey: internalKey,
-      emit: teeEmitAdapter(createHttpEmitAdapter({ url: realtimeUrl, apiKey: internalKey }), journal.observe, (e, event) => console.error(`agent: the turn journal could not keep ${event}: ${(e as any)?.message ?? e}`)),
+      emit: teeEmitAdapter(createHttpEmitAdapter({ url: realtimeUrl, apiKey: internalKey }), (event, data) => { journal.observe(event, data); turnLog.observe(event, data); }, (e, event) => console.error(`agent: the turn journal could not keep ${event}: ${(e as any)?.message ?? e}`)),
     },
     // The studio's instructions, then how this person asked it to work with them.
     systemPrompt: ({ context }: { context?: unknown }) => `${systemPrompt()}\n\n${instructions(preferencesOf(context))}`,
@@ -197,6 +201,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     // A turn stopped while the studio stops was cut off by the restart: the conversation says so.
     persistMessages: async ({ turnId, conversationId, messages, stopped }: any) => { store.persist(conversationId, turnId, historyOf(messages), restarting && !!stopped); },
     onTurnEnd: (outcome: any) => {
+      turnLog.end(outcome, restarting);
       store.turnEnded(outcome.turnId);
       turnModels.delete(outcome.turnId);
     },
@@ -272,6 +277,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
         store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
         turnUsers.set(turnId, userId);
+        turnLog.start(turnId, { conversationId, person: userOf(req).email, app: appOfPath(context?.currentPath), model: chosen ?? label });
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
@@ -287,6 +293,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         if (sent.status !== 202) {
           turnModels.delete(turnId);
           store.turnEnded(turnId);
+          turnLog.forget(turnId);
           return res.status(502).json({ ok: false, code: "WORKER", message: `The agent did not take the turn: ${sent.status} ${await sent.text()}` });
         }
         res.json({ turnId, socketRoom, roomToken: token });
@@ -356,6 +363,11 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       mine(req, [id]);
       return { running: running.get(id) ?? null, cutOff: conversations.turnState(id).cutOff };
     }));
+    /* The record of the App Expert's replies over the last days (1 to 30), newest first: for the organisation's admins only. */
+    app.get("/api/agent/turn-log", (req, res) => {
+      if (!isAdmin(userOf(req))) return res.status(403).json({ ok: false, code: "NOT_ADMIN", message: "Only the organisation's admins read the App Expert's reply record" });
+      res.json({ replies: turnLog.read(Number(req.query.days ?? 1) || 1) });
+    });
     /* How many replies are being written now, for a deploy to wait on (a count, nothing about them). */
     app.get("/api/agent/running", (_req, res) => { res.json({ running: running.size, restarting }); });
     app.patch("/api/agent/conversations/:id", handle((req) => { mine(req, [String(req.params.id)]); return conversations.rename(String(req.params.id), req.body?.title ?? null); }));
