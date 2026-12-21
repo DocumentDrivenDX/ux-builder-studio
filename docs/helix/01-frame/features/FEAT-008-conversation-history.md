@@ -51,6 +51,7 @@ it, and sees only their own.
 #### Keep
 
 HIS-01. The system must keep each conversation with the model's history so it restores as text, tool calls with their arguments, and their results.
+HIS-06. A reply cut off by a restart must say so, in the conversation and in any tab waiting on it, and never leave a tab saying it is working. When the studio stops, it stops each running reply, keeps what it did, and adds a note that the reply was cut off. A reply still marked as running when the studio starts, because the studio crashed, gets the same note. A tab waiting on a reply asks the server every 45 seconds, and whenever its connection comes back, whether the reply is still being written. If it isn't, the tab stops waiting and says why, offering to continue (`conversations.ts`, `agent/index.ts`, `src/agent/turn-watch.ts`, `turn-cut-off.test.ts`). **Gap**: a turn's work is kept only when the turn ends, so after a crash (not a clean stop) the steps it took are lost from the conversation; what it saved to the app is kept.
 
 #### Find
 
@@ -73,6 +74,7 @@ None yet.
 ## Edge Cases and Error Handling
 
 - **Conversation still running**: archive and delete return 409 "That conversation is still answering".
+- **The studio restarts mid-reply** (a deploy): the reply ends with the note "My reply to this was cut off…", the tab shows "This reply was cut off" with Continue, and while the studio is stopping a new message is refused with "The studio is restarting". A deploy waits while replies are being written (`GET /api/agent/running`, up to 15 minutes), then refuses unless `STUDIO_DEPLOY_FORCE=1`.
 
 ## Constraints and Assumptions
 

@@ -91,6 +91,17 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") consoleLog.push(`[${m.type()}] ${m.text()}`); });
 page.on("pageerror", (e) => consoleLog.push(`[pageerror] ${e.message}`));
+// The tab's socket goes through the test, so a step can drop it as a restart would (emulating
+// offline leaves an open socket alone).
+const sockets = [];
+await page.routeWebSocket(/socket\.io/, (ws) => { ws.connectToServer(); sockets.push(ws); });
+// The tab's latest turn, as the studio answered its message (a cut-off note names it).
+let lastTurnId = null;
+page.on("response", async (r) => {
+  if (r.request().method() !== "POST" || !/\/api\/agent\/conversations\/[^/]+\/messages$/.test(r.url())) return;
+  const id = await r.json().then((b) => b?.turnId).catch(() => null);
+  if (id) lastTurnId = id;
+});
 // The browser logs a failed request without its address; keep the address beside it.
 page.on("response", (r) => { if (r.status() >= 400) consoleLog.push(`[http ${r.status()}] ${r.request().method()} ${r.url()}`); });
 const preview = page.locator(".builder__frame");
@@ -325,6 +336,27 @@ await step("Ask the assistant for the app, in plain language", async ({ check, s
   else check(working, "the assistant worked on the request and finished");
   appId = decodeURIComponent(page.url().split("/apps/")[1] ?? "");
   check(appId, "the studio opened the new app");
+});
+
+await step("A reply the studio's restart cut off says so, and offers to continue", async ({ check, shot }) => {
+  // As the studio answers after a restart that cut the tab's last reply off; the tab finds out when its socket comes back.
+  const pattern = "**/api/agent/conversations/*/turn";
+  await page.route(pattern, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: null, cutOff: lastTurnId }) }));
+  try {
+    check(!!lastTurnId, "the tab sent a message, so it has a turn of its own");
+    for (const ws of sockets.splice(0)) await ws.close().catch(() => {});
+    const notice = page.getByRole("alert").filter({ hasText: "This reply was cut off" });
+    await notice.waitFor({ timeout: 45000 }).catch(() => {});
+    check(await notice.isVisible(), "back online, the panel says the reply was cut off by a restart");
+    check(await notice.getByRole("button", { name: "Continue" }).isVisible(), "and offers to continue");
+    await page.waitForFunction(() => !/Working/.test(document.querySelector(".studio-chat__head")?.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
+    check(!/Working/.test(await page.locator(".studio-chat__head").innerText()), "it isn't left saying it's working");
+    await shot("reply-cut-off");
+    await notice.getByRole("button", { name: "Dismiss" }).click();
+    check(!(await notice.isVisible()), "dismissed, it goes away");
+  } finally {
+    await page.unroute(pattern);
+  }
 });
 
 let view = null;

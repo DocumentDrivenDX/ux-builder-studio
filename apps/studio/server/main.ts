@@ -85,8 +85,8 @@ server.listen(API_PORT, LISTEN_HOST, async () => {
   startScheduler();
 });
 
-/* Stop: no new requests, keep every change to the studio's files, then close
-   the parts. Databricks Apps allows 15 seconds after SIGTERM. */
+/* Stop: no new requests, stop the App Expert's running replies, keep every
+   change to the studio's files, then close the parts. Databricks Apps allows 15 seconds after SIGTERM. */
 let stopping = false;
 const stop = async () => {
   if (stopping) return;
@@ -94,6 +94,9 @@ const stop = async () => {
   const deadline = setTimeout(() => { console.error(`stop: gave up after 12 s (${pendingFiles()} change(s) not kept)`); process.exit(1); }, 12_000);
   server.close();
   stopScheduler();
+  // Replies being written stop first, so each keeps what it did and says it was cut off.
+  const turns = await agent?.stopTurns(6000).catch(() => null);
+  if (turns && (turns.stopped || turns.left)) console.log(`stop: ${turns.stopped} reply(s) stopped${turns.left ? `, ${turns.left} cut off at the next start` : ""}`);
   await flushFiles().catch((e) => console.error(`stop: ${e?.message ?? e}`));
   await agent?.close().catch(() => {});
   await org.close();

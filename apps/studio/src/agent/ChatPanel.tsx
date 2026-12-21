@@ -13,6 +13,7 @@ import { Conversation } from "@ux-builder/ui/assistant";
 import type { AgentSession } from "./AgentRoot";
 import { REPLYING_PHRASES } from "./phrases";
 import { describeProgress, type ProgressInput } from "./progress";
+import { useTurnWatch } from "./turn-watch";
 import { useLocationPath } from "../router";
 import { HistoryView } from "./HistoryView";
 import { DockControls, MinimizedBar, useDock } from "./ChatDock";
@@ -320,6 +321,9 @@ function LiveChat({ session }: { session: AgentSession }) {
     return () => clearTimeout(t);
   }, [pending, state, agent.presentedOptions]);
   const busy = pending != null || state === "working" || !!agent.isProcessing || !!agent.isStreaming;
+  // A reply the server no longer writes (the studio restarted mid-turn): stop waiting, and say why.
+  const turnWatch = useTurnWatch(agent, busy);
+  useEffect(() => { if (turnWatch.notice) setPending(null); }, [turnWatch.notice]);
   const thumbs = useThumbnails();
   const [previewing, setPreviewing] = useState<PreviewFile | null>(null);
   const [cards, setCards] = useState<Record<string, CardState>>({});
@@ -557,6 +561,19 @@ function LiveChat({ session }: { session: AgentSession }) {
             <Button variant="secondary" size="sm" onClick={() => { const s = asSet; refuse(null); void attachSet(s.name, s.documents); }}>Attach the {asSet.documents.length} documents as one set</Button>
           ) : null}{" "}
           <Button variant="text" size="sm" onClick={() => refuse(null)}>Dismiss</Button>
+        </Notice>
+      ) : null}
+      {turnWatch.notice?.kind === "cut-off" ? (
+        <Notice tone="warning" role="alert" title="This reply was cut off">
+          The studio restarted while the App Expert was working on your message. Anything it had already saved to the app is kept.{" "}
+          <Button variant="secondary" size="sm" onClick={() => { turnWatch.clear(); send("Continue where you left off."); }}>Continue</Button>{" "}
+          <Button variant="text" size="sm" onClick={turnWatch.clear}>Dismiss</Button>
+        </Notice>
+      ) : turnWatch.notice?.kind === "ended-unheard" ? (
+        <Notice tone="info" role="status" title="This reply ended while the page wasn't connected">
+          Reload the page to see how it ended.{" "}
+          <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>Reload</Button>{" "}
+          <Button variant="text" size="sm" onClick={turnWatch.clear}>Dismiss</Button>
         </Notice>
       ) : null}
       <ApprovalCard

@@ -40,7 +40,8 @@ export type FileRecord = {
   removed?: boolean;
   removedAt?: string;
 };
-type Entry = { turnId: string; at: string; msg: TurnHistoryMessage };
+/** One stored message; cutOff marks the note that a reply was cut off (cutOffNote). */
+type Entry = { turnId: string; at: string; msg: TurnHistoryMessage; cutOff?: true };
 type Conversation = {
   conversationId: string;
   /** The person's own name for it; null means it is named after its first message. */
@@ -55,7 +56,16 @@ type Conversation = {
   entries: Entry[];
   /** The files attached in it, removed ones marked. */
   files?: FileRecord[];
+  /** The turn answering now: set when the person's message starts it, cleared when it ends.
+      Still set when the studio starts, it was cut off (cutOffAll). Absent in conversations
+      from before it was kept. */
+  turn?: { turnId: string; at: string } | null;
 };
+
+/* What the conversation says, as the App Expert's reply, when a restart cut a reply off:
+   the person reads why, and the model, given it as its own words, knows where things stand. */
+export const CUT_OFF_NOTE =
+  "My reply to this was cut off: the studio restarted while I was working on it. Anything I had already saved to the app is kept; the step I was in the middle of isn't. Say \"continue\" and I'll pick up from where the app is now.";
 
 export type Summary = {
   conversationId: string;
@@ -134,7 +144,7 @@ function summary(c: Conversation): Summary {
 export const conversations = {
   create(id: string, owner: string | null = null) {
     const t = now();
-    save({ conversationId: id, title: null, createdAt: t, updatedAt: t, lastActiveAt: t, archivedAt: null, scope: null, owner, entries: [] });
+    save({ conversationId: id, title: null, createdAt: t, updatedAt: t, lastActiveAt: t, archivedAt: null, scope: null, owner, entries: [], turn: null });
   },
 
   /** Whether a person may see a conversation: their own, or one from before sign-in. */
@@ -149,9 +159,46 @@ export const conversations = {
     const t = now();
     if (content || attachments.length) c.entries.push({ turnId, at: t, msg: { role: "user", content, ...(attachments.length ? { attachments } : {}) } });
     if (scope) c.scope = scope;
+    c.turn = { turnId, at: t };
     c.lastActiveAt = t;
     c.updatedAt = t;
     save(c);
+  },
+
+  /** A turn ended without storing anything (it failed, or the worker never took it): no longer answering. */
+  turnEnded(id: string, turnId: string) {
+    const c = load(id);
+    if (!c || c.turn?.turnId !== turnId) return;
+    c.turn = null;
+    save(c);
+  },
+
+  /** The turn running in a conversation, as stored, and the turn whose reply was cut off when that is the latest. */
+  turnState(id: string): { turn: string | null; cutOff: string | null } {
+    const c = need(id);
+    const last = c.entries.at(-1);
+    return { turn: c.turn?.turnId ?? null, cutOff: last?.cutOff ? last.turnId : null };
+  },
+
+  /** At start-up, when nothing runs: every turn still marked as answering was cut off by
+      the restart, and so was a conversation from before turns were kept that ends on the
+      person's message. Each gets the note, so a reload says so; returns how many. */
+  cutOffAll(): number {
+    mkdirSync(ROOT, { recursive: true });
+    let n = 0;
+    for (const f of readdirSync(ROOT)) {
+      if (!f.endsWith(".json")) continue;
+      let c: Conversation | null;
+      try { c = load(f.slice(0, -5)); } catch { continue; }
+      if (!c) continue;
+      const last = c.entries.at(-1);
+      const turnId = c.turn?.turnId ?? (c.turn === undefined && last?.msg.role === "user" ? last.turnId : null);
+      if (!turnId) continue;
+      cutOff(c, turnId);
+      save(c);
+      n++;
+    }
+    return n;
   },
 
   /** What the model is given: every stored message except the running turn's (a file removed since says so). */
@@ -190,10 +237,13 @@ export const conversations = {
     save(c);
   },
 
-  persist(id: string, turnId: string, msgs: TurnHistoryMessage[]) {
+  /** A turn's messages, as it ends; cutOff adds the note (a restart stopped it). */
+  persist(id: string, turnId: string, msgs: TurnHistoryMessage[], { cutOff: wasCutOff = false }: { cutOff?: boolean } = {}) {
     const c = load(id) ?? (this.create(id), need(id));
     const t = now();
     c.entries.push(...msgs.map((msg) => ({ turnId, at: t, msg })));
+    if (wasCutOff) cutOff(c, turnId);
+    if (c.turn?.turnId === turnId) c.turn = null;
     c.lastActiveAt = t;
     c.updatedAt = t;
     save(c);
@@ -300,6 +350,15 @@ export const conversations = {
     }
   },
 };
+
+/* The note that the turn's reply was cut off, and the turn no longer answering. */
+function cutOff(c: Conversation, turnId: string) {
+  const t = now();
+  c.entries.push({ turnId, at: t, msg: { role: "assistant", content: CUT_OFF_NOTE } as TurnHistoryMessage, cutOff: true });
+  c.turn = null;
+  c.lastActiveAt = t;
+  c.updatedAt = t;
+}
 
 /* A stored message's files as they are now: one removed since is marked removed. */
 function withCurrentFiles(c: Conversation, m: TurnHistoryMessage): TurnHistoryMessage {

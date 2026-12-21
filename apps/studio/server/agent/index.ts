@@ -54,8 +54,12 @@ const TURN_DEADLINE_MS = 45 * 60_000;
 /* The model each running turn uses, when its person chose one an admin set up. */
 const turnModels = new Map<string, ModelSettings>();
 
-/* Which turn runs in each conversation now (only while this process runs). */
+/* Which turn runs in each conversation now (only while this process runs), and whose
+   each turn is (so a restart can stop it as that person). */
 const running = new Map<string, string>();
+const turnUsers = new Map<string, string>();
+/* The studio is stopping: no new turns, and a turn stopped now was cut off by the restart. */
+let restarting = false;
 
 /* The app a message is about: the one open in the studio when it was sent. */
 function scopeOf(appId: string | null | undefined): Scope | null {
@@ -75,9 +79,12 @@ const store = {
     running.set(conversationId, turnId);
   },
   historyFor: (conversationId: string, turnId: string): TurnHistoryMessage[] => conversations.historyFor(conversationId, turnId),
-  persist: (conversationId: string, turnId: string, msgs: TurnHistoryMessage[]) => conversations.persist(conversationId, turnId, msgs),
+  persist: (conversationId: string, turnId: string, msgs: TurnHistoryMessage[], cutOff = false) => conversations.persist(conversationId, turnId, msgs, { cutOff }),
   runningTurn: (conversationId: string) => running.get(conversationId) ?? null,
-  turnEnded(turnId: string) { for (const [c, t] of running) if (t === turnId) running.delete(c); },
+  turnEnded(turnId: string) {
+    turnUsers.delete(turnId);
+    for (const [c, t] of running) if (t === turnId) { running.delete(c); conversations.turnEnded(c, turnId); }
+  },
 };
 
 /* One tiny request, to see that a model answers. */
@@ -92,6 +99,9 @@ function problemOf(e: any, keyHint: string) {
 }
 
 export async function startAgent({ webOrigins, realtimePort = 3331, workerPort = 8091 }: { webOrigins: string[]; realtimePort?: number; workerPort?: number }) {
+  // Nothing runs yet: a turn still marked as answering was cut off when the studio last stopped.
+  const cut = conversations.cutOffAll();
+  if (cut) console.log(`agent: ${cut} conversation(s) had a reply cut off by the last restart; each now says so`);
   const internalKey = randomBytes(24).toString("hex");
   const roomSecret = randomBytes(32).toString("hex");
   const approvalKey = randomBytes(32).toString("hex");
@@ -173,7 +183,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     toolTimeoutMs: 240000,
     getDb: async () => ({}),
     getHistory: async (conversationId: string, _db: unknown, turn: { turnId: string }) => store.historyFor(conversationId, turn.turnId),
-    persistMessages: async ({ turnId, conversationId, messages }: any) => { store.persist(conversationId, turnId, historyOf(messages)); },
+    // A turn stopped while the studio stops was cut off by the restart: the conversation says so.
+    persistMessages: async ({ turnId, conversationId, messages, stopped }: any) => { store.persist(conversationId, turnId, historyOf(messages), restarting && !!stopped); },
     onTurnEnd: (outcome: any) => {
       store.turnEnded(outcome.turnId);
       turnModels.delete(outcome.turnId);
@@ -233,6 +244,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       try {
         const conversationId = String(req.params.id);
         if (!conversations.mayOpen(conversationId, userOf(req).email)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        if (restarting) return res.status(503).json({ ok: false, code: "RESTARTING", message: "The studio is restarting. Send your message again in a minute." });
         const { content = "", context, approval, resume } = req.body ?? {};
         // A message's files travel by reference: each must be one of this conversation's, not removed.
         const attachments = approval || resume ? [] : refsFor(conversationId, req.body?.attachments);
@@ -248,6 +260,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
         store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
+        turnUsers.set(turnId, userId);
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
         const payload: AgentTurnPayload = {
           turnId, conversationId, socketRoom,
@@ -262,6 +275,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const sent = await fetch(`${workerUrl}/turns`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": workerKey }, body: JSON.stringify(payload) });
         if (sent.status !== 202) {
           turnModels.delete(turnId);
+          store.turnEnded(turnId);
           return res.status(502).json({ ok: false, code: "WORKER", message: `The agent did not take the turn: ${sent.status} ${await sent.text()}` });
         }
         res.json({ turnId, socketRoom, roomToken: token });
@@ -323,6 +337,16 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       });
     }));
     app.get("/api/agent/conversations/:id", handle((req) => { mine(req, [String(req.params.id)]); return conversations.get(String(req.params.id)); }));
+    /* Whether the conversation's turn still runs, for a tab that has heard nothing for a while
+       or has just reconnected: the turn running here now (none after a restart), and the turn
+       whose reply a restart cut off, when that is the latest. */
+    app.get("/api/agent/conversations/:id/turn", handle((req) => {
+      const id = String(req.params.id);
+      mine(req, [id]);
+      return { running: running.get(id) ?? null, cutOff: conversations.turnState(id).cutOff };
+    }));
+    /* How many replies are being written now, for a deploy to wait on (a count, nothing about them). */
+    app.get("/api/agent/running", (_req, res) => { res.json({ running: running.size, restarting }); });
     app.patch("/api/agent/conversations/:id", handle((req) => { mine(req, [String(req.params.id)]); return conversations.rename(String(req.params.id), req.body?.title ?? null); }));
     app.post("/api/agent/conversations/update", handle((req) => {
       const ids: string[] = req.body?.conversationIds ?? [];
@@ -359,6 +383,17 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     realtimePort: realtime.port as number,
     model: label,
     health,
+    /* Before the studio stops: no new turns, and every running turn stopped, so each keeps what
+       it did with the note that it was cut off. Waits up to ms for them to end; any still
+       running is cut off at the next start (conversations.cutOffAll). */
+    async stopTurns(ms = 6000) {
+      restarting = true;
+      const turns = [...running.values()];
+      await Promise.all(turns.map((turnId) => internal(`/internal/turns/${turnId}/stop`, { userId: turnUsers.get(turnId) ?? "", reason: "user_stop" }).catch(() => {})));
+      const until = Date.now() + ms;
+      while (running.size && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+      return { stopped: turns.length - running.size, left: running.size };
+    },
     async close() {
       await worker.close?.();
       await realtime.close();

@@ -9,7 +9,8 @@
       uxstudio-apps; the host profile's secrets binding);
    3. builds the bundle for the app's address (build-databricks.mjs);
    4. uploads it to the workspace, under the signed-in person's folder;
-   5. starts the app's compute if it is stopped, and deploys.
+   5. starts the app's compute if it is stopped, waits while the running studio's
+      App Expert is writing a reply (a deploy would cut it off), and deploys.
 
    STUDIO_DATABRICKS_APP names the app (default uxstudio-dev). The build's own
    settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through.
@@ -169,7 +170,38 @@ if (app.compute_status?.state !== "ACTIVE") {
     execFileSync("sleep", ["15"]);
   }
 }
+await waitForReplies();
 console.log(`Deploying ${name}`);
 cli(["apps", "deploy", name, "--source-code-path", target], { inherit: true, timeout: 1_200_000 });
 const after = json(["apps", "get", name]);
+
+/* A deploy restarts the studio, which cuts off any reply the App Expert is writing (the
+   studio stops it cleanly and says so in the conversation, but the work is lost). So it
+   waits while the running studio says replies are being written: up to
+   STUDIO_DEPLOY_WAIT_MINUTES (default 15), then refuses unless STUDIO_DEPLOY_FORCE=1. A
+   studio that is stopped, or too old to say, is deployed straight away. */
+async function waitForReplies() {
+  const live = json(["apps", "get", name]);
+  if (live.compute_status?.state !== "ACTIVE" || live.app_status?.state !== "RUNNING") return;
+  const token = json(["auth", "token"]).access_token;
+  const ask = async () => {
+    try {
+      const res = await fetch(`${live.url}/api/agent/running`, { headers: { authorization: `Bearer ${token}` } });
+      if (!res.ok) return null;
+      return Number((await res.json()).running) || 0;
+    } catch {
+      return null;
+    }
+  };
+  const minutes = Number(process.env.STUDIO_DEPLOY_WAIT_MINUTES ?? 15);
+  const until = Date.now() + minutes * 60_000;
+  for (let n = await ask(); n; n = await ask()) {
+    if (Date.now() >= until) {
+      if (process.env.STUDIO_DEPLOY_FORCE === "1") { console.log(`${n} App Expert repl${n === 1 ? "y is" : "ies are"} still being written; deploying anyway (STUDIO_DEPLOY_FORCE=1): each is stopped and says it was cut off`); return; }
+      throw new Error(`${n} App Expert repl${n === 1 ? "y is" : "ies are"} still being written after ${minutes} minutes: deploy again later, or set STUDIO_DEPLOY_FORCE=1 to cut ${n === 1 ? "it" : "them"} off`);
+    }
+    console.log(`Waiting: ${n} App Expert repl${n === 1 ? "y is" : "ies are"} being written on the running studio`);
+    await new Promise((r) => setTimeout(r, 20_000));
+  }
+}
 console.log(`${name}: ${after.app_status?.state} (${after.app_status?.message ?? ""}) at ${after.url}`);
