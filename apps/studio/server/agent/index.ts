@@ -8,7 +8,8 @@ import { createHash, createHmac, randomUUID, randomBytes, timingSafeEqual } from
 import express from "express";
 import { createRealtimeServer, type RoomPolicy } from "@ouispec/agent-realtime";
 import type { AttachmentRef } from "@ouispec/agent-core";
-import { historyOf, loadBuiltinTools, startContainerAgentWorker, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
+import { createHttpEmitAdapter, historyOf, loadBuiltinTools, startContainerAgentWorker, teeEmitAdapter, type AgentTurnPayload, type TurnHistoryMessage } from "@ouispec/agent-worker";
+import { createTurnJournal } from "./turn-journal.js";
 import { generateText } from "ai";
 import { pickModel, describeModel, modelOf, TURN_EXTRAS, type ModelSettings } from "./model.js";
 import { systemPrompt } from "./knowledge.js";
@@ -58,6 +59,10 @@ const turnModels = new Map<string, ModelSettings>();
    each turn is (so a restart can stop it as that person). */
 const running = new Map<string, string>();
 const turnUsers = new Map<string, string>();
+/* Each running turn's steps so far, kept in its conversation after each one, so a crash loses none of them. */
+const journal = createTurnJournal((turnId, progress) => {
+  for (const [c, t] of running) if (t === turnId) conversations.checkpoint(c, turnId, progress);
+});
 /* The studio is stopping: no new turns, and a turn stopped now was cut off by the restart. */
 let restarting = false;
 
@@ -83,6 +88,7 @@ const store = {
   runningTurn: (conversationId: string) => running.get(conversationId) ?? null,
   turnEnded(turnId: string) {
     turnUsers.delete(turnId);
+    journal.end(turnId);
     for (const [c, t] of running) if (t === turnId) { running.delete(c); conversations.turnEnded(c, turnId); }
   },
 };
@@ -165,7 +171,12 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       return modelFor ? modelFor({ userToken }) : model;
     },
     ...extras,
-    realtime: { url: realtimeUrl, apiKey: internalKey },
+    // Turn events go to the tab's room as usual; the journal sees each one first.
+    realtime: {
+      url: realtimeUrl,
+      apiKey: internalKey,
+      emit: teeEmitAdapter(createHttpEmitAdapter({ url: realtimeUrl, apiKey: internalKey }), journal.observe, (e, event) => console.error(`agent: the turn journal could not keep ${event}: ${(e as any)?.message ?? e}`)),
+    },
     // The studio's instructions, then how this person asked it to work with them.
     systemPrompt: ({ context }: { context?: unknown }) => `${systemPrompt()}\n\n${instructions(preferencesOf(context))}`,
     // OUI's own ways to ask the person: a choice as buttons (present_options), a yes or no

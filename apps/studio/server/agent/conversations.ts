@@ -57,9 +57,10 @@ type Conversation = {
   /** The files attached in it, removed ones marked. */
   files?: FileRecord[];
   /** The turn answering now: set when the person's message starts it, cleared when it ends.
-      Still set when the studio starts, it was cut off (cutOffAll). Absent in conversations
-      from before it was kept. */
-  turn?: { turnId: string; at: string } | null;
+      Still set when the studio starts, it was cut off (cutOffAll). Its progress is what it
+      has done so far (turn-journal.ts), kept after each step so a crash loses none of it.
+      Absent in conversations from before it was kept. */
+  turn?: { turnId: string; at: string; progress?: TurnHistoryMessage[] } | null;
 };
 
 /* What the conversation says, as the App Expert's reply, when a restart cut a reply off:
@@ -173,6 +174,14 @@ export const conversations = {
     save(c);
   },
 
+  /** What the running turn has done so far, kept after each step (turn-journal.ts). */
+  checkpoint(id: string, turnId: string, progress: TurnHistoryMessage[]) {
+    const c = load(id);
+    if (!c || c.turn?.turnId !== turnId) return;
+    c.turn = { ...c.turn, progress };
+    save(c);
+  },
+
   /** The turn running in a conversation, as stored, and the turn whose reply was cut off when that is the latest. */
   turnState(id: string): { turn: string | null; cutOff: string | null } {
     const c = need(id);
@@ -194,6 +203,9 @@ export const conversations = {
       const last = c.entries.at(-1);
       const turnId = c.turn?.turnId ?? (c.turn === undefined && last?.msg.role === "user" ? last.turnId : null);
       if (!turnId) continue;
+      // What it had done, kept step by step, then the note.
+      const t = now();
+      for (const msg of c.turn?.progress ?? []) c.entries.push({ turnId, at: t, msg });
       cutOff(c, turnId);
       save(c);
       n++;
