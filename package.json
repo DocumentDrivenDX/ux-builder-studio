@@ -25,6 +25,8 @@
     "node": ">=22"
   },
   "overrides": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "happy-dom": "^21.0.4",
+    "@joshwooding/vite-plugin-react-docgen-typescript": "^0.9.1"
   }
 }
