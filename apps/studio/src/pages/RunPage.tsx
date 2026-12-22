@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Notice } from "@ux-builder/ui";
 import { Page } from "@ux-builder/ui/patterns";
-import { AppView } from "@ux-builder/app-runtime";
+import { AppBoundary, AppView } from "@ux-builder/app-runtime";
 import type { Identity } from "@ux-builder/app-runtime/contract";
 import { Select } from "../agent/generated/bound/ux-builder-ui";
 import { api, CHANNEL_LABEL, httpClient, onChange, type AppView as View, type LiveView } from "../api";
@@ -75,7 +75,7 @@ function LiveRun({ appId }: { appId: string }) {
       <NoticeBar appId={appId} />
       <Inbox appId={appId} live />
       <Accounts appId={appId} />
-      <AppView key={`live:${view.release.release}:${view.identity.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+      <AppBoundary key={`live:${view.release.release}:${view.identity.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
     </div>
   );
 }
@@ -107,7 +107,7 @@ function DraftRun({ appId }: { appId: string }) {
       </div>
       <NoticeBar appId={appId} />
       {!live && person ? <Inbox appId={appId} live={false} as={person.id} /> : null}
-      <AppView key={`${view.version}:${person?.id}`} definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" />
+      <AppBoundary key={`${view.version}:${person?.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
     </div>
   );
 }

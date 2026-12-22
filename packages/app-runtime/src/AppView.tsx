@@ -11,6 +11,7 @@ import { ActionHost } from "./actions";
 import { AppContext, hrefOf, type AppContextValue, type AppEvent } from "./context";
 import type { AppDefinition, DataClient, Location, Snapshot } from "./contract";
 import { ScreenView } from "./ScreenView";
+import { AppBoundary } from "./Boundary";
 import { createRuntime, homeFor, indexOf, navigationFor, screenById, screenVisible, text } from "./runtime";
 import type { UxExtension } from "./definition";
 
@@ -199,7 +200,7 @@ function AppFrame({ definition, client, location: controlled, onLocationChange, 
           actions={<span className="app-rt-identity"><Icon name="user" /><span>{identity.name}</span></span>}
         >
           <div ref={content} tabIndex={-1} className="app-rt-screen" aria-busy={loading || undefined}>
-            {body}
+            <AppBoundary key={screenKey}>{body}</AppBoundary>
           </div>
         </AppShell>
       </ActionHost>

@@ -2,6 +2,7 @@
    @ux-builder/ui widgets and patterns only. Import "@ux-builder/app-runtime/runtime.css"
    after @ux-builder/ui's ui.css and patterns.css. */
 export { AppView, type AppViewProps } from "./AppView";
+export { AppBoundary, type AppBoundaryProps } from "./Boundary";
 export { WeekSchedule, startOfWeek, weekRangeLabel, type ScheduleEvent, type WeekScheduleProps } from "./WeekSchedule";
 export type { AppEvent } from "./context";
 export type { ActionResult, AppDefinition, DataClient, HistoryEntry, HistoryQuery, Identity, Json, Location, Row, Snapshot } from "./contract";

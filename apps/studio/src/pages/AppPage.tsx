@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { Dialog, Notice, StatusPill, registerIcons } from "@ux-builder/ui";
 import { iconCalendarClock, iconListTodo, iconActivity, iconBlocks, iconDatabase, iconMegaphone, iconHistory, iconInfo, iconListChecks, iconNetwork, iconPalette, iconPanelsTopLeft, iconRocket, iconServer, iconZap } from "@ux-builder/ui/icons";
 import { Cluster, ConfirmDialog, Page, PageHeader, PrimaryNav, Stack } from "@ux-builder/ui/patterns";
-import { AppView } from "@ux-builder/app-runtime";
+import { AppBoundary, AppView } from "@ux-builder/app-runtime";
 import { Button, ChoicePicker, Select, Tabs, TextField } from "../agent/generated/bound/ux-builder-ui";
 import { api, httpClient, onChange, type AppStatus } from "../api";
 import { useParams } from "../router";
@@ -211,7 +211,7 @@ function Builder() {
         ) : client ? (
           <>
           {!s.live && s.person ? <Inbox appId={def.id} live={false} as={s.person.id} /> : null}
-          <AppView key={`${def.id}:${s.view.version}:${s.person?.id}`} definition={def} client={client} tokens={kitTokens} location={s.location} onLocationChange={s.setLocation} highlight={s.highlight && s.highlight.version === s.view.version && s.highlight.screen === s.location?.screen ? s.highlight.regions : undefined} adapt="container" data-non-agent="the preview is the app itself; the agent drives it through the app room's set-preview action" />
+          <AppBoundary key={`${def.id}:${s.view.version}:${s.person?.id}`} what="The app"><AppView definition={def} client={client} tokens={kitTokens} location={s.location} onLocationChange={s.setLocation} highlight={s.highlight && s.highlight.version === s.view.version && s.highlight.screen === s.location?.screen ? s.highlight.regions : undefined} adapt="container" data-non-agent="the preview is the app itself; the agent drives it through the app room's set-preview action" /></AppBoundary>
           </>
         ) : (
           <Notice tone="info" title="Add sample people to preview the app">The preview signs in as one of the app's sample people.</Notice>

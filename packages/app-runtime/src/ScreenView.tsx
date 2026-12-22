@@ -36,6 +36,16 @@ export function ScreenView({ screen, param, beside }: { screen: Screen; param?: 
   }, [rt, row, screen.param, param]);
 
   useBringInOnOpen(screen, param, scope, row);
+
+  // The tabs and the chosen one come before any early return: every render calls the same hooks,
+  // also when the screen's row goes missing after it has shown (a new version, a reset sample).
+  const regions = loading ? screen.regions ?? [] : (screen.regions ?? []).filter((r) => regionVisible(r, rt, scope));
+  const declared = new Set((screen.tabs ?? []).map((t) => t.id));
+  const inTab = (r: Screen["regions"][number]) => !!r.tab && declared.has(r.tab);
+  const tabs = (screen.tabs ?? []).map((t) => ({ t, regions: regions.filter((r) => r.tab === t.id) })).filter((x) => x.regions.length);
+  const marked = tabs.find((x) => x.regions.some((r) => highlight?.[r.id]))?.t.id;
+  const [tab, setTab] = useChosenTab(rt.idx.app.name, screen.id, tabs.map((x) => x.t.id), marked);
+
   const back: Location | undefined = screen.back ? resolveNavigate(screen.back, scope) : undefined;
   const backScreen = back ? screenById(rt, back.screen) : undefined;
 
@@ -72,17 +82,11 @@ export function ScreenView({ screen, param, beside }: { screen: Screen; param?: 
   const actions = primary ? <ActionButton placement={primary} ctx={ctx} variant="primary" /> : undefined;
   const secondary = others.length ? <>{others.map((p, i) => <ActionButton key={`${p.action}-${i}`} placement={p} ctx={ctx} variant={p.emphasis === "text" ? "text" : "secondary"} />)}</> : undefined;
 
-  const regions = loading ? screen.regions ?? [] : (screen.regions ?? []).filter((r) => regionVisible(r, rt, scope));
-  const declared = new Set((screen.tabs ?? []).map((t) => t.id));
-  const inTab = (r: Screen["regions"][number]) => !!r.tab && declared.has(r.tab);
-  const tabs = (screen.tabs ?? []).map((t) => ({ t, regions: regions.filter((r) => r.tab === t.id) })).filter((x) => x.regions.length);
   // With one tab left (the others hold nothing this person may see), its regions show as any others do.
   const top = tabs.length > 1 ? regions.filter((r) => !inTab(r)) : regions;
   const first = top[0];
   const hostsHeader = !beside && !!first && !description && first.kind === "collection";
   const formPage = !beside && tabs.length < 2 && regions.length === 1 && first?.kind === "form" && !shown.length;
-  const marked = tabs.find((x) => x.regions.some((r) => highlight?.[r.id]))?.t.id;
-  const [tab, setTab] = useChosenTab(rt.idx.app.name, screen.id, tabs.map((x) => x.t.id), marked);
 
   const view = (r: Screen["regions"][number], i: number, own = false) => {
     const v = (

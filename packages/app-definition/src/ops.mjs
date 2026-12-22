@@ -34,8 +34,9 @@ export const FIELD_TYPES = {
   longtext: { scalarType: "string" },
   email: { scalarType: "string" },
   integer: { scalarType: "integer" },
-  number: { scalarType: "decimal", facets: { precision: 14, scale: 4 } },
-  money: { scalarType: "decimal", facets: { precision: 12, scale: 2 } },
+  // Sized for company figures (revenue in the hundreds of billions); a field keeps the size it was made with.
+  number: { scalarType: "decimal", facets: { precision: 18, scale: 4 } },
+  money: { scalarType: "decimal", facets: { precision: 18, scale: 2 } },
   hours: { scalarType: "decimal", facets: { precision: 7, scale: 2 } },
   boolean: { scalarType: "boolean" },
   date: { scalarType: "date" },
@@ -1104,8 +1105,7 @@ export function setProduct(doc, args) {
     if (v === "" || v === null || (Array.isArray(v) && !v.length)) delete product[k];
     else product[k] = typeof v === "string" ? v.trim() : v;
   }
-  const roles = new Set(list(app(d).roles).map((r) => r.id));
-  for (const p of list(product.personas)) need(!p.role || roles.has(p.role), "OP_PRODUCT", `Persona ${p.name} has role ${p.role}, which isn't one of the app's roles (${[...roles].join(", ") || "none yet"})`);
+  // A persona's role is checked with the whole change (APP_ROLE_UNKNOWN), so the role may be added after it.
   if (Object.keys(product).length) app(d).product = product;
   else delete app(d).product;
   return d;

@@ -12,6 +12,7 @@ import { StatePanel, CollectionList, FilterSection, SplitView } from "@ux-builde
 import { AppContext, useApp } from "../context";
 import { applyFilters, chipsOf, filtersOf, withoutChip, type Applied, type Filter } from "./filters";
 import { ScreenView } from "../ScreenView";
+import { AppBoundary } from "../Boundary";
 import type { Row } from "../contract";
 import type { Region, ValueRef } from "../definition";
 
@@ -171,7 +172,7 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       primaryLabel={typeof title === "string" ? title : rec?.title}
       primary={<AppContext.Provider value={here}>{rowsView}</AppContext.Provider>}
       secondary={besideRow && screen
-        ? <ScreenView key={besideRow} screen={screen} param={besideRow} beside={{ onClose: () => setOpened(null), onOpenPage: () => app.navigate({ screen: target, param: besideRow }) }} />
+        ? <AppBoundary key={besideRow}><ScreenView screen={screen} param={besideRow} beside={{ onClose: () => setOpened(null), onOpenPage: () => app.navigate({ screen: target, param: besideRow }) }} /></AppBoundary>
         : <StatePanel kind="empty" title={`Choose ${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun} to see it here`} />} />
   );
 }

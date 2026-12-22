@@ -76,11 +76,12 @@ test("an app that says little gets a document that says what is missing, and not
   assert.match(md, /## What This Document Doesn't Say Yet/);
 });
 
-test("setProduct replaces the fields given, removes empty ones, and keeps personas to the app's roles", () => {
+test("setProduct replaces the fields given and removes empty ones; a persona's role is checked with the whole change", () => {
   let doc = d.setProduct(demoDefinition(), { problem: "x", goals: ["a"] });
   doc = d.setProduct(doc, { goals: [] });
   assert.deepEqual(doc.extensions["umf.app"].product, { problem: "x" });
-  assert.throws(() => d.setProduct(doc, { personas: [{ name: "Ghost", role: "nobody" }] }), /isn't one of the app's roles/);
+  // The role may come later in the same change set: the app's checks refuse it if it never does (APP_ROLE_UNKNOWN).
+  assert.doesNotThrow(() => d.setProduct(doc, { personas: [{ name: "Ghost", role: "nobody" }] }));
   assert.throws(() => d.setProduct(doc, { colour: "red" }), /has no colour/);
   doc = d.setProduct(doc, { problem: "" });
   assert.equal(doc.extensions["umf.app"].product, undefined);

@@ -108,6 +108,8 @@ export function appSemantics(value, context) {
       keys.add(key);
       for (const f of rec.fields) {
         if (f.allowedValues.length && row[f.name] != null && !f.allowedValues.includes(row[f.name])) add("APP_SAMPLE_VALUE", `${at}/rows/${j}/${f.name}`, `${row[f.name]} is not an allowed ${f.name} (${f.allowedValues.join(", ")})`);
+        const limit = decimalLimit(f);
+        if (limit != null && typeof row[f.name] === "number" && Math.abs(row[f.name]) >= limit) add("APP_SAMPLE_RANGE", `${at}/rows/${j}/${f.name}`, `${row[f.name]} is too large for ${rec.name}.${f.name}, which holds numbers below ${limit.toLocaleString("en-US")}; give the field a larger precision or keep the value in larger units`);
       }
     });
   });
@@ -343,12 +345,17 @@ export function uxSemantics(value, context) {
     }
     const destructive = p.emphasis === "destructive" || actionDeletes(idx, a);
     if (destructive && !p.confirm) add("UX_CONFIRM_MISSING", at, `${a.name ?? a.id} deletes or cannot be undone; ask for confirmation`, "error", "action.destructive-safeguard");
-    // Role consistency: a placement shown to roles the action does not authorize.
+    // Role consistency. A placement without roles of its own is offered to those of the screen's
+    // roles who may run the action (the runtime leaves it out for the rest), so only roles it
+    // names itself must all be allowed, and somebody who sees the screen must be.
     const authz = a.authorization?.kind === "roles" ? list(a.authorization.roles) : null;
     if (authz) {
-      const shownTo = list(p.roles).length ? list(p.roles) : screenRoles(screen);
-      const blocked = shownTo.filter((r) => !authz.includes(r));
-      if (blocked.length) add("UX_ROLE_ACTION", at, `${a.name ?? a.id} is shown to ${blocked.join(", ")}, who may not run it; restrict the placement's roles to ${authz.join(", ")}`);
+      if (list(p.roles).length) {
+        const blocked = list(p.roles).filter((r) => !authz.includes(r));
+        if (blocked.length) add("UX_ROLE_ACTION", at, `${a.name ?? a.id} names ${blocked.join(", ")}, who may not run it; give the placement only roles that may (${authz.join(", ")}), or none to offer it to whoever may`);
+      } else if (!screenRoles(screen).some((r) => authz.includes(r))) {
+        add("UX_ROLE_ACTION", at, `${a.name ?? a.id} is offered to nobody: none of the roles that see this screen (${screenRoles(screen).join(", ")}) may run it (${authz.join(", ")})`);
+      }
     }
     checkNavigate(p.success?.navigate, `${at}/success/navigate`, screen);
   };
@@ -630,4 +637,12 @@ function checkSteps(idx, steps, at, owner, add, { params, writes }) {
     const frame = writes.find((w) => refKey(w.record) === refKey(rec.ref) && !!w.create === (s.kind === "create") && !!w.delete === (s.kind === "delete") && (w.maxEntities ?? 1) >= (many ? MAX_STEP_ROWS : 1));
     if (!frame) add("APP_STEPS_FRAME", st, `Step ${s.id} of ${owner} ${s.kind}s ${many ? "many" : "one"} ${rec.name} row${many ? "s" : ""}, but the action declares no write frame that permits it`);
   });
+}
+
+// A decimal field holds numbers below 10^(precision - scale); the database refuses larger ones.
+function decimalLimit(f) {
+  if (f.scalarType !== "decimal") return null;
+  const p = f.facets?.precision ?? 18;
+  const sc = f.facets?.scale ?? 4;
+  return 10 ** (p - sc);
 }
