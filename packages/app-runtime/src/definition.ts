@@ -94,7 +94,7 @@ export interface DocumentSection {
   empty?: Text;
 }
 
-export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "graph" | "notice" | "actions" | "document" | "history";
+export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "graph" | "board" | "notice" | "actions" | "document" | "history";
 
 export interface GraphEdgeSet {
   record?: Ref;
@@ -104,6 +104,13 @@ export interface GraphEdgeSet {
   label?: ValueRef;
   unknown?: Rule;
   muted?: Rule;
+}
+
+export interface FormStep {
+  id: string;
+  title: Text;
+  description?: Text;
+  parameters: string[];
 }
 
 export interface Region {
@@ -139,6 +146,8 @@ export interface Region {
   bind?: Binding[];
   submitLabel?: string;
   success?: Success;
+  /** form: the inputs asked in steps (each step's parameters, in order), ending with a check of every answer. */
+  steps?: FormStep[];
 
   start?: Ref;
   end?: Ref;
@@ -148,7 +157,8 @@ export interface Region {
   hours?: { from?: number; to?: number };
   eventActions?: Placement[];
   /** schedule: dragging an event (or its bottom edge, or arrow keys) runs this placement; its bindings read move.start, move.end,
-      move.day, move.minutes, move.hours, move.kind and the event's row. Only events it may run on can be moved. */
+      move.day, move.minutes, move.hours, move.kind and the event's row. Only events it may run on can be moved.
+      board: dragging a card to a column (or its Move to menu) runs it, with move.to and move.from (the columns' values) and the card's row. */
   move?: Placement;
   /** schedule: the minutes a moved event snaps to (default 15). */
   step?: number;

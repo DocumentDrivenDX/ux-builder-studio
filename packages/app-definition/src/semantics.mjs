@@ -440,6 +440,54 @@ export function uxSemantics(value, context) {
   };
 
   /* A schedule's move: a placement on the event's row that changes it (never deletes it), with bindings that read the new times. */
+  /* A board: its record's rows as cards in a column for each value of a field with a fixed set of values (a choice,
+     yes and no, or a key to another record's rows); moving a card runs a placement that sets that field. */
+  const checkBoard = (r, rat, s) => {
+    const rec = r.record ? idx.record(r.record) : null;
+    if (!rec) return add("UX_REGION_RECORD", rat, `A board region needs the record its cards are`);
+    const f = r.groupBy?.field ? idx.field(r.groupBy.field) : null;
+    if (!r.groupBy?.field) add("UX_BOARD", rat, `Board ${r.id} needs groupBy with a field: the ${rec.name} field whose values are its columns`);
+    else if (!f) add("UX_REF", `${rat}/groupBy/field`, `Field ${refKey(r.groupBy.field)} does not exist`);
+    else if (refKey(f.record) !== refKey(rec.ref)) add("UX_FIELD_RECORD", `${rat}/groupBy/field`, `${f.name} belongs to ${f.record.element}, not ${rec.name}`);
+    else {
+      const keyed = [...idx.relationships.values()].some((rel) => rel.fieldName === f.name && refKey(rel.source) === refKey(rec.ref));
+      if (!keyed && f.type !== "boolean" && !f.allowedValues.length) add("UX_BOARD", `${rat}/groupBy/field`, `${rec.name}.${f.name} has no fixed set of values, so a board can't draw its columns; group by a choice field (its values, in order, are the columns) or a key to another record (its rows are)`);
+      else if (f.allowedValues.length > 12) add("UX_BOARD", `${rat}/groupBy/field`, `${f.name} has ${f.allowedValues.length} values; a board shows at most 12 columns`);
+    }
+    if (r.groupBy && (r.groupBy.derived || r.groupBy.value)) add("UX_BOARD", `${rat}/groupBy`, `A board's columns come from a field, so a card can move between them; groupBy names a field`);
+    if (r.label) checkValue(r.label, `${rat}/label`, rec.ref);
+    if (list(r.fields).length > 4) add("UX_BOARD", `${rat}/fields`, `A card shows a few facts; ${list(r.fields).length} is too many for one (keep it to 4, the rest on the row's own screen)`, "warning");
+    if (!r.move) return;
+    checkPlacement(r.move, `${rat}/move`, s, r.record, MOVE_VARS);
+    const a = idx.actions.get(r.move.action);
+    if (!a) return;
+    const writes = actionWrites(idx, a);
+    if (writes.some((w) => w.record === rec.id && w.kind === "delete")) add("UX_BOARD_MOVE", `${rat}/move/action`, `Moving a card runs ${a.id}, which deletes the card's row; it should change its ${f?.name ?? "column field"}`);
+    else if (writes.length && !writes.some((w) => w.record === rec.id && w.kind === "update")) add("UX_BOARD_MOVE", `${rat}/move/action`, `Moving a card runs ${a.id}, which doesn't change a ${rec.name} row`);
+    if (!list(r.move.bind).some((b) => b.value && readsVar(b.value, "move"))) add("UX_BOARD_MOVE", `${rat}/move/bind`, `The move placement binds nothing to the column the card moves to; bind the parameter that sets ${f?.name ?? "the grouped field"} to {"var":"move.to"}`);
+  };
+  /* A form in steps: each step asks some of the action's inputs; each input is asked once. */
+  const checkSteps = (r, rat) => {
+    const a = idx.actions.get(r.action);
+    if (!a) return;
+    const asked = new Set(list(r.inputs).map((c) => c.parameter));
+    const params = new Map(list(a.parameters).map((x) => [x.id, x]));
+    const bound = new Set(list(r.bind).filter((b) => b.from !== "input").map((b) => b.parameter));
+    const seen = new Map();
+    const ids = new Set();
+    list(r.steps).forEach((st, k) => {
+      const sat = `${rat}/steps/${k}`;
+      if (ids.has(st.id)) add("UX_STEPS", `${sat}/id`, `Two steps are called ${st.id}`);
+      ids.add(st.id);
+      list(st.parameters).forEach((pid, j) => {
+        if (!params.has(pid)) add("UX_PARAM_UNKNOWN", `${sat}/parameters/${j}`, `Action ${a.id} has no parameter ${pid}`);
+        else if (bound.has(pid)) add("UX_STEPS", `${sat}/parameters/${j}`, `${pid} is bound, not asked, so it can't be in a step`);
+        else if (asked.size && !asked.has(pid)) add("UX_STEPS", `${sat}/parameters/${j}`, `${pid} is not one of the form's inputs`);
+        if (seen.has(pid)) add("UX_STEPS", `${sat}/parameters/${j}`, `${pid} is already asked in step ${seen.get(pid)}`);
+        else seen.set(pid, st.id);
+      });
+    });
+  };
   const checkScheduleMove = (r, rat, s) => {
     const p = r.move;
     checkPlacement(p, `${rat}/move`, s, r.record, MOVE_VARS);
@@ -529,7 +577,7 @@ export function uxSemantics(value, context) {
       list(r.eventActions).forEach((p, k) => checkPlacement(p, `${rat}/eventActions/${k}`, s, rowRecord));
       list(r.items).forEach((p, k) => checkPlacement(p, `${rat}/items/${k}`, s, s.param?.record));
       if (r.rowLink) checkNavigate(r.rowLink, `${rat}/rowLink`, s);
-      if (["collection", "related", "schedule", "week-grid"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
+      if (["collection", "related", "schedule", "week-grid", "board"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
       if (r.kind === "collection" && !list(r.columns).length) add("UX_COLUMNS", rat, `Collection region ${r.id} has no columns`);
       if (r.kind === "schedule") {
         for (const k of ["start", "end"]) {
@@ -541,11 +589,15 @@ export function uxSemantics(value, context) {
         if (r.colorBy) checkValue(r.colorBy, `${rat}/colorBy`, r.record);
         if (r.move) checkScheduleMove(r, rat, s);
       }
+      if (r.kind === "board") checkBoard(r, rat, s);
+      if (r.move && !["schedule", "board"].includes(r.kind)) add("UX_REGION_PROPERTY", `${rat}/move`, `Only a schedule or a board moves its rows; ${r.kind} region ${r.id} has no move`);
+      if (r.steps != null && r.kind !== "form") add("UX_STEPS", `${rat}/steps`, `Only a form asks in steps; ${r.kind} region ${r.id} has no steps`);
       if (r.kind === "week-grid" && r.record && idx.record(r.record)) checkWeekGrid(r, rat, s);
       if (r.kind === "form") {
         const a = idx.actions.get(r.action);
         if (!a) add("UX_ACTION_UNKNOWN", `${rat}/action`, `Action ${r.action} is not declared in umf.actions`);
         else checkPlacement({ action: r.action, bind: r.bind, inputs: r.inputs, success: r.success }, rat, s, s.param?.record);
+        if (r.steps) checkSteps(r, rat);
       }
       if (r.kind === "stats") list(r.tiles).forEach((t, k) => exprDiagnostics(t.value, `${rat}/tiles/${k}/value`, add));
       if (r.kind === "chart") {

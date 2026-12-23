@@ -4,7 +4,7 @@ What an app built in the studio gets of ux-builder's design system (`@ux-builder
 
 It is made from [design-coverage.json](../../../packages/app-runtime/design-coverage.json) by `node packages/app-runtime/scripts/design-coverage.mjs --write`. The studio's tests check the map against the catalogue, the runtime's and the studio's imports, the design system's sources and the umf.ux vocabulary, so a part added to the design system, or a change in what the runtime draws, fails the tests until the map says what apps get of it.
 
-Of the catalogue's 131 exports: 35 are offered to apps, 7 come inside those, 9 are in every app's frame, 6 are used only by the studio's own screens, 45 are not offered yet, and 29 are hooks, functions and constants with nothing on screen.
+Of the catalogue's 131 exports: 38 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 42 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
 
 Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard, queue, home) are hints only: a screen draws its regions whatever its pattern, so a queue screen is not the design system's WorkQueue, nor a dashboard screen its Dashboard.
 
@@ -40,6 +40,7 @@ Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard
 | ICON_NAMES | every app |  | The icon names a navigation item may use. |
 | AppShell | offered | `shell.frame=side-nav`, `shell.frame=top-nav`, `shell.frame=top-bar`, `shell.navigation` | The app's frame: its navigation, top bar and content. |
 | AuditLog | offered | `region.kind=history` | Who changed what and when, before and after, filtered by person, action and date: a history region, of one row or a record's rows. |
+| Board | offered | `region.kind=board`, `region.move` | Records in columns by a field's value (a pipeline by stage), each card's title opening its row; with a move placement, cards move by dragging or a Move to menu. |
 | BulkActionBar | inside CollectionList | `region.bulkActions` | The actions for the rows chosen in a collection. |
 | ChartFrame | offered | `region.kind=chart`, `region.kind=graph` | A chart with its legend in words and the same numbers as a table; around a graph region, the network @ux-builder/visuals draws, with its nodes as a list. |
 | Cluster | offered | `region.kind=actions` | A row of buttons that wraps. |
@@ -58,11 +59,14 @@ Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard
 | PageHeader | offered | `screen.title`, `screen.description`, `screen.actions` | A screen's heading, description and header actions. |
 | PrimaryNav | inside AppShell | `shell.navigation` | The app's navigation links. |
 | QuickEdit | offered | `placement.inputs` | An action's questions in a dialog, without leaving the page. |
+| ReviewConfirm | offered | `region.steps` | All answers shown for checking, each step's with a Change link back to it: the last step of a form in steps. |
 | SplitView | offered | `region.openBeside` | A collection and the row opened from it, side by side on a wide window; one at a time on a narrow one. |
 | Stack | every app |  | A screen's regions one under another. |
 | StatePanel | offered | `region.empty` | What a region shows when it has nothing to show. |
 | StatTile | offered | `region.kind=stats` | One figure that matters. |
 | useFormState | every app |  | A form's values, errors and submission. |
+| useUnsavedChangesWarning | every app |  | Warns before leaving a form page, or a form in steps, with unsaved changes. |
+| Wizard | offered | `region.kind=form`, `region.steps` | A form in steps, each checked before the next, with a step list, ending with a check of every answer. |
 
 ## Not offered yet
 
@@ -72,7 +76,6 @@ The ones to add first are marked **next**.
 | --- | --- | --- | --- |
 | Logo | **next** | The brand's logo or mark in the app's frame. | The app's title stands in the top bar; the brand's colours, type and favicon come from its theme. |
 | Attachments | **next** | A record's files: upload, list, version and remove. | A field holding a link to the file. |
-| Board | **next** | Records in columns by status, moved by dragging or a Move to menu. | A collection with a status column, and row actions that move a row on. |
 | Calendar | **next** | Events in month, week and day views. | A schedule region: a week of events by day and time. |
 | Dashboard | **next** | Page-wide filters and a date range above tiles and charts, with when the data was refreshed. | A dashboard screen of stats tiles and charts; the screen pattern dashboard is a hint only, and has no page-wide filters or date range. |
 | DrillDown | **next** | From a summary into the rows behind a number, level by level, with a trail back. | A chart or tile beside a collection of the same rows. |
@@ -82,7 +85,6 @@ The ones to add first are marked **next**.
 | PivotTable | **next** | Rows by columns with subtotals and a grand total. | A bar or column chart, whose numbers are also shown as a table. |
 | ReportViewer | **next** | A report with its parameters (dates, client) and a Run action. | A dashboard screen; parameters need a screen per choice. |
 | Timeline | **next** | What happened to a record, in time order: comments, changes and system events. | A related list of a history record, newest first. |
-| Wizard | **next** | A task in steps, each checked before the next, with a step list. | One form, or a chain of actions each opening the next screen. |
 | WorkQueue | **next** | Working through items one at a time: approve, reject with a comment, assign, next. | A collection of what's waiting, with row and bulk actions; the screen pattern queue is a hint only. |
 | AppearanceSwitch |  | Light, dark or the person's setting, chosen inside the app. | An app opens light, dark or following the person's device setting (look.appearance); people can't switch it from inside the app. |
 | JourneyProvider |  | Journey events (start, step, complete, abandon) handed to an app's own analytics. | Every change is in the app's audit trail; there are no usage analytics yet. |
@@ -99,7 +101,6 @@ The ones to add first are marked **next**.
 | PrintLayout |  | A report laid out for paper: page breaks, repeated headers, the run date. | A document region reads like a statement on screen, but isn't laid out for paper. |
 | RecordDetail |  | One record's header, fields, tabs and activity beside them. | A record screen of regions, with tabs for its sections; there is no activity panel. |
 | ReportBuilder |  | People making their own reports from measures and groupings. | Charts and tiles designed into the app. |
-| ReviewConfirm |  | All answers shown for checking before they are sent. | The action's form, with a confirm question when it matters. |
 | SettingsPage |  | Settings in sections with their own navigation. | A record screen of the settings record, with tabs. |
 | Subscriptions |  | A report's scheduled deliveries and alerts, managed by people. | Schedules that send messages are part of the app's design. |
 | TabsSection |  | Tabs whose choice is kept in the page's link, so a shared link opens the same tab. | A screen's tabs keep the choice while the person moves around the app, but not in the link. |
@@ -129,4 +130,4 @@ The ones to add first are marked **next**.
 
 ## Hooks, functions and constants
 
-Favicon, useJourneySignal, useJourneyStep, useTheme, applyFavicon, brandTitleFor, iconSetFor, pickGlyph, registerIcons, resolveAppearance, STATES, sizeAtLeast, sizeClassOf, useDrillPath, useListQuery, useSizeClass, useStickyClearance, useUnsavedChangesWarning, checkRenderable, RENDERABLE, fromAiSdk, useAiSdkConversation, fromAssistantUi, useAssistantUiConversation, cardSchema, checkCard, CHECKS, SUPPORTED_VERSION, traceWritten.
+Favicon, useJourneySignal, useJourneyStep, useTheme, applyFavicon, brandTitleFor, iconSetFor, pickGlyph, registerIcons, resolveAppearance, STATES, sizeAtLeast, sizeClassOf, useDrillPath, useListQuery, useSizeClass, useStickyClearance, checkRenderable, RENDERABLE, fromAiSdk, useAiSdkConversation, fromAssistantUi, useAssistantUiConversation, cardSchema, checkCard, CHECKS, SUPPORTED_VERSION, traceWritten.

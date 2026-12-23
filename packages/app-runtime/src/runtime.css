@@ -577,3 +577,17 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 .app-rt-graph__drawing.is-linked g[id*="--n-"] { cursor: pointer; }
 .app-rt-graph__drawing.is-linked g[id*="--n-"]:hover rect { stroke: var(--piq-color-accent); }
 .app-rt-graph__more { margin: var(--piq-space-2) 0 0; color: var(--piq-color-text-subtle); font-size: var(--piq-font-size-small); }
+
+/* A board's cards: the title opens the row (as a row link reads), then a few facts, each label over its value. */
+.app-rt-board .piq-board__card-title a { color: var(--piq-color-text-strong); text-decoration: none; }
+.app-rt-board .piq-board__card-title a:hover { color: var(--piq-color-accent); text-decoration: underline; }
+.app-rt-board .piq-board__card-title a:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+.app-rt-board__facts { display: grid; gap: var(--piq-space-2); margin: 0; font-size: var(--piq-font-size-small); }
+.app-rt-board__fact { display: grid; min-inline-size: 0; }
+.app-rt-board__fact dt { color: var(--piq-color-text-muted); font-size: var(--piq-font-size-label); letter-spacing: var(--piq-letter-spacing-label); }
+.app-rt-board__fact dd { margin: 0; color: var(--piq-color-text); overflow-wrap: break-word; }
+.app-rt-board__more { margin: var(--piq-space-2) 0 0; color: var(--piq-color-text-subtle); font-size: var(--piq-font-size-small); }
+
+/* A form in steps. */
+.app-rt-form-steps { display: grid; gap: var(--piq-space-5); }
+.app-rt-steps__description { margin: 0; color: var(--piq-color-text-muted); }

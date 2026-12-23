@@ -23,7 +23,7 @@ test("the page is the one the map makes", () => {
 test("a part new to the design system, or one the runtime starts or stops using, fails until the map says what apps get", () => {
   assert.match(edited((es) => es.splice(es.findIndex((e) => e.name === "Board"), 1)).join("\n"), /Board: new in the design system's catalogue/);
   assert.match(edited((es) => { Object.assign(named(es, "Tabs"), { status: "not-offered", instead: "-" }); }).join("\n"), /Tabs: the runtime imports it, but the map says not-offered/);
-  assert.match(edited((es) => { Object.assign(named(es, "Wizard"), { status: "offered", umf: ["screen.pattern=form"] }); }).join("\n"), /Wizard: the map says the runtime uses it/);
+  assert.match(edited((es) => { Object.assign(named(es, "Timeline"), { status: "offered", umf: ["region.kind=history"] }); }).join("\n"), /Timeline: the map says the runtime uses it/);
   assert.match(edited((es) => { named(es, "Pagination").via = "StatTile"; }).join("\n"), /Pagination: not found in StatTile's source/);
 });
 
@@ -34,7 +34,8 @@ test("every umf.ux construct named exists, and every region kind, control and fr
 
 test("the App Expert is told what apps can't have yet, and what to build meanwhile", () => {
   const missing = notOffered();
-  const board = missing.find((m: any) => m.name === "Board");
-  assert.ok(board?.next && board.instead);
+  const queue = missing.find((m: any) => m.name === "WorkQueue");
+  assert.ok(queue?.next && queue.instead);
+  assert.ok(!missing.some((m: any) => m.name === "Board" || m.name === "Wizard"), "offered now");
   assert.ok(!missing.some((m: any) => m.name === "Tabs"));
 });

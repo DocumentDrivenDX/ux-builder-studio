@@ -238,7 +238,7 @@
         "required": ["id", "kind"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "graph", "notice", "actions", "document", "history"] },
+          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "graph", "board", "notice", "actions", "document", "history"] },
           "title": { "$ref": "#/$defs/text" },
           "description": { "$ref": "#/$defs/text" },
           "when": { "$ref": "#/$defs/rule" },
@@ -258,7 +258,7 @@
             }
           },
           "columns": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
-          "fields": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
+          "fields": { "type": "array", "items": { "$ref": "#/$defs/valueRef" }, "description": "record: the fields shown. board: the facts on each card, a few at most." },
           "search": { "type": "array", "description": "collection: fields searched by the search box.", "items": { "$ref": "#/$defs/ref" } },
           "filterBy": {
             "type": "array",
@@ -281,7 +281,7 @@
               "additionalProperties": false
             }
           },
-          "groupBy": { "$ref": "#/$defs/valueRef" },
+          "groupBy": { "$ref": "#/$defs/valueRef", "description": "collection: the value rows are grouped under. chart: the value each bar or point stands for. board: the field whose values are the columns (a choice field's values in their order, the rows of the record a key field leads to by name, or yes and no), at most 12; rows with no value get a column of their own." },
           "rowActions": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
           "bulkActions": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
           "rowLink": { "$ref": "#/$defs/navigate" },
@@ -298,6 +298,23 @@
           "inputs": { "type": "array", "items": { "$ref": "#/$defs/control" } },
           "bind": { "type": "array", "items": { "$ref": "#/$defs/binding" } },
           "submitLabel": { "type": "string" },
+          "steps": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "description": "form: ask the action's inputs in steps, a few at a time, with a step list, Back and Continue, each step checked before the next, and a last step that shows every answer with a Change link to its step before submitting. Each input is in one step; an input in no step is asked in the last.",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "parameters"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+                "title": { "$ref": "#/$defs/text" },
+                "description": { "$ref": "#/$defs/text" },
+                "parameters": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The action's parameters asked in this step, in order." }
+              },
+              "additionalProperties": false
+            }
+          },
           "success": {
             "type": "object",
             "properties": { "toast": { "$ref": "#/$defs/text" }, "navigate": { "$ref": "#/$defs/navigate" } },
@@ -306,7 +323,7 @@
 
           "start": { "$ref": "#/$defs/ref" },
           "end": { "$ref": "#/$defs/ref" },
-          "label": { "$ref": "#/$defs/valueRef" },
+          "label": { "$ref": "#/$defs/valueRef", "description": "schedule: each event's text. board: each card's title (default: the row's name)." },
           "detail": { "$ref": "#/$defs/valueRef" },
           "colorBy": { "$ref": "#/$defs/valueRef" },
           "hours": {
@@ -315,7 +332,7 @@
             "additionalProperties": false
           },
           "eventActions": { "type": "array", "items": { "$ref": "#/$defs/placement" } },
-          "move": { "$ref": "#/$defs/placement", "description": "schedule: what dragging an event to another time or day, or dragging its bottom edge, runs (the arrow keys do the same). Its bindings read move.start and move.end (the new times), move.day, move.minutes, move.hours, move.kind (move or resize) and the event's row. Only events the person may run it on (its roles, the action's authorization, its when) can be moved; a refusal puts the event back." },
+          "move": { "$ref": "#/$defs/placement", "description": "schedule: what dragging an event to another time or day, or dragging its bottom edge, runs (the arrow keys do the same). Its bindings read move.start and move.end (the new times), move.day, move.minutes, move.hours, move.kind (move or resize) and the event's row. Only events the person may run it on (its roles, the action's authorization, its when) can be moved; a refusal puts the event back. board: what moving a card to another column runs, by dragging or by the card's Move to menu. Its bindings read move.to (the column's value: the choice, or the key of the row the column stands for; null for the column of rows with none), move.from and the card's row. Only cards the person may run it on can be moved; a refusal leaves the card where it was." },
           "step": { "type": "integer", "minimum": 1, "maximum": 240, "description": "schedule: the minutes a moved or resized event snaps to (default 15)." },
           "legend": { "type": "array", "items": { "type": "object", "required": ["label"], "properties": { "label": { "type": "string" }, "description": { "type": "string" } } } },
 

@@ -1,0 +1,118 @@
+diff --git a/packages/ui/src/patterns/Planning.jsx b/packages/ui/src/patterns/Planning.jsx
+--- a/packages/ui/src/patterns/Planning.jsx
++++ b/packages/ui/src/patterns/Planning.jsx
+@@ -10,25 +10,34 @@
+    moves by dragging it to a column or by its "Move to" menu, so dragging is
+    never the only way (WCAG 2.5.7). Below the medium size class one column
+    shows at a time, with tabs to switch. columns: [{ id, title }]; cards:
+-   [{ id, title, status, content? }]; onMove(card, status). */
+-export function Board({ label, columns = [], cards = [], onMove, moveLabel = "Move to", className }) {
++   [{ id, title, status, content?, href?, movable? }]; onMove(card, status).
++   A card with movable false (or every card, without onMove) has no drag and
++   no menu. A card with an href has its title as a link; onOpen(card, event)
++   takes the click instead of the browser. */
++export function Board({ label, columns = [], cards = [], onMove, onOpen, moveLabel = "Move to", className }) {
+   const root = useRef(null);
+   const size = useSizeClass(root);
+   const [dragging, setDragging] = useState(null);
+   const of = (id) => cards.filter((c) => c.status === id);
+   const heading = (col) => `${col.title} (${of(col.id).length})`;
+ 
++  const movable = (c) => !!onMove && c.movable !== false;
+   const card = (c) => (
+-    <li key={c.id} className="piq-board__card" draggable onDragStart={(e) => { setDragging(c.id); e.dataTransfer?.setData("text/plain", c.id); }} onDragEnd={() => setDragging(null)}>
+-      <p className="piq-board__card-title">{c.title}</p>
++    <li key={c.id} className="piq-board__card" draggable={movable(c) || undefined} data-dragging={dragging === c.id || undefined}
++      onDragStart={movable(c) ? (e) => { setDragging(c.id); e.dataTransfer?.setData("text/plain", c.id); } : undefined} onDragEnd={() => setDragging(null)}>
++      <p className="piq-board__card-title">
++        {c.href ? <a href={c.href} onClick={(e) => { if (onOpen) { e.preventDefault(); onOpen(c, e); } }}>{c.title}</a> : c.title}
++      </p>
+       {c.content}
+-      <MenuButton label={moveLabel} size="sm" variant="text" buttonLabel={`${moveLabel}: ${c.title}`}
+-        items={columns.filter((x) => x.id !== c.status).map((x) => ({ label: x.title, onSelect: () => onMove?.(c, x.id) }))} />
++      {movable(c) && (
++        <MenuButton label={moveLabel} size="sm" variant="text" buttonLabel={`${moveLabel}: ${c.title}`}
++          items={columns.filter((x) => x.id !== c.status).map((x) => ({ label: x.title, onSelect: () => onMove(c, x.id) }))} />
++      )}
+     </li>
+   );
+   const column = (col, withHeading = true) => (
+     <section key={col.id} className="piq-board__column" aria-label={heading(col)}
+-      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer?.getData("text/plain") || dragging; const c = cards.find((x) => x.id === id); if (c && c.status !== col.id) onMove?.(c, col.id); setDragging(null); }}>
++      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer?.getData("text/plain") || dragging; const c = cards.find((x) => x.id === id); if (c && movable(c) && c.status !== col.id) onMove(c, col.id); setDragging(null); }}>
+       {withHeading && <h3 className="piq-board__heading">{heading(col)}</h3>}
+       <ul className="piq-board__cards">{of(col.id).map(card)}</ul>
+     </section>
+diff --git a/packages/ui/src/patterns/Workflow.jsx b/packages/ui/src/patterns/Workflow.jsx
+--- a/packages/ui/src/patterns/Workflow.jsx
++++ b/packages/ui/src/patterns/Workflow.jsx
+@@ -20,10 +20,12 @@
+    is { id, title, content, validate? }: content is a node or a function of
+    { data, errors } (data holds every answer so far, so a later step can show
+    an earlier one instead of asking again, WCAG 3.3.7); validate(data)
+-   returns { field: message } for what is wrong. review(data) draws the last
+-   step. Fields need name attributes. */
+-export function Wizard({ title, steps = [], review, onSaveDraft, onFinish, saveDraftLabel = "Save draft", backLabel = "Back", nextLabel = "Continue", finishLabel = "Submit", reviewTitle = "Check your answers", className }) {
+-  const all = review ? [...steps, { id: "review", title: reviewTitle, content: ({ data }) => review(data) }] : steps;
++   returns { field: message } for what is wrong. review(data, { goTo }) draws
++   the last step; goTo(index) returns to a step (a Change link). onFinish(data,
++   { goTo }) gets every answer; busy shows the finish button working while the
++   app sends them. Fields need name attributes. */
++export function Wizard({ title, steps = [], review, onSaveDraft, onFinish, busy = false, saveDraftLabel = "Save draft", backLabel = "Back", nextLabel = "Continue", finishLabel = "Submit", reviewTitle = "Check your answers", className }) {
++  const all = review ? [...steps, { id: "review", title: reviewTitle, content: ({ data }) => review(data, { goTo: go }) }] : steps;
+   const [at, setAt] = useState(0);
+   const [errors, setErrors] = useState({});
+   const [attempt, setAttempt] = useState(0);
+@@ -40,7 +42,7 @@
+     const now = read();
+     const problems = Object.fromEntries(Object.entries(step.validate?.(now) ?? {}).filter(([, m]) => m));
+     if (Object.keys(problems).length) { setData(now); setErrors(problems); setAttempt((n) => n + 1); return; }
+-    if (last) { onFinish?.(now); return; }
++    if (last) { if (!busy) onFinish?.(now, { goTo: go }); return; }
+     go(at + 1);
+   }
+   const idOf = (name) => form.current?.elements.namedItem(name)?.id ?? name;
+@@ -60,7 +62,7 @@
+         </section>
+       ))}
+       <div className="piq-wizard__actions">
+-        <Button type="submit" onClick={(e) => { e.preventDefault(); next(e); }}>{last ? finishLabel : nextLabel}</Button>
++        <Button type="submit" busy={last && busy} onClick={(e) => { e.preventDefault(); next(e); }}>{last ? finishLabel : nextLabel}</Button>
+         {at > 0 && <Button variant="secondary" onClick={() => go(at - 1)}>{backLabel}</Button>}
+         {onSaveDraft && <Button variant="text" onClick={() => onSaveDraft(read())}>{saveDraftLabel}</Button>}
+       </div>
+@@ -95,8 +97,10 @@
+    each, and what submitting will do said before the submit button (WCAG
+    3.3.4). Once the app reports the result, a confirmation panel shows it
+    with its reference. sections: [{ id, title, answers: [{ label, value }],
+-   href }]; result: { title, reference, text }. */
+-export function ReviewConfirm({ title = "Check your answers", sections = [], consequence, submitLabel = "Submit", onSubmit, changeLabel = "Change", result, className }) {
++   href }]; result: { title, reference, text }. onChange(section, event) takes
++   a Change link's click instead of the browser. A null title or submitLabel
++   leaves out the heading or the button (inside a Wizard, which has both). */
++export function ReviewConfirm({ title = "Check your answers", sections = [], consequence, submitLabel = "Submit", onSubmit, onChange, changeLabel = "Change", result, className }) {
+   const panel = useRef(null);
+   useEffect(() => { if (result) panel.current?.focus(); }, [result]);
+   if (result) {
+@@ -110,18 +114,18 @@
+   }
+   return (
+     <div className={`piq-review${className ? ` ${className}` : ""}`}>
+-      <h2 className="piq-review__title">{title}</h2>
++      {title && <h2 className="piq-review__title">{title}</h2>}
+       {sections.map((s) => (
+         <section key={s.id} className="piq-review__section" aria-labelledby={`${s.id}-review`}>
+           <div className="piq-review__head">
+             <h3 id={`${s.id}-review`} className="piq-review__section-title">{s.title}</h3>
+-            <a href={s.href} className="piq-review__change">{changeLabel}<span className="piq-visually-hidden"> {s.title}</span></a>
++            <a href={s.href} className="piq-review__change" onClick={(e) => { if (onChange) { e.preventDefault(); onChange(s, e); } }}>{changeLabel}<span className="piq-visually-hidden"> {s.title}</span></a>
+           </div>
+           <DescriptionList items={s.answers} />
+         </section>
+       ))}
+       {consequence && <p className="piq-review__consequence">{consequence}</p>}
+-      <Button onClick={() => onSubmit?.()}>{submitLabel}</Button>
++      {submitLabel && <Button onClick={() => onSubmit?.()}>{submitLabel}</Button>}
+     </div>
+   );
+ }

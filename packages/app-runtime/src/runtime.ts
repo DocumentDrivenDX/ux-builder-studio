@@ -22,8 +22,9 @@ export type Scope = DataScope & {
   /** In a week grid: the cell (day, amount, its line's values) and the week shown. */
   cell?: Record<string, unknown>;
   week?: { start: string; end: string };
-  /** On a schedule's move placement: the event's new start and end (ISO), its day, its length, and whether it was moved or only resized. */
-  move?: { start: string; end: string; day: string; minutes: number; hours: number; kind: "move" | "resize" };
+  /** On a schedule's move placement: the event's new start and end (ISO), its day, its length, and whether it was moved or only resized.
+      On a board's: the value the card moves to and the one it leaves (null: no value). */
+  move?: { start: string; end: string; day: string; minutes: number; hours: number; kind: "move" | "resize" } | { to: string | null; from: string | null };
   /** After an action that created a row: that row's record and key (e.g. to open it). */
   created?: { record: string; key: string };
 };

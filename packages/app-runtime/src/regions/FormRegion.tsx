@@ -1,9 +1,12 @@
 /* A form region: the inputs of one action, on the page. As a screen's first
    and only content it is a FormPage (it then carries the screen's heading);
-   elsewhere it is a section of fields with its own submit button. */
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+   elsewhere it is a section of fields with its own submit button. With steps
+   it asks the inputs a few at a time and ends with a check of every answer
+   (FormSteps.tsx). */
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Notice, useToast } from "@ux-builder/ui";
-import { ErrorSummary, FormPage, FormSection, useFormState } from "@ux-builder/ui/patterns";
+import { ErrorSummary, FormPage, FormSection, PageHeader, useFormState, useUnsavedChangesWarning } from "@ux-builder/ui/patterns";
+import { FormSteps, stepGroups, type GoTo } from "./FormSteps";
 import { mayRun } from "../engine";
 import { useApp } from "../context";
 import type { Json, Location } from "../contract";
@@ -50,6 +53,9 @@ function FormBody({ region, scope, screenKey, page, back, onFresh }: FormRegionP
   const inputs = useMemo(() => actionInputs(rt, placement), [rt, placement]);
   const initial = useMemo(() => initialValues(inputs, scope), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [failure, setFailure] = useState<Failure | null>(null);
+  const groups = useMemo(() => (region.steps?.length ? stepGroups(region.steps, inputs, scope) : null), [region.steps, inputs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In steps: how to return to a step, for a field the app refuses after sending.
+  const goTo = useRef<GoTo | null>(null);
   const validate = useCallback((v: Record<string, unknown>) => {
     const errors = validateInputs(inputs, v);
     if (failure?.field && v[failure.field] === failure.value && !errors[failure.field]) errors[failure.field] = failure.message;
@@ -74,6 +80,8 @@ function FormBody({ region, scope, screenKey, page, back, onFresh }: FormRegionP
       if (!result.ok) {
         const field = failureField(rt, action.id, result, inputs);
         setFailure({ message: result.message, field, value: field ? values[field] : undefined });
+        const at = field && groups ? groups.findIndex((g) => g.inputs.some((s) => s.id === field)) : -1;
+        if (at >= 0) goTo.current?.(at);
         return;
       }
       const key = createKeyParam(rt, action);
@@ -86,12 +94,39 @@ function FormBody({ region, scope, screenKey, page, back, onFresh }: FormRegionP
     },
   });
 
+  useUnsavedChangesWarning(!!groups && !!page && form.dirty);
+
   if (!action || !mayRun(rt.idx, action.id, rt.identity)) {
     return <Notice tone="info" title="This form is not available to you" />;
   }
   const general = failure && !failure.field ? <Notice tone="error" title={failure.message} role="alert" /> : null;
   const fields = inputs.map((s) => <InputControl key={s.id} spec={s} form={form} scope={scope} />);
   const submitLabel = region.submitLabel ?? actionLabel(rt, placement);
+
+  if (groups) {
+    // Sending checks every answer: a problem takes the person to the first step that has one.
+    const finish = async (to: GoTo) => {
+      goTo.current = to;
+      const sent = await form.submit();
+      if (sent) return;
+      const at = groups.findIndex((g) => g.inputs.some((s) => form.errors[s.id]));
+      if (at >= 0) to(at);
+    };
+    const steps = (
+      <FormSteps groups={groups} form={form} scope={scope} submitLabel={submitLabel} general={general} onFinish={finish}
+        title={page ? undefined : region.title ? text(region.title, scope) : action.name}
+        consequence={region.description ? text(region.description, scope) : undefined} />
+    );
+    if (page) {
+      return (
+        <div className="app-rt-form-steps">
+          <PageHeader title={page.title} breadcrumbs={page.breadcrumbs} description={page.description} />
+          {steps}
+        </div>
+      );
+    }
+    return <section className="app-rt-form app-rt-form--steps">{steps}</section>;
+  }
 
   if (page) {
     return (

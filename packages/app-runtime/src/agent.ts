@@ -14,7 +14,8 @@
      <region>/bulkActions/<i>          an action on selected rows (selection)
      <region>/items/<i>                an actions region's button i
      <region>/eventActions/<i>         a schedule event's action i (row)
-     <region>/move                     moving a schedule event or its end (row, start, end)
+     <region>/move                     moving a schedule event or its end (row, start, end),
+                                       or a board's card to another column (row, to)
      <region>/weekActions/<i>          a week grid's week action i
      <region>/cell                     typing an amount into a week grid's cell (line, day, amount)
      <region>/form                     a form region's submit (inputs)
@@ -23,6 +24,7 @@ import type { DataClient, Json, Location, Row } from "./contract";
 import type { DocumentSection, Placement, Region, Screen } from "./definition";
 import { chartOf } from "./chart-data";
 import { connections, graphOf } from "./graph-data";
+import { boardOf } from "./board-data";
 import { formatValue, parseDate, toNumber } from "./format";
 import { runPlacement, type RunOutcome } from "./run";
 import {
@@ -277,7 +279,10 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
     case "form": {
       const p: Placement = { action: region.action ?? "", bind: region.bind, inputs: region.inputs, success: region.success };
       if (!region.action || !mayRun(rt.idx, region.action, rt.identity)) return { ...head, unavailable: "This form is not available to this person" };
-      return { ...head, form: { ...offerOf(rt, p, `${region.id}/form`, scope), ...(region.submitLabel ? { label: region.submitLabel } : {}) } };
+      const steps = region.steps?.length
+        ? { steps: region.steps.map((st) => ({ title: text(st.title, scope), asks: st.parameters })), stepsNote: "On the page the inputs are asked in these steps, then every answer is shown for a check; give them all at once here." }
+        : {};
+      return { ...head, form: { ...offerOf(rt, p, `${region.id}/form`, scope), ...(region.submitLabel ? { label: region.submitLabel } : {}), ...steps } };
     }
     case "stats":
       return { ...head, tiles: list(region.tiles).map((t) => ({ label: t.label, value: formatValue(resolveValue(rt, { value: t.value }, null, scope).raw, t.format ?? "number", rt.snapshot.now) })) };
@@ -306,6 +311,29 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
         })),
         edges: g.edges.length,
         ...(g.omitted ? { omitted: g.omitted } : {}),
+      };
+    }
+    case "board": {
+      const b = boardOf(rt, region, scope);
+      if (!b) return { ...head, columns: [] };
+      const movable = region.move && mayUse(rt, region.move);
+      return {
+        ...head,
+        by: b.fieldTitle,
+        columns: b.columns.map((c) => ({
+          column: c.title,
+          value: c.value,
+          count: c.count,
+          cards: b.cards.filter((k) => k.column === c.id).map((k) => ({
+            key: k.id,
+            title: k.title,
+            ...(k.facts.length ? { facts: Object.fromEntries(k.facts.map((f) => [f.label, f.value.text])) } : {}),
+            ...(k.movable ? { actions: [`${region.id}/move`] } : {}),
+            ...(region.rowLink ? { opens: resolveNavigate(region.rowLink, { ...scope, row: k.row }) } : {}),
+          })),
+          ...(b.more[c.id] ? { more: b.more[c.id] } : {}),
+        })),
+        ...(movable ? { move: { ref: `${region.id}/move`, label: actionLabel(rt, region.move!), how: "Give row (the card's key) and to: the column's value (or its title; null for the column of cards with none). Only cards listing this ref may be moved." } } : {}),
       };
     }
     case "schedule": {
@@ -443,6 +471,8 @@ export interface OfferUse {
   /** Moving a schedule event: its new start and end (ISO timestamps). */
   start?: string;
   end?: string;
+  /** Moving a board's card: the column's value (or its title); null for the column of cards with none. */
+  to?: string | null;
 }
 
 export type Prepared = { ok: true; placement: Placement; ctx: ActionContext; inputs: InputSpec[]; values: Record<string, unknown>; label: string; same?: true } | Refusal;
@@ -512,6 +542,18 @@ export function prepareOffer(rt: Runtime, at: Location | null | undefined, use: 
       const was = startField ? parseDate(r[startField.name]) : null;
       const kind_ = was && was.getTime() === s.getTime() ? "resize" : "move";
       ctx = { scope: { ...scope, row: r, move: moveVars({ start: s, end: e }, kind_) }, row: r, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (kind === "move" && region.kind === "board" && region.move) {
+      p = region.move;
+      const b = boardOf(rt, region, scope);
+      const card = b?.cards.find((c) => c.id === use.row);
+      if (!b || !card) return refusal(use.row ? "UNKNOWN_ROW" : "ROW_NEEDED", `Moving a card needs row: the key of a card on ${region.id}${b ? ` (of ${b.cards.slice(0, 20).map((c) => c.id).join(", ")})` : ""}`);
+      if (!("to" in use)) return refusal("COLUMN_NEEDED", `Moving a card needs to: the column's value (of ${b.columns.map((c) => c.value ?? "null").join(", ")})`);
+      const want = use.to == null ? null : String(use.to);
+      const col = b.columns.find((c) => c.value === want) ?? b.columns.find((c) => want != null && c.title.toLowerCase() === want.toLowerCase());
+      if (!col) return refusal("UNKNOWN_COLUMN", `${region.id} has no column ${want}; its columns: ${b.columns.map((c) => `${c.title} (${c.value ?? "null"})`).join(", ")}`);
+      if (col.id === card.column) return refusal("SAME_COLUMN", `${card.title} is already in ${col.title}`);
+      const from = b.columns.find((c) => c.id === card.column)?.value ?? null;
+      ctx = { scope: { ...scope, row: card.row, move: { to: col.value, from } }, row: card.row, ...(screenKey != null ? { screenKey } : {}) };
     } else if (kind === "weekActions") {
       p = list(region.weekActions)[index(parts[2])];
       ctx = { ...ctx, scope: weekScopeOf(scope, weekOf(rt, use.week)) };
