@@ -5,9 +5,15 @@
 #   DATABRICKS_HOST           the workspace URL
 #   DATABRICKS_CLIENT_ID      the deploy service principal's application id
 #   DATABRICKS_CLIENT_SECRET  its OAuth secret
-# and optional Actions variables STUDIO_DATABRICKS_APP (default uxstudio-dev)
-# and STUDIO_BUILDER_GROUPS (default db-dev-users). The service principal needs
-# CAN MANAGE on the app. Until the secrets exist, the job says so and skips.
+# and from its Actions variables: STUDIO_FIRST_ADMINS (required: who runs the
+# studio when its records name nobody, such as user:<email>), and optionally
+# STUDIO_DATABRICKS_APP (default uxstudio-dev) and STUDIO_BUILDER_GROUPS (default
+# db-dev-users). The service principal needs CAN MANAGE on the app, the right to
+# read its Lakebase project, and to list the workspace's people (its admins only):
+# the studio's records admit just the people the deploy can list, and the deploy
+# stops when that is nobody. It also stops when the studio's records changed since
+# the last deploy (scripts/deploy-databricks.mjs). Until the secrets exist, the job
+# says so and skips.
 name: Deploy
 
 on:
@@ -35,6 +41,8 @@ jobs:
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       STUDIO_DATABRICKS_APP: ${{ vars.STUDIO_DATABRICKS_APP || 'uxstudio-dev' }}
       STUDIO_BUILDER_GROUPS: ${{ vars.STUDIO_BUILDER_GROUPS || 'db-dev-users' }}
+      STUDIO_FIRST_ADMINS: ${{ vars.STUDIO_FIRST_ADMINS }}
+      STUDIO_RECORDS_HOST: batten-databricks
     steps:
       - name: Deploy credentials present?
         id: creds
@@ -64,7 +72,9 @@ jobs:
         run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
       - name: Install and set up
         if: steps.creds.outputs.ready == 'true'
+        # The lock file is npm 11's: Node 22's own npm 10 reads its overrides differently and refuses it.
         run: |
+          npm install -g npm@11.17.0
           npm ci
           npm run setup
       - name: Deploy

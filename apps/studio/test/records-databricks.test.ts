@@ -13,6 +13,7 @@
      which Batten gap blocks them (SD-022, SD-023, SD-024). */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -201,7 +202,7 @@ test("the records host's build settings are read before anything is built, and r
   const lakebase = '{"endpoint":"e","host":"h","database":"databricks_postgres"}';
   assert.throws(() => recordsSettings({ STUDIO_RECORDS_ROSTER: "/r.json", STUDIO_RECORDS_LAKEBASE: lakebase, STUDIO_RECORDS_PORT: "6399" }), /other than 6399/);
   const s = recordsSettings({ STUDIO_RECORDS_ROSTER: "/r.json", STUDIO_RECORDS_LAKEBASE: lakebase });
-  assert.deepEqual({ ...s, python: undefined }, { roster: "/r.json", lakebase: { endpoint: "e", host: "h", database: "databricks_postgres" }, resource: "postgres:ux-builder-studio/studio-records", port: 8821, firstAdmins: "", python: undefined });
+  assert.deepEqual({ ...s, python: undefined }, { roster: "/r.json", lakebase: { endpoint: "e", host: "h", database: "databricks_postgres" }, resource: "postgres:ux-builder-studio/studio-records", port: 8821, firstAdmins: "", python: undefined, deployed: null });
 });
 
 test("the roster is the workspace's people, builders by group, as Batten's Databricks host reads it", () => {
@@ -234,4 +235,27 @@ test("a records host that stops says why, naming the Batten gap when it is one",
   assert.match(whyRecordsStopped("deployment refused: 'BATTEN_ENVIRONMENT_SHA256'\n", 1), /missing a setting: BATTEN_ENVIRONMENT_SHA256/);
   assert.match(whyRecordsStopped("ModuleNotFoundError: No module named 'batten'\n", 1), /requirements\.txt/);
   assert.equal(whyRecordsStopped("something else\n", 2), "The studio's records host stopped (exit 2): something else");
+});
+
+test("a deploy keeps the store when only the bundle's page changed, and stops when the records did", async () => {
+  const { keepDeployedRecords, recordsDiffer } = await import("../scripts/databricks-app.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "studio-records-kept-"));
+  const bundle = (name: string, prepared: object, app = "one") => {
+    const at = join(dir, name);
+    mkdirSync(at);
+    writeFileSync(join(at, "manifest.json"), JSON.stringify({ format: "batten.bundle/2", application: { id: "studio.records", sha256: app }, prepared }));
+    execFileSync("zip", ["-q", "-X", "-j", `${at}.bab`, join(at, "manifest.json")]);
+    return `${at}.bab`;
+  };
+  const files = { "worker.mjs": "w", "prepared.json": "p", "app.js": "old", "app.css": "old" };
+  const running = bundle("running", files);
+  const page = bundle("page", { ...files, "app.js": "new", "app.css": "new" });
+  keepDeployedRecords(page, running);
+  assert.deepEqual(readFileSync(page), readFileSync(running), "the very bytes the store was made with");
+  assert.deepEqual(recordsDiffer(running, bundle("worker", { ...files, "worker.mjs": "new" })), ["worker.mjs"]);
+  assert.deepEqual(recordsDiffer(running, bundle("settings", { ...files, "capabilities.json": "c" })), ["capabilities.json"]);
+  const changed = bundle("changed", files, "two");
+  const before = readFileSync(changed);
+  assert.throws(() => keepDeployedRecords(changed, running), /records changed .*application.*Nothing was deployed/s);
+  assert.deepEqual(readFileSync(changed), before);
 });

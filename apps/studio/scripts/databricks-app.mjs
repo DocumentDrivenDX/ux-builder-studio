@@ -20,6 +20,11 @@
    STUDIO_RECORDS_LAKEBASE   JSON {endpoint, host, database}: the app's Lakebase endpoint,
                              host (the app's PGHOST) and database (its PGDATABASE)
    STUDIO_RECORDS_RESOURCE   the PostgreSQL resource id (default postgres:ux-builder-studio/studio-records)
+   STUDIO_RECORDS_DEPLOYED   the records bundle the app runs now, when its store is to be kept.
+                             Batten ties a store to its bundle's exact bytes and can't re-admit
+                             another yet (SD-024), so when nothing but the bundle's own page
+                             (which the studio never shows) differs, the build uses this one
+                             again; when the records themselves differ, it stops
    STUDIO_RECORDS_PORT       where the records host listens inside the app (default 8821)
    BATTEN_PYTHON             a Python with Batten's packages and their authoring and Lakebase
                              extras; by default the build makes one with uv, under
@@ -114,6 +119,7 @@ export function recordsSettings(env = process.env) {
     port,
     firstAdmins: env.STUDIO_FIRST_ADMINS ?? "",
     python: env.BATTEN_PYTHON ?? null,
+    deployed: env.STUDIO_RECORDS_DEPLOYED ?? null,
   };
 }
 
@@ -137,11 +143,31 @@ function buildPython() {
   return python;
 }
 
+/* What differs between two records bundles, by their manifests: the application's own
+   definition and each prepared file, but not the bundle's page and its styles. */
+const PAGE = ["app.js", "app.css"];
+export function recordsDiffer(a, b) {
+  const read = (bab) => {
+    const m = JSON.parse(execFileSync("unzip", ["-p", bab, "manifest.json"], { encoding: "utf8" }));
+    return { format: m.format, application: JSON.stringify(m.application), ...m.prepared };
+  };
+  const [x, y] = [read(a), read(b)];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => !PAGE.includes(k) && x[k] !== y[k]).sort();
+}
+
+/* Use the bundle the app runs now again, so its store opens; refused when the records changed. */
+export function keepDeployedRecords(built, deployed) {
+  const differ = recordsDiffer(built, deployed);
+  if (differ.length) throw new Error(`The studio's records changed since the running studio was deployed (${differ.join(", ")}). Batten can't open the existing store with them yet (SD-024, https://github.com/DocumentDrivenDX/batten/pull/157), so this deploy would leave the studio without its app list. Nothing was deployed. To start a new, empty store instead: STUDIO_RECORDS_PROVISION=1 (scripts/deploy-databricks.mjs)`);
+  cpSync(deployed, built);
+}
+
 /* Build the records host into `out` (see the top). Needs bun, uv and Batten's Python.
    Returns what app.yaml needs. */
 export async function buildRecords(out, settings) {
   if (!existsSync(join(BATTEN, "pyproject.toml"))) throw new Error("vendor/batten is missing: git submodule update --init vendor/batten");
   if (settings.python && !existsSync(settings.python)) throw new Error(`BATTEN_PYTHON names ${settings.python}, which does not exist`);
+  if (settings.deployed && !existsSync(settings.deployed)) throw new Error(`STUDIO_RECORDS_DEPLOYED names ${settings.deployed}, which does not exist`);
   if (!existsSync(settings.roster)) throw new Error(`The roster ${settings.roster} does not exist`);
   const { packBundle, bunBuild } = await import("../../../scripts/batten-bundle.mjs");
   const { studioRecords, companionCapabilities } = await import("../deploy/studio-records.mjs");
@@ -152,7 +178,12 @@ export async function buildRecords(out, settings) {
   console.log("records: the studio's records as a Batten bundle");
   // The studio's server calls the host as its companion (SD-023): the release says which operations.
   const doc = studioRecords();
-  packBundle(doc, join(records, "studio.records.bab"), { capabilities: companionCapabilities(doc) });
+  const bab = join(records, "studio.records.bab");
+  packBundle(doc, bab, { capabilities: companionCapabilities(doc) });
+  if (settings.deployed) {
+    keepDeployedRecords(bab, settings.deployed);
+    console.log("records: unchanged, so the running studio's bundle is used again and its store is kept");
+  }
 
   console.log("records: the hosted worker and renderer");
   bunBuild(["packages/app-definition/src/hosted-postgres-worker.mjs", "--target=node", "--outfile", join(deployment, "worker.mjs")]);

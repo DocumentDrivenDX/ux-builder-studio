@@ -24,6 +24,8 @@
    - the app's Lakebase endpoint, its host and database (STUDIO_RECORDS_LAKEBASE as
      JSON {endpoint, host, database} instead; or STUDIO_RECORDS_LAKEBASE_ENDPOINT and
      STUDIO_RECORDS_LAKEBASE_DATABASE, default databricks_postgres);
+   - the records bundle the running studio uses, so its store is kept, or the deploy is
+     stopped when the records changed (STUDIO_RECORDS_DEPLOYED, scripts/databricks-app.mjs);
    - the first admins, when its store has none (STUDIO_FIRST_ADMINS; default the person
      deploying).
    STUDIO_RECORDS_PROVISION=1 provisions the records store in the app's Lakebase before
@@ -78,6 +80,7 @@ const me = json(["current-user", "me"]).userName;
 /* The records host's settings, from the workspace (see the top). */
 const records = recordsHostMode() ? recordsFromWorkspace() : {};
 function recordsFromWorkspace() {
+  if (!process.env.STUDIO_FIRST_ADMINS && !String(me).includes("@")) throw new Error("A service principal deploys, and it can't run the studio itself: set STUDIO_FIRST_ADMINS to who does, such as user:<email>");
   // `auth env` reads no DATABRICKS_CONFIG_PROFILE of its own: it is passed.
   const profile = process.env.DATABRICKS_CONFIG_PROFILE ? ["--profile", process.env.DATABRICKS_CONFIG_PROFILE] : [];
   const host = process.env.DATABRICKS_HOST ?? JSON.parse(cli(["auth", "env", ...profile])).env?.DATABRICKS_HOST ?? "";
@@ -111,7 +114,20 @@ function recordsFromWorkspace() {
     if (!pgHost) throw new Error(`Lakebase endpoint ${endpoint} has no host yet`);
     lakebase = JSON.stringify({ endpoint, host: pgHost, database: process.env.STUDIO_RECORDS_LAKEBASE_DATABASE ?? "databricks_postgres" });
   }
-  return { STUDIO_RECORDS_ROSTER: file, STUDIO_RECORDS_LAKEBASE: lakebase, STUDIO_FIRST_ADMINS: process.env.STUDIO_FIRST_ADMINS ?? `user:${String(me).toLowerCase()}` };
+  // A new store (STUDIO_RECORDS_PROVISION=1) takes the records as they are now.
+  const deployed = process.env.STUDIO_RECORDS_PROVISION === "1" ? {} : deployedRecords();
+  return { ...deployed, STUDIO_RECORDS_ROSTER: file, STUDIO_RECORDS_LAKEBASE: lakebase, STUDIO_FIRST_ADMINS: process.env.STUDIO_FIRST_ADMINS || `user:${String(me).toLowerCase()}` };
+}
+
+/* The records bundle of the deployment the app runs now, from that deployment's own copy of its files. */
+function deployedRecords() {
+  const now = app.active_deployment;
+  const source = now?.deployment_artifacts?.source_code_path ?? now?.source_code_path;
+  if (!source) return {}; // nothing deployed yet
+  const file = join(studio, ".deploy", "deployed-records.bab");
+  try { cli(["workspace", "export", `${source}/records/studio.records.bab`, "--format", "AUTO", "--file", file]); }
+  catch (e) { throw new Error(`The running studio's records bundle could not be read from ${source}, so whether its store can be kept is not known. Nothing was deployed. (${String(e?.message ?? e).split("\n")[0]})`); }
+  return { STUDIO_RECORDS_DEPLOYED: file };
 }
 
 console.log(`Building for ${app.url}`);
@@ -152,7 +168,7 @@ if (recordsHostMode() && process.env.STUDIO_RECORDS_PROVISION === "1") {
     env: { ...process.env, BATTEN_ENVIRONMENT_SHA256: setting("BATTEN_ENVIRONMENT_SHA256"), BATTEN_POSTGRES_RESOURCE: resource, BATTEN_PROVISION_USER: me, PGPORT: process.env.PGPORT ?? "5432" },
   });
 } else if (recordsHostMode()) {
-  console.log("Records host: its store is provisioned once, with STUDIO_RECORDS_PROVISION=1; a build whose records changed won't start on an existing store until Batten can re-admit it (SD-024)");
+  console.log("Records host: its store is kept (a new one is provisioned with STUDIO_RECORDS_PROVISION=1)");
 }
 const target = `/Workspace/Users/${me}/apps/${name}`;
 console.log(`Uploading to ${target}`);
@@ -175,6 +191,20 @@ console.log(`Deploying ${name}`);
 cli(["apps", "deploy", name, "--source-code-path", target], { inherit: true, timeout: 1_200_000 });
 const after = json(["apps", "get", name]);
 
+/* The deployer's token for the running studio. `databricks auth token` is for people only: a
+   service principal (CI) asks the workspace for its own. */
+async function accessToken() {
+  const { DATABRICKS_HOST: host, DATABRICKS_CLIENT_ID: id, DATABRICKS_CLIENT_SECRET: secret } = process.env;
+  if (!host || !id || !secret) return json(["auth", "token"]).access_token;
+  const res = await fetch(new URL("/oidc/v1/token", host), {
+    method: "POST",
+    headers: { authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` },
+    body: new URLSearchParams({ grant_type: "client_credentials", scope: "all-apis" }),
+  });
+  if (!res.ok) throw new Error(`The workspace refused the deploy service principal a token (HTTP ${res.status})`);
+  return (await res.json()).access_token;
+}
+
 /* A deploy restarts the studio, which cuts off any reply the App Expert is writing (the
    studio stops it cleanly and says so in the conversation, but the work is lost). So it
    waits while the running studio says replies are being written: up to
@@ -183,7 +213,7 @@ const after = json(["apps", "get", name]);
 async function waitForReplies() {
   const live = json(["apps", "get", name]);
   if (live.compute_status?.state !== "ACTIVE" || live.app_status?.state !== "RUNNING") return;
-  const token = json(["auth", "token"]).access_token;
+  const token = await accessToken();
   const ask = async () => {
     try {
       const res = await fetch(`${live.url}/api/agent/running`, { headers: { authorization: `Bearer ${token}` } });
