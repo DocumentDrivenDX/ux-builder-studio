@@ -14,7 +14,7 @@ const quote = (s) => `“${s}”`;
 
 const REGION_WORDS = {
   collection: "list", related: "related list", record: "details", form: "form", stats: "figures", notice: "notice",
-  chart: "chart", "week-grid": "week grid", schedule: "calendar", actions: "buttons", document: "document",
+  chart: "chart", graph: "network diagram", "week-grid": "week grid", schedule: "calendar", actions: "buttons", document: "document",
 };
 const humanize = (id) => String(id ?? "").replace(/[-_]+/g, " ").trim();
 /* A screen's name: its title, or its id when the title is worked out per row (an expression). */

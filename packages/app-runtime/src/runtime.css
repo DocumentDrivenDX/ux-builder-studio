@@ -569,3 +569,11 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
   font-weight: 600;
   line-height: 1.6;
 }
+
+/* ---------- graphs ----------
+   The drawing is @ux-builder/visuals'; the region's list (ChartFrame's table)
+   is its text equivalent, so the drawing's own text version is not repeated. */
+.app-rt-graph .piq-visual__text { display: none; }
+.app-rt-graph__drawing.is-linked g[id*="--n-"] { cursor: pointer; }
+.app-rt-graph__drawing.is-linked g[id*="--n-"]:hover rect { stroke: var(--piq-color-accent); }
+.app-rt-graph__more { margin: var(--piq-space-2) 0 0; color: var(--piq-color-text-subtle); font-size: var(--piq-font-size-small); }

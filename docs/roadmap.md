@@ -127,7 +127,7 @@ Batten's inventory:
 | An app's own files in object storage (attachments need this) | Committed | 5–8 | Batten object storage from a Node host ([proposal 5](upstream-proposals.md)) |
 | Email or chat messages from an app, not only its inbox | Potential | 5–8 | Batten's notification channels on the Databricks host |
 | Reading text from pictures and PDFs in an import | Potential | 9–12 | A Batten capability (none yet) |
-| A network or graph view | Potential | 9–12 | A ux-builder widget |
+| A network or graph view. Built: the graph region, a record's rows as nodes and its recorded links as edges, drawn by `@ux-builder/visuals`, with a list of the nodes; on a record's screen, only its neighbours. Next: moving nodes by hand, and more than one record as nodes | Committed | 1–4 | — |
 | Multi-step flows with compensation (approval chains beyond one action) | Potential | 9–12 | UMF `umf.actions.saga`; Batten ADR-020 |
 
 ### 5. From draft to preview to published

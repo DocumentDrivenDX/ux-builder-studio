@@ -322,6 +322,47 @@ export function uxSemantics(value, context) {
     exprDiagnostics(v.secondary, `${at}/secondary`, add, vars);
     if (v.link) checkNavigate(v.link, `${at}/link`);
   };
+  /* A graph: a record's rows as nodes and recorded links between them. Each edge set is the rows of a link record
+     whose from and to fields key the node record (an empty end is the centre node), or a field of the node
+     record keying another node. */
+  const keysNode = (f, nodeRec) => [...idx.relationships.values()].some((rel) => rel.fieldName === f.name && refKey(rel.source) === refKey(f.record) && refKey(rel.target) === refKey(nodeRec));
+  const checkGraph = (r, rat, screen) => {
+    const rec = r.record ? idx.record(r.record) : null;
+    if (!r.record) return add("UX_REGION_RECORD", rat, `A graph needs a record: its rows are the nodes`);
+    if (!rec) return; // UX_REF already
+    if (!r.label) add("UX_GRAPH", rat, `Graph ${r.id} needs a label: what each node is called`);
+    else checkValue(r.label, `${rat}/label`, rec.ref);
+    for (const k of ["detail", "groupBy"]) if (r[k]) checkValue(r[k], `${rat}/${k}`, rec.ref);
+    for (const k of ["unknown", "muted"]) exprDiagnostics(r[k], `${rat}/${k}`, add);
+    if (!list(r.edges).length) add("UX_GRAPH", rat, `Graph ${r.id} needs edges: the recorded links between its ${rec.name} rows`);
+    list(r.edges).forEach((e, k) => {
+      const eat = `${rat}/edges/${k}`;
+      for (const x of ["filter", "unknown", "muted"]) exprDiagnostics(e[x], `${eat}/${x}`, add);
+      if (e.record) {
+        const erec = idx.record(e.record);
+        if (!erec) return add("UX_REF", `${eat}/record`, `Record ${refKey(e.record)} does not exist`);
+        if (!e.from && !e.to) return add("UX_GRAPH", eat, `Edges from ${erec.name} need its from and to fields: which nodes each row links`);
+        if ((!e.from || !e.to) && !r.center) add("UX_GRAPH", eat, `Edges from ${erec.name} with only a ${e.from ? "from" : "to"} field need the graph's center: the node the other end is`);
+        for (const end of ["from", "to"]) {
+          if (!e[end]) continue;
+          const f = idx.field(e[end]);
+          if (!f) add("UX_REF", `${eat}/${end}`, `Field ${refKey(e[end])} does not exist`);
+          else if (refKey(f.record) !== refKey(erec.ref)) add("UX_FIELD_RECORD", `${eat}/${end}`, `${f.name} belongs to ${f.record.element}, not ${erec.name}`);
+          else if (!keysNode(f, rec.ref)) add("UX_GRAPH", `${eat}/${end}`, `${erec.name}.${f.name} doesn't hold a ${rec.name} key, so it can't be an end of an edge between ${rec.name} rows`);
+        }
+        if (e.label) checkValue(e.label, `${eat}/label`, erec.ref);
+      } else {
+        if (e.from) add("UX_GRAPH", `${eat}/from`, `Without a link record an edge goes from each ${rec.name} row to the one its to field names; from is for link records`);
+        const f = e.to ? idx.field(e.to) : null;
+        if (!e.to) add("UX_GRAPH", eat, `An edge set names a link record (record, from, to) or a field of ${rec.name} that keys another ${rec.name} row (to)`);
+        else if (!f) add("UX_REF", `${eat}/to`, `Field ${refKey(e.to)} does not exist`);
+        else if (refKey(f.record) !== refKey(rec.ref) || !keysNode(f, rec.ref)) add("UX_GRAPH", `${eat}/to`, `${f.name} isn't a field of ${rec.name} holding another ${rec.name}'s key`);
+        if (e.label) checkValue(e.label, `${eat}/label`, rec.ref);
+      }
+    });
+    if (r.around && (!screen.param || refKey(screen.param.record) !== refKey(rec.ref))) add("UX_GRAPH", `${rat}/around`, `around draws the neighbours of the screen's row, so screen ${screen.id} must open one ${rec.name}`);
+    if (!r.empty) add("UX_EMPTY_STATE", rat, `graph region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
+  };
   const checkPlacement = (p, at, screen, ctxRecord, vars) => {
     const a = idx.actions.get(p.action);
     if (!a) return add("UX_ACTION_UNKNOWN", `${at}/action`, `Action ${p.action} is not declared in umf.actions`);
@@ -528,6 +569,9 @@ export function uxSemantics(value, context) {
         }
         exprDiagnostics(r.filter, `${rat}/filter`, add);
       }
+      if (r.kind === "graph") checkGraph(r, rat, s);
+      if (r.limit != null && r.kind !== "graph" && r.limit > 100) add("UX_LIMIT", `${rat}/limit`, `A ${r.kind} shows at most 100; only a graph draws up to 200`);
+      for (const k of ["edges", "center", "around", "unknown", "muted"]) if (r[k] != null && r.kind !== "graph") add("UX_GRAPH", `${rat}/${k}`, `${k} is a graph's; ${r.kind} region ${r.id} has none`);
       if (r.kind === "notice" && !r.message && !r.title) add("UX_NOTICE_TEXT", rat, "A notice needs a title or a message");
       // Filters people choose: fields of the collection's own record, of kinds the filter panel can offer.
       if (r.filterBy != null && r.kind !== "collection") add("UX_FILTER", `${rat}/filterBy`, `Only a collection has filters people choose; ${r.kind} region ${r.id} can't`);

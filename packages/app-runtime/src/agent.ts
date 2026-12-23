@@ -22,6 +22,7 @@
 import type { DataClient, Json, Location, Row } from "./contract";
 import type { DocumentSection, Placement, Region, Screen } from "./definition";
 import { chartOf } from "./chart-data";
+import { connections, graphOf } from "./graph-data";
 import { formatValue, parseDate, toNumber } from "./format";
 import { runPlacement, type RunOutcome } from "./run";
 import {
@@ -288,6 +289,24 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
       const c = chartOf(rt, region, scope);
       const fmt = (v: number | null) => (v == null ? "" : formatValue(v, c.format, rt.snapshot.now));
       return { ...head, measure: c.measureLabel, by: c.groupLabel, rows: c.rows, points: c.points.map((pt) => ({ label: pt.label, value: fmt(pt.value) })) };
+    }
+    case "graph": {
+      const g = graphOf(rt, region, scope);
+      const near = connections(g);
+      return {
+        ...head,
+        nodes: g.nodes.map((n) => ({
+          ...(n.key != null ? { key: n.key } : { center: true }),
+          label: n.label,
+          ...(n.group ? { group: n.group } : {}),
+          ...(n.unknown ? { unknown: true } : {}),
+          ...(n.muted ? { muted: true } : {}),
+          ...(n.row && region.rowLink ? { opens: resolveNavigate(region.rowLink, { ...scope, row: n.row }) } : {}),
+          connectedTo: near.get(n.id) ?? [],
+        })),
+        edges: g.edges.length,
+        ...(g.omitted ? { omitted: g.omitted } : {}),
+      };
     }
     case "schedule": {
       const rec = region.record ? rt.idx.record(region.record) : undefined;

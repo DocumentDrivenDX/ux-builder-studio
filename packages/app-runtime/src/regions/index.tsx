@@ -16,10 +16,11 @@ import { EmptyRows, RowsTable, Totals } from "./RowsTable";
 import { FormRegion } from "./FormRegion";
 import { ScheduleRegion } from "./ScheduleRegion";
 import { ChartRegion } from "./ChartRegion";
+import { GraphRegion } from "./GraphRegion";
 import { WeekGridRegion } from "./WeekGridRegion";
 import { HistoryRegion } from "./HistoryRegion";
 
-export { ChartRegion, CollectionRegion, FormRegion, ScheduleRegion, WeekGridRegion };
+export { ChartRegion, CollectionRegion, FormRegion, GraphRegion, ScheduleRegion, WeekGridRegion };
 export type { HeaderSlots };
 
 export interface RegionProps {
@@ -46,6 +47,7 @@ export function RegionView(props: RegionProps) {
   if (region.kind === "collection") return <CollectionRegion region={region} scope={scope} screenKey={screenKey} header={header} />;
   // A chart carries its own frame, title and loading state.
   if (region.kind === "chart") return <ChartRegion region={region} scope={scope} />;
+  if (region.kind === "graph") return <GraphRegion region={region} scope={scope} />;
   if (region.kind === "form" && page) return <FormRegion region={region} scope={scope} screenKey={screenKey} page={page} back={back} />;
 
   let body: ReactNode;

@@ -94,7 +94,17 @@ export interface DocumentSection {
   empty?: Text;
 }
 
-export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "notice" | "actions" | "document" | "history";
+export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "graph" | "notice" | "actions" | "document" | "history";
+
+export interface GraphEdgeSet {
+  record?: Ref;
+  from?: Ref;
+  to?: Ref;
+  filter?: Rule;
+  label?: ValueRef;
+  unknown?: Rule;
+  muted?: Rule;
+}
 
 export interface Region {
   id: string;
@@ -160,6 +170,16 @@ export interface Region {
   measure?: { aggregate: "count" | "sum" | "average" | "min" | "max"; field?: Ref; derived?: string; label?: string; format?: "number" | "currency" | "hours" | "percent" };
   bucket?: "day" | "week" | "month" | "quarter" | "year";
   limit?: number;
+
+  /** graph: the links between the record's rows (each set the rows of a link record whose from and to fields hold
+      node keys, or a field of the node record that keys another node), a node standing for the person signed in
+      (an empty end of a link is theirs), only the screen's row and its neighbours, and which nodes are not known
+      yet (drawn dashed) or set back (muted). */
+  edges?: GraphEdgeSet[];
+  center?: { label: Text };
+  around?: { depth?: number };
+  unknown?: Rule;
+  muted?: Rule;
 
   tone?: "info" | "accent" | "success" | "warning" | "error";
   message?: Text;

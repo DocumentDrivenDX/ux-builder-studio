@@ -238,7 +238,7 @@
         "required": ["id", "kind"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "notice", "actions", "document", "history"] },
+          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "graph", "notice", "actions", "document", "history"] },
           "title": { "$ref": "#/$defs/text" },
           "description": { "$ref": "#/$defs/text" },
           "when": { "$ref": "#/$defs/rule" },
@@ -364,7 +364,41 @@
             "additionalProperties": false
           },
           "bucket": { "enum": ["day", "week", "month", "quarter", "year"], "description": "chart: groups a date or date-time groupBy into periods." },
-          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "chart: the most groups shown (the largest first for bars; the latest for periods). history: the most changes shown, the latest first (default 50)." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "chart: the most groups shown (the largest first for bars; the latest for periods), at most 100. history: the most changes shown, the latest first (default 50), at most 100. graph: the most nodes drawn, the best-connected first (default 80)." },
+          "edges": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "graph: the links drawn between the record's rows (its nodes). Only recorded links: an edge to a row that isn't a node is left out, never guessed.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "record": { "$ref": "#/$defs/ref", "description": "A link record: each of its rows is an edge, from the node its from field keys to the node its to field keys. An empty end is the centre node (center), or no edge." },
+                "from": { "$ref": "#/$defs/ref", "description": "With record: its field holding the node the edge starts at." },
+                "to": { "$ref": "#/$defs/ref", "description": "With record: its field holding the node the edge ends at. Without record: a field of the node record that keys another node (a person's manager), the edge going from the row to the row it names." },
+                "filter": { "$ref": "#/$defs/rule", "description": "Which rows make edges (row in scope)." },
+                "label": { "$ref": "#/$defs/valueRef", "description": "Words on the edge, from its row." },
+                "unknown": { "$ref": "#/$defs/rule", "description": "The edge is drawn as not known yet (dashed)." },
+                "muted": { "$ref": "#/$defs/rule", "description": "The edge is set back (faint), such as a route that can't be used." }
+              },
+              "additionalProperties": false
+            }
+          },
+          "center": {
+            "type": "object",
+            "description": "graph: a node standing for the person signed in, drawn first; an edge whose from or to is empty starts or ends there (a direct route: you to the prospect).",
+            "required": ["label"],
+            "properties": { "label": { "$ref": "#/$defs/text" } },
+            "additionalProperties": false
+          },
+          "around": {
+            "type": "object",
+            "description": "graph, on a screen of one row of the graph's record: only that row and the nodes within depth links of it (default 1, at most 3).",
+            "properties": { "depth": { "type": "integer", "minimum": 1, "maximum": 3 } },
+            "additionalProperties": false
+          },
+          "unknown": { "$ref": "#/$defs/rule", "description": "graph: the node is drawn as not known yet (dashed), such as a person whose relationship isn't rated; missing data reads differently from no connection." },
+          "muted": { "$ref": "#/$defs/rule", "description": "graph: the node is set back (faint), such as someone not to contact." },
           "tiles": {
             "type": "array",
             "items": {

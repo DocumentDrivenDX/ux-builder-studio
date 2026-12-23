@@ -54,7 +54,7 @@
     { "group": "patterns", "name": "Board", "status": "not-offered", "next": true, "note": "Records in columns by status, moved by dragging or a Move to menu.", "instead": "A collection with a status column, and row actions that move a row on." },
     { "group": "patterns", "name": "BulkActionBar", "status": "inside", "via": "CollectionList", "umf": ["region.bulkActions"], "note": "The actions for the rows chosen in a collection." },
     { "group": "patterns", "name": "Calendar", "status": "not-offered", "next": true, "note": "Events in month, week and day views.", "instead": "A schedule region: a week of events by day and time." },
-    { "group": "patterns", "name": "ChartFrame", "status": "offered", "umf": ["region.kind=chart"], "note": "A chart with its legend in words and the same numbers as a table." },
+    { "group": "patterns", "name": "ChartFrame", "status": "offered", "umf": ["region.kind=chart", "region.kind=graph"], "note": "A chart with its legend in words and the same numbers as a table; around a graph region, the network @ux-builder/visuals draws, with its nodes as a list." },
     { "group": "patterns", "name": "Cluster", "status": "offered", "umf": ["region.kind=actions"], "note": "A row of buttons that wraps." },
     { "group": "patterns", "name": "CollectionList", "status": "offered", "umf": ["region.kind=collection", "region.search", "region.sort", "region.rowLink"], "note": "Finding and acting on rows: search, sort, pages, row and bulk actions." },
     { "group": "patterns", "name": "CommandPalette", "status": "not-offered", "note": "Search everything and go, with Ctrl+K.", "instead": "The navigation, and search on each collection." },

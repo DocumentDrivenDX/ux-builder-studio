@@ -41,7 +41,7 @@ Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard
 | AppShell | offered | `shell.frame=side-nav`, `shell.frame=top-nav`, `shell.frame=top-bar`, `shell.navigation` | The app's frame: its navigation, top bar and content. |
 | AuditLog | offered | `region.kind=history` | Who changed what and when, before and after, filtered by person, action and date: a history region, of one row or a record's rows. |
 | BulkActionBar | inside CollectionList | `region.bulkActions` | The actions for the rows chosen in a collection. |
-| ChartFrame | offered | `region.kind=chart` | A chart with its legend in words and the same numbers as a table. |
+| ChartFrame | offered | `region.kind=chart`, `region.kind=graph` | A chart with its legend in words and the same numbers as a table; around a graph region, the network @ux-builder/visuals draws, with its nodes as a list. |
 | Cluster | offered | `region.kind=actions` | A row of buttons that wraps. |
 | CollectionList | offered | `region.kind=collection`, `region.search`, `region.sort`, `region.rowLink` | Finding and acting on rows: search, sort, pages, row and bulk actions. |
 | ConfirmDialog | offered | `placement.confirm` | The question before a destructive action. |
