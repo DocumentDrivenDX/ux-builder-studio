@@ -229,6 +229,25 @@
               "additionalProperties": false
             }
           },
+          "filters": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "description": "Filters chosen once under the screen's heading that narrow everything on it at once (a dashboard's client and dates): while one is set, a row of a record it names is kept only when its field matches, so lists, charts, stats, boards and queues agree. Expressions read the values as filters.<id> (a choice's value, null for all; dates as {from, to}). The values chosen are kept while the person moves around.",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "fields"],
+              "properties": {
+                "id": { "$ref": "#/$defs/id" },
+                "label": { "type": "string" },
+                "fields": { "type": "array", "minItems": 1, "maxItems": 8, "description": "The field it filters by in each record it applies to, one per record (an entry's client_id and a project's client_id). Records it names no field of are left whole.", "items": { "$ref": "#/$defs/ref" } },
+                "dates": { "type": "boolean", "description": "true: the fields are dates, and people choose a period (this month, last quarter, …) or from and to dates. Otherwise a choice: one value, or all." },
+                "default": { "type": "string", "description": "dates: the period it starts with (all, today, this-week, last-week, this-month, last-month, this-quarter, last-quarter, this-year, last-year, last-30-days, last-90-days; default all). A choice: the value it starts with (default all)." },
+                "options": { "$ref": "#/$defs/control/properties/options", "description": "A choice's options: rows of a record or fixed values. Default: the first field's (the rows its key leads to, its fixed values, or the values rows hold)." }
+              },
+              "additionalProperties": false
+            }
+          },
           "regions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/region" } }
         },
         "additionalProperties": false

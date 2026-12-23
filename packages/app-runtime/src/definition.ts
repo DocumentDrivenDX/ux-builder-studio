@@ -222,7 +222,21 @@ export interface Screen {
   onOpen?: Array<{ run: Placement; minutes?: number }>;
   /** A tab strip across the main content; each region names its tab. */
   tabs?: Array<{ id: string; title: Text }>;
+  /** Filters chosen once above the screen that narrow every region on it (a dashboard's client and dates). */
+  filters?: ScreenFilter[];
   regions: Region[];
+}
+
+/** One of a screen's filters: the fields it filters by (one per record it applies to; rows of other records are left
+    whole), and either a choice (its options, else its first field's choices) or dates (a period, or from and to). */
+export interface ScreenFilter {
+  id: string;
+  label: string;
+  fields: Ref[];
+  dates?: boolean;
+  /** dates: the period it starts with (this-month, last-30-days, …; default all); a choice: the value it starts with (default all). */
+  default?: string;
+  options?: ControlOptions;
 }
 
 export interface NavItem {

@@ -1,5 +1,5 @@
 {
-  "buildId": "e0a10ae25a816938",
+  "buildId": "ff664bce77b2e900",
   "surfaces": [
     {
       "actions": [],
@@ -3383,6 +3383,10 @@
           "input": {
             "additionalProperties": false,
             "properties": {
+              "filters": {
+                "description": "A screen with filters, read as if they were set: by filter id, a choice's value (null for all), or for dates a period (this-month, last-30-days, …, all) or {from, to} (ISO dates). Default: as the screen starts",
+                "type": "object"
+              },
               "param": {
                 "description": "The screen's parameter: a row key",
                 "type": "string"

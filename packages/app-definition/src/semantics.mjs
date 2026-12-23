@@ -12,7 +12,7 @@ import { placeholders, templateOf } from "./notify.mjs";
 import { parseWhen, validTimeZone } from "./schedule.mjs";
 
 const list = (v) => (Array.isArray(v) ? v : []);
-const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app", "created"];
+const SCOPE_VARS = ["row", "item", "outer", "user", "params", "param", "record", "selection", "input", "app", "created", "filters"];
 /* An action step's expressions read the rows earlier steps created as created.<step id>;
    a placement's success navigation reads the row its action created as created.key. */
 const STEP_VARS = SCOPE_VARS;
@@ -565,9 +565,43 @@ export function uxSemantics(value, context) {
     if (!navFor.length) add("UX_ROLE_NO_NAV", "/shell/navigation", `Role ${r} has no navigation destination`);
   }
 
+  /* A screen's filters: each names the fields it narrows (one per record), and is a choice or dates. */
+  const PERIOD_IDS = ["all", "today", "this-week", "last-week", "this-month", "last-month", "this-quarter", "last-quarter", "this-year", "last-year", "last-30-days", "last-90-days"];
+  const checkFilters = (s, at) => {
+    const ids = new Set();
+    if (list(s.filters).length > 5) add("UX_FILTER", `${at}/filters`, `Screen ${s.id} has ${list(s.filters).length} filters; keep it to the few people change often (5 at most)`, "warning");
+    list(s.filters).forEach((f, j) => {
+      const fat = `${at}/filters/${j}`;
+      if (ids.has(f.id)) add("UX_FILTER", `${fat}/id`, `Two filters on ${s.id} are called ${f.id}`);
+      ids.add(f.id);
+      if (!list(f.fields).length) return add("UX_FILTER", `${fat}/fields`, `Filter ${f.id} narrows nothing; give fields: the field it filters by in each record it applies to`);
+      const records = new Map();
+      let keyTarget;
+      list(f.fields).forEach((ref, k) => {
+        const fd = idx.field(ref);
+        if (!fd) return add("UX_REF", `${fat}/fields/${k}`, `Field ${refKey(ref)} does not exist`);
+        const rk = refKey(fd.record);
+        if (records.has(rk)) add("UX_FILTER", `${fat}/fields/${k}`, `Filter ${f.id} names two fields of ${fd.record.element} (${records.get(rk)} and ${fd.name}); give one field per record`);
+        records.set(rk, fd.name);
+        if (f.dates) {
+          if (!["date", "timestamp"].includes(fd.scalarType)) add("UX_FILTER", `${fat}/fields/${k}`, `${fd.name} is ${fd.scalarType}; a dates filter narrows by a date or date-time field`);
+        } else {
+          const rel = [...idx.relationships.values()].find((r) => r.fieldName === fd.name && refKey(r.source) === rk);
+          const target = rel ? refKey(rel.target) : null;
+          if (k === 0) keyTarget = target;
+          else if (target !== keyTarget) add("UX_FILTER", `${fat}/fields/${k}`, `${fd.name} doesn't hold the same kind of value as ${f.fields[0].element ?? "the first field"}; each field of a choice filter holds the same choice (for example a key to the same record)`, "warning");
+        }
+      });
+      if (f.dates && f.default != null && !PERIOD_IDS.includes(f.default)) add("UX_FILTER", `${fat}/default`, `${f.default} is not a period; use one of ${PERIOD_IDS.join(", ")}`);
+      if (f.dates && f.options) add("UX_FILTER", `${fat}/options`, `A dates filter offers periods; options are for a choice`, "warning");
+      if (f.options?.record && !idx.record(f.options.record)) add("UX_REF", `${fat}/options/record`, `Record ${refKey(f.options.record)} does not exist`);
+    });
+  };
+
   screens.forEach((s, i) => {
     const at = `/screens/${i}`;
     roleList(s.roles, `${at}/roles`);
+    if (s.filters != null) checkFilters(s, at);
     if (s.param && !idx.record(s.param.record)) add("UX_REF", `${at}/param/record`, `Record ${refKey(s.param.record)} does not exist`);
     checkNavigate(s.back, `${at}/back`, s);
     list(s.actions).forEach((p, j) => checkPlacement(p, `${at}/actions/${j}`, s, s.param?.record));

@@ -19,7 +19,7 @@ export interface AppCtx {
   applyOperations(input: { summary: string; operations: Array<{ op: string; args: unknown }>; step?: number }): Promise<RoomResult>;
   proposePlan(input: Plan): RoomResult;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
-  readPreview(input: { person?: string; screen?: string; param?: string; week?: string; rows?: number }): Promise<RoomResult>;
+  readPreview(input: { person?: string; screen?: string; param?: string; week?: string; rows?: number; filters?: Record<string, unknown> }): Promise<RoomResult>;
   usePreview(input: { person?: string; screen?: string; param?: string; ref: string; row?: string; selection?: string[]; inputs?: Record<string, unknown>; line?: Record<string, unknown>; day?: string; amount?: number; week?: string; start?: string; end?: string; to?: string | null; comment?: string }): Promise<RoomResult>;
   tryExpression(input: { expression: unknown; record?: string; person?: string; params?: Record<string, unknown>; limit?: number }): Promise<RoomResult>;
   showPanel(input: { panel: string }): RoomResult;
@@ -112,6 +112,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
           param: { type: "string", description: "The screen's parameter: a row key" },
           week: { type: "string", description: "For a week grid or schedule: any day of the week to show (ISO date); default the sample data's today" },
           rows: { type: "integer", minimum: 1, maximum: 200, description: "The most rows to return per list (default 25)" },
+          filters: { type: "object", description: "A screen with filters, read as if they were set: by filter id, a choice's value (null for all), or for dates a period (this-month, last-30-days, …, all) or {from, to} (ISO dates). Default: as the screen starts" },
         },
         additionalProperties: false,
       },

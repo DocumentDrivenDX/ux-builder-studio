@@ -34,8 +34,8 @@ test("every umf.ux construct named exists, and every region kind, control and fr
 
 test("the App Expert is told what apps can't have yet, and what to build meanwhile", () => {
   const missing = notOffered();
-  const dashboard = missing.find((m: any) => m.name === "Dashboard");
-  assert.ok(dashboard?.next && dashboard.instead);
+  const exporting = missing.find((m: any) => m.name === "ExportDialog");
+  assert.ok(exporting?.next && exporting.instead);
   assert.ok(!missing.some((m: any) => ["Board", "Wizard", "WorkQueue"].includes(m.name)), "offered now");
   assert.ok(!missing.some((m: any) => m.name === "Tabs"));
 });

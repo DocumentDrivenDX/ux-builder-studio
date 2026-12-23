@@ -144,7 +144,7 @@ export function AppRoom() {
       if (!shown.ok) return shown;
       const at = await previewAt(input);
       if (!at.ok) return at;
-      const report = describeScreen(at.rt, at.location, { week: input.week, rows: input.rows });
+      const report = describeScreen(at.rt, at.location, { week: input.week, rows: input.rows, filters: input.filters });
       if ("ok" in report) return report;
       return { ok: true, data: { ...report, inbox: await inboxOf(at.person.id) } };
     },

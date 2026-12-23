@@ -10,11 +10,14 @@
 
    Beside a list (a collection's openBeside), a screen is a panel: a level-2
    heading with Close and a way to open it on its own page, its actions, and
-   its regions; the list's page keeps the level-1 heading. */
+   its regions; the list's page keeps the level-1 heading.
+
+   A screen with filters has a filter bar under its heading, and everything on
+   it is drawn from the rows those filters keep (screen-filters.ts). */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Breadcrumbs, Button, Skeleton, Tabs } from "@ux-builder/ui";
 import { Cluster, ErrorScreen, Grid, Page, PageHeader, Stack, StatePanel } from "@ux-builder/ui/patterns";
-import { hrefOf, useApp } from "./context";
+import { AppContext, hrefOf, useApp } from "./context";
 import type { Location } from "./contract";
 import type { Placement, Screen } from "./definition";
 import { ActionButton, useActions } from "./actions";
@@ -22,18 +25,43 @@ import { mayRun } from "./engine";
 import { reveal } from "./reveal";
 import { RegionView } from "./regions";
 import { findRow, placementVisible, regionVisible, resolveNavigate, screenById, scopeWith, text, type Scope } from "./runtime";
+import { filteredRuntime, filtersScope } from "./screen-filters";
+import { ScreenFilterBar, useScreenFilters } from "./ScreenFilters";
 
 export interface BesideOptions { onClose(): void; onOpenPage(): void }
 
 export function ScreenView({ screen, param, beside }: { screen: Screen; param?: string; beside?: BesideOptions }) {
+  const app = useApp();
+  if (!screen.filters?.length) return <ScreenBody screen={screen} param={param} beside={beside} />;
+  return <FilteredScreen app={app} screen={screen} param={param} beside={beside} />;
+}
+
+/* A screen with filters: its body drawn from a runtime whose rows the filters keep, with the bar under its heading. */
+function FilteredScreen({ app, screen, param, beside }: { app: ReturnType<typeof useApp>; screen: Screen; param?: string; beside?: BesideOptions }) {
+  const { rt, loading } = app;
+  const [values, setValues] = useScreenFilters(rt, screen, loading);
+  const paramRec = screen.param ? rt.idx.record(screen.param.record) : undefined;
+  const keep = paramRec && param != null ? { record: paramRec.id, key: param } : undefined;
+  const filtered = useMemo(() => (loading ? rt : filteredRuntime(rt, screen, values, keep)), [rt, screen, values, loading, keep?.record, keep?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo(() => ({ ...app, rt: filtered }), [app, filtered]);
+  const extra = useMemo(() => filtersScope(screen, values), [screen, values]);
+  const bar = loading ? null : <ScreenFilterBar rt={rt} screen={screen} values={values} onChange={setValues} scope={scopeWith(rt, extra)} />;
+  return (
+    <AppContext.Provider value={value}>
+      <ScreenBody screen={screen} param={param} beside={beside} filterBar={bar} extraScope={extra} />
+    </AppContext.Provider>
+  );
+}
+
+function ScreenBody({ screen, param, beside, filterBar, extraScope }: { screen: Screen; param?: string; beside?: BesideOptions; filterBar?: ReactNode; extraScope?: Partial<Scope> }) {
   const { rt, loading, navigate, highlight } = useApp();
   const paramRec = screen.param ? rt.idx.record(screen.param.record) : undefined;
   const row = paramRec ? findRow(rt, paramRec.id, param) : undefined;
 
   const scope: Scope = useMemo(() => {
     const params = screen.param && param != null ? { [screen.param.id]: param } : {};
-    return scopeWith(rt, { record: row ?? null, row: row ?? null, params, param: params });
-  }, [rt, row, screen.param, param]);
+    return scopeWith(rt, { ...extraScope, record: row ?? null, row: row ?? null, params, param: params });
+  }, [rt, row, screen.param, param, extraScope]);
 
   useBringInOnOpen(screen, param, scope, row);
 
@@ -104,6 +132,7 @@ export function ScreenView({ screen, param, beside }: { screen: Screen; param?: 
 
   const body = (
     <>
+      {hostsHeader || beside ? filterBar : null}
       {shownRuns(top, true)}
       {tabs.length > 1 ? (
         <Tabs className="app-rt-tabs" label={typeof title === "string" ? title : screen.id} value={tab} onChange={setTab}
@@ -135,6 +164,7 @@ export function ScreenView({ screen, param, beside }: { screen: Screen; param?: 
         {!hostsHeader && !formPage && (
           <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} secondaryActions={secondary} />
         )}
+        {!hostsHeader && !formPage ? filterBar : null}
         {body}
       </Stack>
     </Page>

@@ -601,3 +601,11 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 /* A form in steps. */
 .app-rt-form-steps { display: grid; gap: var(--piq-space-5); }
 .app-rt-steps__description { margin: 0; color: var(--piq-color-text-muted); }
+
+/* A screen's filters: under its heading, a choice or a period each, with Reset once any differs from how the screen starts. */
+.app-rt-filters { padding-block-end: var(--piq-space-2); border-block-end: var(--piq-border-default); }
+.app-rt-filters .piq-field { margin: 0; }
+.app-rt-filters__choice { min-inline-size: 12rem; }
+.app-rt-filters__dates { display: flex; flex-wrap: wrap; align-items: end; gap: var(--piq-space-3); }
+.app-rt-filters__range { display: flex; flex-wrap: wrap; align-items: end; gap: var(--piq-space-3); }
+.app-rt-filters__reset { align-self: end; }

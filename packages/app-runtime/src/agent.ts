@@ -29,6 +29,7 @@ import { chartOf } from "./chart-data";
 import { connections, graphOf } from "./graph-data";
 import { boardOf } from "./board-data";
 import { queueOf } from "./queue-data";
+import { describeFilters, filterChoices, filteredRuntime, filtersScope, initialFilters, PERIODS, periodRange, type FilterValues, type Period } from "./screen-filters";
 import { formatValue, parseDate, toNumber } from "./format";
 import { runPlacement, type RunOutcome } from "./run";
 import {
@@ -110,6 +111,8 @@ export interface ScreenReport {
   /** The app's navigation as this person has it. */
   navigation: Array<{ label: string; screen: string }>;
   screen: { id: string; title: string; description?: string; param?: string };
+  /** The screen's filters: what each shows now (everything below is narrowed by them), and what it can be set to. */
+  filters?: Array<{ id: string; label: string; shows: string; choices?: Array<{ value: string; label: string }>; periods?: string[] }>;
   /** Present when the person can't use this screen: why, and where they can go. */
   unavailable?: string;
   back?: Location;
@@ -123,6 +126,26 @@ export interface DescribeOptions {
   week?: string;
   /** The most rows reported per list (default 25). */
   rows?: number;
+  /** A screen's filters, by id: a choice's value (null: all), or dates as a period (this-month, …, all) or {from, to} (ISO dates). Default: as the screen starts. */
+  filters?: Record<string, unknown>;
+}
+
+/** The filter values an agent asked for, on top of how the screen starts. */
+function filterValuesOf(rt: Runtime, screen: Screen, given: Record<string, unknown> | undefined): FilterValues {
+  const values = initialFilters(rt, screen);
+  for (const f of list(screen.filters)) {
+    if (!given || !(f.id in given)) continue;
+    const g = given[f.id];
+    if (!f.dates) values[f.id] = { value: g == null || g === "" || g === "all" ? null : String(g) };
+    else if (typeof g === "string" && (PERIODS as readonly string[]).includes(g)) {
+      const r = periodRange(g as Period, new Date(rt.snapshot.now));
+      values[f.id] = { period: g as Period, from: r?.from ?? null, to: r?.to ?? null };
+    } else if (g && typeof g === "object") {
+      const o = g as { from?: unknown; to?: unknown };
+      values[f.id] = { period: "custom", from: typeof o.from === "string" ? o.from.slice(0, 10) : null, to: typeof o.to === "string" ? o.to.slice(0, 10) : null };
+    } else values[f.id] = { period: "all", from: null, to: null };
+  }
+  return values;
 }
 
 /* ---------- where the person is ---------- */
@@ -462,15 +485,34 @@ function actionlessOptions(rt: Runtime, o: NonNullable<Region["rowBy"]>[number][
 /* ---------- the screen ---------- */
 
 /** What the runtime's person sees and may do on the screen at a location (their home screen when none is given). */
-export function describeScreen(rt: Runtime, at: Location | null | undefined, options: DescribeOptions = {}): ScreenReport | Refusal {
-  const opts: Required<DescribeOptions> = { week: options.week ?? "", rows: Math.max(1, Math.min(200, options.rows ?? 25)) };
-  const place = placeOf(rt, at);
-  if ("ok" in place) return place;
+export function describeScreen(rt0: Runtime, at: Location | null | undefined, options: DescribeOptions = {}): ScreenReport | Refusal {
+  const opts: Required<DescribeOptions> = { week: options.week ?? "", rows: Math.max(1, Math.min(200, options.rows ?? 25)), filters: options.filters ?? {} };
+  const first = placeOf(rt0, at);
+  if ("ok" in first) return first;
+  // A screen with filters is read as drawn: from the rows its filters keep, with filters.<id> in scope.
+  let rt = rt0;
+  let place = first;
+  let filters: ScreenReport["filters"];
+  if (list(first.screen.filters).length) {
+    const screen = first.screen;
+    const values = filterValuesOf(rt0, screen, options.filters);
+    const paramRec = screen.param ? rt0.idx.record(screen.param.record) : undefined;
+    rt = filteredRuntime(rt0, screen, values, paramRec && first.param != null ? { record: paramRec.id, key: first.param } : undefined);
+    const again = placeOf(rt, at);
+    if ("ok" in again) return again;
+    place = { ...again, scope: { ...again.scope, ...filtersScope(screen, values) } };
+    const scope0 = { ...first.scope, ...filtersScope(screen, values) };
+    filters = describeFilters(rt0, screen, values, scope0).map((d) => {
+      const f = list(screen.filters).find((x) => x.id === d.id)!;
+      return { ...d, ...(f.dates ? { periods: [...PERIODS] } : { choices: filterChoices(rt0, f, scope0).slice(0, 50) }) };
+    });
+  }
   const { screen, scope } = place;
   return {
     person: { id: rt.identity.id, name: rt.identity.name, roles: rt.identity.roles },
     navigation: navigationFor(rt.ux, rt.identity).map((n) => ({ label: text(n.label, rt.base), screen: n.screen })),
     screen: { id: screen.id, title: text(screen.title, scope), ...(screen.description ? { description: text(screen.description, scope) } : {}), ...(place.param != null ? { param: place.param } : {}) },
+    ...(filters ? { filters } : {}),
     ...(place.unavailable ? { unavailable: place.unavailable } : {}),
     ...(place.back ? { back: place.back } : {}),
     actions: place.unavailable ? [] : list(screen.actions).map((p, i) => ({ p, i })).filter(({ p }) => placementVisible(rt, p, scope)).map(({ p, i }) => offerOf(rt, p, `actions/${i}`, scope)),

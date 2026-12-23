@@ -78,7 +78,6 @@ The ones to add first are marked **next**.
 | Logo | **next** | The brand's logo or mark in the app's frame. | The app's title stands in the top bar; the brand's colours, type and favicon come from its theme. |
 | Attachments | **next** | A record's files: upload, list, version and remove. | A field holding a link to the file. |
 | Calendar | **next** | Events in month, week and day views. | A schedule region: a week of events by day and time. |
-| Dashboard | **next** | Page-wide filters and a date range above tiles and charts, with when the data was refreshed. | A dashboard screen of stats tiles and charts; the screen pattern dashboard is a hint only, and has no page-wide filters or date range. |
 | DrillDown | **next** | From a summary into the rows behind a number, level by level, with a trail back. | A chart or tile beside a collection of the same rows. |
 | EditableGrid | **next** | Many rows edited in place, like a spreadsheet. | A week grid for amounts by day (a timesheet); other rows are edited one at a time. |
 | ExportDialog | **next** | Taking rows out to a file: choose the format and the fields. | A chart's data table, or an action that sends rows to another service. |
@@ -92,6 +91,7 @@ The ones to add first are marked **next**.
 | ApiKeys |  | Giving out and revoking API keys. | An app calls other services with secrets set in the studio's Services panel; it has no keys of its own to give out. |
 | CommandPalette |  | Search everything and go, with Ctrl+K. | The navigation, and search on each collection. |
 | ContextMenu |  | Right-click shortcuts. | A row's actions in its More menu. |
+| Dashboard |  | The design system's dashboard frame: a page header, a toolbar of filters with when the data was refreshed, and grids of tiles and charts. | A dashboard screen of stats tiles and charts with screen filters (screen.filters): a choice or a period under the heading that narrows every region on it. The frame itself, and when the data was refreshed, are not used. |
 | HomeScreen |  | A first screen from slots: tiles, the person's work and their recent items. | A home screen made of regions (stats, collections of the person's rows); the screen pattern home is a hint only. |
 | ImportFlow |  | Bringing rows in from a file in steps: upload, map columns, fix errors, confirm. | A file import action, whose column mapping is part of the app; people choose the file, not the mapping. |
 | Integrations |  | A screen of connections to other services, each with Connect or Disconnect. | People are asked to connect their account the first time an action needs it. |
