@@ -95,7 +95,7 @@ function build(doc, { lasting = false } = {}) {
   const dir = join(STORES, doc.id.replace(/[^a-z0-9.-]/gi, "_"));
   let packed;
   try {
-    packed = packBundle(doc, (digest) => join(dir, `${digest.slice(0, 16)}.bab`));
+    packed = packBundle(doc, (digest) => join(dir, `${digest.slice(0, 16)}.bab`), { studioRecords: lasting });
   } catch (e) {
     if (e?.status !== undefined) throw e; // bun or zip failed: its own output says why
     const gaps = battenRequirements(doc).gaps;
@@ -178,4 +178,3 @@ const start = (how) => {
   for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => child.kill(sig));
 };
 start(fresh ? "init" : readmit ? "readmit" : "run");
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

@@ -27,14 +27,16 @@ export const bunBuild = (args) => execFileSync("bun", ["build", ...args], { cwd:
    digest to one). Returns the path, its manifest digest and the preparation. Throws, with
    prepareLocalApp's reason, when Batten can't run the app. */
 /* `capabilities`: the release's capability settings (capabilities.json), when it has
-   any: for example the companions its host may serve (Batten SD-023). */
-export function packBundle(doc, at, { capabilities = null } = {}) {
+   any: for example the companions its host may serve (Batten SD-023).
+   `studioRecords`: the studio's own records, whose deployed store is tied to the worker
+   and tables it was made with (local-postgres-app-worker.mjs). */
+export function packBundle(doc, at, { capabilities = null, studioRecords = false } = {}) {
   const source = exportBytes(doc);
-  const prepared = prepareLocalApp(source);
+  const prepared = prepareLocalApp(source, { deferred: !studioRecords });
   const work = mkdtempSync(join(tmpdir(), "batten-bundle-"));
   try {
     mkdirSync(join(work, "web"));
-    bunBuild(["packages/app-definition/src/local-postgres-worker.mjs", "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
+    bunBuild([`packages/app-definition/src/local-postgres-${studioRecords ? "" : "app-"}worker.mjs`, "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
     bunBuild(["packages/app-runtime/src/local-postgres.tsx", "--target=browser", "--format=esm", "--minify", "--outdir", join(work, "web")]);
     const members = {
       "prepared.json": Buffer.from(JSON.stringify(prepared)),

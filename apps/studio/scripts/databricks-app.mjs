@@ -179,7 +179,7 @@ export async function buildRecords(out, settings) {
   // The studio's server calls the host as its companion (SD-023): the release says which operations.
   const doc = studioRecords();
   const bab = join(records, "studio.records.bab");
-  packBundle(doc, bab, { capabilities: companionCapabilities(doc) });
+  packBundle(doc, bab, { capabilities: companionCapabilities(doc), studioRecords: true });
   if (settings.deployed) {
     keepDeployedRecords(bab, settings.deployed);
     console.log("records: unchanged, so the running studio's bundle is used again and its store is kept");
