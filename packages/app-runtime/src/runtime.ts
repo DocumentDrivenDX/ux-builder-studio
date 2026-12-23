@@ -215,6 +215,25 @@ export function statusOf(map: StatusMap | undefined, raw: unknown): { tone: Tone
   return { tone: entry?.tone ?? "neutral", label: entry?.label ?? (key ? humanize(key) : EMPTY) };
 }
 
+/* Rows by key for each record, built once per snapshot: naming the row a key leads to in every cell of a long list stays cheap. */
+const keyed = new WeakMap<object, Map<string, Map<string, Row>>>();
+function rowByKey(rt: Runtime, recordId: string, key: string): Row | undefined {
+  let byRecord = keyed.get(rt.snapshot.records);
+  if (!byRecord) keyed.set(rt.snapshot.records, (byRecord = new Map()));
+  let rows = byRecord.get(recordId);
+  if (!rows) byRecord.set(recordId, (rows = new Map(rowsOf(rt, recordId).map((r) => [r.$key, r]))));
+  return rows.get(key);
+}
+
+/** What a key field shows: the name of the row it leads to (a project's name, not its key), or the key when that row isn't one the person sees. */
+export function keyName(rt: Runtime, field: FieldInfo | undefined, raw: unknown): string | undefined {
+  if (raw == null || raw === "" || typeof raw === "object") return undefined;
+  const fk = foreignKeyOf(rt, field);
+  const target = fk ? rt.idx.record(fk.target) : undefined;
+  const row = target ? rowByKey(rt, target.id, String(raw)) : undefined;
+  return row && target ? rowName(target, row) : undefined;
+}
+
 export function resolveValue(rt: Runtime, vr: ValueRef, row: Row | null | undefined, scope: Scope): ResolvedValue {
   const raw = rawValue(rt, vr, row, scope);
   const format = valueFormat(rt, vr);
@@ -222,6 +241,8 @@ export function resolveValue(rt: Runtime, vr: ValueRef, row: Row | null | undefi
   let shown = formatValue(raw, format, rt.snapshot.now);
   // Choice values are identifiers; show them as words unless a status map names them.
   if (format === "text" && field?.type === "choice" && typeof raw === "string" && raw) shown = humanize(raw);
+  // A key to another record shows that record's name.
+  else if (format === "text" && !vr.status) shown = keyName(rt, field, raw) ?? shown;
   const out: ResolvedValue = { raw, text: shown, format };
   if (format === "status") {
     out.status = statusOf(vr.status, raw);
@@ -254,7 +275,8 @@ export function compareKeys(a: number | string | null, b: number | string | null
 /** Rows in order by one or more values (the first that differs decides; empty values last). */
 export function sortRows(rt: Runtime, rows: Row[], scope: Scope, by: Array<{ vr: ValueRef; dir: "ascending" | "descending" }>): Row[] {
   if (!by.length) return rows;
-  const keyed = rows.map((r) => ({ r, k: by.map((b) => sortKey(rawValue(rt, b.vr, r, scope))) }));
+  // A key to another record sorts by the name it shows, as people read the column.
+  const keyed = rows.map((r) => ({ r, k: by.map((b) => { const raw = rawValue(rt, b.vr, r, scope); return sortKey(b.vr.field ? keyName(rt, valueField(rt, b.vr), raw) ?? raw : raw); }) }));
   keyed.sort((a, b) => {
     for (let i = 0; i < by.length; i++) {
       const c = compareKeys(a.k[i], b.k[i]);

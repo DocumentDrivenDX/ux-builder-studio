@@ -22,6 +22,7 @@ import { Cell, openRowOnClick } from "../cells";
 import { mayRun } from "../engine";
 import {
   displayField,
+  keyName,
   sortRows,
   resolveValue,
   rolesAllow,
@@ -210,7 +211,8 @@ function FilterControls({ filters, applied, onChange }: { filters: Filter[]; app
 /** The text a row is searched by: the region's search fields, else every textual column as shown. */
 function haystack(rt: Runtime, region: Region, row: Row, scope: Scope): string {
   if (region.search?.length) {
-    return region.search.map((ref) => { const f = rt.idx.field(ref); return f ? String(row[f.name] ?? "") : ""; }).join(" ").toLowerCase();
+    // A key field is searched by the name it shows (and its key).
+    return region.search.map((ref) => { const f = rt.idx.field(ref); if (!f) return ""; const raw = row[f.name]; return `${raw ?? ""} ${keyName(rt, f, raw) ?? ""}`; }).join(" ").toLowerCase();
   }
   return (region.columns ?? [])
     .filter((c) => SEARCHABLE.has(valueFormat(rt, c)))
