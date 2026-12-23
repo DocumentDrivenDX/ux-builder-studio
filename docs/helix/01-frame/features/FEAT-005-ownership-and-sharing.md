@@ -41,7 +41,7 @@ given it.
 
 ## Problem Statement
 
-- **Current situation**: implemented (`access.ts`); apps made before sign-in existed have no owner, so every builder may change them and everyone may use them.
+- **Current situation**: implemented (`access.ts`). An app with no owner (from before the studio kept sharing, or whose sharing could not be read) is closed until an admin names its owner.
 - **Desired outcome**: the same, with the legacy case written down.
 
 ## Functional Areas
@@ -82,7 +82,7 @@ SHR-06. On live data, a person's roles must be the groups the definition names t
 
 ## Edge Cases and Error Handling
 
-- **App with no owner (made before sign-in)**: every builder may change it and everyone may use it.
+- **App with no owner**: closed. Nobody may open, change or run it, and its schedules don't fire, whatever else says they may. An admin names its owner on the Organisation page. In a studio of one person's it is theirs.
 - **Someone asks for another person's conversation**: it is not found (404; `agent/index.ts`). Whether apps behave the same is not stated in the sources.
 
 ## Constraints and Assumptions

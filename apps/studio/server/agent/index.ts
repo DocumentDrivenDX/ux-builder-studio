@@ -16,7 +16,8 @@ import { pickModel, describeModel, modelOf, TURN_EXTRAS, type ModelSettings } fr
 import { systemPrompt } from "./knowledge.js";
 import { instructions, keyAvailable, KEEP_GOING_ROUNDS, modelSettings, modelStatus, preferencesOf, roundsFor, saveModel, forgetModel, SettingsError } from "./settings.js";
 import { isAdmin } from "../account.js";
-import { ConversationError, conversations, type Scope } from "./conversations.js";
+import { ConversationError, conversations, scopeFor, type Scope } from "./conversations.js";
+import type { AppRights } from "../library.js";
 import { listApps } from "../apps.js";
 import { attach, attachmentStore, detach, forgetFiles, LIMITS, refsFor } from "../attachments.js";
 import { sessionOf, userOf } from "../auth.js";
@@ -66,11 +67,6 @@ const turnLog = createTurnLog();
 let restarting = false;
 
 /* The app a message is about: the one open in the studio when it was sent. */
-function scopeOf(appId: string | null | undefined): Scope | null {
-  if (!appId) return null;
-  const app = listApps().find((a: any) => a.id === appId);
-  return { id: appId, name: app?.name ?? appId };
-}
 const appOfPath = (path: unknown) => {
   const m = typeof path === "string" ? /^\/apps\/([^/?#]+)/.exec(path) : null;
   return m ? decodeURIComponent(m[1]) : null;
@@ -222,7 +218,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     return res.json() as Promise<any>;
   };
 
-  function mount(app: express.Express) {
+  function mount(app: express.Express, { canUseApp }: Pick<AppRights, "canUseApp">) {
     app.get("/api/agent/session", (req, res) => {
       res.json({ realtimeUrl: publicRealtimeUrl, token: tokenFor(realtimeUserOf(userOf(req).email)), model: label, description: describeModel(label), available: health.ok, problem: health.problem, checkedAt: health.checkedAt });
     });
@@ -252,9 +248,11 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         return { ok: false, problem: problemOf(e, "Save its key again.") };
       }
     }));
-    // Each person's conversations are their own.
+    // Each person's conversations are their own; one with no owner is the admins'.
+    const reader = (req: express.Request) => ({ email: userOf(req).email, admin: isAdmin(userOf(req)) });
+    const scopeOf = (req: express.Request) => (appId: string | null) => scopeFor(appId, (id) => canUseApp(userOf(req), id));
     const mine = (req: express.Request, ids: string[]) => {
-      const who = userOf(req).email;
+      const who = reader(req);
       if (ids.some((id) => !conversations.mayOpen(id, who))) throw new ConversationError(404, "NOT_FOUND", "There is no such conversation");
     };
     app.post("/api/agent/conversations", (req, res) => {
@@ -265,7 +263,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
     app.post("/api/agent/conversations/:id/messages", async (req, res, next) => {
       try {
         const conversationId = String(req.params.id);
-        if (!conversations.mayOpen(conversationId, userOf(req).email)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        if (!conversations.mayOpen(conversationId, reader(req))) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
         if (restarting) return res.status(503).json({ ok: false, code: "RESTARTING", message: "The studio is restarting. Send your message again in a minute." });
         const { content = "", context, approval, resume } = req.body ?? {};
         // A message's files travel by reference: each must be one of this conversation's, not removed.
@@ -281,7 +279,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         const userId = realtimeUserOf(userOf(req).email);
         const previous = !approval && !resume ? store.runningTurn(conversationId) : null;
         if (previous) await internal(`/internal/turns/${previous}/stop`, { userId, reason: "superseded" }).catch(() => {});
-        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(appOfPath(context?.currentPath)), attachments);
+        conversations.claim(conversationId, userOf(req).email);
+        store.appendUser(conversationId, turnId, approval || resume ? "" : content, scopeOf(req)(appOfPath(context?.currentPath)), attachments);
         turnUsers.set(turnId, userId);
         turnLog.start(turnId, { conversationId, person: userOf(req).email, app: appOfPath(context?.currentPath), model: chosen ?? label });
         const { token } = await internal("/internal/room-token", { userId, room: socketRoom });
@@ -316,8 +315,8 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       try {
         const conversationId = String(req.params.id);
         const person = userOf(req).email;
-        if (!conversations.mayOpen(conversationId, person)) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
-        if (!conversations.owned(conversationId)) store.create(conversationId, person);
+        if (!conversations.mayOpen(conversationId, reader(req))) return res.status(404).json({ ok: false, code: "NOT_FOUND", message: "There is no such conversation" });
+        conversations.claim(conversationId, person);
         const name = decodeURIComponent(String(req.get("x-file-name") ?? "unnamed"));
         const type = req.get("x-file-type") ?? null;
         const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -357,7 +356,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
         scopeId: q.scopeId === undefined ? undefined : q.scopeId === "" ? null : q.scopeId,
         status: (q.status as any) ?? "active",
         search: q.search,
-        owner: userOf(req).email,
+        who: reader(req),
       });
     }));
     app.get("/api/agent/conversations/:id", handle((req) => { mine(req, [String(req.params.id)]); return conversations.get(String(req.params.id)); }));
@@ -381,7 +380,7 @@ export async function startAgent({ webOrigins, realtimePort = 3331, workerPort =
       const ids: string[] = req.body?.conversationIds ?? [];
       mine(req, ids);
       if (ids.some((id) => running.has(id) && req.body?.changes?.archived)) throw new ConversationError(409, "RUNNING", "That conversation is still answering");
-      return conversations.update(ids, req.body?.changes ?? {}, scopeOf);
+      return conversations.update(ids, req.body?.changes ?? {}, scopeOf(req));
     }));
     app.post("/api/agent/conversations/delete", async (req, res, next) => {
       try {

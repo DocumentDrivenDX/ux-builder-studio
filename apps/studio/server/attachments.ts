@@ -267,7 +267,7 @@ export function attachmentStore(realtimeUserOf: (email: string) => string, readi
   const mine = (owner: AttachmentOwner) => {
     const c = conversations.owned(owner.conversationId);
     if (!c) return null;
-    if (c.owner && realtimeUserOf(c.owner) !== owner.userId) return null;
+    if (!c.owner || realtimeUserOf(c.owner) !== owner.userId) return null;
     return conversations.files(owner.conversationId);
   };
   return {

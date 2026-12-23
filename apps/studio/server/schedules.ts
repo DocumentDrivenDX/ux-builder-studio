@@ -20,7 +20,7 @@
      keyed by app, schedule and instant), so a second studio process, or a
      restart mid-tick, can't fire it twice. A firing missed while the studio
      was down is skipped (catch_up none) or fired once (latest);
-   - access is checked again at every firing: an archived app, a release that
+   - access is checked again at every firing: an archived app, one with no owner, a release that
      no longer has the schedule, or a role or action the release no longer
      has, fires nothing;
    - what a run sends goes through notifications.ts, idempotent by the run.
@@ -32,6 +32,7 @@
 import { appModelFor } from "./app-model.js";
 import { connectorHandlers, dueFiring, indexDefinition, nextFirings, runAction } from "@ux-builder/app-definition";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
+import { readAccess } from "./access.js";
 import { AppError, emitChange, getApp, listApps } from "./apps.js";
 import { appStore, database, liveSchemaFor, type Executor } from "./db.js";
 import { secretStore } from "./host.js";
@@ -138,7 +139,7 @@ export async function tick(now = Date.now()): Promise<number> {
   let fired = 0;
   for (const { id: appId } of listApps()) {
     const release = scheduledRelease(appId);
-    if (release == null || isArchived(appId)) continue;
+    if (release == null || isArchived(appId) || !readAccess(appId).owner) continue;
     let doc: AppDefinition;
     try {
       doc = releaseDefinition(appId, release);

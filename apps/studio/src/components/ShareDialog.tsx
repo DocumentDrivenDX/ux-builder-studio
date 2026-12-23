@@ -85,7 +85,7 @@ export function ShareDialog({ appId, appName, open, onClose }: { appId: string; 
       actions={<Button variant="secondary" onClick={onClose} agent={{ id: "share.close", description: "Close the sharing dialog" }}>Done</Button>}>
       <Stack gap={4}>
         {error ? <Notice tone="error" title={error} role="alert" /> : saved ? <Notice tone="success" title="Saved" /> : null}
-        <p className="studio-meta">Owner: {access?.owner ? name(`user:${access.owner}`) : "nobody (an app from before sign-in)"}</p>
+        <p className="studio-meta">Owner: {access?.owner ? name(`user:${access.owner}`) : "nobody: the app is closed until an admin names one"}</p>
         {access && (teams.length || access.team) && !account?.organisation.solo ? (
           <Select label="Belongs to" hint="In a team, its builders may change the app and everyone in the team may use it"
             value={access.team ?? ""} options={teamOptions} onChange={(e: any) => void belongTo(e.target.value)}

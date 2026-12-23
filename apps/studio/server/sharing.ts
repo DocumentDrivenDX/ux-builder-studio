@@ -13,8 +13,10 @@
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEGACY, readAccess, validPrincipal, type AppAccess } from "./access.js";
+import { readAccess, validPrincipal, type AppAccess } from "./access.js";
+import { isSolo } from "./account.js";
 import { AppError } from "./apps.js";
+import { OWNER } from "./auth.js";
 import { recordsInUse, RecordsRefused, rowsOf, serverChange } from "./records.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -41,18 +43,28 @@ export async function unregisterApp(appId: string) {
 /* ---------- the sharing apps had before ---------- */
 
 const OLD = ["access.json", "access.imported.json"];
+const principals = (v: unknown) => Array.isArray(v) && v.every((p) => typeof p === "string");
+const readable = (a: any): a is AppAccess => typeof a?.owner === "string" && !!a.owner && principals(a.editors ?? []) && principals(a.users ?? [])
+  && (a.team == null || typeof a.team === "string")
+  && (a.roles == null || (typeof a.roles === "object" && Object.values(a.roles).every(principals)));
+/* What the app's file says. With no file, a damaged one, or one naming no owner: nobody's,
+   shared with nobody, so the app is closed until an admin names its owner (access.ts). */
 function oldAccess(appId: string): { file: string | null; access: AppAccess } {
   for (const name of OLD) {
     const f = join(dirOf(appId), name);
     if (!existsSync(f)) continue;
-    try { return { file: f, access: { ...LEGACY, ...JSON.parse(readFileSync(f, "utf8")) } }; } catch { /* unreadable: as an app made before sign-in */ }
+    try {
+      const a = JSON.parse(readFileSync(f, "utf8"));
+      if (readable(a)) return { file: f, access: a };
+    } catch { /* damaged */ }
+    console.warn(`sharing: ${appId}'s ${name} can't be read or names no owner: the app is closed until an admin names one. The file is kept`);
+    break;
   }
-  return { file: null, access: LEGACY };
+  return { file: null, access: { owner: isSolo() ? OWNER.email : null, editors: [], users: [] } };
 }
 
 /* Bring in each app the records don't have yet: its owner, team and shares as its
-   access.json said (an app with none was made before sign-in: everyone may use it, any
-   builder change it). A team the records don't know is left out. */
+   access.json said. A team the records don't know is left out. */
 export async function importSharing(appIds: string[]) {
   if (!recordsInUse()) return { imported: [] as string[] };
   const known = new Set(rowsOf("app").map((r) => String(r.id)));

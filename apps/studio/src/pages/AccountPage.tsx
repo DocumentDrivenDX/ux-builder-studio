@@ -211,7 +211,7 @@ function AllApps({ account, onError }: { account: Account; onError(m: string): v
             {apps.map((a) => (
               <tr key={a.id}>
                 <td><a className="studio-link" data-non-agent="the catalog room's open-app action opens apps" href={`/apps/${encodeURIComponent(a.id)}`} onClick={(e) => { e.preventDefault(); navigate(`/apps/${encodeURIComponent(a.id)}`); }}>{a.name}</a></td>
-                <td>{a.owner ?? "Nobody (anyone who builds may share it)"}</td>
+                <td>{a.owner ?? "Nobody: closed until you name an owner (Change)"}</td>
                 <td>{a.teamName ?? "None"}</td>
                 <td><Button variant="text" onClick={() => setMoving(a)} agent={{ nonAgent: "giving an app to someone else is an admin's own decision" }}>Change</Button></td>
               </tr>

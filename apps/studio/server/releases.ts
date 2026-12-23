@@ -228,6 +228,7 @@ export function publish(id: string, { by, note = "", channel = "alpha" }: { by: 
 /* ---------- who gets which release ---------- */
 
 export function channelsOpenTo(user: User, access: AppAccess, state: ReleaseState): Channel[] {
+  if (!access.owner) return []; // closed, to its release groups too
   const inAlpha = canEdit(user, access) || state.groups.alpha.some((p) => matches(user, p));
   const inBeta = inAlpha || state.groups.beta.some((p) => matches(user, p));
   const inGa = inBeta || canUse(user, access);

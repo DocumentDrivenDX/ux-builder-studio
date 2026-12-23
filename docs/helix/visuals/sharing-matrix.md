@@ -6,4 +6,4 @@
 | Change | Yes | No | Yes | No | No |
 | Share | Yes | Yes | No | No | No |
 
-Not shown: Apps with no owner (made before sign-in existed): every builder may change and share them, and everyone may use them.
+Not shown: Apps with no owner: closed to everyone until an admin names their owner.

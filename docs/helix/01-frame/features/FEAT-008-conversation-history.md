@@ -33,7 +33,7 @@ it, and sees only their own.
 
 ## Problem Statement
 
-- **Current situation**: implemented (`agent/conversations.ts`, `conversations.test.ts`, which sets no owner): one file per conversation on disk, with the model's history, a title, last activity, the app it is about, and whether it is archived. The architecture states that on Databricks the studio's state is in Lakebase (`STUDIO_STATE=database`) because the app's disk does not last.
+- **Current situation**: implemented (`agent/conversations.ts`, `conversations.test.ts`): one file per conversation on disk, with the model's history, a title, last activity, the app it is about, and whether it is archived. The architecture states that on Databricks the studio's state is in Lakebase (`STUDIO_STATE=database`) because the app's disk does not last.
 - **Desired outcome**: the same on every host.
 
 ## Functional Areas
@@ -63,7 +63,7 @@ HIS-03. Search must match every word, in the title or a message, and give an exc
 #### Tidy
 
 HIS-04. A person must be able to rename, archive and delete their conversations; a conversation still answering must not be archived or deleted.
-HIS-05. A person must see and open only their own conversations. **Gap**: a conversation with no owner is visible to everyone (`conversations.ts`), and nothing tests ownership.
+HIS-05. A person must see and open only their own conversations. One with no owner (from before sign-in) opens for the organisation's admins alone, and is theirs once they write in it.
 
 ### Non-Functional Requirements
 

@@ -18,7 +18,7 @@
         "view": "canEdit, canUse, canShare"
       },
       "omissions": [
-        "Apps with no owner (made before sign-in existed): every builder may change and share them, and everyone may use them."
+        "Apps with no owner: closed to everyone until an admin names their owner."
       ],
       "comparison": {
         "items": [

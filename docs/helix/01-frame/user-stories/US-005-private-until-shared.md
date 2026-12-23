@@ -41,7 +41,7 @@ Each app has an owner. Sharing is by person, group or everyone.
 
 ## Edge Cases
 
-- **An app made before sign-in existed**: every builder may change it; everyone may use it.
+- **An app with no owner** (from before sign-in, or whose sharing was damaged): closed to everyone until an admin names its owner.
 - **Release group members**: may use the app at their channel without it being shared with them.
 
 ## Test Scenarios

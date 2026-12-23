@@ -3,14 +3,14 @@
    renamed, archived and deleted. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, existsSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "studio-conversations-"));
 process.env.STUDIO_DATA_DIR = dir;
 // After STUDIO_DATA_DIR is set: the store reads it when it loads.
-const { conversations } = await import("../server/agent/conversations.ts");
+const { conversations, scopeFor } = await import("../server/agent/conversations.ts");
 
 const app = { id: "app.time-tracker", name: "Time tracker" };
 
@@ -68,4 +68,26 @@ test("rename, archive and delete", () => {
   assert.ok(!readdirSync(join(dir, "conversations")).includes("c2.json"));
   assert.throws(() => conversations.get("c2"), /no longer exists/);
   assert.throws(() => conversations.get("../etc/passwd"), /Not a conversation id/);
+});
+
+test("a conversation opens for the person whose it is; one with no owner for an admin alone", () => {
+  const ada = { email: "ada@example.org", admin: false }, grace = { email: "grace@example.org", admin: true };
+  conversations.claim("hers", ada.email);
+  conversations.appendUser("hers", "t1", "Hers", null);
+  conversations.create("nobodys");
+  conversations.appendUser("nobodys", "t1", "From before sign-in", null);
+  const seen = (who: typeof ada) => [["hers", "nobodys"].filter((id) => conversations.mayOpen(id, who)), conversations.list({ who }).conversations.map((c) => c.conversationId).filter((id) => id !== "c1")];
+  assert.deepEqual(seen(ada), [["hers"], ["hers"]]);
+  assert.deepEqual(seen(grace), [["nobodys"], ["nobodys"]]);
+  conversations.claim("nobodys", grace.email);
+  assert.equal(conversations.mayOpen("nobodys", { email: "root@example.org", admin: true }), false, "an admin who goes on with one makes it theirs");
+});
+
+test("a conversation is filed only under an app its person may use", () => {
+  const at = join(dir, "apps", "app.secret");
+  mkdirSync(at, { recursive: true });
+  writeFileSync(join(at, "definition.json"), JSON.stringify({ id: "app.secret", extensions: { "umf.app": { name: "Secret project" } } }));
+  writeFileSync(join(at, "history.json"), "[]");
+  assert.deepEqual(scopeFor("app.secret", () => true), { id: "app.secret", name: "Secret project" });
+  assert.equal(scopeFor("app.secret", () => false), null);
 });

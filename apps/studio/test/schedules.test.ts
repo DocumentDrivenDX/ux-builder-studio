@@ -140,3 +140,15 @@ test("published, it fires on the live data at its instant, once, and not while p
   assert.equal(await tick(at("2026-12-25T21:00:05Z")), 1);
   assert.equal(indexDefinition(definition).app.schedules.length, 1);
 });
+
+test("an app with no owner is closed, so its schedule doesn't fire until it has one", async () => {
+  const { configureAccount } = await import("../server/account.ts");
+  configureAccount({ solo: false, name: "Sample organisation" }); // one person's studio owns what nobody does
+  let owned = false;
+  const { snapshot } = records;
+  records.snapshot = async (actor) => { const s = await snapshot(actor); return owned ? s : { ...s, app: s.app.map((r: any) => ({ ...r, owner: null })) }; };
+  await tick(at("2027-01-15T20:59:00Z"));
+  assert.equal(await tick(at("2027-01-15T21:00:20Z")), 0);
+  owned = true;
+  assert.equal(await tick(at("2027-01-15T21:00:30Z")), 1);
+});

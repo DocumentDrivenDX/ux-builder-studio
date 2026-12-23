@@ -15,8 +15,11 @@
    - The organisation's admins may share and move any app, to recover one
      whose owner has left; they don't change apps they can't otherwise.
 
-   Apps made before sign-in existed have no owner: every builder may change
-   them, and everyone may use them.
+   An app with no owner is closed: nobody may open, change or run it, whatever
+   else says they may. That is an app from before the studio kept sharing, or
+   one whose sharing could not be read. The organisation's admins see which
+   those are (the Organisation page) and name an owner. In a studio of one
+   person's it is theirs.
 
    Kept on the studio's Batten host and changed there by the browser
    (src/batten.ts); the studio's server registers the apps it makes and removes
@@ -29,8 +32,6 @@ import { recordsInUse, rowsOf } from "./records.js";
 export type Principal = string;
 export type AppAccess = { owner: string | null; editors: Principal[]; users: Principal[]; roles?: Record<string, Principal[]>; team?: string | null };
 
-/* An app made before sign-in: every builder may change it, and everyone may use it. */
-export const LEGACY: AppAccess = { owner: null, editors: ["everyone"], users: ["everyone"] };
 /* An app the records don't have: nobody uses it until the studio's server registers it. */
 const UNREGISTERED: AppAccess = { owner: null, editors: [], users: [] };
 
@@ -46,7 +47,7 @@ export function readAccess(appId: string): AppAccess {
   const as = (kind: string) => shares.filter((r) => r.as === kind).map((r) => String(r.principal));
   const roles: Record<string, Principal[]> = {};
   for (const r of shares) if (r.as === "role" && r.role) (roles[r.role] ??= []).push(String(r.principal));
-  return { owner: app.owner ?? null, editors: as("editor"), users: as("user"), ...(Object.keys(roles).length ? { roles } : {}), ...(app.team ? { team: String(app.team) } : {}) };
+  return { owner: app.owner || (isSolo() ? OWNER.email : null), editors: as("editor"), users: as("user"), ...(Object.keys(roles).length ? { roles } : {}), ...(app.team ? { team: String(app.team) } : {}) };
 }
 
 const PRINCIPAL = /^(everyone|user:[^\s]+|group:[A-Za-z0-9_.-]+)$/;
@@ -56,7 +57,7 @@ export const matches = (user: User, p: Principal) =>
   p === "everyone" || (p.startsWith("user:") && p.slice(5).toLowerCase() === user.email.toLowerCase()) || (p.startsWith("group:") && user.groups.includes(p.slice(6)));
 
 export const isOwner = (user: User, a: AppAccess) => !!a.owner && a.owner.toLowerCase() === user.email.toLowerCase();
-const inTeam = (user: User, a: AppAccess) => (a.team ? teamRole(user, a.team) : null);
-export const canEdit = (user: User, a: AppAccess) => user.builder && (isOwner(user, a) || a.editors.some((p) => matches(user, p)) || atLeast(inTeam(user, a), "builder"));
-export const canUse = (user: User, a: AppAccess) => isOwner(user, a) || canEdit(user, a) || a.users.some((p) => matches(user, p)) || !!inTeam(user, a);
-export const canShare = (user: User, a: AppAccess) => isOwner(user, a) || (!a.owner && user.builder) || atLeast(inTeam(user, a), "admin") || isAdmin(user);
+const inTeam = (user: User, a: AppAccess) => (a.owner && a.team ? teamRole(user, a.team) : null);
+export const canEdit = (user: User, a: AppAccess) => user.builder && !!a.owner && (isOwner(user, a) || a.editors.some((p) => matches(user, p)) || atLeast(inTeam(user, a), "builder"));
+export const canUse = (user: User, a: AppAccess) => !!a.owner && (isOwner(user, a) || canEdit(user, a) || a.users.some((p) => matches(user, p)) || !!inTeam(user, a));
+export const canShare = (user: User, a: AppAccess) => isOwner(user, a) || atLeast(inTeam(user, a), "admin") || isAdmin(user);

@@ -42,7 +42,7 @@ import { liveStore } from "./catalog/store.js";
 import { CatalogError } from "./catalog/unity.js";
 import { GROUPS, ORG, PEOPLE } from "./org/sample-org.js";
 
-type AgentRoutes = { mount(app: express.Express): void } | null;
+type AgentRoutes = { mount(app: express.Express, rights: AppRights): void } | null;
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
@@ -820,7 +820,7 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
   mountCatalog(app);
   mountBrand(app);
   mountAccount(app, { rights: appRights, auth: { mode: auth.config.mode, label: auth.config.label } });
-  agent?.mount(app);
+  agent?.mount(app, appRights);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof AppError) return res.status(err.status).json({ ok: false, code: err.code, message: err.message, details: err.details ?? null });
