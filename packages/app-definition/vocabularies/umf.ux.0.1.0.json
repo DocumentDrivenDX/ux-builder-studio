@@ -238,7 +238,7 @@
         "required": ["id", "kind"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
-          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "graph", "board", "notice", "actions", "document", "history"] },
+          "kind": { "enum": ["collection", "record", "related", "form", "schedule", "week-grid", "stats", "chart", "graph", "board", "queue", "notice", "actions", "document", "history"] },
           "title": { "$ref": "#/$defs/text" },
           "description": { "$ref": "#/$defs/text" },
           "when": { "$ref": "#/$defs/rule" },
@@ -258,7 +258,7 @@
             }
           },
           "columns": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
-          "fields": { "type": "array", "items": { "$ref": "#/$defs/valueRef" }, "description": "record: the fields shown. board: the facts on each card, a few at most." },
+          "fields": { "type": "array", "items": { "$ref": "#/$defs/valueRef" }, "description": "record: the fields shown. board: the facts on each card, a few at most. queue: the facts shown with the item being decided." },
           "search": { "type": "array", "description": "collection: fields searched by the search box.", "items": { "$ref": "#/$defs/ref" } },
           "filterBy": {
             "type": "array",
@@ -430,6 +430,10 @@
           "message": { "$ref": "#/$defs/text" },
 
           "items": { "type": "array", "description": "actions: the buttons this region offers.", "items": { "$ref": "#/$defs/placement" } },
+          "approve": { "$ref": "#/$defs/placement", "description": "queue: what approving the item shown runs, on its row (bind the action's target from row). Its label names the button (Approve, Accept). Offered on the items the person may run it on; the next item follows." },
+          "reject": { "$ref": "#/$defs/placement", "description": "queue: what rejecting the item shown runs, on its row, after asking for a comment, which its bindings read as reject.comment (bind the parameter that keeps the reason to it). Its label names the button (Reject, Return)." },
+          "assign": { "$ref": "#/$defs/placement", "description": "queue: what assigning the item shown runs, on its row, with the choice picked as assign.to (bind the parameter that sets who it's assigned to, a key to the people's record or a field with fixed values, to it); its choices are that parameter's." },
+          "comment": { "type": "object", "additionalProperties": false, "description": "queue: what the comment a reject asks for is called (default Comment) and a line under it saying what to write.", "properties": { "label": { "type": "string" }, "hint": { "type": "string" } } },
 
           "sections": {
             "type": "array",

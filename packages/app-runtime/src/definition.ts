@@ -94,7 +94,7 @@ export interface DocumentSection {
   empty?: Text;
 }
 
-export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "graph" | "board" | "notice" | "actions" | "document" | "history";
+export type RegionKind = "collection" | "record" | "related" | "form" | "schedule" | "week-grid" | "stats" | "chart" | "graph" | "board" | "queue" | "notice" | "actions" | "document" | "history";
 
 export interface GraphEdgeSet {
   record?: Ref;
@@ -195,6 +195,16 @@ export interface Region {
   message?: Text;
 
   items?: Placement[];
+
+  /** queue: working through the record's rows one at a time (filter: what is waiting; sort: in what order; label and
+      fields: the item as shown). approve runs on the item's row; reject too, after asking a comment, which its
+      bindings read as reject.comment; assign with the person picked as assign.to (its choices are the bound
+      parameter's). Each is offered on the items the person may run it on. */
+  approve?: Placement;
+  reject?: Placement;
+  assign?: Placement;
+  /** queue: what the comment a reject asks for is called (default Comment), and a line under it. */
+  comment?: { label?: string; hint?: string };
 
   sections?: DocumentSection[];
 }

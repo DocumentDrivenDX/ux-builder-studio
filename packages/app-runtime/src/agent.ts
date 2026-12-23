@@ -16,6 +16,9 @@
      <region>/eventActions/<i>         a schedule event's action i (row)
      <region>/move                     moving a schedule event or its end (row, start, end),
                                        or a board's card to another column (row, to)
+     <region>/approve                  a queue's approve, on one item (row)
+     <region>/reject                   a queue's reject, on one item, with its comment (row, comment)
+     <region>/assign                   a queue's assign, of one item to one of its choices (row, to)
      <region>/weekActions/<i>          a week grid's week action i
      <region>/cell                     typing an amount into a week grid's cell (line, day, amount)
      <region>/form                     a form region's submit (inputs)
@@ -25,6 +28,7 @@ import type { DocumentSection, Placement, Region, Screen } from "./definition";
 import { chartOf } from "./chart-data";
 import { connections, graphOf } from "./graph-data";
 import { boardOf } from "./board-data";
+import { queueOf } from "./queue-data";
 import { formatValue, parseDate, toNumber } from "./format";
 import { runPlacement, type RunOutcome } from "./run";
 import {
@@ -336,6 +340,29 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
         ...(movable ? { move: { ref: `${region.id}/move`, label: actionLabel(rt, region.move!), how: "Give row (the card's key) and to: the column's value (or its title; null for the column of cards with none). Only cards listing this ref may be moved." } } : {}),
       };
     }
+    case "queue": {
+      const q = queueOf(rt, region, scope);
+      if (!q) return { ...head, items: [] };
+      const decisions = (["approve", "reject", "assign"] as const).filter((d) => region[d] && mayUse(rt, region[d]!));
+      const how: Record<string, string> = {
+        approve: "Give row (the item's key).",
+        reject: "Give row (the item's key) and comment (why; always needed).",
+        assign: `Give row (the item's key) and to: one of ${q.people.slice(0, 20).map((p) => `${p.id} (${p.label})`).join(", ")}${q.people.length > 20 ? ", …" : ""}.`,
+      };
+      return {
+        ...head,
+        waiting: q.items.length + q.more,
+        items: q.items.map((i) => ({
+          key: i.id,
+          title: i.title,
+          ...(i.facts.length ? { facts: Object.fromEntries(i.facts.map((f) => [f.label, f.value.text])) } : {}),
+          actions: [i.approvable && `${region.id}/approve`, i.rejectable && `${region.id}/reject`, i.assignable && `${region.id}/assign`].filter(Boolean),
+          ...(region.rowLink ? { opens: resolveNavigate(region.rowLink, { ...scope, row: i.row }) } : {}),
+        })),
+        ...(q.more ? { more: q.more } : {}),
+        ...(decisions.length ? { decisions: decisions.map((d) => ({ ref: `${region.id}/${d}`, label: actionLabel(rt, region[d]!), how: how[d] })) } : {}),
+      };
+    }
     case "schedule": {
       const rec = region.record ? rt.idx.record(region.record) : undefined;
       const startField = region.start ? rt.idx.field(region.start) : undefined;
@@ -471,8 +498,11 @@ export interface OfferUse {
   /** Moving a schedule event: its new start and end (ISO timestamps). */
   start?: string;
   end?: string;
-  /** Moving a board's card: the column's value (or its title); null for the column of cards with none. */
+  /** Moving a board's card: the column's value (or its title); null for the column of cards with none.
+      Assigning a queue's item: the choice's value (or its label). */
   to?: string | null;
+  /** Rejecting a queue's item: why. */
+  comment?: string;
 }
 
 export type Prepared = { ok: true; placement: Placement; ctx: ActionContext; inputs: InputSpec[]; values: Record<string, unknown>; label: string; same?: true } | Refusal;
@@ -554,6 +584,23 @@ export function prepareOffer(rt: Runtime, at: Location | null | undefined, use: 
       if (col.id === card.column) return refusal("SAME_COLUMN", `${card.title} is already in ${col.title}`);
       const from = b.columns.find((c) => c.id === card.column)?.value ?? null;
       ctx = { scope: { ...scope, row: card.row, move: { to: col.value, from } }, row: card.row, ...(screenKey != null ? { screenKey } : {}) };
+    } else if (region.kind === "queue" && (kind === "approve" || kind === "reject" || kind === "assign") && region[kind]) {
+      p = region[kind];
+      const q = queueOf(rt, region, scope);
+      const item = q?.items.find((i) => i.id === use.row);
+      if (!q || !item) return refusal(use.row ? "UNKNOWN_ROW" : "ROW_NEEDED", `${actionLabel(rt, p!)} acts on one item waiting in ${region.id}: give row${q ? ` (of ${q.items.slice(0, 20).map((i) => i.id).join(", ") || "none waiting"})` : ""}`);
+      let extra: Partial<Scope> = {};
+      if (kind === "reject") {
+        const comment = typeof use.comment === "string" ? use.comment.trim() : "";
+        if (!comment) return refusal("COMMENT_NEEDED", `${actionLabel(rt, p!)} needs comment: why, for the person who sent it`);
+        extra = { reject: { comment } };
+      } else if (kind === "assign") {
+        const want = use.to == null ? "" : String(use.to);
+        const person = q.people.find((x) => x.id === want) ?? q.people.find((x) => want && x.label.toLowerCase() === want.toLowerCase());
+        if (!person) return refusal("UNKNOWN_CHOICE", `Assigning needs to: one of ${q.people.slice(0, 20).map((x) => `${x.id} (${x.label})`).join(", ") || "(no choices)"}`);
+        extra = { assign: { to: person.id } };
+      }
+      ctx = { scope: { ...scope, row: item.row, ...extra }, row: item.row, ...(screenKey != null ? { screenKey } : {}) };
     } else if (kind === "weekActions") {
       p = list(region.weekActions)[index(parts[2])];
       ctx = { ...ctx, scope: weekScopeOf(scope, weekOf(rt, use.week)) };

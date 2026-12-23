@@ -25,6 +25,9 @@ export type Scope = DataScope & {
   /** On a schedule's move placement: the event's new start and end (ISO), its day, its length, and whether it was moved or only resized.
       On a board's: the value the card moves to and the one it leaves (null: no value). */
   move?: { start: string; end: string; day: string; minutes: number; hours: number; kind: "move" | "resize" } | { to: string | null; from: string | null };
+  /** On a queue's reject placement: the comment the person gave. On its assign placement: the choice picked (a key or value). */
+  reject?: { comment: string };
+  assign?: { to: string | null };
   /** After an action that created a row: that row's record and key (e.g. to open it). */
   created?: { record: string; key: string };
 };
@@ -406,6 +409,15 @@ export function controlOptions(rt: Runtime, o: ControlOptions | undefined): ((sc
   }
   const rec = o?.record ? rt.idx.record(o.record) : undefined;
   return rec ? recordOptions(rt, rec, o?.label ? rt.idx.field(o.label) : undefined, o?.filter) : undefined;
+}
+
+/** The choices a placement's parameter offers, as its input would (its control's options, the rows its key leads to,
+    its field's fixed values); none for a parameter with no set of choices. */
+export function parameterChoices(rt: Runtime, p: Placement, parameter: string, scope: Scope): Array<{ value: string; label: string }> {
+  const a = actionOf(rt, p.action);
+  const prm = list(a?.parameters).find((x) => x.id === parameter);
+  if (!a || !prm) return [];
+  return inputSpec(rt, a, prm, list(p.inputs).find((c) => c.parameter === parameter)).options?.(scope) ?? [];
 }
 
 const CONTROL_OF_TYPE:Partial<Record<FieldInfo["type"], ControlKind>> = {

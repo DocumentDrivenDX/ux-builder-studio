@@ -18,10 +18,11 @@ import { ScheduleRegion } from "./ScheduleRegion";
 import { ChartRegion } from "./ChartRegion";
 import { GraphRegion } from "./GraphRegion";
 import { BoardRegion } from "./BoardRegion";
+import { QueueRegion } from "./QueueRegion";
 import { WeekGridRegion } from "./WeekGridRegion";
 import { HistoryRegion } from "./HistoryRegion";
 
-export { BoardRegion, ChartRegion, CollectionRegion, FormRegion, GraphRegion, ScheduleRegion, WeekGridRegion };
+export { BoardRegion, ChartRegion, CollectionRegion, FormRegion, GraphRegion, QueueRegion, ScheduleRegion, WeekGridRegion };
 export type { HeaderSlots };
 
 export interface RegionProps {
@@ -69,6 +70,9 @@ export function RegionView(props: RegionProps) {
         break;
       case "board":
         body = <BoardRegion region={region} scope={scope} screenKey={screenKey} title={title} />;
+        break;
+      case "queue":
+        body = <QueueRegion region={region} scope={scope} screenKey={screenKey} title={title} />;
         break;
       case "week-grid":
         body = <WeekGridRegion region={region} scope={scope} screenKey={screenKey} title={title} />;

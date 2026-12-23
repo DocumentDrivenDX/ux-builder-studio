@@ -21,6 +21,9 @@ const GRID_VARS = [...SCOPE_VARS, "cell", "week"];
 const WEEK_VARS = [...SCOPE_VARS, "week"];
 /* A schedule's move placement also reads the moved event's new times (move.start, move.end, move.day, move.minutes, move.hours, move.kind). */
 const MOVE_VARS = [...SCOPE_VARS, "move"];
+/* A queue's reject placement also reads the comment the person gave (reject.comment); its assign placement the choice picked (assign.to). */
+const REJECT_VARS = [...SCOPE_VARS, "reject"];
+const ASSIGN_VARS = [...SCOPE_VARS, "assign"];
 
 /* Does a rule read a variable under `head` (e.g. move.start for "move")? */
 function readsVar(r, head) {
@@ -466,6 +469,45 @@ export function uxSemantics(value, context) {
     else if (writes.length && !writes.some((w) => w.record === rec.id && w.kind === "update")) add("UX_BOARD_MOVE", `${rat}/move/action`, `Moving a card runs ${a.id}, which doesn't change a ${rec.name} row`);
     if (!list(r.move.bind).some((b) => b.value && readsVar(b.value, "move"))) add("UX_BOARD_MOVE", `${rat}/move/bind`, `The move placement binds nothing to the column the card moves to; bind the parameter that sets ${f?.name ?? "the grouped field"} to {"var":"move.to"}`);
   };
+  /* A queue: the record's rows that are waiting, worked through one at a time, each approved, rejected with a comment
+     or assigned by a placement on its row. */
+  const checkQueue = (r, rat, s) => {
+    const rec = r.record ? idx.record(r.record) : null;
+    if (!rec) return add("UX_REGION_RECORD", rat, `A queue region needs the record its items are`);
+    if (!r.approve && !r.reject && !r.assign) add("UX_QUEUE", rat, `Queue ${r.id} makes no decision; give it approve, reject or assign (a list to look through is a collection)`);
+    if (r.filter == null) add("UX_QUEUE", `${rat}/filter`, `Queue ${r.id} has no filter, so every ${rec.name} is waiting in it, decided or not; filter it to the rows still waiting (for example by status)`, "warning");
+    if (r.label) checkValue(r.label, `${rat}/label`, rec.ref);
+    const onRow = (p, name) => {
+      const a = idx.actions.get(p.action);
+      if (!a) return;
+      const writes = actionWrites(idx, a);
+      if (writes.length && !writes.some((w) => w.record === rec.id)) add("UX_QUEUE", `${rat}/${name}/action`, `${name} runs ${a.id}, which doesn't change a ${rec.name} row, so the item would stay waiting`, "warning");
+    };
+    if (r.approve) {
+      checkPlacement(r.approve, `${rat}/approve`, s, r.record);
+      onRow(r.approve, "approve");
+    }
+    if (r.reject) {
+      checkPlacement(r.reject, `${rat}/reject`, s, r.record, REJECT_VARS);
+      onRow(r.reject, "reject");
+      if (!list(r.reject.bind).some((b) => b.value && readsVar(b.value, "reject"))) add("UX_QUEUE_REJECT", `${rat}/reject/bind`, `Rejecting always asks for a comment, but the reject placement keeps none; bind the parameter that holds the reason to {"var":"reject.comment"}`);
+    }
+    if (r.assign) {
+      checkPlacement(r.assign, `${rat}/assign`, s, r.record, ASSIGN_VARS);
+      onRow(r.assign, "assign");
+      const b = list(r.assign.bind).find((x) => x.value && readsVar(x.value, "assign"));
+      const a = idx.actions.get(r.assign.action);
+      const prm = b && a ? list(a.parameters).find((x) => x.id === b.parameter) : null;
+      if (!b) add("UX_QUEUE_ASSIGN", `${rat}/assign/bind`, `The assign placement binds nothing to the person picked; bind the parameter that sets who it's assigned to {"var":"assign.to"}`);
+      else if (prm) {
+        const f = prm.kind === "value" ? idx.field(prm.field) : null;
+        const keyed = f && [...idx.relationships.values()].some((rel) => rel.fieldName === f.name && refKey(rel.source) === refKey(f.record));
+        const listed = list(r.assign.inputs).some((c) => c.parameter === prm.id && (c.options?.record || list(c.options?.values).length));
+        if (prm.kind !== "entity" && !keyed && !f?.allowedValues?.length && !listed) add("UX_QUEUE_ASSIGN", `${rat}/assign/bind`, `${prm.id} has no set of choices to assign to; make it a key to the people's record (or give its input options)`);
+      }
+    }
+    if (r.comment && !r.reject) add("UX_REGION_PROPERTY", `${rat}/comment`, `Only a queue's reject asks for a comment; queue ${r.id} has no reject`, "warning");
+  };
   /* A form in steps: each step asks some of the action's inputs; each input is asked once. */
   const checkSteps = (r, rat) => {
     const a = idx.actions.get(r.action);
@@ -577,7 +619,7 @@ export function uxSemantics(value, context) {
       list(r.eventActions).forEach((p, k) => checkPlacement(p, `${rat}/eventActions/${k}`, s, rowRecord));
       list(r.items).forEach((p, k) => checkPlacement(p, `${rat}/items/${k}`, s, s.param?.record));
       if (r.rowLink) checkNavigate(r.rowLink, `${rat}/rowLink`, s);
-      if (["collection", "related", "schedule", "week-grid", "board"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
+      if (["collection", "related", "schedule", "week-grid", "board", "queue"].includes(r.kind) && !r.empty) add("UX_EMPTY_STATE", rat, `${r.kind} region ${r.id} has no empty state; say what appears here and how to add it`, "error", "screen.states");
       if (r.kind === "collection" && !list(r.columns).length) add("UX_COLUMNS", rat, `Collection region ${r.id} has no columns`);
       if (r.kind === "schedule") {
         for (const k of ["start", "end"]) {
@@ -590,6 +632,8 @@ export function uxSemantics(value, context) {
         if (r.move) checkScheduleMove(r, rat, s);
       }
       if (r.kind === "board") checkBoard(r, rat, s);
+      if (r.kind === "queue") checkQueue(r, rat, s);
+      for (const d of ["approve", "reject", "assign"]) if (r[d] && r.kind !== "queue") add("UX_REGION_PROPERTY", `${rat}/${d}`, `Only a queue has ${d}; ${r.kind} region ${r.id} offers actions through its rowActions or items`);
       if (r.move && !["schedule", "board"].includes(r.kind)) add("UX_REGION_PROPERTY", `${rat}/move`, `Only a schedule or a board moves its rows; ${r.kind} region ${r.id} has no move`);
       if (r.steps != null && r.kind !== "form") add("UX_STEPS", `${rat}/steps`, `Only a form asks in steps; ${r.kind} region ${r.id} has no steps`);
       if (r.kind === "week-grid" && r.record && idx.record(r.record)) checkWeekGrid(r, rat, s);

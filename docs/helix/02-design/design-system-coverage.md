@@ -4,7 +4,7 @@ What an app built in the studio gets of ux-builder's design system (`@ux-builder
 
 It is made from [design-coverage.json](../../../packages/app-runtime/design-coverage.json) by `node packages/app-runtime/scripts/design-coverage.mjs --write`. The studio's tests check the map against the catalogue, the runtime's and the studio's imports, the design system's sources and the umf.ux vocabulary, so a part added to the design system, or a change in what the runtime draws, fails the tests until the map says what apps get of it.
 
-Of the catalogue's 131 exports: 38 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 42 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
+Of the catalogue's 131 exports: 39 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 41 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
 
 Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard, queue, home) are hints only: a screen draws its regions whatever its pattern, so a queue screen is not the design system's WorkQueue, nor a dashboard screen its Dashboard.
 
@@ -67,6 +67,7 @@ Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard
 | useFormState | every app |  | A form's values, errors and submission. |
 | useUnsavedChangesWarning | every app |  | Warns before leaving a form page, or a form in steps, with unsaved changes. |
 | Wizard | offered | `region.kind=form`, `region.steps` | A form in steps, each checked before the next, with a step list, ending with a check of every answer. |
+| WorkQueue | offered | `region.kind=queue`, `region.approve`, `region.reject`, `region.assign` | Working through what is waiting one item at a time: approve, reject with a comment, assign, previous and next, with keyboard shortcuts that can be turned off. |
 
 ## Not offered yet
 
@@ -85,7 +86,6 @@ The ones to add first are marked **next**.
 | PivotTable | **next** | Rows by columns with subtotals and a grand total. | A bar or column chart, whose numbers are also shown as a table. |
 | ReportViewer | **next** | A report with its parameters (dates, client) and a Run action. | A dashboard screen; parameters need a screen per choice. |
 | Timeline | **next** | What happened to a record, in time order: comments, changes and system events. | A related list of a history record, newest first. |
-| WorkQueue | **next** | Working through items one at a time: approve, reject with a comment, assign, next. | A collection of what's waiting, with row and bulk actions; the screen pattern queue is a hint only. |
 | AppearanceSwitch |  | Light, dark or the person's setting, chosen inside the app. | An app opens light, dark or following the person's device setting (look.appearance); people can't switch it from inside the app. |
 | JourneyProvider |  | Journey events (start, step, complete, abandon) handed to an app's own analytics. | Every change is in the app's audit trail; there are no usage analytics yet. |
 | ProgressBar |  | How much of a long task is done. | The action's button shows it is busy until the action is done. |

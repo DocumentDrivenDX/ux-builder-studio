@@ -588,6 +588,16 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 .app-rt-board__fact dd { margin: 0; color: var(--piq-color-text); overflow-wrap: break-word; }
 .app-rt-board__more { margin: var(--piq-space-2) 0 0; color: var(--piq-color-text-subtle); font-size: var(--piq-font-size-small); }
 
+/* A queue: the item being decided, its facts in a grid of label over value, as many to a line as fit. */
+.app-rt-queue__facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--piq-space-3) var(--piq-space-5); margin: 0; }
+.app-rt-queue__fact { display: grid; gap: var(--piq-space-1); min-inline-size: 0; }
+.app-rt-queue__fact dt { color: var(--piq-color-text-muted); font-size: var(--piq-font-size-label); letter-spacing: var(--piq-letter-spacing-label); }
+.app-rt-queue__fact dd { margin: 0; color: var(--piq-color-text); overflow-wrap: break-word; }
+.app-rt-queue .piq-queue__title a { color: var(--piq-color-text-strong); text-decoration: none; }
+.app-rt-queue .piq-queue__title a:hover { color: var(--piq-color-accent); text-decoration: underline; }
+.app-rt-queue .piq-queue__title a:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
+.app-rt-queue__more { margin: var(--piq-space-2) 0 0; color: var(--piq-color-text-subtle); font-size: var(--piq-font-size-small); }
+
 /* A form in steps. */
 .app-rt-form-steps { display: grid; gap: var(--piq-space-5); }
 .app-rt-steps__description { margin: 0; color: var(--piq-color-text-muted); }

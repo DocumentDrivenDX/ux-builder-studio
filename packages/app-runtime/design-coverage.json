@@ -109,7 +109,7 @@
     { "group": "patterns", "name": "useStickyClearance", "status": "not-ui", "note": "Keeps focus clear of a sticky bar." },
     { "group": "patterns", "name": "useUnsavedChangesWarning", "status": "frame", "note": "Warns before leaving a form page, or a form in steps, with unsaved changes." },
     { "group": "patterns", "name": "Wizard", "status": "offered", "umf": ["region.kind=form", "region.steps"], "note": "A form in steps, each checked before the next, with a step list, ending with a check of every answer." },
-    { "group": "patterns", "name": "WorkQueue", "status": "not-offered", "next": true, "note": "Working through items one at a time: approve, reject with a comment, assign, next.", "instead": "A collection of what's waiting, with row and bulk actions; the screen pattern queue is a hint only." },
+    { "group": "patterns", "name": "WorkQueue", "status": "offered", "umf": ["region.kind=queue", "region.approve", "region.reject", "region.assign"], "note": "Working through what is waiting one item at a time: approve, reject with a comment, assign, previous and next, with keyboard shortcuts that can be turned off." },
     { "group": "patterns", "name": "WorkspaceSwitcher", "status": "not-offered", "note": "Switching workspace or tenant in the top bar.", "instead": "Each app is one workspace." },
 
     { "group": "assistant", "name": "ApprovalCard", "status": "not-offered", "note": "An assistant asking for approval before it changes anything.", "instead": "Apps have AI steps inside actions, not an assistant to talk to." },

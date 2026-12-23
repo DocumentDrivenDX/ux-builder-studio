@@ -20,7 +20,7 @@ export interface AppCtx {
   proposePlan(input: Plan): RoomResult;
   setPreview(input: { person?: string; screen?: string; param?: string; appearance?: "system" | "light" | "dark" }): RoomResult;
   readPreview(input: { person?: string; screen?: string; param?: string; week?: string; rows?: number }): Promise<RoomResult>;
-  usePreview(input: { person?: string; screen?: string; param?: string; ref: string; row?: string; selection?: string[]; inputs?: Record<string, unknown>; line?: Record<string, unknown>; day?: string; amount?: number; week?: string; start?: string; end?: string; to?: string | null }): Promise<RoomResult>;
+  usePreview(input: { person?: string; screen?: string; param?: string; ref: string; row?: string; selection?: string[]; inputs?: Record<string, unknown>; line?: Record<string, unknown>; day?: string; amount?: number; week?: string; start?: string; end?: string; to?: string | null; comment?: string }): Promise<RoomResult>;
   tryExpression(input: { expression: unknown; record?: string; person?: string; params?: Record<string, unknown>; limit?: number }): Promise<RoomResult>;
   showPanel(input: { panel: string }): RoomResult;
   createVariant(input: { name: string; note?: string }): Promise<RoomResult>;
@@ -122,7 +122,7 @@ export const appRoom: RoomCatalog<AppCtx> = {
       kind: "action",
       id: "use-preview",
       title: "Use the preview as a sample person",
-      description: "Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). To move a schedule event (its move ref) give row, start and end; to move a board's card (its move ref) give row and to. Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back.",
+      description: "Does what a sample person would do on a screen of the preview, on the draft's sample data: runs one of the offers read-preview returned (by its ref), exactly as that screen's button, row menu, form or week grid cell runs it, with the same rules (who may, the placement's condition, each question's checks; a confirmation is taken as given). For a row or event action give row (its key); for a bulk action selection (keys); for its questions inputs (by ask id; a choice takes one of its values); to type into a week grid's cell give line (its field values), day (ISO date) and amount (0 clears it). To move a schedule event (its move ref) give row, start and end; to move a board's card (its move ref) give row and to. On a queue, approve (its approve ref) gives row, reject gives row and comment, assign gives row and to. Returns what the person would be told (the success text, or the refusal and why) and the screen afterwards as read-preview reads it. The preview shows it happen. Use it to walk a journey end to end as each role; reset-data puts the sample data back.",
       control: "The Preview tab: a screen's buttons, row menus, forms and week grid cells",
       input: {
         type: "object",
@@ -140,7 +140,8 @@ export const appRoom: RoomCatalog<AppCtx> = {
           week: { type: "string", description: "For a week action: any day of its week (ISO date)" },
           start: { type: "string", description: "Moving a schedule event (its move ref): its new start (ISO timestamp)" },
           end: { type: "string", description: "Moving a schedule event: its new end (ISO timestamp)" },
-          to: { type: ["string", "null"], description: "Moving a board's card (its move ref): the column's value, or its title; null for the column of cards with none" },
+          to: { type: ["string", "null"], description: "Moving a board's card (its move ref): the column's value, or its title; null for the column of cards with none. Assigning a queue's item (its assign ref): one of its choices, by value or label" },
+          comment: { type: "string", description: "Rejecting a queue's item (its reject ref): why, for the person who sent it" },
         },
         required: ["ref"],
         additionalProperties: false,

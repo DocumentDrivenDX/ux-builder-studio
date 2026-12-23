@@ -112,7 +112,8 @@ What apps get of ux-builder's design system is tracked in
 
 | Item | Status | Horizon |
 |---|---|---|
-| Board (records in columns by status). Built: the board region, a column for each value of a choice or key field, cards that open their row, moved by dragging or a Move to menu through the app's own update. Next: WorkQueue (approve, reject, next) | Committed | 1–4 |
+| Board (records in columns by status). Built: the board region, a column for each value of a choice or key field, cards that open their row, moved by dragging or a Move to menu through the app's own update | Committed | 1–4 |
+| WorkQueue (deciding waiting items one at a time). Built: the queue region, the rows still waiting in order, approve, reject with a comment its action keeps, and assign to one of a key's rows, each offered only on the items the person may decide, the next item following. Next: dashboard filters and export | Committed | 1–4 |
 | Dashboard filters and a date range above tiles and charts; ExportDialog | Committed | 1–4 |
 | Wizard (a task in checked steps). Built: a form region's steps, each checked before the next, ending with every answer and a Change link to its step. Next: Attachments (a record's files) | Committed | 5–8 |
 | Calendar month view; Timeline (a record's history in time order) | Committed | 5–8 |
