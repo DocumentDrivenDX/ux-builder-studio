@@ -4,7 +4,7 @@ cascade:
   type: docs
 ---
 
-You need Node 22, git and `redis-server` on your path.
+You need Node 22 with npm 11 (`npm install -g npm@11.17.0`), git and `redis-server` on your path.
 
 ## On your machine
 

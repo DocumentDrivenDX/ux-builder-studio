@@ -61,8 +61,8 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 | SEC-004 | An app cannot ask for more than its user has | README | High | `organisation.test.ts` |
 | SEC-005 | A secret is never written to a definition, stored in studio state, or sent to a browser | `host.ts` | High | `connect.test.ts` (definition); rest none |
 | SEC-006 | An app not shared with a person is not found for them; each person's conversations are not readable by others | README | High | Apps: `organisation.test.ts:108`. Conversations: none (a conversation with no owner is visible to all) |
-| SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | None. `brand/capture.ts` opens any http(s) address |
-| SEC-010 | Brand captures and kits are owned, so one person cannot delete another's | inferred | Medium | None. `brand/routes.ts` has no owner or builder check |
+| SEC-009 | Brand capture must not fetch internal addresses on the server's behalf | inferred | High | `brand.test.ts`. Everything the browser asks for goes through `brand/guard.ts`, which looks each name up itself and connects to public addresses only. In the Databricks App the browser has no sandbox of its own, so there the guard and the browser's short environment are the protection; `STUDIO_BROWSER=none` turns website reading off |
+| SEC-010 | Brand captures and kits are owned, so one person cannot delete another's | inferred | Medium | `brand-access.test.ts` (captures: builders only, each its maker's own); kits are scoped by FEAT-021 |
 | SEC-011 | A damaged `access.json` must not widen access | inferred | Medium | None. It falls back to the legacy rule that everyone may use the app (`access.ts:30`) |
 | SEC-007 | An uploaded SVG cannot run script | `brand.test.ts` | Medium | `brand.test.ts` |
 | SEC-008 | No model provider key leaves the workspace when the model is a serving endpoint | README | Medium | None |
@@ -77,7 +77,7 @@ person's own; secrets stay on the server; an app can narrow access, never widen 
 ### High-Risk Areas
 1. **Service principal use**: code paths that call the workspace as the app (`host.ts` secret writes and reads, `db.ts` Lakebase, `agent/index.ts` start-up probe, `agent/model.ts` model, and `auth.ts` in `databricks-cli` mode through `serviceToken()`) bypass the person's permissions. Mitigation: ADR-002 and its maintenance list; the model path is changed in an open PR.
 2. **Token handling**: the session holds a person's token (`catalogToken`) and it is persisted. Mitigation: keep server-side; add a test that no route returns it; decide whether it should be persisted.
-3. **Server-side requests from brand capture** (SEC-009) and **unowned brand kits** (SEC-010).
+3. **Reading websites on the deployed studio** (SEC-009): a page that broke out of the browser would meet no sandbox in a Databricks App. Mitigation: the guard, no secrets in the browser's environment, and `STUDIO_BROWSER=none` to turn it off.
 4. **Open access on a damaged file** (SEC-011).
 
 ## Security Architecture Requirements

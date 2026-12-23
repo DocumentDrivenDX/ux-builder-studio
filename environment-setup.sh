@@ -20,6 +20,7 @@ set -u
 
 # ---------- settings ----------
 NODE_MAJOR=22
+NPM_VERSION=11.17.0
 NVM_VERSION="v0.40.3"
 DATABRICKS_PROFILE="dbw-dev-eus2"
 DATABRICKS_HOST="https://adb-7405619521761591.11.azuredatabricks.net"
@@ -262,6 +263,14 @@ else
   v="$(node --version 2>/dev/null | vnum)"
   if [ -n "$v" ] && [ "${v%%.*}" -ge "$NODE_MAJOR" ] 2>/dev/null; then warn "Node $v without nvm (fine, but nvm makes updates easier)"
   else fail "Node $NODE_MAJOR is missing"; todo "Install nvm, then: nvm install $NODE_MAJOR"; fi
+fi
+# The lock file is npm 11's; Node 22 comes with npm 10, which refuses it.
+if command -v npm >/dev/null 2>&1; then
+  npm_v="$(npm --version 2>/dev/null)"
+  if [ "${npm_v%%.*}" -ge 11 ] 2>/dev/null; then ok "npm $npm_v"
+  elif ask "npm $npm_v is too old for the repo's lock file. Install npm $NPM_VERSION?"; then
+    run npm install -g "npm@$NPM_VERSION" && ok "npm $(npm --version)" || fail "npm $NPM_VERSION did not install"
+  else fail "npm 11 or newer is needed (active: $npm_v)"; todo "npm install -g npm@$NPM_VERSION"; fi
 fi
 
 # ---------- 6. sign-ins ----------

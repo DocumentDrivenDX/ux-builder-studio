@@ -6,7 +6,8 @@
    - the studio server (UMF, Postgres, Redis, the agent) for every route not
      moved to Batten yet (docs/helix/02-design/studio-on-batten-plan.md);
    - the web UI.
-   Reads apps/studio/.env when present. */
+   Reads apps/studio/.env when present. STUDIO_DEV_SERVER names another file
+   to start the server with (the walkthrough's: scripts/user-test-server.ts). */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -40,7 +41,7 @@ while (!(await fetch(`http://127.0.0.1:${battenPort}/api/session`).then((r) => r
 }
 // The studio server reads the records its routes check from the same host (server/records.ts).
 process.env.STUDIO_RECORDS_URL = `http://127.0.0.1:${battenPort}`;
-run("server", process.execPath, [...(existsSync(env) ? [`--env-file=${env}`] : []), "--import", "tsx", "server/main.ts"]);
+run("server", process.execPath, [...(existsSync(env) ? [`--env-file=${env}`] : []), "--import", "tsx", process.env.STUDIO_DEV_SERVER ?? "server/main.ts"]);
 // Start the web UI once the server answers, so an open tab never asks a server
 // that is still loading UMF and the database (which shows as ECONNREFUSED).
 const api = `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}/api/health`;

@@ -30,7 +30,7 @@ It builds on three open-source projects:
 
 **New here?** Clone the repo and run `./environment-setup.sh`: it checks your Mac or Ubuntu (WSL2 on Windows), installs or updates what is missing, and sets up the repo. [docs/getting-started.md](docs/getting-started.md) walks through setting up a Mac or a Windows machine (WSL2) from nothing, with VS Code and Claude Code, running the studio locally, seeing changes live, the checks, and making a pull request.
 
-Needs Node 22, git and `redis-server` on PATH (`brew install redis`).
+Needs Node 22 with npm 11 (`npm install -g npm@11.17.0`), git and `redis-server` on PATH (`brew install redis`).
 
 ```sh
 git clone --recursive https://github.com/DocumentDrivenDX/ux-builder-studio.git

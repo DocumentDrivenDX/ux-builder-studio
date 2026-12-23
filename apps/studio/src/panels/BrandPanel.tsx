@@ -438,6 +438,7 @@ export function BrandPanel() {
 
       <section aria-labelledby="brand-source">
         <h3 id="brand-source">1. Where the brand comes from</h3>
+        {b.noWebsites ? <Notice tone="info" title="Start from a logo file">{b.noWebsites}</Notice> : (<>
         <p className="studio-meta">The studio opens the website in its own browser, takes a screenshot, and reads its colours, fonts and button style from the page and its CSS. Nothing is sent anywhere else.</p>
         <form className="studio-brand__form" data-non-agent="submitting is the brand.capture button, or the app room's capture-brand action" onSubmit={async (e) => { e.preventDefault(); await b.captureFromUrl(); }}>
           <TextField label="Website" placeholder="www.example.com" value={b.url} onChange={(e: any) => b.setUrl(e.target.value)}
@@ -446,8 +447,9 @@ export function BrandPanel() {
             {b.busy === "capturing" ? "Reading…" : "Get brand"}
           </Button>
         </form>
+        </>)}
         <label className="studio-brand__file" data-non-agent="a logo file is the person's to give">
-          <span>Or start from a logo file (SVG or PNG)</span>
+          <span>{b.noWebsites ? "Logo file (SVG or PNG)" : "Or start from a logo file (SVG or PNG)"}</span>
           <input type="file" data-non-agent="a logo file is the person's to give" accept=".svg,.png,image/svg+xml,image/png" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await b.captureFromLogo(f); e.target.value = ""; }} />
         </label>
         {b.error ? <Notice tone="error" title="Could not read the brand">{b.error}</Notice> : null}

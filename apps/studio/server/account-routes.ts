@@ -9,7 +9,7 @@ import { admins, getTeam, isAdmin, listTeams, mayManageTeam, organisationName, i
 import { readAccess, type AppAccess } from "./access.js";
 import { AppError, listApps } from "./apps.js";
 import { userOf, type User } from "./auth.js";
-import { kitContent, kitDtcg, kitSources, kitSummary, kitTokens, type UsedBy } from "./brand/routes.js";
+import { CAPTURE_FILES, kitContent, kitDtcg, kitSources, kitSummary, kitTokens, sendKitSource, type UsedBy } from "./brand/routes.js";
 import { addVersion, allAssets, ASSET_KINDS, changeAsset, createAsset, getAsset, latest, mayChange, mayRead, parseScope, removeAsset, scopeLabel, teamAssets, versionOf, type AppRights, type Asset, type AssetKind } from "./library.js";
 import { readReleases, releaseDefinition } from "./releases.js";
 
@@ -192,6 +192,7 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
     const a = kitFor(userOf(req), String(req.params.id));
     res.json(kitSources(a, versionParam(req), kitUsage(a.id)));
   }));
+  for (const name of CAPTURE_FILES) app.get(`/api/library/:id/sources/${name}`, wrap((req, res) => sendKitSource(res, kitFor(userOf(req), String(req.params.id)), versionParam(req), name)));
 
   /* ---------- an app's own brand ---------- */
 
@@ -200,7 +201,7 @@ export function mountAccount(app: express.Express, { rights, auth }: { rights: A
     const u = userOf(req);
     const appId = String(req.params.id);
     if (!rights.canEditApp(u, appId)) throw new AppError(403, "READ_ONLY", "Only the app's editors may change its brand");
-    const { content, name: found } = kitContent(req.body ?? {});
+    const { content, name: found } = kitContent(u, req.body ?? {});
     const name = String(req.body?.name ?? "").trim() || found;
     const own = allAssets().find((a) => a.kind === "brand-kit" && a.scope.kind === "app" && a.scope.app === appId);
     const r = own

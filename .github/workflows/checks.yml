@@ -35,12 +35,17 @@ jobs:
       # builds it with a uv-managed Python 3.11 and bun.
       - uses: astral-sh/setup-uv@v6
       - uses: oven-sh/setup-bun@v2
+      # The lock file is npm 11's: Node 22's own npm 10 reads its overrides differently and refuses it.
+      - name: npm 11
+        run: npm install -g npm@11.17.0
       - name: Install
         run: npm ci
       - name: Set up the studio (ux-builder, UMF SDK, test browser)
         run: |
           npm run setup
           npx playwright install-deps chromium
+          # The studio's browser runs only in its own sandbox, which Ubuntu's default setting stops.
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
       - name: Type check, tests, assistant manifest
         run: npm run check
       - name: End-to-end walkthrough (recorded assistant)

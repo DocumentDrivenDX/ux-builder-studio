@@ -185,7 +185,7 @@ export const api = {
   clearSecret: (id: string, secret: string) => call<{ ok: true }>("DELETE", `/api/apps/${encodeURIComponent(id)}/secrets/${encodeURIComponent(secret)}`),
   deployment: (id: string) => call<{ schema: string; steps: Array<{ id: string; kind: string; sql: string }>; digest: string }>("GET", `/api/apps/${encodeURIComponent(id)}/deployment`),
   agentSession: () => call<{ realtimeUrl: string | null; token: string; model: string; description: string }>("GET", "/api/agent/session"),
-  designSystems: () => call<{ designSystems: DesignSystemInfo[] }>("GET", "/api/brand/design-systems"),
+  designSystems: () => call<{ designSystems: DesignSystemInfo[]; /** Why this studio reads no websites, if it doesn't. */ noWebsites: string | null }>("GET", "/api/brand/design-systems"),
   captureBrand: (url: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures", { url, designSystem }),
   brandCapture: (id: string, designSystem?: string) => call<BrandCapture>("GET", `/api/brand/captures/${encodeURIComponent(id)}${designSystem ? `?designSystem=${encodeURIComponent(designSystem)}` : ""}`),
   brandFromLogo: (filename: string, data: string, designSystem?: string) => call<BrandCapture>("POST", "/api/brand/captures/logo", { filename, data, designSystem }),

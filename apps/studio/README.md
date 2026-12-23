@@ -23,7 +23,7 @@ cp apps/studio/.env.example apps/studio/.env      # optional: add ANTHROPIC_API_
 npm run dev                                       # http://localhost:5173
 ```
 
-Needs Node 22 and `redis-server` on PATH (`brew install redis`). The studio
+Needs Node 22 with npm 11 and `redis-server` on PATH (`brew install redis`). The studio
 starts Redis itself when nothing listens on 6379.
 
 Without a model key, the assistant is the **scripted builder**. It replays the

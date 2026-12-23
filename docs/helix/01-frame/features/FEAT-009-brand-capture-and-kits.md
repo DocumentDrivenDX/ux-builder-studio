@@ -88,7 +88,7 @@ None yet.
 ## Constraints and Assumptions
 
 - Needs Chromium (Playwright) where capture runs.
-- Capture opens any http(s) address, internal ones included, and brand captures are global with no owner or builder check (`brand/capture.ts`, `brand/routes.ts`). **Gap** (see security requirements). Kits are scoped by FEAT-021.
+- Capture reads public addresses only (`brand/guard.ts`), and only builders capture. A capture is its maker's own; a kit made from one shows its sources to whoever may see the kit. Kits are scoped by FEAT-021.
 
 ## Dependencies
 

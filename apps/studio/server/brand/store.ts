@@ -9,7 +9,7 @@
    composed when the app is shown. */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "../files.js";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "../files.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrandAnalysis } from "./analyse.js";
@@ -22,6 +22,8 @@ const ID = /^[a-z0-9-]{1,80}$/;
 
 export type CaptureRecord = {
   id: string;
+  /** Who made it (their email): it is theirs alone. Captures from before they had owners have none. */
+  owner?: string;
   /** Where the brand came from: a website, or a logo file. */
   source?: "website" | "logo";
   url: string;
@@ -62,9 +64,14 @@ export const newId = () => randomUUID().slice(0, 8);
 
 export function saveCapture(rec: CaptureRecord, files: { screenshot: Buffer | null; logo: Buffer | null }) {
   const dir = captureDir(rec.id);
-  if (files.screenshot) write(join(dir, "screenshot.png"), files.screenshot);
-  if (files.logo) write(join(dir, `logo.${rec.logoType ?? "png"}`), files.logo);
-  write(join(dir, "capture.json"), rec);
+  try {
+    if (files.screenshot) write(join(dir, "screenshot.png"), files.screenshot);
+    if (files.logo) write(join(dir, `logo.${rec.logoType ?? "png"}`), files.logo);
+    write(join(dir, "capture.json"), rec);
+  } catch (e) {
+    rmSync(dir, { recursive: true, force: true }); // all of a capture is kept, or none of it
+    throw e;
+  }
 }
 export function getCapture(id: string): CaptureRecord | null {
   if (!ID.test(id)) return null;
