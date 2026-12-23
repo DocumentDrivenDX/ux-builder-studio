@@ -47,8 +47,8 @@ recorded build (a time tracker), which is what the tests use.
 ### On Databricks, as you
 
 ```sh
-cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; defaults suit dbw-dev-eus2
-databricks auth login --profile dbw-dev-eus2                                     # once, or when it has expired
+cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like   # once; fill in each <...>
+databricks auth login --profile <your profile> --host <workspace address>        # once, or when it has expired
 npm run dev:databricks --workspace @ux-builder/studio
 ```
 
@@ -104,13 +104,14 @@ Unity Catalog is the data catalog (read as each person, through the app's user
 authorization), Lakebase is the database, and the App Expert uses a model
 serving endpoint in the workspace, so no model key leaves it.
 
-The app needs three resources and five user authorization scopes:
+The app needs four resources and five user authorization scopes:
 
 | Resource | What | Permission |
 |---|---|---|
 | `sql-warehouse` | A SQL warehouse, for catalog queries | CAN_USE |
 | `postgres` | A Lakebase database: apps' tables, and the studio's own records (the app's disk does not last) | CAN_CONNECT_AND_CREATE; its Postgres role also needs CREATEROLE, for the roles each app's row-level security uses |
 | `model` | A model serving endpoint, such as `databricks-claude-opus-5-5` | CAN_QUERY |
+| `files` | A Unity Catalog volume, for the files people attach in conversations | WRITE_VOLUME |
 
 Scopes: `sql`, `catalog.catalogs:read`, `catalog.schemas:read`, `catalog.tables:read`, `serving.serving-endpoints`.
 

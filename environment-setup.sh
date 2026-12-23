@@ -22,8 +22,8 @@ set -u
 NODE_MAJOR=22
 NPM_VERSION=11.17.0
 NVM_VERSION="v0.40.3"
-DATABRICKS_PROFILE="dbw-dev-eus2"
-DATABRICKS_HOST="https://adb-7405619521761591.11.azuredatabricks.net"
+# The Databricks workspace is yours to name (DATABRICKS_CONFIG_PROFILE and DATABRICKS_HOST): in the environment,
+# or in apps/studio/.env.databricks-like, which git ignores. Step 6 reads them.
 
 REPO_URL="https://github.com/DocumentDrivenDX/ux-builder-studio.git"
 CHECK_ONLY=0
@@ -209,6 +209,26 @@ if have redis-server; then
   v="$(redis-server --version | vnum)"; at_least "$v" "6.0" && note "redis-server $v" || warn "redis-server $v is older than 6.0; update it"
 fi
 pkg "GitHub CLI" gh gh gh
+# Batten's local runtime is built and run with uv and Bun.
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+if ! have uv; then
+  if [ "$OS" = mac ]; then
+    pkg "uv (Batten runtime)" uv uv uv
+  elif ask "Install uv (Batten runtime) with Astral's installer?"; then
+    run bash -c "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    export PATH="$HOME/.local/bin:$PATH"
+    have uv && ok "uv installed" || fail "uv did not install"
+  else fail "uv is missing"; todo "curl -LsSf https://astral.sh/uv/install.sh | sh"; fi
+else ok "uv ($(command -v uv))"; fi
+if ! have bun; then
+  if [ "$OS" = mac ]; then
+    pkg "Bun (Batten runtime)" oven-sh/bun/bun bun bun
+  elif ask "Install Bun (Batten runtime) with Bun's installer?"; then
+    run bash -c "curl -fsSL https://bun.sh/install | bash"
+    export PATH="$HOME/.bun/bin:$PATH"
+    have bun && ok "Bun installed" || fail "Bun did not install"
+  else fail "Bun is missing"; todo "curl -fsSL https://bun.sh/install | bash"; fi
+else ok "Bun ($(command -v bun))"; fi
 
 # Databricks CLI: Homebrew tap on macOS, the official installer on Linux.
 if have databricks; then
@@ -283,13 +303,24 @@ if have gh; then
   elif interactive && ask "Sign in to GitHub now (opens a browser)?"; then run gh auth login --hostname github.com --git-protocol https --web
   else warn "GitHub: not signed in"; todo "gh auth login"; fi
 fi
+# A setting from the environment, or from the studio's settings file (<...> is a placeholder of its example).
+setting() {
+  local v="${!1:-}" f="$REPO_DIR/apps/studio/.env.databricks-like"
+  [ -z "$v" ] && [ -f "$f" ] && v="$(sed -n "s/^$1=//p" "$f" | tail -n1 | tr -d "\"'")"
+  case "$v" in "<"*">") v="" ;; esac
+  printf '%s' "$v"
+}
 if have databricks; then
-  if databricks auth token --profile "$DATABRICKS_PROFILE" >/dev/null 2>&1; then
+  DATABRICKS_PROFILE="$(setting DATABRICKS_CONFIG_PROFILE)"; DATABRICKS_WORKSPACE="$(setting DATABRICKS_HOST)"
+  if [ -z "$DATABRICKS_PROFILE" ] || [ -z "$DATABRICKS_WORKSPACE" ]; then
+    warn "Databricks: no workspace named yet"
+    todo "Set DATABRICKS_CONFIG_PROFILE, DATABRICKS_HOST and DATABRICKS_WAREHOUSE_ID in apps/studio/.env.databricks-like (your team knows the values), then run this again to sign in"
+  elif databricks auth token --profile "$DATABRICKS_PROFILE" >/dev/null 2>&1; then
     ok "Databricks: signed in as $(databricks auth describe --profile "$DATABRICKS_PROFILE" -o json 2>/dev/null | grep -Eo '"username" *: *"[^"]+"' | head -n1 | sed 's/.*: *"//; s/"$//') (profile $DATABRICKS_PROFILE)"
   elif interactive && ask "Sign in to Databricks now (opens a browser)?"; then
-    run databricks auth login --profile "$DATABRICKS_PROFILE" --host "$DATABRICKS_HOST"
+    run databricks auth login --profile "$DATABRICKS_PROFILE" --host "$DATABRICKS_WORKSPACE"
   else
-    warn "Databricks: not signed in (profile $DATABRICKS_PROFILE)"; todo "databricks auth login --profile $DATABRICKS_PROFILE --host $DATABRICKS_HOST"
+    warn "Databricks: not signed in (profile $DATABRICKS_PROFILE)"; todo "databricks auth login --profile $DATABRICKS_PROFILE --host $DATABRICKS_WORKSPACE"
   fi
 fi
 

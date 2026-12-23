@@ -15,16 +15,16 @@
      --publishable  fail unless the host could publish it (every need ready)
 
    Signing in: against a Databricks App the Databricks CLI's token is used
-   (DATABRICKS_CONFIG_PROFILE chooses the profile), so the apps are yours and
+   (DATABRICKS_CONFIG_PROFILE names the profile; without it this stops), so the apps are yours and
    show in your catalog when you open the studio. A local studio needs no token
    (STUDIO_AUTH=none) or STUDIO_TOKEN. Writes a report to --out (default _scratch). */
 
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { documentBatches, withId } from "@ux-builder/app-definition";
+import { studioToken } from "./studio-token.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (name, fallback = null) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
@@ -43,14 +43,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 16);
 const out = resolve(arg("out", join(here, "..", "..", "..", "_scratch", "build-app", stamp)));
 mkdirSync(out, { recursive: true });
 
-/* A workspace token lasts about an hour, and an App Expert build can take longer: ask the CLI again
-   every few minutes (it refreshes its token before it expires). */
-const databricks = !process.env.STUDIO_TOKEN && /databricksapps\.com/.test(studio);
-let held = { token: process.env.STUDIO_TOKEN ?? null, at: Date.now() };
-const token = () => {
-  if (databricks && (!held.token || Date.now() - held.at > 4 * 60_000)) held = { token: JSON.parse(execFileSync("databricks", ["auth", "token", "-o", "json"], { encoding: "utf8" })).access_token, at: Date.now() };
-  return held.token;
-};
+const token = studioToken(studio);
 const auth = () => (token() ? { authorization: `Bearer ${token()}` } : {});
 async function api(method, path, body) {
   const res = await fetch(`${studio}${path}`, { method, headers: { "content-type": "application/json", ...auth() }, body: body === undefined ? undefined : JSON.stringify(body) });

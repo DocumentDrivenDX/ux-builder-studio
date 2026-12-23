@@ -52,10 +52,10 @@ const studioApp: http.RequestListener = (req, res) => {
 
 const IDENTITY = {
   "x-forwarded-email": "priya.shah@example.org",
-  "x-forwarded-user": "4242@7405619521761591",
+  "x-forwarded-user": "4242@1234567890123456",
   "x-forwarded-access-token": "token-for-priya",
-  "x-forwarded-host": "uxstudio-dev-7405619521761591.11.azure.databricksapps.com",
-  origin: "https://uxstudio-dev-7405619521761591.11.azure.databricksapps.com",
+  "x-forwarded-host": "uxstudio-dev-1234567890123456.11.azure.databricksapps.com",
+  origin: "https://uxstudio-dev-1234567890123456.11.azure.databricksapps.com",
 };
 
 test("the records paths are the ones the page calls Batten on", () => {
@@ -215,10 +215,10 @@ test("the roster is the workspace's people, builders by group, as Batten's Datab
   ] };
   const people = peopleFromScim(users, { groups: ["users"] });
   assert.deepEqual(people.map((p: any) => p.email), ["Priya.Shah@Example.org", "casey@example.org", "not-an-email"], "active people in the groups named");
-  const roster = studioRoster({ people, workspaceId: "7405619521761591", builderGroups: "studio-builders" });
+  const roster = studioRoster({ people, workspaceId: "1234567890123456", builderGroups: "studio-builders" });
   assert.deepEqual(roster.identityBindings, [
-    { principal: "user:priya.shah@example.org", subject: "101@7405619521761591", key: "priya.shah@example.org" },
-    { principal: "user:casey@example.org", subject: "102@7405619521761591", key: "casey@example.org" },
+    { principal: "user:priya.shah@example.org", subject: "101@1234567890123456", key: "priya.shah@example.org" },
+    { principal: "user:casey@example.org", subject: "102@1234567890123456", key: "casey@example.org" },
   ]);
   assert.deepEqual(roster.roles, [{ role: "builder", principals: ["user:priya.shah@example.org"] }, { role: "person", principals: ["user:casey@example.org"] }, { role: "service", principals: ["companion:studio-server"] }]);
   assert.deepEqual(roster.companions, [{ id: "studio-server", socket: "/tmp/studio-records/studio-server.sock" }], "the studio's server is the host's companion, on a private socket (SD-023)");

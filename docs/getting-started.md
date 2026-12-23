@@ -108,7 +108,8 @@ hand):
 | Databricks CLI | Homebrew tap; offers upgrades | The official installer |
 | VS Code | Installs if missing | Looks for it on Windows; reminds you of the WSL extension |
 | Node.js 22, npm 11 | nvm, then Node 22; leaves a newer default Node alone (the repo's `.nvmrc` selects 22 with `nvm use`); offers npm 11 when npm is older | The same |
-| Sign-ins | Checks git's name and email; offers to sign in to GitHub and to Databricks | The same |
+| uv and Bun | Homebrew | Astral's uv installer and Bun's installer |
+| Sign-ins | Checks git's name and email; offers to sign in to GitHub, and to Databricks once `apps/studio/.env.databricks-like` names your profile and the workspace | The same |
 | The repo | Fetches the ux-builder and Batten submodules, `npm ci` when needed, `npm run setup`, creates `apps/studio/.env` and `.env.databricks-like` from their examples | The same, plus the test browser's system libraries |
 
 ## Set up a Mac by hand
@@ -125,11 +126,12 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
    At the end it prints two or three commands under "Next steps" that add
    Homebrew to your shell; run them, then close and reopen Terminal.
 
-2. **Install the tools:** git, Redis (the studio starts it for you), the GitHub
-   CLI and VS Code:
+2. **Install the tools:** git, Redis (the studio starts it for you), uv and Bun
+   (they build Batten's local runtime), the GitHub CLI and VS Code:
 
    ```sh
-   brew install git redis gh
+   brew install git redis gh uv
+   brew install oven-sh/bun/bun
    brew tap databricks/tap && brew install databricks
    brew install --cask visual-studio-code
    ```
@@ -159,10 +161,11 @@ Open **Terminal** (Applications → Utilities → Terminal) and run each step.
    ```
 
 5. **Sign in to Databricks** (a browser window opens; sign in with your work
-   account):
+   account). Ask your team for the workspace's address; the profile is a name
+   you choose:
 
    ```sh
-   databricks auth login --profile dbw-dev-eus2 --host https://adb-7405619521761591.11.azuredatabricks.net
+   databricks auth login --profile <your profile> --host <workspace address>
    ```
 
 Then go to [VS Code and Claude Code](#vs-code-and-claude-code).
@@ -190,6 +193,8 @@ and your browser stay on Windows and reach into WSL2 seamlessly.
    ```sh
    sudo apt update
    sudo apt install -y git redis-server gh build-essential curl unzip
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   curl -fsSL https://bun.sh/install | bash
    ```
 
 3. **Install Node.js 22** with nvm:
@@ -221,11 +226,12 @@ and your browser stay on Windows and reach into WSL2 seamlessly.
    **WSL** extension in VS Code (Extensions view, search "WSL").
 
 6. **Install the Databricks CLI** inside Ubuntu and sign in (it prints a link;
-   open it in your Windows browser and sign in with your work account):
+   open it in your Windows browser and sign in with your work account). Ask
+   your team for the workspace's address; the profile is a name you choose:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sudo sh
-   databricks auth login --profile dbw-dev-eus2 --host https://adb-7405619521761591.11.azuredatabricks.net
+   databricks auth login --profile <your profile> --host <workspace address>
    ```
 
 From here on, **run every command in the Ubuntu window**, and keep the code in
@@ -274,15 +280,18 @@ below.
    npx playwright install-deps chromium
    ```
 
-3. **Your settings file.** Copy the example; it already names the dev
-   workspace, its SQL warehouse and its model:
+3. **Your settings file.** Copy the example, then fill in its three `<...>`:
+   your Databricks profile, the workspace's address and the id of its SQL
+   warehouse. Your team knows the last two. The studio stops and names what is
+   missing:
 
    ```sh
    cp apps/studio/.env.databricks-like.example apps/studio/.env.databricks-like
    ```
 
-   Git ignores it, and it holds nothing secret: your Databricks sign-in stays
-   in the Databricks CLI.
+   Git ignores it: keep the workspace's address and ids there, never in a file
+   of the repo, which is public. Your Databricks sign-in stays in the Databricks
+   CLI.
 
 4. **Start the studio:**
 
@@ -493,8 +502,9 @@ with every step passed.
 | The end-to-end walkthrough fails to start a browser (Ubuntu) | Run `npx playwright install-deps chromium` |
 | The App Expert says it is a scripted builder | No model is set up: use `npm run dev:databricks`, or add your own key to `apps/studio/.env` ([your own key](#optional-your-own-claude-or-openai-key)) and restart |
 | The App Expert says the key was rejected, or the account has no credit | Check the key in `apps/studio/.env` (no spaces or quotes around it), and its account's billing; then restart the studio |
-| `You are not signed in to Databricks profile dbw-dev-eus2` | Run `databricks auth login --profile dbw-dev-eus2`, then start the studio again |
+| `Set DATABRICKS_CONFIG_PROFILE ...` | Fill in `apps/studio/.env.databricks-like` ([your settings file](#get-the-code-and-run-the-studio)) |
+| `You are not signed in to Databricks profile ...` | Run the `databricks auth login` command it gives, then start the studio again |
 | Data catalog says nothing is there for you | Your Databricks account has no read access to those catalogs; ask for it in the workspace |
 | A page is blank after pulling new changes | Stop the studio, run `npm ci && npm run setup`, start it again, and reload the page |
-| `databricks auth token` errors with "refresh token is invalid" | Sign in again: `databricks auth login --profile dbw-dev-eus2` |
+| `databricks auth token` errors with "refresh token is invalid" | Sign in again: `databricks auth login --profile <your profile>` |
 | You want a real PostgreSQL 18 locally instead of the embedded database | Install Docker Desktop, uncomment `DATABASE_URL` in `apps/studio/.env.databricks-like`; the studio starts the database for you |

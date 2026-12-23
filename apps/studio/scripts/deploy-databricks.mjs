@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Deploy UX Builder Studio to a Databricks App that already exists, with the
-   Databricks CLI signed in (DATABRICKS_CONFIG_PROFILE chooses the profile):
+   Databricks CLI signed in. DATABRICKS_CONFIG_PROFILE chooses the profile, or
+   DATABRICKS_HOST the workspace (as in CI); without either it stops:
 
    1. checks the app has its resources (sql-warehouse, postgres, model, files) and
       user authorization (deploy/databricks/app.yaml lists them);
@@ -13,7 +14,9 @@
       App Expert is writing a reply (a deploy would cut it off), and deploys.
 
    STUDIO_DATABRICKS_APP names the app (default uxstudio-dev). The build's own
-   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through.
+   settings (STUDIO_BUILDER_GROUPS, STUDIO_DATABRICKS_MODEL) pass through; the
+   workspace's credentials don't. The app's address is never printed: it holds the
+   workspace's id, and CI's logs are public.
 
    With STUDIO_RECORDS_HOST=batten-databricks (off by default) the studio's records
    host is built into the app (scripts/databricks-app.mjs), and before the build this
@@ -43,10 +46,18 @@ import { peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const name = process.env.STUDIO_DATABRICKS_APP ?? "uxstudio-dev";
-const cli = (args, opts = {}) => execFileSync("databricks", args, { encoding: "utf8", stdio: opts.inherit ? "inherit" : ["ignore", "pipe", "inherit"], timeout: opts.timeout ?? 120_000 });
+const cli = (args, opts = {}) => execFileSync("databricks", args, { encoding: "utf8", stdio: ["ignore", opts.quiet ? "ignore" : "pipe", "inherit"], timeout: opts.timeout ?? 120_000 });
 const json = (args) => JSON.parse(cli([...args, "-o", "json"]));
 
+// The repository names no workspace, and the CLI would take its default one: say which, rather than deploy somewhere else.
+if (!process.env.DATABRICKS_HOST && !process.env.DATABRICKS_CONFIG_PROFILE) {
+  console.error("Which workspace? Set DATABRICKS_CONFIG_PROFILE (a Databricks CLI profile you are signed in with), or DATABRICKS_HOST (the workspace's address) with its credentials.");
+  process.exit(1);
+}
+
 const app = json(["apps", "get", name]);
+// Nothing here prints it; should the CLI do so in an error, GitHub hides it (the runner reads this line and doesn't show it).
+if (process.env.GITHUB_ACTIONS && app.url) console.log(`::add-mask::${new URL(app.url).host}`);
 const have = new Set((app.resources ?? []).map((r) => r.name));
 const missing = ["sql-warehouse", "postgres", "model", "files"].filter((r) => !have.has(r));
 if (missing.length) throw new Error(`App ${name} lacks resource(s) ${missing.join(", ")}: add them (see deploy/databricks/app.yaml) before deploying`);
@@ -85,7 +96,7 @@ function recordsFromWorkspace() {
   const profile = process.env.DATABRICKS_CONFIG_PROFILE ? ["--profile", process.env.DATABRICKS_CONFIG_PROFILE] : [];
   const host = process.env.DATABRICKS_HOST ?? JSON.parse(cli(["auth", "env", ...profile])).env?.DATABRICKS_HOST ?? "";
   const workspaceId = host.match(/adb-(\d+)/)?.[1];
-  if (!workspaceId) throw new Error(`The workspace's number isn't in its address (${host}): the records host's roster needs it`);
+  if (!workspaceId) throw new Error(`The workspace's number isn't in its address: the records host's roster needs it`);
   const groups = process.env.STUDIO_RECORDS_GROUPS ? process.env.STUDIO_RECORDS_GROUPS.split(",").map((g) => g.trim()).filter(Boolean) : null;
   let people = peopleFromScim(json(["users", "list"]), { groups });
   // Only the workspace's admins may list its people: anyone else is shown nobody, and then
@@ -130,10 +141,10 @@ function deployedRecords() {
   return { STUDIO_RECORDS_DEPLOYED: file };
 }
 
-console.log(`Building for ${app.url}`);
+console.log(`Building for ${name}`);
 execFileSync(process.execPath, [join(studio, "scripts", "build-databricks.mjs")], {
   stdio: "inherit",
-  env: { ...process.env, ...records, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
+  env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("DATABRICKS_"))), ...records, STUDIO_DATABRICKS_APP_URL: app.url, ...(model && !process.env.STUDIO_DATABRICKS_MODEL ? { STUDIO_DATABRICKS_MODEL: model } : {}) },
 });
 
 /* Each app's draft and live data have their own Postgres roles (its row access), so the
@@ -177,7 +188,7 @@ cli(["workspace", "import-dir", join(studio, ".deploy", "databricks"), target, "
 
 if (app.compute_status?.state !== "ACTIVE") {
   console.log(`Starting ${name}'s compute (${app.compute_status?.state})`);
-  cli(["apps", "start", name], { inherit: true, timeout: 900_000 });
+  cli(["apps", "start", name], { quiet: true, timeout: 900_000 });
   // Starting the compute redeploys the app's last code, and Databricks refuses another deploy until that one ends.
   const deploying = (a) => [a.pending_deployment, a.active_deployment].some((d) => d?.status?.state === "IN_PROGRESS");
   for (let waited = 0; deploying(json(["apps", "get", name])); waited += 15) {
@@ -188,7 +199,7 @@ if (app.compute_status?.state !== "ACTIVE") {
 }
 await waitForReplies();
 console.log(`Deploying ${name}`);
-cli(["apps", "deploy", name, "--source-code-path", target], { inherit: true, timeout: 1_200_000 });
+cli(["apps", "deploy", name, "--source-code-path", target], { quiet: true, timeout: 1_200_000 });
 const after = json(["apps", "get", name]);
 
 /* The deployer's token for the running studio. `databricks auth token` is for people only: a
@@ -234,4 +245,4 @@ async function waitForReplies() {
     await new Promise((r) => setTimeout(r, 20_000));
   }
 }
-console.log(`${name}: ${after.app_status?.state} (${after.app_status?.message ?? ""}) at ${after.url}`);
+console.log(`${name}: ${after.app_status?.state} (${String(after.app_status?.message ?? "").replace(/https?:\/\/\S+/g, "<address>")}). Its address: databricks apps get ${name}`);

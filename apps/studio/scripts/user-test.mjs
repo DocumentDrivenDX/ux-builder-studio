@@ -72,6 +72,8 @@ if (!REUSE) {
   const log = [];
   server.stdout.on("data", (d) => log.push(d.toString()));
   server.stderr.on("data", (d) => log.push(d.toString()));
+  // A studio that stops by itself ends the run now, with its log, not after minutes of failing steps.
+  server.on("exit", (code, signal) => { console.error(`The studio under test stopped (${code ?? signal}):\n${log.join("").slice(-4000)}`); process.exit(1); });
   process.on("exit", () => { writeFileSync(join(OUT, "studio.log"), log.join("")); server?.kill("SIGTERM"); });
   const t0 = Date.now();
   while (Date.now() - t0 < 6 * 60 * 1000) {

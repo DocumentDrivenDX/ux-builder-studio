@@ -25,18 +25,19 @@ const run = (name, cmd, args) => {
   const tag = (s) => s.toString().split("\n").filter(Boolean).map((l) => `[${name}] ${l}`).join("\n") + "\n";
   p.stdout.on("data", (d) => process.stdout.write(tag(d)));
   p.stderr.on("data", (d) => process.stderr.write(tag(d)));
-  p.on("exit", (code) => { console.log(`[${name}] exited ${code}`); stop(); });
+  // One part gone means no studio: say so to whoever started this, even when that part ended without an error.
+  p.on("exit", (code, signal) => { console.log(`[${name}] exited ${code ?? signal}`); stop(code || 1); });
   procs.push(p);
 };
-const stop = () => { for (const p of procs) if (!p.killed) p.kill("SIGTERM"); process.exit(0); };
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+const stop = (code = 0) => { for (const p of procs) if (!p.killed) p.kill("SIGTERM"); process.exit(code); };
+process.on("SIGINT", () => stop());
+process.on("SIGTERM", () => stop());
 const battenPort = process.env.STUDIO_BATTEN_PORT ?? "8820";
 run("batten", process.execPath, [join(root, "..", "..", "scripts", "batten-local.mjs"), "--studio", "--port", battenPort]);
 console.log("Starting Batten with the studio's records…");
 const t00 = Date.now();
 while (!(await fetch(`http://127.0.0.1:${battenPort}/api/session`).then((r) => r.ok).catch(() => false))) {
-  if (Date.now() - t00 > 5 * 60 * 1000) { console.error("Batten did not start within 5 minutes; see the [batten] lines above."); stop(); }
+  if (Date.now() - t00 > 5 * 60 * 1000) { console.error("Batten did not start within 5 minutes; see the [batten] lines above."); stop(1); }
   await new Promise((r) => setTimeout(r, 1000));
 }
 // The studio server reads the records its routes check from the same host (server/records.ts).
@@ -48,7 +49,7 @@ const api = `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}/api/health`
 console.log("Starting the studio server (UMF, database, agent)…");
 const t0 = Date.now();
 while (!(await fetch(api).then((r) => r.ok).catch(() => false))) {
-  if (Date.now() - t0 > 5 * 60 * 1000) { console.error("The studio server did not start within 5 minutes; see the [server] lines above."); stop(); }
+  if (Date.now() - t0 > 5 * 60 * 1000) { console.error("The studio server did not start within 5 minutes; see the [server] lines above."); stop(1); }
   await new Promise((r) => setTimeout(r, 1000));
 }
 run("web", process.execPath, [join(root, "..", "..", "node_modules", "vite", "bin", "vite.js")]);

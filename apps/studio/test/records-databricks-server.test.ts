@@ -123,7 +123,7 @@ test("on Databricks the page signs in to the records host by the forwarded ident
     calls.push(String(path));
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     if (!admitted) return reply(403, { status: "denied", code: "denied" });
-    if (path === "/api/session") return reply(200, { actor: { id: "4242@7405619521761591", key: "priya.shah@example.org", roles: ["builder"] } });
+    if (path === "/api/session") return reply(200, { actor: { id: "4242@1234567890123456", key: "priya.shah@example.org", roles: ["builder"] } });
     if (String(path).startsWith("/api/operations/")) return reply(200, { status: "succeeded", invocation: "i-1", result: { records: { gap: [] } }, code: null });
     return reply(404, {});
   }) as typeof fetch;
