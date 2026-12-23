@@ -3,7 +3,7 @@
    what is drawn). Clicking a node opens its row (the region's rowLink); the
    table under the drawing lists every node with its connections, each name a
    link, for keyboards, screen readers and anyone who wants the list. */
-import { lazy, Suspense, useMemo, type MouseEvent } from "react";
+import { lazy, Suspense, useMemo, type ComponentType, type MouseEvent } from "react";
 import { Skeleton } from "@ux-builder/ui";
 import { ChartFrame } from "@ux-builder/ui/patterns";
 import { useApp } from "../context";
@@ -12,7 +12,7 @@ import { resolveNavigate, text, type Scope } from "../runtime";
 import { connections, graphOf, type GraphRegionSpec } from "../graph-data";
 
 // The drawing and its layout engine load with the first graph, not with every app page.
-const Visual = lazy(() => import("@ux-builder/visuals/react").then((m) => ({ default: m.Visual })));
+const Visual = lazy<ComponentType<{ doc: object }>>(() => import("@ux-builder/visuals/react").then((m) => ({ default: m.Visual as ComponentType<{ doc: object }> })));
 
 export function GraphRegion({ region, scope }: { region: GraphRegionSpec; scope: Scope }) {
   const { rt, loading, navigate } = useApp();
