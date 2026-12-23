@@ -72,3 +72,4 @@
   .studio__main { padding-block-start: var(--piq-space-8, 3rem); }
 }
 .studio-nav__about { line-height: 1.4; }
+.studio-nav__version { font-size: var(--piq-font-size-small); overflow-wrap: anywhere; }

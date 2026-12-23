@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -17,8 +19,22 @@ const toBatten: ProxyOptions = {
   },
 };
 
+/* Which studio this is, shown at the foot of its menu (components/StudioVersion.tsx): the
+   version in package.json, and the commit it was built from ("changed" when files differ from it). */
+function studioVersion() {
+  const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const [commit, date] = git("log", "-1", "--format=%h %cs").split(" ");
+    return { version, commit, date, changed: git("status", "--porcelain", "--untracked-files=no") !== "" };
+  } catch {
+    return { version, commit: null, date: null, changed: false }; // built from a copy without its history
+  }
+}
+
 export default defineConfig({
   plugins: [react()],
+  define: { __STUDIO_VERSION__: JSON.stringify(studioVersion()) },
   server: {
     port: webPort,
     strictPort: true,

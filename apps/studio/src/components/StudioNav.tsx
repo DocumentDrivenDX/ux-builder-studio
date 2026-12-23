@@ -3,12 +3,13 @@
    tooltips), or tucked away into a button at the bottom left that opens it as
    a floating menu, so a busy page (the builder) gets the whole width. Whoever
    is signed in, the appearance switch and the way to change how it sits are
-   at its foot. */
+   at its foot, with the version of the studio last. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, registerIcons } from "@ux-builder/ui";
 import { iconBuilding2, iconDatabase, iconHome, iconLayoutGrid, iconLibrary, iconPanelLeftClose, iconPanelLeftOpen, iconPlug, iconSlidersHorizontal } from "@ux-builder/ui/icons";
 import { navigate } from "../router";
 import { useSession } from "../session";
+import { StudioVersion } from "./StudioVersion";
 
 registerIcons(iconHome, iconLayoutGrid, iconDatabase, iconLibrary, iconPlug, iconBuilding2, iconPanelLeftClose, iconPanelLeftOpen, iconSlidersHorizontal);
 
@@ -79,6 +80,7 @@ export function StudioNav({ path, mode, setMode, foot }: { path: string; mode: N
             {rail ? null : <span className="studio-nav__label">Tuck away</span>}
           </button>
         </div>
+        <StudioVersion compact={rail} />
       </div>
     </aside>
   );
@@ -117,6 +119,7 @@ function TuckedNav({ path, setMode, foot }: { path: string; setMode: (m: NavMode
               <span className="studio-nav__label">Keep the menu open</span>
             </button>
           </div>
+          <StudioVersion compact={false} />
         </div>
       </div>
     </>
