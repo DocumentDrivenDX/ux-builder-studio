@@ -4,7 +4,7 @@ What an app built in the studio gets of ux-builder's design system (`@ux-builder
 
 It is made from [design-coverage.json](../../../packages/app-runtime/design-coverage.json) by `node packages/app-runtime/scripts/design-coverage.mjs --write`. The studio's tests check the map against the catalogue, the runtime's and the studio's imports, the design system's sources and the umf.ux vocabulary, so a part added to the design system, or a change in what the runtime draws, fails the tests until the map says what apps get of it.
 
-Of the catalogue's 131 exports: 39 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 41 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
+Of the catalogue's 131 exports: 40 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 40 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
 
 Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard, queue, home) are hints only: a screen draws its regions whatever its pattern, so a queue screen is not the design system's WorkQueue, nor a dashboard screen its Dashboard.
 
@@ -49,6 +49,7 @@ Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard
 | DescriptionList | offered | `region.kind=record`, `region.kind=document` | A record's fields as label and value. |
 | ErrorScreen | every app |  | A screen that can't open: not found or no permission. |
 | ErrorSummary | offered | `region.kind=form` | A form's problems at its top, each linked to its field. |
+| ExportDialog | offered | `region.export` | Taking a collection's rows out to a file: CSV or JSON and the fields, for the rows the list shows. |
 | FilterBar | inside CollectionList | `region.search`, `region.filterBy` | A collection's search field, its applied filters as chips, and the Filters button. |
 | FilterPanel | inside CollectionList | `region.filterBy` | A collection's filters, beside the list on a wide window and in a sheet on a narrow one. |
 | FilterSection | offered | `region.filterBy` | One filter in the filter panel, with how many values are ticked. |
@@ -80,7 +81,6 @@ The ones to add first are marked **next**.
 | Calendar | **next** | Events in month, week and day views. | A schedule region: a week of events by day and time. |
 | DrillDown | **next** | From a summary into the rows behind a number, level by level, with a trail back. | A chart or tile beside a collection of the same rows. |
 | EditableGrid | **next** | Many rows edited in place, like a spreadsheet. | A week grid for amounts by day (a timesheet); other rows are edited one at a time. |
-| ExportDialog | **next** | Taking rows out to a file: choose the format and the fields. | A chart's data table, or an action that sends rows to another service. |
 | PeriodComparison | **next** | A figure now against before or a target, with the difference in words. | Two stats tiles, one for each period. |
 | PivotTable | **next** | Rows by columns with subtotals and a grand total. | A bar or column chart, whose numbers are also shown as a table. |
 | ReportViewer | **next** | A report with its parameters (dates, client) and a Run action. | A dashboard screen; parameters need a screen per choice. |

@@ -669,6 +669,13 @@ export function uxSemantics(value, context) {
       if (r.kind === "queue") checkQueue(r, rat, s);
       for (const d of ["approve", "reject", "assign"]) if (r[d] && r.kind !== "queue") add("UX_REGION_PROPERTY", `${rat}/${d}`, `Only a queue has ${d}; ${r.kind} region ${r.id} offers actions through its rowActions or items`);
       if (r.move && !["schedule", "board"].includes(r.kind)) add("UX_REGION_PROPERTY", `${rat}/move`, `Only a schedule or a board moves its rows; ${r.kind} region ${r.id} has no move`);
+      if (r.export != null) {
+        if (r.kind !== "collection") add("UX_REGION_PROPERTY", `${rat}/export`, `Only a collection exports its rows; ${r.kind} region ${r.id} has no export`);
+        else {
+          list(r.export.fields).forEach((c, k) => checkValue(c, `${rat}/export/fields/${k}`, rowRecord));
+          roleList(r.export.roles, `${rat}/export/roles`);
+        }
+      }
       if (r.steps != null && r.kind !== "form") add("UX_STEPS", `${rat}/steps`, `Only a form asks in steps; ${r.kind} region ${r.id} has no steps`);
       if (r.kind === "week-grid" && r.record && idx.record(r.record)) checkWeekGrid(r, rat, s);
       if (r.kind === "form") {

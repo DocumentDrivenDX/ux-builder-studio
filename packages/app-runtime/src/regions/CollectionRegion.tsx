@@ -19,6 +19,7 @@ import type { Region, ValueRef } from "../definition";
 export { sortRows };
 import { ActionButton, useActionItems } from "../actions";
 import { Cell, openRowOnClick } from "../cells";
+import { useExport } from "./ExportControl";
 import { mayRun } from "../engine";
 import {
   displayField,
@@ -125,13 +126,16 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
   const choose = (next: Applied) => { setApplied(next); setPage(1); };
   const panel = filters.length && base.length ? <FilterControls filters={filters} applied={applied} onChange={choose} /> : undefined;
   const title = header?.title ?? (region.title ? text(region.title, scope) : rec?.title);
+  const exportTitle = typeof title === "string" ? title : region.title ? text(region.title, scope) : rec?.title ?? "";
+  const exporter = useExport(rt, region, shown, scope, { title: exportTitle, narrowed: shown.length !== base.length || !!search.trim() });
+  const secondary = exporter ? <>{header?.secondaryActions}{exporter.button}</> : header?.secondaryActions;
 
   const list = (
     <CollectionList
       title={title}
       breadcrumbs={header?.breadcrumbs}
       actions={header?.actions}
-      secondaryActions={header?.secondaryActions}
+      secondaryActions={secondary}
       columns={listColumns}
       rows={pageRows}
       rowKey="$key"
@@ -159,7 +163,8 @@ export function CollectionRegion({ region, scope, screenKey, header }: { region:
       onPageChange={setPage}
     />
   );
-  const rowsView = region.rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{list}</div> : list;
+  const listed = exporter ? <>{list}{exporter.dialog}</> : list;
+  const rowsView = region.rowLink ? <div className="app-rt-rows" onClick={openRowOnClick}>{listed}</div> : listed;
   if (!region.openBeside || !region.rowLink) return rowsView;
 
   // Opening a row (its link, or a click on it) shows it beside the list instead of on its own page.

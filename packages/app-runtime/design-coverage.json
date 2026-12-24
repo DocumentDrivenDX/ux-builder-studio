@@ -66,7 +66,7 @@
     { "group": "patterns", "name": "EditableGrid", "status": "not-offered", "next": true, "note": "Many rows edited in place, like a spreadsheet.", "instead": "A week grid for amounts by day (a timesheet); other rows are edited one at a time." },
     { "group": "patterns", "name": "ErrorScreen", "status": "frame", "note": "A screen that can't open: not found or no permission." },
     { "group": "patterns", "name": "ErrorSummary", "status": "offered", "umf": ["region.kind=form"], "note": "A form's problems at its top, each linked to its field." },
-    { "group": "patterns", "name": "ExportDialog", "status": "not-offered", "next": true, "note": "Taking rows out to a file: choose the format and the fields.", "instead": "A chart's data table, or an action that sends rows to another service." },
+    { "group": "patterns", "name": "ExportDialog", "status": "offered", "umf": ["region.export"], "note": "Taking a collection's rows out to a file: CSV or JSON and the fields, for the rows the list shows." },
     {"group": "patterns", "name": "FilterBar", "status": "inside", "via": "CollectionList", "umf": ["region.search", "region.filterBy"], "note": "A collection's search field, its applied filters as chips, and the Filters button."},
     {"group": "patterns", "name": "FilterPanel", "status": "inside", "via": "CollectionList", "umf": ["region.filterBy"], "note": "A collection's filters, beside the list on a wide window and in a sheet on a narrow one."},
     {"group": "patterns", "name": "FilterSection", "status": "offered", "umf": ["region.filterBy"], "note": "One filter in the filter panel, with how many values are ticked."},

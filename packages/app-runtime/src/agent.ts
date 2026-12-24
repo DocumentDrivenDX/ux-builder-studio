@@ -23,6 +23,7 @@
      <region>/cell                     typing an amount into a week grid's cell (line, day, amount)
      <region>/form                     a form region's submit (inputs)
      <region>/<section>/rowActions/<i> a document section's line action i (row) */
+import { exportFields, exportFormats, mayExport } from "./export-data";
 import type { DataClient, Json, Location, Row } from "./contract";
 import type { DocumentSection, Placement, Region, Screen } from "./definition";
 import { chartOf } from "./chart-data";
@@ -298,6 +299,8 @@ function reportRegion(rt: Runtime, region: Region, place: Place, opts: Required<
         // Filters people choose, with what each offers here; the report lists every row, unfiltered.
         ...(region.kind === "collection" && region.filterBy?.length ? { filters: filtersOf(rt, region, rows, scope).map((f) => (f.kind === "values" ? { label: f.label, values: f.options.map((o) => `${o.label} (${o.count})`) } : { label: f.label, dates: true })) } : {}),
         ...(region.kind === "collection" && region.openBeside && region.rowLink ? { opensBeside: region.rowLink.screen } : {}),
+        // An Export button: the formats and fields it offers; on the page it takes the rows the list shows then.
+        ...(mayExport(rt, region) ? { export: { label: region.export!.label ?? "Export", formats: exportFormats(region), fields: exportFields(rt, region).map((f) => f.label) } } : {}),
         ...empty,
       };
     }

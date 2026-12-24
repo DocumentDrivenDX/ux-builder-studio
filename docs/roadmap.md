@@ -114,7 +114,8 @@ What apps get of ux-builder's design system is tracked in
 |---|---|---|
 | Board (records in columns by status). Built: the board region, a column for each value of a choice or key field, cards that open their row, moved by dragging or a Move to menu through the app's own update | Committed | 1–4 |
 | WorkQueue (deciding waiting items one at a time). Built: the queue region, the rows still waiting in order, approve, reject with a comment its action keeps, and assign to one of a key's rows, each offered only on the items the person may decide, the next item following | Committed | 1–4 |
-| Dashboard filters and a date range above tiles and charts. Built: a screen's filters, a choice or a period under its heading that narrows every region on it at once, read by expressions as filters.<id>. Next: ExportDialog | Committed | 1–4 |
+| Dashboard filters and a date range above tiles and charts. Built: a screen's filters, a choice or a period under its heading that narrows every region on it at once, read by expressions as filters.<id> | Committed | 1–4 |
+| Export (taking rows out to a file). Built: a collection's Export button, CSV or JSON with the fields chosen, of the rows the list shows (every page, as filtered, searched and sorted), made in the browser; numbers stay numbers, dates ISO, keys and statuses as the words shown | Committed | 1–4 |
 | Wizard (a task in checked steps). Built: a form region's steps, each checked before the next, ending with every answer and a Change link to its step. Next: Attachments (a record's files) | Committed | 5–8 |
 | Calendar month view; Timeline (a record's history in time order) | Committed | 5–8 |
 | PivotTable, DrillDown, PeriodComparison, ReportViewer | Committed | 9–12 |

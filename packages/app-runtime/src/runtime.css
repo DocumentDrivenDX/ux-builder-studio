@@ -609,3 +609,7 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 .app-rt-filters__dates { display: flex; flex-wrap: wrap; align-items: end; gap: var(--piq-space-3); }
 .app-rt-filters__range { display: flex; flex-wrap: wrap; align-items: end; gap: var(--piq-space-3); }
 .app-rt-filters__reset { align-self: end; }
+
+/* A collection's export: the line saying which rows go, and the link to the file once made. */
+.app-rt-export .piq-export__description { margin: 0 0 var(--piq-space-3); color: var(--piq-color-text-muted); }
+.piq-export__status:has(.piq-export__ready) { margin-block-start: var(--piq-space-3); }

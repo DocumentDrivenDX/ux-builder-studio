@@ -113,6 +113,17 @@ export interface FormStep {
   parameters: string[];
 }
 
+export interface RegionExport {
+  /** The button's words (default Export). */
+  label?: string;
+  /** csv, json, or both (the default), in the order offered. */
+  formats?: Array<"csv" | "json">;
+  /** Fields of the listed record to offer besides the columns, e.g. a note the list leaves out. */
+  fields?: ValueRef[];
+  /** Only these roles see the button (default: everyone who sees the list). */
+  roles?: string[];
+}
+
 export interface Region {
   id: string;
   kind: RegionKind;
@@ -140,6 +151,9 @@ export interface Region {
   openBeside?: boolean;
   empty?: Empty;
   totals?: ValueRef[];
+  /** collection: people can take the rows the list shows (every page, as filtered, searched and sorted) out to a file,
+      choosing the format and which fields; the fields are its columns and any added here. */
+  export?: RegionExport;
 
   action?: string;
   inputs?: Control[];
