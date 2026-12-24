@@ -126,7 +126,7 @@ Batten's inventory:
 
 | Item | Status | Horizon | Waits on |
 |---|---|---|---|
-| An app's own files in object storage (attachments need this) | Committed | 5–8 | Batten object storage from a Node host ([proposal 5](upstream-proposals.md)) |
+| An app's own files in object storage (attachments need this). Specified: [FEAT-024](helix/01-frame/features/FEAT-024-files-on-an-apps-rows.md), with two decisions for the operator | Committed | 5–8 | Batten object storage from a Node host ([proposal 5](upstream-proposals.md)); the decisions |
 | Email or chat messages from an app, not only its inbox | Potential | 5–8 | Batten's notification channels on the Databricks host |
 | Reading text from pictures and PDFs in an import | Potential | 9–12 | A Batten capability (none yet) |
 | A network or graph view. Built: the graph region, a record's rows as nodes and its recorded links as edges, drawn by `@ux-builder/visuals`, with a list of the nodes; on a record's screen, only its neighbours. Next: moving nodes by hand, and more than one record as nodes | Committed | 1–4 | — |
