@@ -1,5 +1,5 @@
 {
-  "buildId": "ff664bce77b2e900",
+  "buildId": "7b455a5720cf0908",
   "surfaces": [
     {
       "actions": [],
@@ -1460,7 +1460,7 @@
           "title": "What differs"
         }
       ],
-      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 78 actions.",
+      "description": "Offers Create variant, Adjust a brand option, Use a brand kit, Get brand from a website and Use a brand option, among 79 actions.",
       "id": "page:AppPage",
       "kind": "page",
       "observations": [
@@ -2985,6 +2985,26 @@
           ],
           "source": "room-action",
           "title": "Get brand from a website"
+        },
+        {
+          "description": "Check the design of every screen: Opens every screen of the draft in a browser, on its sample data, in light and dark, on a phone and a desktop, and measures them against the design system's rules: every screen opens, text can be read, navigation fits, one main action. Takes some seconds, so run it once a new app or a large change is built, not after each edit. Returns toFix (what the app's definition decides: the rule, what is wrong, on which screens, and the fix), notOpened (screens no sample person can open: give someone the role, or add a sample row) and inTheStudio (how many findings are about how the studio draws its widgets: not yours to fix, and not worth telling the person). studioErrors, when there are any, are errors in how the studio draws the app: they stop publishing too, so note each kind with note-studio-gap and tell the person plainly; another theme may clear one about contrast. An error stops the app being published (The Rules panel: Design check)",
+          "effect": "view",
+          "id": "app/action/check-design",
+          "input": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          },
+          "name": "app_check_design",
+          "reach": [
+            {
+              "kind": "room",
+              "room": "app",
+              "where": "The Rules panel: Design check"
+            }
+          ],
+          "source": "room-action",
+          "title": "Check the design of every screen"
         },
         {
           "description": "Use a brand option: Dresses the app in one of the captured brand's options: it becomes this app's own brand (named as given, else after the site). It is not put in the library: other apps don't see it until someone saves it there (save-brand-to-library). Choose for the person only when they ask you to. (An option's Use this option button in the Brand and style panel)",

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, DataTable, Notice, StatusPill } from "@ux-builder/ui";
 import { Cluster, DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { Button, Select, TextArea, TextField } from "../agent/generated/bound/ux-builder-ui";
+import { DesignResult } from "./DesignResult";
 import { NEED_STATE } from "./ServicesPanel";
 import { api, CHANNEL_LABEL, onChange, type AuditEntry, type Channel, type Need, type ReleasePlan, type ReleaseState } from "../api";
 import { useStudio } from "../studio";
@@ -59,7 +60,7 @@ export function ReleasesPanel() {
     }
   }, [appId]);
   useEffect(() => { void load(); }, [load, view?.version]);
-  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "release" || e.kind === "live")) void load(); }), [appId, load]);
+  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "design" || e.kind === "release" || e.kind === "live")) void load(); }), [appId, load]);
 
   const act = async (what: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -95,7 +96,7 @@ export function ReleasesPanel() {
           : "Until you publish, the app runs only on its sample data, in the preview. Publishing creates its live data, empty, and makes the first release."}
       </Notice>
 
-      <BeforePublishing needs={plan.needs.requirements} checks={plan.checks} hostId={plan.needs.host.id} onServices={() => setPanel("services")} />
+      <BeforePublishing needs={plan.needs.requirements} checks={plan.checks} design={plan.design} hostId={plan.needs.host.id} onServices={() => setPanel("services")} />
 
       <Card title={plan.upToDate ? (plan.latest?.version === plan.version ? `Version ${plan.version} is published` : `Release ${plan.latest?.release} is up to date`) : `Publish version ${plan.version}`}>
         <Stack gap={3}>
@@ -232,7 +233,7 @@ export function ReleasesPanel() {
 }
 
 /* The checks, and whether what the app needs from this host is ready (set up in the Services panel). */
-function BeforePublishing({ needs, checks, hostId, onServices }: { needs: Need[]; checks: ReleasePlan["checks"]; hostId: string; onServices: () => void }) {
+function BeforePublishing({ needs, checks, design, hostId, onServices }: { needs: Need[]; checks: ReleasePlan["checks"]; design: ReleasePlan["design"]; hostId: string; onServices: () => void }) {
   const notReady = needs.filter((n) => n.status !== "ready");
   return (
     <Card title="Before publishing: checks and services">
@@ -242,6 +243,7 @@ function BeforePublishing({ needs, checks, hostId, onServices }: { needs: Need[]
             {checks.failed ? <ul>{checks.failing.map((f) => <li key={f.id}>{f.title}: {f.message}</li>)}</ul> : null}
           </Notice>
         ) : <p className="studio-meta">This app has no checks yet: nothing proves how it behaves before it is published. Ask the assistant to write them.</p>}
+        <DesignResult check={design} brief />
         {notReady.length ? (
           <ul className="studio-list">
             {notReady.map((n) => (

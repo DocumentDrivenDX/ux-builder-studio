@@ -70,7 +70,9 @@ export type Channel = "alpha" | "beta" | "ga";
 export const CHANNEL_LABEL: Record<Channel, string> = { alpha: "Alpha", beta: "Beta", ga: "GA" };
 export type Release = { release: number; version: number; at: string; by: string; note: string; digest: string; changes: string[]; warnings: string[]; dataSteps?: Array<{ id: string; name: string; changed: number }> };
 export type ReleaseState = { releases: Release[]; channels: Record<Channel, number | null>; groups: { alpha: string[]; beta: string[] }; mine: { channel: Channel; release: number } | null; rights: { publish: boolean; groups: boolean } };
-export type ReleasePlan = { version: number; upToDate: boolean; latest: Release | null; blocked: string[]; checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> }; needs: Needs; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> }; dataSteps: Array<{ id: string; name: string; why?: string; changes: number | null }> };
+export type DesignFinding = { severity: "error" | "warning"; rule: string; title: string; message: string; fix: string | null; screens: string[]; seen: string[]; count: number; whose: "app" | "studio" };
+export type DesignCheck = { status: "off" | "failed"; why: string } | { status: "running" } | { status: "done"; report: { screens: Array<{ screen: string; person: string }>; notOpened: Array<{ screen: string; why: string }>; errors: number; warnings: number; findings: DesignFinding[] } };
+export type ReleasePlan = { design: DesignCheck; version: number; upToDate: boolean; latest: Release | null; blocked: string[]; checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> }; needs: Needs; migration: { schema: string; first: boolean; changes: string[]; warnings: string[]; blocked: string[]; statements: Array<{ sql: string; why: string }> }; dataSteps: Array<{ id: string; name: string; why?: string; changes: number | null }> };
 export type LiveView = { available: true; definition: AppDefinition; release: Release; channel: Channel; identity: Identity; tries: Array<{ id: string; name: string; roles: string[] }>; lifecycle: Lifecycle };
 export type LiveAnswer = LiveView | { available: false; reason: "NOT_PUBLISHED" | "NOT_RELEASED_TO_YOU" };
 export type AuditEntry = { id: string; at: string; actor: { email: string | null; name: string | null; roles: string[] }; action: string | null; release: number | null; record: string; key: string; change: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
@@ -178,6 +180,7 @@ export const api = {
   changes: (id: string, from: number, to: number) => call<VersionChanges>("GET", `/api/apps/${encodeURIComponent(id)}/changes?from=${from}&to=${to}`),
   restore: (id: string, version: number, by = "person") => call<AppView>("POST", `/api/apps/${encodeURIComponent(id)}/versions/${version}/restore`, { by }),
   reset: (id: string) => call<{ ok: boolean }>("POST", `/api/apps/${encodeURIComponent(id)}/runtime/reset`, {}),
+  designCheck: (id: string, wait = false) => call<DesignCheck & { version: number }>("GET", `/api/apps/${encodeURIComponent(id)}/design-check${wait ? "?wait=1" : ""}`),
   checks: (id: string, only?: string[]) => call<CheckRun>("POST", `/api/apps/${encodeURIComponent(id)}/checks`, only ? { only } : {}),
   services: () => call<ServiceCatalog>("GET", "/api/services"),
   needs: (id: string) => call<Needs>("GET", `/api/apps/${encodeURIComponent(id)}/needs`),
@@ -283,7 +286,7 @@ export type KitSources = {
 };
 
 /* One EventSource for the whole tab: definition and data changes. */
-export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules" | "access" };
+export type ChangeEvent = { appId: string; version: number; kind: "definition" | "data" | "release" | "live" | "notices" | "inbox" | "schedules" | "access" | "design" };
 const changeListeners = new Set<(e: ChangeEvent) => void>();
 let source: EventSource | null = null;
 export function onChange(listener: (e: ChangeEvent) => void) {

@@ -44,7 +44,7 @@ export function ReadyPanel() {
     }
   }, [appId]);
   useEffect(() => { void load(); }, [load, view?.version]);
-  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "release" || e.kind === "live" || e.kind === "access")) void load(); }), [appId, load]);
+  useEffect(() => onChange((e) => { if (e.appId === appId && (e.kind === "design" || e.kind === "release" || e.kind === "live" || e.kind === "access")) void load(); }), [appId, load]);
   useEffect(() => { api.directory().then((d) => setGroups(Object.fromEntries(d.groups.map((g) => [g.id, g.name])))).catch(() => {}); }, []);
 
   if (!view) return null;

@@ -34,6 +34,7 @@ import { applyMigration, planMigration, type Plan } from "./migrate.js";
 import { DataStepRefused, dataStepsOf, madeDataSteps, makeDataSteps, type DataStepResult } from "./data-steps.js";
 import { compileDeployment } from "./umf.js";
 import type { User } from "./auth.js";
+import { designBlocks, designCheck, designChecked, type DesignCheck } from "./design-check.js";
 import { appNeeds, hostFacts, type NeedsManifest } from "./needs.js";
 import { recordsInUse, rowsOf, serverChange } from "./records.js";
 
@@ -122,6 +123,8 @@ export type ReleasePlan = {
   blocked: string[];
   /** The draft's checks, run on its sample data. */
   checks: { ran: number; passed: number; failed: number; failing: Array<{ id: string; title: string; message: string }> };
+  /** ux-builder's audit of the app's screens; still running, it says so, and publishing waits for it. */
+  design: DesignCheck;
   /** What the app needs from this host, and whether each is ready. */
   needs: NeedsManifest;
   migration: Pick<Plan, "schema" | "first" | "changes" | "warnings" | "blocked"> & { statements: Array<{ sql: string; why: string }> };
@@ -184,9 +187,10 @@ export const draftIsReleased = (id: string, latest: Release, version: number, dr
 
 async function planNow(id: string, by: string): Promise<ReleasePlan> {
   const p = await plan(id);
+  const design = designCheck(p.definition, () => emitChange(id, p.version, "design"));
   const latest = readReleases(id).releases.at(-1) ?? null;
   const { schema, first, changes, warnings, blocked, statements } = p.migration;
-  const blockedNow = [...p.blocked];
+  const blockedNow = [...p.blocked, ...designBlocks(design)];
   let dataSteps: ReleasePlan["dataSteps"] = p.pending.map((d) => ({ id: d.id, name: d.name ?? d.id, ...(d.why ? { why: d.why } : {}), changes: first ? 0 : null }));
   // Try the data steps on the live data, then undo them: how many rows each changes, or why one can't be made.
   if (p.pending.length && !first && !p.migration.blocked.length) {
@@ -197,13 +201,14 @@ async function planNow(id: string, by: string): Promise<ReleasePlan> {
       blockedNow.push(e instanceof DataStepRefused ? e.message : `Trying this release on the live data failed, so it can't be published: ${e?.message ?? e}`);
     }
   }
-  return { version: p.version, upToDate: !!latest && draftIsReleased(id, latest, p.version, p.definition), latest, blocked: blockedNow, checks: p.checks, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
+  return { version: p.version, upToDate: !!latest && draftIsReleased(id, latest, p.version, p.definition), latest, blocked: blockedNow, checks: p.checks, design, needs: p.needs, migration: { schema, first, changes, warnings, blocked, statements: statements.map(({ sql, why }) => ({ sql, why })) }, dataSteps };
 }
 
 export function publish(id: string, { by, note = "", channel = "alpha" }: { by: string; note?: string; channel?: Channel }) {
   if (!CHANNELS.includes(channel)) throw new AppError(400, "CHANNEL_UNKNOWN", `There is no channel ${channel}; use alpha, beta or ga`);
   return serialized(id, async () => {
     const p = await plan(id);
+    if (!p.blocked.length) p.blocked.push(...designBlocks(await designChecked(p.definition)));
     if (p.blocked.length) throw new AppError(422, "RELEASE_BLOCKED", `Version ${p.version} can't be published: ${p.blocked.join(" ")}`, { blocked: p.blocked });
     const state = readReleases(id);
     const n = (state.releases.at(-1)?.release ?? 0) + 1;

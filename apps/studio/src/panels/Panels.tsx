@@ -7,7 +7,8 @@ import { DescriptionList, Stack } from "@ux-builder/ui/patterns";
 import { indexDefinition, parseRule } from "@ux-builder/app-definition";
 import { Button, ChoicePicker } from "../agent/generated/bound/ux-builder-ui";
 import { DataWords } from "./DataWords";
-import { api, type CheckRun } from "../api";
+import { DesignResult } from "./DesignResult";
+import { api, onChange, type CheckRun, type DesignCheck } from "../api";
 import { useStudio } from "../studio";
 
 const list = (v: any) => (Array.isArray(v) ? v : []);
@@ -182,6 +183,15 @@ export function RulesPanel() {
   };
   // Every version's checks run as soon as it is shown, so this panel and Releases always tell the same story.
   useEffect(() => { setRun(null); if (view && checkCount) void runChecks(); }, [appId, view?.version, checkCount]);
+  // The screens are opened only when this panel is: it takes a browser some seconds.
+  const [design, setDesign] = useState<DesignCheck | null>(null);
+  useEffect(() => {
+    setDesign(null);
+    if (!view?.verdict.renderable) return;
+    const read = () => api.designCheck(appId).then(setDesign, (e: any) => setDesign({ status: "failed", why: String(e?.body?.message ?? e?.message ?? e) }));
+    void read();
+    return onChange((e) => { if (e.appId === appId && e.kind === "design") void read(); });
+  }, [appId, view?.version, view?.verdict.renderable]);
   if (!view) return null;
   const { errors, warnings, renderable } = view.verdict;
   const checks = list(view.definition.extensions?.["umf.app"]?.checks);
@@ -215,6 +225,7 @@ export function RulesPanel() {
           ) : null}
         </Stack>
       </Card>
+      {design ? <Card title="Design check"><DesignResult check={design} /></Card> : null}
     </Stack>
   );
 }
