@@ -4,7 +4,7 @@ What an app built in the studio gets of ux-builder's design system (`@ux-builder
 
 It is made from [design-coverage.json](../../../packages/app-runtime/design-coverage.json) by `node packages/app-runtime/scripts/design-coverage.mjs --write`. The studio's tests check the map against the catalogue, the runtime's and the studio's imports, the design system's sources and the umf.ux vocabulary, so a part added to the design system, or a change in what the runtime draws, fails the tests until the map says what apps get of it.
 
-Of the catalogue's 131 exports: 40 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 40 are not offered yet, and 28 are hooks, functions and constants with nothing on screen.
+Of the catalogue's 136 exports: 40 are offered to apps, 7 come inside those, 10 are in every app's frame, 6 are used only by the studio's own screens, 42 are not offered yet, and 31 are hooks, functions and constants with nothing on screen.
 
 Screen patterns (`screen.pattern`: collection, record, form, schedule, dashboard, queue, home) are hints only: a screen draws its regions whatever its pattern, so a queue screen is not the design system's WorkQueue, nor a dashboard screen its Dashboard.
 
@@ -86,8 +86,10 @@ The ones to add first are marked **next**.
 | ReportViewer | **next** | A report with its parameters (dates, client) and a Run action. | A dashboard screen; parameters need a screen per choice. |
 | Timeline | **next** | What happened to a record, in time order: comments, changes and system events. | A related list of a history record, newest first. |
 | AppearanceSwitch |  | Light, dark or the person's setting, chosen inside the app. | An app opens light, dark or following the person's device setting (look.appearance); people can't switch it from inside the app. |
+| InfoPill |  | A label in a brand colour, naming a kind of thing (a type, a track, a team). | Show the kind as words, or as a status when it is one (format status). |
 | JourneyProvider |  | Journey events (start, step, complete, abandon) handed to an app's own analytics. | Every change is in the app's audit trail; there are no usage analytics yet. |
 | ProgressBar |  | How much of a long task is done. | The action's button shows it is busy until the action is done. |
+| Tag |  | A short label for a category, without the status pill's dot. | Show a category as words, or as a status when it is one (format status). |
 | ApiKeys |  | Giving out and revoking API keys. | An app calls other services with secrets set in the studio's Services panel; it has no keys of its own to give out. |
 | CommandPalette |  | Search everything and go, with Ctrl+K. | The navigation, and search on each collection. |
 | ContextMenu |  | Right-click shortcuts. | A row's actions in its More menu. |
@@ -130,4 +132,4 @@ The ones to add first are marked **next**.
 
 ## Hooks, functions and constants
 
-Favicon, useJourneySignal, useJourneyStep, useTheme, applyFavicon, brandTitleFor, iconSetFor, pickGlyph, registerIcons, resolveAppearance, STATES, sizeAtLeast, sizeClassOf, useDrillPath, useListQuery, useSizeClass, useStickyClearance, checkRenderable, RENDERABLE, fromAiSdk, useAiSdkConversation, fromAssistantUi, useAssistantUiConversation, cardSchema, checkCard, CHECKS, SUPPORTED_VERSION, traceWritten.
+Favicon, useJourneySignal, useJourneyStep, useTheme, applyFavicon, brandTitleFor, iconSetFor, pickGlyph, registerIcons, resolveAppearance, INFO_PILL_COLORS, SOLID_TAG_TONES, STATES, TAG_TONES, sizeAtLeast, sizeClassOf, useDrillPath, useListQuery, useSizeClass, useStickyClearance, checkRenderable, RENDERABLE, fromAiSdk, useAiSdkConversation, fromAssistantUi, useAssistantUiConversation, cardSchema, checkCard, CHECKS, SUPPORTED_VERSION, traceWritten.

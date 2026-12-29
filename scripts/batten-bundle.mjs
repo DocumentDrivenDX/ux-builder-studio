@@ -23,6 +23,21 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 /* `bun build` from the repository root, quietly but for errors. */
 export const bunBuild = (args) => execFileSync("bun", ["build", ...args], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 
+/* The app's page, with only what the app uses (web-bundle.mjs): writes <entry>.js and .css into `outdir`. */
+export function bundlePage(entry, outdir, doc) {
+  const work = mkdtempSync(join(tmpdir(), "batten-page-"));
+  try {
+    const app = join(work, "app.json");
+    writeFileSync(app, JSON.stringify(doc));
+    execFileSync("bun", ["scripts/web-bundle.mjs", entry, outdir, app], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NODE_ENV: "production" } });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/* Batten's limit on a bundle, for the archive and for what's in it. */
+export const BUNDLE_LIMIT = 4 * 1024 * 1024;
+
 /* Write the bundle for `doc` to `at` (a .bab zip path, or a function from the manifest's
    digest to one). Returns the path, its manifest digest and the preparation. Throws, with
    prepareLocalApp's reason, when Batten can't run the app. */
@@ -37,7 +52,7 @@ export function packBundle(doc, at, { capabilities = null, studioRecords = false
   try {
     mkdirSync(join(work, "web"));
     bunBuild([`packages/app-definition/src/local-postgres-${studioRecords ? "" : "app-"}worker.mjs`, "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
-    bunBuild(["packages/app-runtime/src/local-postgres.tsx", "--target=browser", "--format=esm", "--minify", "--outdir", join(work, "web")]);
+    bundlePage("packages/app-runtime/src/local-postgres.tsx", join(work, "web"), doc);
     const members = {
       "prepared.json": Buffer.from(JSON.stringify(prepared)),
       "worker.mjs": readFileSync(join(work, "worker.mjs")),
@@ -55,12 +70,16 @@ export function packBundle(doc, at, { capabilities = null, studioRecords = false
     writeFileSync(join(files, "manifest.json"), manifest);
     writeFileSync(join(files, "application.umf.json"), source);
     for (const [k, v] of Object.entries(members)) writeFileSync(join(files, k), v);
+    // Said here, with the sizes: Batten's own refusal comes when the host starts and names neither.
+    const sizes = [["application.umf.json", source.length], ...Object.entries(members).map(([k, v]) => [k, v.length])];
+    const total = manifest.length + sizes.reduce((n, [, v]) => n + v, 0);
+    if (total > BUNDLE_LIMIT) throw new Error(`${doc.id}'s bundle is ${total} bytes, over Batten's ${BUNDLE_LIMIT}: ${sizes.sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`);
     const digest = sha256(manifest);
     const bab = typeof at === "function" ? at(digest) : at;
     mkdirSync(dirname(bab), { recursive: true });
     rmSync(bab, { force: true });
     execFileSync("zip", ["-q", "-X", "-j", bab, ...["manifest.json", "application.umf.json", ...Object.keys(members)].map((n) => join(files, n))]);
-    return { bab, digest, prepared };
+    return { bab, digest, prepared, bytes: total };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
