@@ -166,6 +166,17 @@ class Apps(unittest.TestCase):
                     self.assertTrue(recorded["result"]["ok"])
                     self.assertEqual(asyncio.run(run_check(app, check)), app.recorded(recorded))
 
+    def test_a_host_is_told_to_make_the_same_changes(self) -> None:
+        app = App("crew")
+        for c in app.cases["replies"]:
+            rows = [(id, [dict(r) for r in rs]) for id, rs in MemoryStore(app.idx).data.items()]
+            reply = asyncio.run(engine.answer(app.idx, app.people[c["as"]], c["action"], c["params"], rows, now=app.samples["clock"]))
+            got = text(reply)
+            for i, k in enumerate([e["values"]["id"] for e in reply["effects"] if e["kind"] == "insert" and MADE.search(e["values"]["id"])]):
+                got = got.replace(k, f"made-{i + 1}")
+            with self.subTest(who=c["as"], action=c["action"], params=str(c["params"])):
+                self.assertEqual(got, json.dumps(c["reply"], sort_keys=True, ensure_ascii=False))
+
     def test_people_read_the_same_history(self) -> None:
         app = App("crew")
         history = app.cases["history"]

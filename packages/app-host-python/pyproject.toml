@@ -1,0 +1,15 @@
+[project]
+name = "ux-builder-app-host"
+version = "0.1.0"
+description = "Serves an app definition on Batten's local host with the Python app engine."
+license = "MIT OR Apache-2.0"
+requires-python = ">=3.11"
+# Batten comes from a checkout of its main branch (scripts/batten-python.mjs), not from an index.
+dependencies = ["ux-builder-app-engine"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app_host"]

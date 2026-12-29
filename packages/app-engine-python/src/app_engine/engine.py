@@ -653,6 +653,9 @@ class MemoryStore:
         for id, rows in sample_rows(idx) if seed is None else seed:
             self.data[id] = [dict(r) for r in rows]
 
+    def key_name(self, record: str) -> str:
+        return self._keys[record]
+
     def _is(self, record: str, row: Row, key: Any) -> bool:
         return to_text(prop(row, self._keys[record])) == to_text(key)
 

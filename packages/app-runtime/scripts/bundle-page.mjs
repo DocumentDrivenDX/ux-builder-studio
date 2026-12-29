@@ -7,13 +7,14 @@
    - the Synaptiq icon library (every syn-NN-MMM icon, about 0.9 MB) keeps only the
      icons the app names. The shared names (search, close, …) are not in it;
    - the diagram engine (about 1.7 MB) is left out of an app with no graph region;
+   - the page comes in the app's own theme, in place of the plain one the pages name;
    - React and the rest are their production builds.
 
    bundlePage() runs this file under bun, whose plugins its command line can't take. */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -35,10 +36,12 @@ export function bundlePage(entry, outdir, doc) {
 const hasGraph = (doc) => (doc.extensions?.["umf.ux"]?.screens ?? []).some((s) => (s.regions ?? []).some((r) => r.kind === "graph"));
 
 function onlyWhatItUses(doc) {
+  const theme = doc.extensions?.["umf.ux"]?.look?.theme ?? "plain";
   const named = new Set(JSON.stringify(doc).match(/\bsyn-\d{2}-\d{3}\b/g) ?? []);
   return {
     name: "only-what-the-app-uses",
     setup(build) {
+      if (theme !== "plain") build.onResolve({ filter: /^@ux-builder\/tokens\/themes\/plain\.css$/ }, ({ importer }) => ({ path: Bun.resolveSync(`@ux-builder/tokens/themes/${theme}.css`, dirname(importer)) }));
       build.onLoad({ filter: /[\\/]ui[\\/]dist[\\/]shared-[^\\/]+\.js$/ }, ({ path }) => {
         const contents = readFileSync(path, "utf8");
         // The library is one object, an entry for each icon: "syn-60-031": { … }.

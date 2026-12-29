@@ -8,6 +8,8 @@ process.env.TZ = "UTC"; // A time written without a zone is read in the machine'
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkExpression, evaluate, historyStore, indexDefinition, memoryStore, readSnapshot, runAction, runActionEach, runChecks, visibleHistory } from "../src/index.mjs";
+import { multiReply } from "../src/local-postgres-reply.mjs";
+import { execute } from "../src/postgres-worker.mjs";
 import { APPS } from "./apps.mjs";
 import { CHECKED, EXPRESSIONS } from "./expressions.mjs";
 
@@ -97,8 +99,20 @@ async function appCases({ name, document, read, runs, each }) {
     actions,
     several,
     checks: own,
-    ...(name === "crew" ? { history: await historyCases(idx, who) } : {}),
+    ...(name === "crew" ? { history: await historyCases(idx, who), replies: await replies(idx, who, now, runs(doc)) } : {}),
   };
+}
+
+/* What a host is told to do for each action: one change for each row, and the messages. */
+async function replies(idx, who, now, cases) {
+  const out = [];
+  for (const c of cases) {
+    const records = Object.entries(await rowsOf(idx, memoryStore(idx))).map(([record, rows]) => ({ record, rows }));
+    const reply = multiReply(idx, await execute(idx, who(c.as), { operation: c.action, inputs: c.params, records }, now));
+    const made = reply.effects.filter((e) => e.kind === "insert").map((e) => e.values.id).filter((k) => /-[0-9a-z]{12,}$/.test(k));
+    out.push({ ...c, reply: JSON.parse(made.reduce((text, k, i) => text.replaceAll(k, `made-${i + 1}`), JSON.stringify(reply))) });
+  }
+  return out;
 }
 
 async function historyCases(idx, who) {

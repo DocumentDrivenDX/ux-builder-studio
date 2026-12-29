@@ -18,11 +18,13 @@
     "dev": "npm run dev --workspace @ux-builder/studio",
     "test": "npm test --workspace @ux-builder/app-definition && npm test --workspace @ux-builder/app-audit && npm test --workspace @ux-builder/studio",
     "test:python": "uv run --no-project --python 3.13 --with-editable packages/app-engine-python python -m unittest discover -s packages/app-engine-python/tests",
+    "test:batten-python": "node scripts/batten-python.mjs --test",
     "typecheck": "npm run typecheck --workspace @ux-builder/studio",
     "check": "npm run typecheck && npm test && npm run oui:check --workspace @ux-builder/studio",
     "e2e": "npm run e2e --workspace @ux-builder/studio",
     "app:audit": "node packages/app-audit/src/cli.mjs",
-    "batten:local": "node scripts/batten-local.mjs"
+    "batten:local": "node scripts/batten-local.mjs",
+    "batten:python": "node scripts/batten-python.mjs"
   },
   "engines": {
     "node": ">=22",

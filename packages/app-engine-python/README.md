@@ -13,7 +13,8 @@ snapshot = await engine.read_snapshot(idx, store, person)       # snapshot.recor
 result = await engine.run_action(idx, store, person, "log-time", {"hours": 1.5})
 ```
 
-A host supplies the `Store` (read all of a record's rows, insert, update, remove, and a
+A host that applies the changes itself asks `engine.answer` for one call's outcome, row changes and
+messages, on rows it has read. Otherwise a host supplies the `Store` (read all of a record's rows, insert, update, remove, and a
 transaction that undoes everything when it fails). `MemoryStore` serves tests.
 
 ## How the two engines stay the same
@@ -38,7 +39,7 @@ npm run test:python                                   # needs uv
 
 ## Not here yet
 
-- A store on a real database, and the host around it.
+- A deployed host. [app-host-python](../app-host-python/) runs an app on Batten's local host.
 - Connections to outside services (`umf.connect`: imports, calls and asks), undo and file reading. An
   action that needs a connection is refused with `CONNECTOR_UNBOUND` unless the host gives a handler.
 - Validating a definition. A host runs definitions that were checked when they were released.

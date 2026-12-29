@@ -33,18 +33,20 @@ export const BUNDLE_LIMIT = 4 * 1024 * 1024;
 /* `capabilities`: the release's capability settings (capabilities.json), when it has
    any: for example the companions its host may serve (Batten SD-023).
    `studioRecords`: the studio's own records, whose deployed store is tied to the worker
-   and tables it was made with (local-postgres-app-worker.mjs). */
-export function packBundle(doc, at, { capabilities = null, studioRecords = false } = {}) {
+   and tables it was made with (local-postgres-app-worker.mjs).
+   `worker: false`: leave the worker out, for a host that has the Python engine
+   (packages/app-host-python). */
+export function packBundle(doc, at, { capabilities = null, studioRecords = false, worker = true } = {}) {
   const source = exportBytes(doc);
   const prepared = prepareLocalApp(source, { deferred: !studioRecords });
   const work = mkdtempSync(join(tmpdir(), "batten-bundle-"));
   try {
     mkdirSync(join(work, "web"));
-    bunBuild([`packages/app-definition/src/local-postgres-${studioRecords ? "" : "app-"}worker.mjs`, "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
+    if (worker) bunBuild([`packages/app-definition/src/local-postgres-${studioRecords ? "" : "app-"}worker.mjs`, "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
     bundlePage("src/local-postgres.tsx", join(work, "web"), doc);
     const members = {
       "prepared.json": Buffer.from(JSON.stringify(prepared)),
-      "worker.mjs": readFileSync(join(work, "worker.mjs")),
+      ...(worker ? { "worker.mjs": readFileSync(join(work, "worker.mjs")) } : {}),
       "app.js": readFileSync(join(work, "web/local-postgres.js")),
       "app.css": readFileSync(join(work, "web/local-postgres.css")),
       ...(capabilities ? { "capabilities.json": Buffer.from(JSON.stringify(capabilities)) } : {}),

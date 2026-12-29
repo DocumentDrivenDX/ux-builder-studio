@@ -33,6 +33,8 @@ export function crewDefinition() {
   steps("empty-title", "Empty a title", ["admin"], [{ do: "delete", record: "job", where: { "==": [v("row.state"), "closed"] } }, { do: "update", record: "job", where: true, values: { title: v("row.by") } }]);
   steps("bad-state", "Set a bad state", ["admin"], [{ do: "update", record: "job", where: true, values: { state: { cat: ["o", "dd"] } } }]);
   steps("not-a-number", "Work out nonsense", ["admin"], [{ do: "update", record: "job", where: true, values: { size: { "+": ["x", 1] } } }]);
+  steps("replace", "Replace", ["admin"], [{ do: "delete", record: "job", where: { "==": [v("row.id"), "j2"] } }, { do: "create", record: "job", values: { id: "j2", title: "Sand again", state: "open" } }]);
+  steps("make-and-drop", "Make and drop", ["admin"], [{ id: "made", do: "create", record: "job", values: { id: "brief", title: "Brief", state: "open" } }, { do: "delete", record: "job", row: "made" }]);
   steps("remind", "Remind", ["admin"], [{ id: "tell", do: "notify", record: "person", where: { ">": [v("row.open_jobs"), 0] }, channel: "mail", template: "jobs", to: v("row.email"), values: { name: v("row.name"), n: v("row.open_jobs") } }]);
   steps("remind-badly", "Remind badly", ["admin"], [{ id: "tell", do: "notify", record: "person", where: true, channel: "mail", template: "jobs", to: [{ rows: ["person"] }], values: { name: { rows: ["job"] }, n: 1 } }]);
   doc = putScreen(doc, { id: "jobs", title: "Jobs", pattern: "collection", regions: [{ id: "list", kind: "collection", record: ref("job"), columns: [{ field: ref("job__title") }], empty: { title: "None" } }, { id: "changes", kind: "history", record: ref("job"), roles: ["admin"], title: "Changes" }] });
@@ -56,7 +58,7 @@ export function crewDefinition() {
 const crewRuns = [
   ["ana", "add-job", { title: "Fix door" }], ["ana", "add-job", { id: "j9", title: "Fix door", size: "3", due: "2026-12-01", urgent: "true", person_id: "ana" }], ["ana", "add-job", {}], ["ana", "add-job", { title: "x", size: 1.5 }], ["ana", "add-job", { title: "x", size: "many" }], ["ana", "add-job", { title: "x", due: "tomorrow" }], ["ana", "add-job", { title: "x", urgent: "maybe" }],
   ["bo", "change-job", { target: "j1", title: "Paint twice" }], ["bo", "change-job", { target: "j1", size: null }], ["bo", "change-job", { target: "j1", title: "" }], ["bo", "change-job", { target: "nope" }], ["bo", "change-job", {}], ["ana", "change-job", { target: "j1" }],
-  ["ana", "close-all", {}], ["bo", "close-all", {}], ["vi", "close-all", {}], ["bo", "clear-closed", {}], ["bo", "one-each", {}], ["bo", "add-minted", {}], ["bo", "set-sizes", {}], ["bo", "empty-title", {}], ["bo", "bad-state", {}], ["bo", "not-a-number", {}], ["bo", "remind", {}], ["bo", "remind-badly", {}],
+  ["ana", "close-all", {}], ["bo", "close-all", {}], ["vi", "close-all", {}], ["bo", "clear-closed", {}], ["bo", "one-each", {}], ["bo", "add-minted", {}], ["bo", "set-sizes", {}], ["bo", "empty-title", {}], ["bo", "bad-state", {}], ["bo", "not-a-number", {}], ["bo", "replace", {}], ["bo", "make-and-drop", {}], ["bo", "remind", {}], ["bo", "remind-badly", {}],
   ["bo", "link-job", { job: "j4", person: "ana" }], ["bo", "link-job", { job: "j4", person: "nobody" }], ["bo", "unlink-job", { job: "j1", person: "ana" }], ["bo", "missing-action", {}],
 ].map(([as, action, params]) => ({ as, action, params }));
 const crewEach = [
