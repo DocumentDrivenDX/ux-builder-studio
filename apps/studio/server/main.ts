@@ -12,6 +12,8 @@
      path answered by its index.html;
    - STUDIO_REDIS_SERVER: the Redis-compatible server to start when none
      listens on REDIS_PORT (default redis-server; valkey-server works);
+   - STUDIO_BROWSER=none: no browser here, so no brand from a website and no design
+     check of an app's screens (design-check.ts);
    - STUDIO_SCHEDULES=off: don't fire apps' schedules from this process;
    - STUDIO_RECORDS_HOST=batten-databricks: the studio's records host (Batten's
      Databricks host) runs beside this server, started by deploy/databricks/start.mjs,
@@ -28,6 +30,7 @@ import { startOrganisation } from "./organisation.js";
 import { flushFiles, pendingFiles, restoreFiles } from "./files.js";
 import { createStudioServer, type RecordsUpstream } from "./proxy.js";
 import { onDatabricksRecordsHost } from "./records.js";
+import { startDesignCheck } from "./design-check.js";
 import { startScheduler, stopScheduler } from "./schedules.js";
 
 const API_PORT = Number(process.env.STUDIO_API_PORT ?? process.env.DATABRICKS_APP_PORT ?? 8787);
@@ -77,6 +80,7 @@ if (!process.env.STUDIO_NO_AGENT) {
 }
 const org = await startOrganisation();
 console.log(`sign-in: ${org.auth.config.label}`);
+startDesignCheck();
 const app = createApi({ agent, auth: org.auth, webDir: process.env.STUDIO_WEB_DIR ?? null });
 const server = createStudioServer(app, agent?.realtimePort ?? null, recordsUpstream());
 server.listen(API_PORT, LISTEN_HOST, async () => {

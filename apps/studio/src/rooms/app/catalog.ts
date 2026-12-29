@@ -40,6 +40,7 @@ export interface AppCtx {
   updateBrandKit(): Promise<RoomResult>;
   readDefinition(input: { part: "screen" | "action" | "record" | "check" | "data-step" | "backlog" | "product" | "schedule" | "channel"; id: string }): RoomResult;
   runSchedule(input: { schedule: string }): Promise<RoomResult>;
+  checkDesign(): Promise<RoomResult>;
   noteStudioGap(input: { need: string; why: string; service?: string; item?: string }): Promise<RoomResult>;
   draftNotice(input: { tone?: "info" | "warning" | "success" | "error"; title?: string; message: string; startsAt?: string; endsAt?: string; roles?: string[]; groups?: string[]; dismissible?: boolean }): RoomResult;
 }
@@ -170,6 +171,16 @@ export const appRoom: RoomCatalog<AppCtx> = {
       },
       effect: "view",
       run: (ctx, input) => ctx.tryExpression(input as never),
+    },
+    {
+      kind: "action",
+      id: "check-design",
+      title: "Check the design of every screen",
+      description: "Opens every screen of the draft in a browser, on its sample data, in light and dark, on a phone and a desktop, and measures them against the design system's rules: every screen opens, text can be read, navigation fits, one main action. Takes some seconds, so run it once a new app or a large change is built, not after each edit. Returns toFix (what the app's definition decides: the rule, what is wrong, on which screens, and the fix), notOpened (screens no sample person can open: give someone the role, or add a sample row) and inTheStudio (how many findings are about how the studio draws its widgets: not yours to fix, and not worth telling the person). studioErrors, when there are any, are errors in how the studio draws the app: they stop publishing too, so note each kind with note-studio-gap and tell the person plainly; another theme may clear one about contrast. An error stops the app being published",
+      control: "The Rules panel: Design check",
+      input: { type: "object", properties: {}, additionalProperties: false },
+      effect: "view",
+      run: (ctx) => ctx.checkDesign(),
     },
     {
       kind: "action",

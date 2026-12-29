@@ -29,9 +29,9 @@ export class AppBoundary extends Component<AppBoundaryProps, { error: Error | nu
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <StatePanel kind="error" title={`${this.props.what ?? "This page"} could not be shown`} onRetry={() => this.setState({ error: null })}>
+      <div data-app-fault={error.message}><StatePanel kind="error" title={`${this.props.what ?? "This page"} could not be shown`} onRetry={() => this.setState({ error: null })}>
         <p>{error.message}</p>
-      </StatePanel>
+      </StatePanel></div>
     );
   }
 }

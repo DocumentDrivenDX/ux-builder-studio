@@ -6,6 +6,7 @@ import "@ux-builder/ui/patterns.css";
 import "./runtime.css";
 import { AppView } from "./AppView";
 import type { AppDefinition, Identity } from "./contract";
+import { useAddress } from "./address";
 import { clientFor, post } from "./batten-client";
 
 function LocalApp() {
@@ -13,6 +14,7 @@ function LocalApp() {
   const [people, setPeople] = useState<Identity[]>([]);
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [error, setError] = useState("");
+  const { location, onLocationChange, home } = useAddress();
   const client = useMemo(() => identity ? clientFor(identity) : null, [identity]);
   useEffect(() => {
     Promise.all([
@@ -31,6 +33,7 @@ function LocalApp() {
       const result = await post("/api/local-session", { actor });
       if (result.status !== "succeeded") throw new Error("actor refused");
       const session = await fetch("/api/session").then((response) => response.json());
+      home();
       setIdentity(session.actor);
     } catch {
       setError("Unable to switch local actor");
@@ -44,7 +47,7 @@ function LocalApp() {
       </select>
     </label>
     {error && <p role="alert">{error}</p>}
-    {definition && client && <AppView key={identity?.id} definition={definition} client={client} />}
+    {definition && client && <AppView key={identity?.id} definition={definition} client={client} location={location} onLocationChange={onLocationChange} />}
   </>;
 }
 

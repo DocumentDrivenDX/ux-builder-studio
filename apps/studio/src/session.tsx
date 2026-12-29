@@ -60,7 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await load();
     },
     signIn() {
-      window.location.href = `/api/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      window.location.href = `/api/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
     },
     async signOut() {
       await Promise.all([fetch("/api/auth/logout", { method: "POST" }).catch(() => {}), signOutOfBatten()]);

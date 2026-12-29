@@ -52,6 +52,10 @@
 /* --------------------------------------------------------------- values */
 
 .app-rt-link {
+  /* At least the theme's smallest target, without moving the lines around it. */
+  display: inline-block;
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
   color: var(--piq-color-accent);
   text-decoration: underline;
   text-underline-offset: 0.15em;
@@ -303,8 +307,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app-rt-week__event-time { font-variant-numeric: tabular-nums; color: var(--piq-color-text-muted); white-space: nowrap; }
-.app-rt-week__event-detail { overflow: hidden; color: var(--piq-color-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+/* On an event's tint, muted text falls under 4.5:1; its weight sets it apart from the label. */
+.app-rt-week__event-time { font-variant-numeric: tabular-nums; color: var(--piq-color-text); white-space: nowrap; }
+.app-rt-week__event-detail { overflow: hidden; color: var(--piq-color-text); text-overflow: ellipsis; white-space: nowrap; }
 .app-rt-week__event[data-short] { flex-direction: row; flex-wrap: wrap; column-gap: var(--piq-space-1); }
 .app-rt-week__event[data-short] .app-rt-week__event-detail { display: none; }
 

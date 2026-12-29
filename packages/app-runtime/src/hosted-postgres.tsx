@@ -6,6 +6,7 @@ import "@ux-builder/ui/patterns.css";
 import "./runtime.css";
 import { AppView } from "./AppView";
 import type { AppDefinition, Identity } from "./contract";
+import { useAddress } from "./address";
 import { clientFor } from "./batten-client";
 
 async function json<T>(path: string): Promise<T> {
@@ -17,6 +18,7 @@ async function json<T>(path: string): Promise<T> {
 function HostedApp() {
   const [application, setApplication] = useState<{ definition: AppDefinition; actor: Identity }>();
   const [error, setError] = useState("");
+  const { location, onLocationChange } = useAddress();
   const actor = application?.actor;
   const client = useMemo(() => actor ? clientFor(actor) : null, [actor]);
   useEffect(() => {
@@ -26,7 +28,7 @@ function HostedApp() {
   }, []);
   if (error) return <p role="alert">{error}</p>;
   if (!application || !client) return <p role="status">Loading application…</p>;
-  return <AppView definition={application.definition} client={client} />;
+  return <AppView definition={application.definition} client={client} location={location} onLocationChange={onLocationChange} />;
 }
 
 createRoot(document.getElementById("app")!).render(<HostedApp />);

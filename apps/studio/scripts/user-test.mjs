@@ -408,6 +408,19 @@ if (LIVE) {
     await wait(3000);
     check(!/Could not open this app/.test(await page.innerText("body")), "the app runs full page");
     await shot("app-standalone");
+  // Every screen has an address: going to one changes it, a reload stays there, Back returns.
+  const link = page.locator('.app-rt nav a[href^="#"]:not([aria-current])').first();
+  const to = await link.getAttribute("href");
+  const at = page.locator(`[data-piq-screen="${to.slice(1)}"]`);
+  await link.click();
+  await at.waitFor({ timeout: 10000 });
+  check(new URL(page.url()).hash === to, "going to a screen puts it in the page's address");
+  await page.reload({ waitUntil: "networkidle" });
+  await at.waitFor({ timeout: 30000 });
+  check(true, "the address opens that screen again");
+  await page.goBack();
+  await at.waitFor({ state: "detached", timeout: 10000 });
+  check(new URL(page.url()).hash === "", "Back returns to the first screen");
   });
 }
 if (!LIVE) {
@@ -764,6 +777,8 @@ await step("Publish it: its people use the release, on live data, and every chan
   const panel = panels();
   await panel.getByText("Not published yet").waitFor({ timeout: 30000 });
   check((await panel.innerText()).includes("Creates the live data"), "publishing says what it will do to the live data first");
+  await panel.getByText(/\d+ screens opened, with no design errors/).waitFor({ timeout: 60000 });
+  check(true, "every screen was opened and has no design errors before it is published");
   await shot("releases-before");
   await panel.getByRole("button", { name: /^Publish version \d+$/ }).click();
   await panel.getByText(/is published to Alpha/).waitFor({ timeout: 60000 });

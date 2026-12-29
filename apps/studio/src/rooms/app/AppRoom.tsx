@@ -185,6 +185,19 @@ export function AppRoom() {
         return { ok: false, code: e?.body?.code ?? "SCHEDULE_FAILED", message: e?.body?.message ?? e?.message ?? String(e) };
       }
     },
+    async checkDesign() {
+      if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
+      try {
+        const r = await api.designCheck(s.view.definition.id, true);
+        if (r.status !== "done") return { ok: false, code: r.status === "off" ? "DESIGN_CHECK_OFF" : "DESIGN_CHECK_FAILED", message: `${"why" in r ? r.why : "It is still running"} The app can still be published.` };
+        const { findings, notOpened, screens } = r.report;
+        const mine = findings.filter((f) => f.whose === "app");
+        const studioErrors = findings.filter((f) => f.whose === "studio" && f.severity === "error");
+        return { ok: true, data: { version: r.version, screensOpened: screens.length, toFix: mine.slice(0, 25).map((f) => ({ severity: f.severity, rule: f.rule, what: f.message, screens: f.screens, seenIn: f.seen, ...(f.fix ? { fix: f.fix } : {}) })), notOpened, ...(studioErrors.length ? { studioErrors: studioErrors.slice(0, 10).map((f) => ({ rule: f.rule, what: f.message, screens: f.screens })) } : {}), inTheStudio: findings.length - mine.length - studioErrors.length } };
+      } catch (e: any) {
+        return { ok: false, code: e?.body?.code ?? "DESIGN_CHECK_FAILED", message: e?.body?.message ?? e?.message ?? String(e) };
+      }
+    },
     readDefinition(input) {
       if (!s.view) return { ok: false, code: "NO_APP", message: "No app is open" };
       try {

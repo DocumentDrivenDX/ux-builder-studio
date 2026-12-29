@@ -23,6 +23,7 @@ import { importPauses, scheduleStatus, tryScheduleOnDraft } from "./schedules.js
 import { archiveApp, archiveNoticeNow, isArchived, lifecycleOf, purgeApp, purgeState, refuseIfArchived, restoreApp } from "./lifecycle.js";
 import { importNotices, isCurrent, noticesFor, readNotices } from "./notices.js";
 import { compileDeployment, loadUmf, validateBattenDocument } from "./umf.js";
+import { designCheck, designChecked } from "./design-check.js";
 import { identityRecord, importReleases, inAudience, isPublished, liveRoles, planRelease, publish, readReleases, releaseDefinition, releaseFor, type Channel } from "./releases.js";
 import { mountBrand } from "./brand/routes.js";
 import { configureAccount, getTeam, isAdmin, isSolo, mayBuildIn, teamRole } from "./account.js";
@@ -603,6 +604,15 @@ export function createApi({ agent, auth = NO_AUTH, webDir = null }: { agent: Age
     const { definition, version } = await getApp(String(req.params.id));
     const only = Array.isArray(req.body?.only) ? req.body.only.map(String) : undefined;
     res.json({ version, ...(await runChecks(definition, { only, handlers: sampleHandlers })) });
+  }));
+
+  /* The draft's design check (design-check.ts): as it is now, started if need be; ?wait=1 answers when it is done. */
+  app.get("/api/apps/:id/design-check", wrap(async (req, res) => {
+    const id = String(req.params.id);
+    mayUse(req, id);
+    const { definition, version, verdict } = await getApp(id);
+    if (!verdict.renderable) throw new AppError(422, "NOT_RENDERABLE", "This version cannot render, so its screens can't be checked: fix its problems first");
+    res.json({ version, ...(req.query.wait ? await designChecked(definition) : designCheck(definition, () => emitChange(id, version, "design"))) });
   }));
 
   /* ---------- the requirements document ---------- */
