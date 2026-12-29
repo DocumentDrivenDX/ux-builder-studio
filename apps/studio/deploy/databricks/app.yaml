@@ -58,6 +58,9 @@ env:
     value: ".runtime/valkey/bin/valkey-server"
   - name: UMF_SDK_DIR
     value: ".runtime/umf"
-  # The browser for website brand capture: a self-contained Chromium unpacked by install.mjs.
+  # The browser for website brand capture and the design check: a self-contained Chromium unpacked by install.mjs.
   - name: STUDIO_CHROMIUM_DIR
     value: ".runtime/chromium"
+  # The design check's page, built ahead (scripts/design-check-bundle.mjs); it opens in the same browser.
+  - name: STUDIO_DESIGN_CHECK_PAGE
+    value: "design-check/page.js"

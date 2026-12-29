@@ -10,11 +10,12 @@
      with its Linux addon) at the version deploy/umf.json pins, installed by
      npm with its dependencies under the name the server imports.
 
-   Both are skipped when already installed at the same version. */
+   Both are skipped when already installed at the same version. It also links the design
+   check's packages (design-check/packages) into node_modules, for the server to find. */
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { arch, platform } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,7 +96,21 @@ async function chromiumKit() {
   writeFileSync(join(dir, "installed.json"), JSON.stringify({ version, asset: `chromium-${version}` }, null, 2));
 }
 
+/* The design check's own packages, which aren't on npm at these versions. */
+function linkDesignCheck(app) {
+  const from = join(app, "design-check", "packages");
+  if (!existsSync(from)) return console.log("No design check in this bundle: it stays off");
+  const into = join(app, "node_modules", "@ux-builder");
+  mkdirSync(into, { recursive: true });
+  for (const name of readdirSync(from)) {
+    rmSync(join(into, name), { recursive: true, force: true });
+    symlinkSync(join(from, name), join(into, name), "dir");
+  }
+  console.log("Design check linked");
+}
+
 const t0 = Date.now();
+linkDesignCheck(dirname(root));
 await valkey();
 await umf();
 await chromiumKit();

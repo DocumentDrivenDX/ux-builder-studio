@@ -4,6 +4,7 @@
    web/              the studio UI (vite build)
    server/           the server, bundled with its dependencies (esbuild): main.mjs,
                      the UMF worker (umf-worker.mjs) and their shared chunks
+   design-check/     the audit of an app's screens (design-check-bundle.mjs)
    install.mjs       run by Databricks at deploy time (npm run build): installs
                      Valkey and UMF's SDK for Linux under .runtime/
    package.json      no dependencies; build = install.mjs, start = the server
@@ -22,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildDesignCheck, designCheckDependencies } from "./design-check-bundle.mjs";
 import { appYaml, buildRecords, packageJson, recordsHostMode, recordsSettings } from "./databricks-app.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -90,6 +92,8 @@ execFileSync(
 
 cpSync(join(studio, "deploy", "databricks", "install.mjs"), join(out, "install.mjs"));
 writeFileSync(join(out, "install.mjs"), readFileSync(join(out, "install.mjs"), "utf8").replace("__UMF_VERSION__", umfPin.version).replace("__UMF_PACKAGE__", umfPin.package));
+console.log("design check: the page and the audit");
+buildDesignCheck(out);
 const records = withRecords ? await buildRecords(out, withRecords) : null;
 writeFileSync(
   join(out, "app.yaml"),
@@ -101,7 +105,7 @@ const versionOf = (pkg) => JSON.parse(readFileSync(join(studio, "..", "..", "nod
 const playwrightVersion = versionOf("playwright-core");
 // sharp makes the model's rendition of an attached picture; npm installs its native build for the app's platform.
 const sharpVersion = versionOf("sharp");
-writeFileSync(join(out, "package.json"), packageJson({ playwrightVersion, chromiumVersion: CHROMIUM_PACKAGE, sharpVersion, records: !!records }));
+writeFileSync(join(out, "package.json"), packageJson({ playwrightVersion, chromiumVersion: CHROMIUM_PACKAGE, sharpVersion, designCheck: designCheckDependencies(), records: !!records }));
 
 /* Databricks Apps refuses a file over 10 MB. */
 const files = [];

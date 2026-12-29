@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const SELF = fileURLToPath(import.meta.url);
 const PACKAGE = join(SELF, "..", "..");
 
-/* The page `entry` (from this package's folder) for the app `doc`: <entry's name>.js and .css in `outdir`. */
+/* The page `entry` (from this package's folder) for the app `doc`, or for any app when it is null: <entry's name>.js and .css in `outdir`. */
 export function bundlePage(entry, outdir, doc) {
   const work = mkdtempSync(join(tmpdir(), "app-page-doc-"));
   try {
@@ -54,10 +54,11 @@ function onlyWhatItUses(doc) {
 
 if (globalThis.Bun && import.meta.main) {
   const [entry, outdir, app] = process.argv.slice(2);
+  const doc = JSON.parse(readFileSync(app, "utf8"));
   const built = await Bun.build({
     entrypoints: [entry], outdir, target: "browser", format: "esm", minify: true,
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    plugins: [onlyWhatItUses(JSON.parse(readFileSync(app, "utf8")))],
+    plugins: doc ? [onlyWhatItUses(doc)] : [],
   });
   if (!built.success) { console.error(built.logs.join("\n")); process.exit(1); }
 }
