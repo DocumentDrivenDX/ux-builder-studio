@@ -1,0 +1,14 @@
+[project]
+name = "ux-builder-app-engine"
+version = "0.1.0"
+description = "Runs an app definition (UMF with the umf.app vocabulary) in Python: values, access, checks and actions, with the same results as @ux-builder/app-definition's JavaScript engine."
+license = "MIT OR Apache-2.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app_engine"]

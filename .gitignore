@@ -17,3 +17,7 @@ _scratch/
 
 # Databricks App bundle (scripts/build-databricks.mjs)
 apps/studio/.deploy/
+
+# Python
+__pycache__/
+*.egg-info/
