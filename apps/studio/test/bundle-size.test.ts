@@ -1,4 +1,4 @@
-/* The page an app's Batten bundle carries (scripts/web-bundle.mjs): only what the app
+/* The page an app's Batten bundle carries (packages/app-runtime/scripts/bundle-page.mjs): only what the app
    uses, so the bundle stays well under Batten's 4 MiB as the design system grows. The
    studio's own records are such a bundle: over the limit, the studio doesn't start. */
 import test from "node:test";
@@ -7,19 +7,21 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-ignore plain JS
-import { bundlePage, packBundle, BUNDLE_LIMIT } from "../../../scripts/batten-bundle.mjs";
+import { packBundle, BUNDLE_LIMIT } from "../../../scripts/batten-bundle.mjs";
+// @ts-ignore plain JS
+import { bundlePage } from "@ux-builder/app-runtime/bundle-page";
 // @ts-ignore plain JS
 import { companionCapabilities, studioRecords } from "../deploy/studio-records.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "bundle-size-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
-const pageOf = (doc: object) => { bundlePage("packages/app-runtime/src/local-postgres.tsx", dir, doc); return readFileSync(join(dir, "local-postgres.js"), "utf8"); };
+const pageOf = (doc: object) => { bundlePage("src/local-postgres.tsx", dir, doc); return readFileSync(join(dir, "local-postgres.js"), "utf8"); };
 const withUx = (ux: object) => ({ id: "t", extensions: { "umf.ux": { screens: [], ...ux } } });
 
 test("the studio's records leave at least half of Batten's limit free", () => {
   const doc = studioRecords();
   const { bytes } = packBundle(doc, join(dir, "records.bab"), { capabilities: companionCapabilities(doc) as any, studioRecords: true });
-  assert.ok(bytes < BUNDLE_LIMIT / 2, `${bytes} bytes of ${BUNDLE_LIMIT}: see what grew in scripts/web-bundle.mjs`);
+  assert.ok(bytes < BUNDLE_LIMIT / 2, `${bytes} bytes of ${BUNDLE_LIMIT}: see what grew in bundle-page.mjs`);
 });
 
 test("a page carries the diagram engine only for a graph, and only the library icons its app names", () => {

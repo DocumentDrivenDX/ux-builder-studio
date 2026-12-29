@@ -1,0 +1,25 @@
+{
+  "name": "@ux-builder/app-audit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "description": "Opens every screen of an app definition on its own page (its sample people and data; no studio, server, database or model) and runs ux-builder's audit on each: contrast, theme, layout, targets, navigation. Needs bun and Playwright's Chromium.",
+  "type": "module",
+  "bin": {
+    "app-audit": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./visits": "./src/visits.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "dependencies": {
+    "@ux-builder/app-definition": "*",
+    "@ux-builder/app-runtime": "*",
+    "@ux-builder/audit": "*",
+    "playwright": "1.65.1"
+  }
+}

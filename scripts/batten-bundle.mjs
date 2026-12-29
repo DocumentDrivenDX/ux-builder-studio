@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundlePage } from "../packages/app-runtime/scripts/bundle-page.mjs";
 import { exportBytes } from "../packages/app-definition/src/index.mjs";
 import { prepareLocalApp } from "../packages/app-definition/src/local-postgres-program.mjs";
 
@@ -22,18 +23,6 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 
 /* `bun build` from the repository root, quietly but for errors. */
 export const bunBuild = (args) => execFileSync("bun", ["build", ...args], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
-
-/* The app's page, with only what the app uses (web-bundle.mjs): writes <entry>.js and .css into `outdir`. */
-export function bundlePage(entry, outdir, doc) {
-  const work = mkdtempSync(join(tmpdir(), "batten-page-"));
-  try {
-    const app = join(work, "app.json");
-    writeFileSync(app, JSON.stringify(doc));
-    execFileSync("bun", ["scripts/web-bundle.mjs", entry, outdir, app], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NODE_ENV: "production" } });
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
 
 /* Batten's limit on a bundle, for the archive and for what's in it. */
 export const BUNDLE_LIMIT = 4 * 1024 * 1024;
@@ -52,7 +41,7 @@ export function packBundle(doc, at, { capabilities = null, studioRecords = false
   try {
     mkdirSync(join(work, "web"));
     bunBuild([`packages/app-definition/src/local-postgres-${studioRecords ? "" : "app-"}worker.mjs`, "--target=node", "--format=esm", "--outfile", join(work, "worker.mjs")]);
-    bundlePage("packages/app-runtime/src/local-postgres.tsx", join(work, "web"), doc);
+    bundlePage("src/local-postgres.tsx", join(work, "web"), doc);
     const members = {
       "prepared.json": Buffer.from(JSON.stringify(prepared)),
       "worker.mjs": readFileSync(join(work, "worker.mjs")),

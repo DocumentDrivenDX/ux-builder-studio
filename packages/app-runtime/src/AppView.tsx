@@ -20,8 +20,8 @@ export interface AppViewProps {
   definition: AppDefinition;
   /** Where the data comes from, for one signed-in person. */
   client: DataClient;
-  /** Where the person is. Given, the view is controlled (report moves with onLocationChange); omitted, it keeps its own. */
-  location?: Location;
+  /** Where the person is. Given, the view is controlled (report moves with onLocationChange), null being their home; omitted, it keeps its own. */
+  location?: Location | null;
   onLocationChange?(location: Location): void;
   /** Everything the person does that the host may want to observe. */
   onEvent?(event: AppEvent): void;
@@ -166,7 +166,7 @@ function AppFrame({ definition, client, location: controlled, onLocationChange, 
 
   let body;
   if (error && !snapshot) {
-    body = <Page><StatePanel kind="error" onRetry={() => void reload()}><p>{error}</p></StatePanel></Page>;
+    body = <Page data-app-fault={error}><StatePanel kind="error" onRetry={() => void reload()}><p>{error}</p></StatePanel></Page>;
   } else if (!location || !screen) {
     body = (
       <ErrorScreen kind="not-found" actions={home ? <Button onClick={() => navigate(home)}>Go to the first page</Button> : undefined}>
@@ -199,7 +199,7 @@ function AppFrame({ definition, client, location: controlled, onLocationChange, 
           brand={<span className="app-rt-brand">{ux.shell?.title ?? idx.app?.name}</span>}
           actions={<span className="app-rt-identity"><Icon name="user" /><span>{identity.name}</span></span>}
         >
-          <div ref={content} tabIndex={-1} className="app-rt-screen" aria-busy={loading || undefined}>
+          <div ref={content} tabIndex={-1} className="app-rt-screen" data-piq-screen={location?.screen} aria-busy={loading || undefined}>
             <AppBoundary key={screenKey}>{body}</AppBoundary>
           </div>
         </AppShell>

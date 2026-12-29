@@ -160,7 +160,8 @@ What the studio aims to do over the next three months, and what each step waits 
 | `apps/studio/deploy/studio.application.umf.json` | The studio's own needs, as a `batten.application` document; every host binding pins its exact bytes |
 | `packages/app-definition` | The `umf.app`, `umf.ux` and `umf.connect` vocabularies, app profile 0.1, the expression language, the engine, connections, checks, the typed operations, and the diagrams read from a definition |
 | `examples/apps` | Apps made with the studio, as their UMF documents (no code), e.g. Timesheets |
-| `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only |
+| `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only; each screen has its own address (`#screen/key`). `standalone/` is an app on its own page, on its sample data |
+| `packages/app-audit` | Opens every screen of a definition and runs ux-builder's audit on it, without the studio: `npm run app:audit -- examples/apps/timesheets.umf.json`. The studio runs it as the design check, and an error stops a release |
 | `vendor/ux-builder` | ux-builder, as a submodule pinned to a commit |
 | `vendor/batten` | Batten, as a submodule pinned to a commit: its service inventory and its UMF vocabularies, which the studio reads and never copies |
 | `patches/` | The studio's own changes to ux-builder, not merged there yet; `npm run setup` applies them |
@@ -179,6 +180,13 @@ repository itself: `vendor/ux-builder`, pinned to ux-builder's `main`.
 | `05-ux-builder-ui-conversation-attachments.patch` | The studio's change to ux-builder's Conversation: files on a message. With `attachments` (`items`, `onAttach`, `onRemove`, `accept`, `waiting`), the composer takes files from a button, a paste or a drop, shows each as a chip with its upload's progress or why it was refused, and sends a message that is files alone; a user message's `attachments` show as chips. The app does the uploading (the studio through OUI's attachment seam) |
 | `06-ux-builder-ui-conversation-file-thumbnails.patch` | The studio's change to ux-builder's Conversation: each file on a message is a card with a thumbnail. A file may carry `thumbnail` (an image URL) and `detail` ("3 pages", "1600×1000"); without a thumbnail the card shows the file's type (PDF, ZIP). The studio makes the thumbnails in the browser when a file is attached (`apps/studio/src/agent/thumbnails.ts`) |
 | `07-ux-builder-ui-conversation-open-file.patch` | The studio's change to ux-builder's Conversation: with `onOpenFile(file)`, a file's whole card (in the composer and on sent messages) is a button that opens it; the app shows it. The studio opens it large in a preview (`apps/studio/src/agent/FilePreview.tsx`) |
+
+The studio is a layer on top of ux-builder: ux-builder says what good looks like
+(components, themes, rules, checks), `packages/` turns a definition into a running,
+audited app with it, and `apps/studio` is the App Expert and the screens for building.
+Each layer imports only what those below it publish; ux-builder's unpublished parts
+come through one file, `apps/studio/server/ux-builder.ts`. `apps/studio/test/layers.test.ts`
+holds this.
 
 To move to a newer ux-builder:
 

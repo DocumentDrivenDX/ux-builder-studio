@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Notice } from "@ux-builder/ui";
 import { Page } from "@ux-builder/ui/patterns";
-import { AppBoundary, AppView } from "@ux-builder/app-runtime";
+import { AppBoundary, AppView, useAddress } from "@ux-builder/app-runtime";
 import type { Identity } from "@ux-builder/app-runtime/contract";
 import { Select } from "../agent/generated/bound/ux-builder-ui";
 import { api, CHANNEL_LABEL, httpClient, onChange, type AppView as View, type LiveView } from "../api";
@@ -50,6 +50,7 @@ export function RunPage() {
 
 function LiveRun({ appId }: { appId: string }) {
   const [as, setAs] = useState("me");
+  const { location, onLocationChange, home } = useAddress();
   const [view, setView] = useState<LiveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -67,7 +68,7 @@ function LiveRun({ appId }: { appId: string }) {
     <div className="run">
       <div className="run__bar">
         {view.tries.length ? (
-          <Select label="Using it as" value={as} options={options} onChange={(e: any) => setAs(e.target.value)} agent={{ id: "run.as", description: "Use the released app as yourself, or try one of its roles (on its live data)" }} />
+          <Select label="Using it as" value={as} options={options} onChange={(e: any) => { home(); setAs(e.target.value); }} agent={{ id: "run.as", description: "Use the released app as yourself, or try one of its roles (on its live data)" }} />
         ) : null}
         <p className="studio-meta">{`Release ${view.release.release} · ${CHANNEL_LABEL[view.channel]}${view.lifecycle?.state === "archived" ? " · Archived: read only" : ""}${view.identity.note ? ` · ${view.identity.note}` : ""}`}</p>
         {view.tries.length ? <ToStudio appId={appId} /> : null}
@@ -75,7 +76,7 @@ function LiveRun({ appId }: { appId: string }) {
       <NoticeBar appId={appId} />
       <Inbox appId={appId} live />
       <Accounts appId={appId} />
-      <AppBoundary key={`live:${view.release.release}:${view.identity.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
+      <AppBoundary key={`live:${view.release.release}:${view.identity.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} location={location} onLocationChange={onLocationChange} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
     </div>
   );
 }
@@ -84,6 +85,7 @@ function DraftRun({ appId }: { appId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
+  const { location, onLocationChange, home } = useAddress();
   useEffect(() => {
     const load = () => api.app(appId).then(setView, (e) => setError(message(e)));
     load();
@@ -101,13 +103,13 @@ function DraftRun({ appId }: { appId: string }) {
   return (
     <div className="run">
       <div className="run__bar">
-        <Select label={live ? "Using it as" : "Signed in as (sample person)"} value={person?.id} options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ")})` }))} onChange={(e: any) => setPersonId(e.target.value)} agent={{ id: "run.person", description: "Which sample person the app is signed in as" }} />
+        <Select label={live ? "Using it as" : "Signed in as (sample person)"} value={person?.id} options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.roles.join(", ")})` }))} onChange={(e: any) => { home(); setPersonId(e.target.value); }} agent={{ id: "run.person", description: "Which sample person the app is signed in as" }} />
         {!live ? <p className="studio-meta">Not published yet: sample data</p> : null}
         <ToStudio appId={appId} />
       </div>
       <NoticeBar appId={appId} />
       {!live && person ? <Inbox appId={appId} live={false} as={person.id} /> : null}
-      <AppBoundary key={`${view.version}:${person?.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
+      <AppBoundary key={`${view.version}:${person?.id}`} what="The app"><AppView definition={view.definition} client={client} tokens={kitTokens} location={location} onLocationChange={onLocationChange} adapt="container" data-non-agent="the app is operated by its own people here; the studio's agent works in the builder" /></AppBoundary>
     </div>
   );
 }

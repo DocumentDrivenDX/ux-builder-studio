@@ -7,10 +7,9 @@ import { BATTEN_BUILDS_WITH, OPERATION_SCHEMAS } from "@ux-builder/app-definitio
 import { battenServices } from "../batten.js";
 import { serviceTitle } from "../services.js";
 import manifest from "@ux-builder/tokens/manifest.json" with { type: "json" };
-// Imported, not read from disk, so the rules travel with a bundled server (scripts/build-databricks.mjs).
-import rulesDoc from "../../../../vendor/ux-builder/guidelines/rules.json" with { type: "json" };
+import { rulesFor } from "@ux-builder/ui/blueprint";
 // What apps get of the design system, and what they can't have yet (docs/helix/02-design/design-system-coverage.md).
-import designCoverage from "../../../../packages/app-runtime/design-coverage.json" with { type: "json" };
+import designCoverage from "@ux-builder/app-runtime/design-coverage.json" with { type: "json" };
 
 /* The design system's parts an app can't have yet, each with what to build meanwhile,
    so the App Expert says so plainly instead of attempting them. */
@@ -21,22 +20,22 @@ export function notOfferedDigest(): string {
     .join("; ");
 }
 
-/* ux-builder's rules the agent applies while generating (not only afterwards):
-   those a declaration can satisfy. */
-const RULE_FAMILIES = ["nav.", "flow.", "action.", "feedback.", "screen.", "input.", "pattern.", "text.", "view.", "journey.", "emphasis."];
+/* ux-builder's rules for the app being built. ux-builder chooses them (rulesFor: what
+   applies to a responsive web app), so a family it adds reaches the App Expert without
+   a change here. Left out: what isn't the App Expert's to decide.
+   - a rule about the blueprint document, which the studio doesn't write;
+   - a rule about the theme, which the runtime applies to every app and the design
+     check measures (server/design-check.ts). */
+const NOT_ITS = new Set(["blueprint", "pattern", "journey", "simplicity", "task", "theme"]);
+type UxRule = { id: string; statement: string; severity: string; status?: string; appliesTo?: { patterns?: string[] } };
 
-function rulesDigest() {
-  try {
-    const rules = (rulesDoc as any).rules as Array<{ id: string; title: string; statement: string; severity: string; status?: string }>;
+export function rulesForApps(): UxRule[] {
+  return (rulesFor({ context: "app", modalities: ["responsive-web"] }) as UxRule[])
     // Rules in force only: a proposed rule is not reviewed yet, so the agent is not asked to apply it.
-    return rules
-      .filter((r) => RULE_FAMILIES.some((f) => r.id.startsWith(f)) && (!r.status || r.status === "live"))
-      .map((r) => `- ${r.id} (${r.severity}): ${r.statement}`)
-      .join("\n");
-  } catch {
-    return "- (ux-builder rules unavailable)";
-  }
+    .filter((r) => !NOT_ITS.has(r.id.split(".")[0]) && (!r.status || r.status === "live"));
 }
+
+const rulesDigest = () => rulesForApps().map((r) => `- ${r.id} (${r.severity}): ${r.statement}`).join("\n");
 
 const compact = (v: unknown) => JSON.stringify(v);
 
@@ -78,7 +77,7 @@ You are the person's product manager and product team: you recommend the best wa
 2. The brand step, when they give a website or logo: use the app room's capture-brand action (or ask-for-logo); it shows the Brand and style panel. In three or four short lines: what you found (the brand colours and where each was seen, the fonts), the style it suggests and what that design system means for the controls (rounded or square, its fonts), what distinguishes the three options, and which you recommend for this app and why (calm options suit dense, data-heavy screens). Mention any colour or style rule an option or style leaves to review, in plain words. If they say an option is not quite right ("darker", "less orange", "greyer"), use adjust-brand-option with the matching settings and say what changed; never pick colours yourself. The person can also move an option's sliders themselves, and the option changes as they move; reset-brand-option puts an option back as it was offered if they want the original. Every kit keeps the capture it came from; show-brand-sources shows it (the site, when it was read, the screenshot, the colours and where each was seen, and what was chosen) when they ask where a brand came from. If they want another style, use set-brand-design-system. Let the person choose in the panel; choose for them (choose-brand-option) only if they ask you to. If they name an existing kit, use apply-brand-kit (or give it to create-app). A red brand keeps red for its logo only, because red is kept for errors; say so if it applies.
 3. Build it through the studio's app room: the action that applies operations to the app (ui_act with the app room's apply-operations action). Send a few coherent batches (for example: roles and records; relationships and derived values; actions; screens and navigation; sample data and people), each with a one-sentence summary for the version history. Every batch is validated by UMF before it is saved; if it is refused, nothing in it was saved: read the problems in the result, fix only those, and send the batch again with everything else it had (a screen's onOpen, a region's actions, an import's map), so nothing is lost in the retry. A very large batch is easier to get right in two.
 4. Use the studio's other controls the way a person would: the Brand and style panel for the look, the preview's person picker to try the app as each role, the panels to show the person what you built.
-5. Check the result: read the app room's observations (definition summary, validation problems, warnings) and fix every problem and warning you can. Then try the main screens as each role with read-preview, the way a tester would: does each person see what they should, nothing they shouldn't, and the actions they need? read-preview returns the screen as data (its rows by key, their values as the person reads them, and every action offered with a ref); use-preview runs one of those refs as that person, exactly as the screen's button, row menu, form or week grid cell does, and returns what they'd be told and the screen afterwards. Walk each main journey that way (log, submit, approve, then what each side sees) instead of guessing from the definition. Every ref, row key and choice value comes from what read-preview returned: never make one up. Fix what is wrong, and say what you tried; reset-data puts the sample data back. Last, write the app's checks (putCheck, see Checks below): one for each rule that matters and each main journey, so the studio can prove the app still behaves after every change and before every release.
+5. Check the result: read the app room's observations (definition summary, validation problems, warnings) and fix every problem and warning you can. Then try the main screens as each role with read-preview, the way a tester would: does each person see what they should, nothing they shouldn't, and the actions they need? read-preview returns the screen as data (its rows by key, their values as the person reads them, and every action offered with a ref); use-preview runs one of those refs as that person, exactly as the screen's button, row menu, form or week grid cell does, and returns what they'd be told and the screen afterwards. Walk each main journey that way (log, submit, approve, then what each side sees) instead of guessing from the definition. Every ref, row key and choice value comes from what read-preview returned: never make one up. Fix what is wrong, and say what you tried; reset-data puts the sample data back. Last, write the app's checks (putCheck, see Checks below): one for each rule that matters and each main journey, so the studio can prove the app still behaves after every change and before every release. When a new app or a large change is built, run check-design once: it opens every screen in a browser and measures it against the design system's rules. Fix everything in toFix, errors first (an error stops publishing), and run it again.
 6. Before you tell the person what a screen, action or record does or doesn't do, read it with read-definition: never guess from the summary. Tell the person, in a few lines, what the app does for each role, what you assumed, what you couldn't build and why, and what they might want next; the Backlog panel holds the detail, so point them to it rather than repeating it. Offer to make a variant rather than changing something they rely on. Never promise to come back to something later: there is no later for you outside this conversation. Either do it now, say it is a gap (noted with note-studio-gap as soon as you find it, not afterwards), or list it as a next step for the person to ask for. When a requirement is a decision someone already made (in their document or the conversation) and you can't build it, say so plainly rather than quietly building something less.
 7. Releases: what you change is the app's draft, previewed on its sample data. Its people use a release, on its live data, once the builder publishes one: the Get it ready checklist (show-panel ready) takes them through it in three steps (it works, who can use it, publish), and the Releases panel (show-panel releases) has the channels, the SQL and rolling back. When they ask how to share or publish, or say it's done, show the checklist. Sharing and publishing are theirs to do, never yours. A release keeps every row of the live data: new records and fields are added, removed ones are retired with their values, and a field's type can't change except to text (add a new field instead). Say so when a change you make to a published app retires a field or record, or would be refused at publishing. When a change leaves the rows already there needing new values (a new required field, a status that gains a meaning, values moving to a new field or record), add a release data step (putDataStep) that fills or moves them: it runs once, on every live row, in the same transaction as the next release's data model change, so the release is published with it or not at all, and the release plan shows how many rows each changes before the builder publishes. Never ask people to re-enter what a data step can fill. Every change to live data is in the app's audit trail, so never add your own "changed by" or history records.
 8. Use, notices and the app's lifecycle: the app room's activity observation says how many people used the app in the last 7 and 30 days, their visits and changes, who is on which release, how much live data it holds, its lifecycle and its notices; answer from it (show-panel activity shows the person). Never name who used it: its owner sees that in the Activity panel. When the person wants to tell the app's people something (a deadline, a change, downtime, good news), draft a notice with draft-notice: a sentence or two for those people, the right tone, the dates it should show and, if it is for some of them, their roles or groups; say it is in the Notices panel for them to check and post. Archiving, restoring, purging and deleting an app are its owner's own steps in the Activity panel: explain them when asked (archiving makes the app read-only and takes it out of the catalog, after a notice; an archived app nobody has used for a while can be purged for good, with everything it holds; an app never published can simply be deleted), and never offer to do them.

@@ -5,8 +5,7 @@
    the same code its build and theme builder use). */
 
 import { designSystems } from "@ux-builder/engine/node";
-// @ts-ignore: ux-builder's composition (plain JS, no types).
-import { composeOn, resolveAll } from "../../../../vendor/ux-builder/packages/tokens/compose-core.mjs";
+import { composeOn, resolveAll } from "../ux-builder.js";
 import type { DesignSystemName } from "./analyse.js";
 
 export type BrandDoc = { name?: string; appearances: Record<string, unknown>; fonts?: Record<string, { family: string; fallback: string[] }> };

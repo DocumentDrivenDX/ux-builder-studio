@@ -10,15 +10,17 @@
     "vendor/ux-builder/packages/tokens",
     "vendor/ux-builder/packages/ui",
     "vendor/ux-builder/packages/visuals",
-    "vendor/ux-builder/packages/engine"
+    "vendor/ux-builder/packages/engine",
+    "vendor/ux-builder/packages/audit"
   ],
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev": "npm run dev --workspace @ux-builder/studio",
-    "test": "npm test --workspace @ux-builder/app-definition && npm test --workspace @ux-builder/studio",
+    "test": "npm test --workspace @ux-builder/app-definition && npm test --workspace @ux-builder/app-audit && npm test --workspace @ux-builder/studio",
     "typecheck": "npm run typecheck --workspace @ux-builder/studio",
     "check": "npm run typecheck && npm test && npm run oui:check --workspace @ux-builder/studio",
     "e2e": "npm run e2e --workspace @ux-builder/studio",
+    "app:audit": "node packages/app-audit/src/cli.mjs",
     "batten:local": "node scripts/batten-local.mjs"
   },
   "engines": {
@@ -26,6 +28,7 @@
     "npm": ">=11"
   },
   "overrides": {
+    "playwright": "1.65.1",
     "ws": "^8.23.0",
     "happy-dom": "^21.0.4",
     "@joshwooding/vite-plugin-react-docgen-typescript": "^0.9.1"

@@ -169,7 +169,8 @@ export async function buildRecords(out, settings) {
   if (settings.python && !existsSync(settings.python)) throw new Error(`BATTEN_PYTHON names ${settings.python}, which does not exist`);
   if (settings.deployed && !existsSync(settings.deployed)) throw new Error(`STUDIO_RECORDS_DEPLOYED names ${settings.deployed}, which does not exist`);
   if (!existsSync(settings.roster)) throw new Error(`The roster ${settings.roster} does not exist`);
-  const { packBundle, bunBuild, bundlePage } = await import("../../../scripts/batten-bundle.mjs");
+  const { packBundle, bunBuild } = await import("../../../scripts/batten-bundle.mjs");
+  const { bundlePage } = await import("@ux-builder/app-runtime/bundle-page");
   const { studioRecords, companionCapabilities } = await import("../deploy/studio-records.mjs");
   const records = join(out, "records");
   const deployment = join(records, "deployment");
@@ -188,7 +189,7 @@ export async function buildRecords(out, settings) {
   console.log("records: the hosted worker and renderer");
   bunBuild(["packages/app-definition/src/hosted-postgres-worker.mjs", "--target=node", "--outfile", join(deployment, "worker.mjs")]);
   const web = join(records, ".web");
-  bundlePage("packages/app-runtime/src/hosted-postgres.tsx", web, doc);
+  bundlePage("src/hosted-postgres.tsx", web, doc);
   cpSync(join(web, "hosted-postgres.js"), join(deployment, "app.js"));
   cpSync(join(web, "hosted-postgres.css"), join(deployment, "app.css"));
   rmSync(web, { recursive: true, force: true });

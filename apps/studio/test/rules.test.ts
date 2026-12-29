@@ -23,3 +23,13 @@ test("the App Expert is given only rules in force", async () => {
   assert.ok(ids.length > 10);
   assert.deepEqual(ids.filter((id) => !catalog.has(id)), []);
 });
+
+test("ux-builder chooses the App Expert's rules: every live one for a responsive web app, but those the studio or its runtime settles", async () => {
+  const { rulesForApps } = await import("../server/agent/knowledge.ts");
+  // @ts-ignore plain JS
+  const { rulesFor } = await import("@ux-builder/ui/blueprint");
+  const given = new Set(rulesForApps().map((r) => r.id));
+  const left = (rulesFor({ context: "app", modalities: ["responsive-web"] }) as Array<{ id: string; status?: string }>).filter((r) => (!r.status || r.status === "live") && !given.has(r.id));
+  assert.deepEqual([...new Set(left.map((r) => r.id.split(".")[0]))].sort(), ["blueprint", "journey", "pattern", "simplicity", "task", "theme"]);
+  assert.ok(given.has("modal.unsaved-changes") && given.has("layout.panes-by-size") && given.has("consistency.same-kind"));
+});
