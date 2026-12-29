@@ -161,7 +161,7 @@ What the studio aims to do over the next three months, and what each step waits 
 | `packages/app-definition` | The `umf.app`, `umf.ux` and `umf.connect` vocabularies, app profile 0.1, the expression language, the engine, connections, checks, the typed operations, and the diagrams read from a definition |
 | `examples/apps` | Apps made with the studio, as their UMF documents (no code), e.g. Timesheets |
 | `packages/app-runtime` | Renders a definition with ux-builder widgets and patterns only; each screen has its own address (`#screen/key`). `standalone/` is an app on its own page, on its sample data |
-| `packages/app-audit` | Opens every screen of a definition and runs ux-builder's audit on it, without the studio: `npm run app:audit -- examples/apps/timesheets.umf.json`. The studio runs it as the design check, and an error stops a release |
+| `packages/app-audit` | Opens every screen of a definition and runs ux-builder's audit on it, without the studio: `npm run app:audit -- examples/apps/timesheets.umf.json`. The studio runs it as the design check, and an error stops a release; a deployed studio has the page built ahead (`apps/studio/scripts/design-check-bundle.mjs`) |
 | `vendor/ux-builder` | ux-builder, as a submodule pinned to a commit |
 | `vendor/batten` | Batten, as a submodule pinned to a commit: its service inventory and its UMF vocabularies, which the studio reads and never copies |
 | `patches/` | The studio's own changes to ux-builder, not merged there yet; `npm run setup` applies them |

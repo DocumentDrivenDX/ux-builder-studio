@@ -11,7 +11,7 @@
    or without, only when its browsers are closed. */
 
 import type { chromium as Chromium } from "playwright";
-import { resolve } from "node:path";
+import { bundledChromium } from "../browser.js";
 import { LIMITS, startGuard, type Guard } from "./guard.js";
 import { PAGE_FACTS, type PageFacts } from "./page-facts.js";
 
@@ -80,22 +80,11 @@ async function refusal(page: Page, status: number | undefined) {
 /** Why this studio reads no websites, if it doesn't (STUDIO_BROWSER=none turns it off). */
 export const websitesOff = () => (process.env.STUDIO_BROWSER === "none" ? "This studio doesn't read websites. Start from the organisation's logo or another image file instead." : null);
 
-/* Where the studio has no system browser (a Databricks App), a self-contained
-   Chromium build, unpacked at deploy time (deploy/databricks/install.mjs) into
-   STUDIO_CHROMIUM_DIR with its own libraries and fonts. The app's container
-   allows no browser sandbox, so there the guard and the short environment
-   below are all that stand between a page and the studio. */
+/* A deployed studio's own browser instead (../browser.ts). It has no sandbox there, so the
+   guard and the short environment below are all that stand between a page and the studio. */
 function attempts(): Attempt[] {
-  const dir = process.env.STUDIO_CHROMIUM_DIR ? resolve(process.env.STUDIO_CHROMIUM_DIR) : null;
-  if (!dir) return ATTEMPTS;
-  return [{
-    name: "Chromium (bundled)",
-    launch: {
-      executablePath: `${dir}/chromium`, headless: true, chromiumSandbox: false,
-      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-      env: { LD_LIBRARY_PATH: [`${dir}/lib`, `${dir}/swiftshader`, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"), FONTCONFIG_PATH: `${dir}/fonts` },
-    },
-  }];
+  const launch = bundledChromium();
+  return launch ? [{ name: "Chromium (bundled)", launch }] : ATTEMPTS;
 }
 
 /* Playwright, loaded when a browser is needed; the deployed studio has its core only. */

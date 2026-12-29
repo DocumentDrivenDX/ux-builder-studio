@@ -12,21 +12,20 @@
 import { audit } from "@ux-builder/audit";
 import { rules } from "@ux-builder/ui/blueprint";
 import { chromium } from "playwright";
+import { LANES, launchOptions } from "./browser.mjs";
 import { serveApp } from "./page.mjs";
 import { addressOf, visitsFor } from "./visits.mjs";
 
 export { serveApp, visitsFor, addressOf };
 
 const WIDTHS = [390, 1280];
-/* Pages audited side by side: each has its own browser. */
-const LANES = 3;
 const READY = ".app-rt-screen:not([aria-busy])";
 const TITLES = new Map(rules.map((r) => [r.id, r.title]));
 
 /* Every screen opens: it is shown (not an error page, not a fault) and nothing is thrown.
    The audit measures what is on the page, so it can't say that by itself. */
 async function openAll(visits, url) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(launchOptions());
   const failed = new Map();
   try {
     const queue = [...visits];
@@ -69,7 +68,7 @@ export async function auditApp(definition, { widths = WIDTHS, appearances = ["li
     const good = visits.filter((v) => !failed.has(v)).map(url);
     const lanes = Array.from({ length: Math.min(LANES, good.length) }, (_, i) => good.filter((_, j) => j % LANES === i));
     const reports = await Promise.all(lanes.map((urls, i) =>
-      audit({ urls, themes: [theme], appearances, widths, modalities: ["responsive-web"], contrast, wait: READY, cwd: import.meta.dirname, out: out ? `${out}/${i + 1}` : null })));
+      audit({ urls, themes: [theme], appearances, widths, modalities: ["responsive-web"], contrast, wait: READY, launch: launchOptions(), cwd: import.meta.dirname, out: out ? `${out}/${i + 1}` : null })));
 
     /* The same thing on several elements or screens is one finding, with where it was seen (sizes and ratios aside). */
     const merged = new Map();

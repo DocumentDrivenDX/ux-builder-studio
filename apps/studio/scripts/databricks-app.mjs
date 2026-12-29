@@ -99,8 +99,8 @@ export function appYaml(template, { appUrl, builderGroups, model, secretScope, r
 }
 
 /* package.json: no dependencies of the studio's own (they are bundled), but these. */
-export function packageJson({ playwrightVersion, chromiumVersion, sharpVersion, records = false }) {
-  return JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: records ? "node start.mjs" : "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": chromiumVersion, sharp: sharpVersion } }, null, 2) + "\n";
+export function packageJson({ playwrightVersion, chromiumVersion, sharpVersion, designCheck = {}, records = false }) {
+  return JSON.stringify({ name: "ux-builder-studio-databricks", private: true, type: "module", engines: { node: ">=22" }, scripts: { build: "node install.mjs", start: records ? "node start.mjs" : "node server/main.mjs" }, dependencies: { "playwright-core": playwrightVersion, "@sparticuz/chromium": chromiumVersion, sharp: sharpVersion, ...designCheck } }, null, 2) + "\n";
 }
 
 /* The settings the records host is built with, from the environment, or a plain refusal. */

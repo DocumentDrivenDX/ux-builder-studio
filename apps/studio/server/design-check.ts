@@ -6,19 +6,24 @@
    definition, and says it: in the Rules panel, to the App Expert (check-design) and
    before publishing, where an error stops the release.
 
-   It needs bun and a browser. A studio without them (STUDIO_BROWSER=none, or one
-   deployed without the audit) says the check is off, and publishing goes on without it. */
+   It needs a browser, and the page it opens the app on: built for each app with bun, or
+   in a deployed studio built ahead for any app (scripts/design-check-bundle.mjs). A studio
+   without them (STUDIO_BROWSER=none, or one deployed without the audit) says the check is
+   off, and publishing goes on without it. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { constants, setPriority } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type { AppDefinition } from "@ux-builder/app-runtime/contract";
+import { bundledChromium } from "./browser.js";
 
 export type DesignFinding = { severity: "error" | "warning"; rule: string; title: string; message: string; fix: string | null; screens: string[]; seen: string[]; count: number; whose: "app" | "studio" };
 export type DesignReport = { theme: string; screens: Array<{ screen: string; person: string }>; notOpened: Array<{ screen: string; why: string }>; errors: number; warnings: number; findings: DesignFinding[]; ms: number };
 export type DesignCheck = { status: "off" | "failed"; why: string } | { status: "running" } | { status: "done"; report: DesignReport };
 
-const TIME_LIMIT = 120_000;
+// About 10 seconds on a laptop; a deployed studio has less to run it on.
+const TIME_LIMIT = 240_000;
 const KEEP = 30;
 type Run = (definition: AppDefinition) => Promise<DesignReport>;
 let run: Run | null = null;
@@ -35,8 +40,14 @@ function keyOf(definition: AppDefinition) {
 
 /* The audit in its own process, with only the environment it needs (never the studio's keys). */
 const audited = (cli: string): Run => (definition) => new Promise((ok, no) => {
-  const env = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : [])));
+  const browser = bundledChromium();
+  const page = process.env.STUDIO_DESIGN_CHECK_PAGE;
+  const env: Record<string, string> = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : [])));
+  if (browser) env.APP_AUDIT_BROWSER = JSON.stringify(browser);
+  if (page) env.APP_AUDIT_PAGE = resolve(page);
   const child = spawn(process.execPath, [cli, "-", "--json"], { env, stdio: ["pipe", "pipe", "pipe"] });
+  // People using the studio come first: it shares this machine with it.
+  try { if (child.pid) setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it runs as it is */ }
   let out = "", err = "";
   const stop = () => child.kill();
   process.once("exit", stop);
