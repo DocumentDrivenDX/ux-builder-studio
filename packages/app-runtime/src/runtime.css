@@ -471,6 +471,8 @@
 .app-rt-grid__day, .app-rt-grid__total-head { text-align: end; }
 .app-rt-grid__date { color: var(--piq-color-text-strong); font-weight: var(--piq-font-weight-strong); }
 .app-rt-grid__day[data-today], .app-rt-grid__cell[data-today] { background: var(--piq-color-surface-sunken); }
+/* On the sunken surface, muted text falls under 4.5:1 in some themes. */
+.app-rt-grid__table thead .app-rt-grid__day[data-today] { color: var(--piq-color-text); }
 .app-rt-grid__cell[data-weekend] .app-rt-grid__input { background: var(--piq-color-surface-sunken); }
 .app-rt-grid__total { color: var(--piq-color-text-strong); text-align: end; white-space: nowrap; }
 .app-rt-grid__grand { font-weight: var(--piq-font-weight-strong); }
@@ -527,7 +529,7 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.app-rt-grid__daypick[data-weekend] { background: var(--piq-color-surface-sunken); }
+.app-rt-grid__daypick[data-weekend] { background: var(--piq-color-surface-sunken); color: var(--piq-color-text); }
 .app-rt-grid__daypick:hover { border-color: var(--piq-color-text-muted); }
 .app-rt-grid__daypick:focus-visible { outline: var(--piq-focus-ring); outline-offset: var(--piq-focus-offset); }
 .app-rt-grid__daypick[aria-pressed="true"] { border-color: var(--piq-color-accent); background: var(--piq-color-accent); color: var(--piq-color-on-accent); }

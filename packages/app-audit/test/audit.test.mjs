@@ -66,3 +66,10 @@ test("Timesheets has no design errors; a screen that fails to draw is one, namin
   assert.ok(a.screens.length >= 14);
   assert.deepEqual(b.findings.filter((f) => f.rule === "screen.opens").map((f) => f.screens), [["projects"]]);
 });
+
+test("Timesheets has no design errors in the plain theme either, whose muted text is closest to the contrast minimum", async () => {
+  const doc = timesheets();
+  ux(doc).look.theme = "plain";
+  const r = await auditApp(doc, { appearances: ["light"] });
+  assert.deepEqual(r.findings.filter((f) => f.severity === "error"), []);
+});
