@@ -35,16 +35,16 @@ Every row and receipt is kept, or Batten says what it can't carry out and leaves
 | Rules, roles, actions, calculated values, screens | Carried out |
 | A new optional field | Carried out; old rows have it empty |
 | Sample rows | Ignored: samples are only for a new store |
-| A new optional field that is a choice from a list, or a link to another record | Refused |
-| One more choice on a field that has them | Refused |
+| A new optional field that is a choice from a list, or a link to another record | Carried out |
+| One more choice on a field that has them | Carried out |
+| A new record | Carried out; it starts empty, without its samples |
 | A new required field | Refused: the definition has no default to give old rows |
-| A new record | Refused |
 | Renaming, removing or resizing a field, or making it required or optional | Refused |
 | Going back to the build before a new field | Refused, as removing a field. Its other changes can be undone in a build that keeps the field |
 
 ## What stands in the way of using this for real
 
-- It needs Batten's `AppEngine` (Batten's SD-050) and its release formats `batten.bundle/3` and `umf.app.postgres/1`, which are proposed and not on Batten's main branch yet. The studio's own `vendor/batten` still runs the Node worker and the older formats.
+- It needs Batten's `AppEngine` (Batten's SD-050) and its release formats `batten.bundle/3` and `umf.app.postgres/1`, which are proposed and not on Batten's main branch yet. New records, links and choices on an app with data need one more Batten change, also proposed. The studio's own `vendor/batten` still runs the Node worker and the older formats.
 - The tables' SQL comes from a private Batten function (`compile_install_statements`).
 - Every call reads all of the app's rows, at most 1,000 a table and 4 MB in all.
 - Only the local host, with the sample people and the date the samples are set in.

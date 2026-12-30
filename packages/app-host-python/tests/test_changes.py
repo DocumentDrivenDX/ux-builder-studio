@@ -24,10 +24,6 @@ KEYED = {"key": "11111111-1111-4111-8111-111111111111"}
 # What Batten says of each change it can't carry out.
 REFUSED = {
     "required-field": "time_entry.place: new required field has no default",
-    "new-choice": "time_entry.place: key or constraint changed",
-    "one-more-choice": "project.status: key or constraint changed",
-    "new-record": "holiday: new tables are not supported",
-    "new-link": "time_entry.client_id: key or constraint changed",
     "rename-field": "budget.note: field was removed or renamed",
     "remove-field": "budget.note: field was removed or renamed",
     "bigger-number": "time_entry.hours: key or constraint changed",
@@ -42,6 +38,9 @@ def rows(host: Host) -> dict[str, Any]:
     found: dict[str, Any] = {id: {} for id in stored}
     for person in ("alex", "priya", *(p["id"] for p in IDX.app["samples"]["identities"])):
         for id, seen in host.sign_in(person).sees()["records"].items():
+            # A record that a change adds starts empty.
+            if id not in found:
+                assert not seen, (id, seen)
             for row in seen:
                 found[id].setdefault(row["$key"], {}).update({n: row.get(n) for n in stored[id] if row.get(n) is not None})
     return found
@@ -106,6 +105,14 @@ class Changes(unittest.TestCase):
             self.assertGreater(places.count(None), 1)
 
         self.updated("place", then)
+
+    def test_a_new_record_a_link_and_choices(self) -> None:
+        def then(host: Host, who: Person, at: str) -> None:
+            self.assertEqual(code(who.call("log-time", LOG)), "ok")
+
+        for change in ("new-record", "new-link", "new-choice", "one-more-choice"):
+            with self.subTest(change=change):
+                self.updated(change, then)
 
     def test_sample_rows_stay_out_of_an_installed_app(self) -> None:
         self.updated("sample-rows", lambda host, who, at: None)
