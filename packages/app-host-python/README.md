@@ -19,6 +19,29 @@ transaction. In it, Batten reads the rows and asks the engine what the call come
 the row changes and records the receipt. A repeated call gets the first answer. So the rules are
 checked against the same rows the change is made to, and nobody reaches a table except through an action.
 
+## Changing an app that has data
+
+An app's store outlives its builds. A changed app doesn't start on it until it's told to:
+
+```sh
+npm run batten:python -- app.umf.json --batten <batten checkout> --update
+```
+
+Every row and receipt is kept, or Batten says what it can't carry out and leaves the store as it was
+(`tests/test_changes.py`, on Timesheets).
+
+| Change | On an app with data |
+|---|---|
+| Rules, roles, actions, calculated values, screens | Carried out |
+| A new optional field | Carried out; old rows have it empty |
+| Sample rows | Ignored: samples are only for a new store |
+| A new optional field that is a choice from a list, or a link to another record | Refused |
+| One more choice on a field that has them | Refused |
+| A new required field | Refused: the definition has no default to give old rows |
+| A new record | Refused |
+| Renaming, removing or resizing a field, or making it required or optional | Refused |
+| Going back to the build before a new field | Refused, as removing a field. Its other changes can be undone in a build that keeps the field |
+
 ## What stands in the way of using this for real
 
 - It needs Batten's `AppEngine` (Batten's SD-050), which is proposed and not on Batten's main branch yet.

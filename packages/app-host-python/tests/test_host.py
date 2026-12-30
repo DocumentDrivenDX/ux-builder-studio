@@ -42,17 +42,17 @@ def instant(ago: timedelta = timedelta()) -> str:
 class Host:
     """The host on a store of its own, new unless one is given."""
 
-    def __init__(self, data: Path) -> None:
-        self.data = data
+    def __init__(self, data: Path, bundle: str = BUNDLE, *more: str) -> None:
+        self.data, self.bundle, self.more = data, bundle, more
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         self.start()
 
     def start(self) -> None:
-        self.log = tempfile.TemporaryFile("w+")
+        self.log = tempfile.TemporaryFile("w+")  # noqa: SIM115
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "app_host", BUNDLE, "--data", str(self.data), "--port", str(self.port)], stdout=self.log, stderr=subprocess.STDOUT
+            [sys.executable, "-m", "app_host", self.bundle, "--data", str(self.data), "--port", str(self.port), *self.more], stdout=self.log, stderr=subprocess.STDOUT
         )
         for _ in range(600):
             try:
@@ -63,7 +63,9 @@ class Host:
                     break
                 time.sleep(0.1)
         self.log.seek(0)
-        raise RuntimeError(self.log.read())
+        said = self.log.read()
+        self.log.close()
+        raise RuntimeError(said)
 
     def stop(self, how: int = signal.SIGTERM) -> None:
         self.process.send_signal(how)
