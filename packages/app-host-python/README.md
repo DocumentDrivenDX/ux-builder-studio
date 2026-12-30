@@ -1,7 +1,7 @@
 # An app on Batten with no Node
 
 Runs an app definition on the local host of current Batten, with the [Python app engine](../app-engine-python/)
-where Batten would start its Node worker. The host is one Python process and PostgreSQL.
+in Batten's place for one. The host is one Python process and PostgreSQL.
 
 ```sh
 (cd <batten checkout> && uv sync --frozen --all-packages)    # a branch that has SD-050
@@ -44,7 +44,7 @@ Every row and receipt is kept, or Batten says what it can't carry out and leaves
 
 ## What stands in the way of using this for real
 
-- It needs Batten's `AppEngine` (Batten's SD-050), which is proposed and not on Batten's main branch yet.
+- It needs Batten's `AppEngine` (Batten's SD-050) and its release formats `batten.bundle/3` and `umf.app.postgres/1`, which are proposed and not on Batten's main branch yet. The studio's own `vendor/batten` still runs the Node worker and the older formats.
 - The tables' SQL comes from a private Batten function (`compile_install_statements`).
 - Every call reads all of the app's rows, at most 1,000 a table and 4 MB in all.
 - Only the local host, with the sample people and the date the samples are set in.

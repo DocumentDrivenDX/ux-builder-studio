@@ -7,7 +7,7 @@
      npm run test:batten-python -- --batten <checkout>
 
    The app is the Timesheets example unless a file is given. --batten (or BATTEN_DIR) is a
-   checkout of Batten's main branch, prepared with `uv sync --frozen --all-packages`: the
+   checkout of Batten with SD-050 and no Node worker, prepared with `uv sync --frozen --all-packages`: the
    studio's own vendor/batten is an older one. An app's store is under apps/studio/.batten/python and
    outlives its builds: a changed app is refused until --update moves the store to it and keeps
    its rows, where Batten can. --fresh starts again from the samples. */

@@ -20,8 +20,10 @@ const channelsOf = (idx, actions) => Object.fromEntries(
 
 /** `deferred`: links between rows are checked once, after an action's last change, so
     an action may touch parents and children in any order. The studio's own records
-    turn it off: their deployed store was made without it. */
-export function prepareLocalApp(source, { deferred = true } = {}) {
+    turn it off: their deployed store was made without it.
+    `worker: false`: for a Batten with no Node worker, whose one format is
+    umf.app.postgres/1 (Batten SD-050). Only the format's name differs. */
+export function prepareLocalApp(source, { deferred = true, worker = true } = {}) {
   const document = JSON.parse(source);
   const invalid = checkProfile(document);
   if (invalid.length) throw new Error("Unsupported UMF app profile");
@@ -38,7 +40,7 @@ export function prepareLocalApp(source, { deferred = true } = {}) {
   }
   const channels = channelsOf(idx, actions);
   return {
-    format: "umf.app.local-postgres/2",
+    format: worker ? "umf.app.local-postgres/2" : "umf.app.postgres/1",
     sourceSha256: createHash("sha256").update(source).digest("hex"),
     physical: withTables(document, { deferred }),
     seed: sampleRows(idx).map(({ record, rows }) => ({ record: { element: record }, rows })),

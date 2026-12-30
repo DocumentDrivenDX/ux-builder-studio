@@ -2,7 +2,9 @@
    README, "Package the entire Studio app"; bundle format CONTRACT-015,
    batten.bundle/2): the app's exact UMF bytes, the umf.app.local-postgres/2
    preparation (prepareLocalApp), the app engine bundled as Batten's worker, and
-   the studio's renderer.
+   the studio's renderer. That is what vendor/batten runs. Batten's main branch has no
+   worker (SD-050): its batten.bundle/3 carries no program and the umf.app.postgres/1
+   preparation, which `worker: false` packs.
 
    Used by scripts/batten-local.mjs (Batten's local host) and by the studio's
    Databricks build when its records host runs there
@@ -34,11 +36,11 @@ export const BUNDLE_LIMIT = 4 * 1024 * 1024;
    any: for example the companions its host may serve (Batten SD-023).
    `studioRecords`: the studio's own records, whose deployed store is tied to the worker
    and tables it was made with (local-postgres-app-worker.mjs).
-   `worker: false`: leave the worker out, for a host that has the Python engine
-   (packages/app-host-python). */
+   `worker: false`: the format of Batten's main branch, for a host that has the Python
+   engine (packages/app-host-python). */
 export function packBundle(doc, at, { capabilities = null, studioRecords = false, worker = true } = {}) {
   const source = exportBytes(doc);
-  const prepared = prepareLocalApp(source, { deferred: !studioRecords });
+  const prepared = prepareLocalApp(source, { deferred: !studioRecords, worker });
   const work = mkdtempSync(join(tmpdir(), "batten-bundle-"));
   try {
     mkdirSync(join(work, "web"));
@@ -52,7 +54,7 @@ export function packBundle(doc, at, { capabilities = null, studioRecords = false
       ...(capabilities ? { "capabilities.json": Buffer.from(JSON.stringify(capabilities)) } : {}),
     };
     const manifest = Buffer.from(JSON.stringify({
-      format: "batten.bundle/2",
+      format: worker ? "batten.bundle/2" : "batten.bundle/3",
       application: { id: doc.id, sha256: sha256(source), path: "application.umf.json" },
       prepared: Object.fromEntries(Object.entries(members).map(([k, v]) => [k, sha256(v)])),
     }));
