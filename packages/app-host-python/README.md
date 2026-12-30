@@ -4,7 +4,7 @@ Runs an app definition on the local host of current Batten, with the [Python app
 where Batten would start its Node worker. The host is one Python process and PostgreSQL.
 
 ```sh
-git -C <batten checkout> switch main && (cd <batten checkout> && uv sync --frozen --all-packages)
+(cd <batten checkout> && uv sync --frozen --all-packages)    # a branch that has SD-050
 npm run batten:python -- --batten <batten checkout>         # Timesheets, at http://127.0.0.1:8830/
 npm run test:batten-python -- --batten <batten checkout>    # its tests, over HTTP
 ```
@@ -21,9 +21,7 @@ checked against the same rows the change is made to, and nobody reaches a table 
 
 ## What stands in the way of using this for real
 
-- It overrides a private method of Batten's prepared worker class (`AppWorkerPostgres._evaluate`),
-  which Batten's SD-037 removes. Batten needs a supported place for an engine in the host's process.
-- Batten's UMF tables, its Node-free path today, commit one table command at a time. An app's
-  action needs its rules and all its changes in one transaction.
+- It needs Batten's `AppEngine` (Batten's SD-050), which is proposed and not on Batten's main branch yet.
+- The tables' SQL comes from a private Batten function (`compile_install_statements`).
 - Every call reads all of the app's rows, at most 1,000 a table and 4 MB in all.
-- Only the local host, with the sample people. Only new stores: a changed app starts from its samples.
+- Only the local host, with the sample people and the date the samples are set in.
