@@ -1,0 +1,3358 @@
+{
+ "classes": {
+  "access": [
+   {
+    "id": "person-member",
+    "record": "person",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `owner`"
+   },
+   {
+    "id": "person-lead",
+    "record": "person",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`rows`",
+     "`some`",
+     "a field of the enclosing row"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "person-all",
+    "record": "person",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "project-member",
+    "record": "project",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "project-lead",
+    "record": "project",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "project-all",
+    "record": "project",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "assignment-member",
+    "record": "assignment",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `owner`"
+   },
+   {
+    "id": "assignment-lead",
+    "record": "assignment",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "assignment-all",
+    "record": "assignment",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "rate-lead",
+    "record": "rate",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "rate-all",
+    "record": "rate",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "budget-lead",
+    "record": "budget",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "budget-all",
+    "record": "budget",
+    "roles": [
+     "finance",
+     "leadership"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "entry-member",
+    "record": "time_entry",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `owner`"
+   },
+   {
+    "id": "entry-lead",
+    "record": "time_entry",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "entry-all",
+    "record": "time_entry",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "week-member",
+    "record": "timesheet_week",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `owner`"
+   },
+   {
+    "id": "week-lead",
+    "record": "timesheet_week",
+    "roles": [
+     "lead"
+    ],
+    "category": "refused",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`some`",
+     "`start-of-week`",
+     "a field of the enclosing row"
+    ],
+    "needs": "a stored `week_start` on time_entry, so that `related` can pair (person_id, week_start) with the week's; the expression subset has no form for a pairing on two fields",
+    "clause": "CONTRACT-092 Access: `APP_NOT_LOWERED`"
+   },
+   {
+    "id": "week-all",
+    "record": "timesheet_week",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "decision-member",
+    "record": "project_decision",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "decision-lead",
+    "record": "project_decision",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "decision-all",
+    "record": "project_decision",
+    "roles": [
+     "finance",
+     "leadership",
+     "admin"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   },
+   {
+    "id": "request-member",
+    "record": "change_request",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "request-lead",
+    "record": "change_request",
+    "roles": [
+     "lead"
+    ],
+    "category": "database",
+    "asWritten": false,
+    "outside": [
+     "`first`",
+     "`map`",
+     "`related`"
+    ],
+    "clause": "CONTRACT-092 Access: `via` or `related`; `where` for the row's own fields"
+   },
+   {
+    "id": "request-all",
+    "record": "change_request",
+    "roles": [
+     "finance",
+     "leadership"
+    ],
+    "category": "database",
+    "asWritten": true,
+    "clause": "CONTRACT-092 Access: `memberOfRole`"
+   }
+  ],
+  "policies": {
+   "edges": [
+    "assignment>project",
+    "budget>project",
+    "change_request>time_entry",
+    "person>assignment",
+    "project>assignment",
+    "project_decision>project",
+    "project_decision>timesheet_week",
+    "rate>project",
+    "time_entry>project",
+    "timesheet_week>time_entry"
+   ],
+   "cycles": [
+    "assignment > project"
+   ],
+   "cyclesWithMemberships": []
+  },
+  "recordsWithoutAccess": [
+   "client",
+   "task",
+   "month_lock"
+  ],
+  "derived": [
+   {
+    "id": "time_entry_week",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_month",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_person_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_project_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_project_code",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_client_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_client_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_task_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_lead_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_week_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_approval",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_locked",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_editable",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_person_rate_from",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_project_rate_from",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_bill_rate",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_amount",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_billable_hours",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_billable_label",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_open_requests",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "time_entry_summary",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_person_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_label",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_hours",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_billable_hours",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_leads",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_i_lead",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_is_mine",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_projects",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_approvals",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_status",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_waiting_on",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_waiting_on_me",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_awaiting_me",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_returned_reasons",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "timesheet_week_decisions",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_week_person_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_week_start",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_week_submitted_at",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_effective",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_project_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_is_mine",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_decision_i_lead",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_hours_this_week",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_billable_this_week",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_hours_this_month",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_billable_last_4_weeks",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_utilization",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_last_week_status",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_on_my_projects",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "person_status_label",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "assignment_person_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "assignment_project_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "assignment_i_lead",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_client_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_lead_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_i_lead",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_on_it",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_hours_used",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_value_used",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_budget_hours",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_budget_money",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_over_budget",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_budget_state",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_used_share",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "project_label",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "task_project_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "rate_applies_to",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "rate_on_my_project",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "budget_project_name",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "budget_on_my_project",
+    "category": "read-rows",
+    "reads": "summarises other rows",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_person_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_person",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_summary",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_hours",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_note",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_editable",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_entry_lead_id",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_requested_by",
+    "category": "read-rows",
+    "reads": "looks up another row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_applied",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_state",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_proposal",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_concerns_me",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_i_asked",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   },
+   {
+    "id": "change_request_i_lead",
+    "category": "read-rows",
+    "reads": "its own row",
+    "clause": "CONTRACT-092 Derived values [D-2, D-4]"
+   }
+  ],
+  "actions": [
+   {
+    "id": "log-time",
+    "roles": [
+     "member"
+    ],
+    "category": "handler",
+    "because": [
+     "DAY_LIMIT",
+     "WEEK_OPEN",
+     "MONTH_OPEN"
+    ],
+    "reads": [
+     "assignment",
+     "month_lock",
+     "project",
+     "project_decision",
+     "task",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "change-entry",
+    "roles": [
+     "member"
+    ],
+    "category": "handler",
+    "because": [
+     "EDITABLE",
+     "DAY_LIMIT"
+    ],
+    "reads": [
+     "month_lock",
+     "project",
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "remove-entry",
+    "roles": [
+     "member"
+    ],
+    "category": "handler",
+    "because": [
+     "EDITABLE",
+     "NO_REQUESTS"
+    ],
+    "reads": [
+     "change_request",
+     "month_lock",
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "submit-week",
+    "roles": [
+     "member"
+    ],
+    "category": "handler",
+    "because": [
+     "MONDAY",
+     "NOT_FUTURE",
+     "HAS_TIME"
+    ],
+    "reads": [
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "resubmit-week",
+    "roles": [
+     "member"
+    ],
+    "category": "handler",
+    "because": [
+     "RETURNED"
+    ],
+    "reads": [
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "withdraw-week",
+    "roles": [
+     "member"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "approve-project",
+    "roles": [
+     "lead",
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "PENDING"
+    ],
+    "reads": [
+     "project",
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "return-project",
+    "roles": [
+     "lead",
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "PENDING"
+    ],
+    "reads": [
+     "project",
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "request-change",
+    "roles": [
+     "lead",
+     "finance",
+     "leadership"
+    ],
+    "category": "handler",
+    "because": [
+     "ONE_OPEN"
+    ],
+    "reads": [
+     "change_request",
+     "time_entry"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "withdraw-request",
+    "roles": [
+     "lead",
+     "finance",
+     "leadership"
+    ],
+    "category": "handler",
+    "because": [
+     "OPEN"
+    ],
+    "reads": [
+     "change_request",
+     "time_entry"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "decline-request",
+    "roles": [
+     "member",
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "OPEN"
+    ],
+    "reads": [
+     "change_request",
+     "time_entry"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "correct-entry",
+    "roles": [
+     "finance"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "lock-month",
+    "roles": [
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "FORMAT",
+     "PAST",
+     "ALL_APPROVED"
+    ],
+    "reads": [
+     "month_lock",
+     "project_decision",
+     "time_entry",
+     "timesheet_week"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "add-client",
+    "roles": [
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "UNIQUE"
+    ],
+    "reads": [
+     "client"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "change-client",
+    "roles": [
+     "finance"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "add-project",
+    "roles": [
+     "finance"
+    ],
+    "category": "handler",
+    "because": [
+     "UNIQUE"
+    ],
+    "reads": [
+     "project"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "change-project",
+    "roles": [
+     "finance"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "add-task",
+    "roles": [
+     "finance",
+     "lead"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "assign-person",
+    "roles": [
+     "finance",
+     "lead"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "unassign-person",
+    "roles": [
+     "finance",
+     "lead"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "add-rate",
+    "roles": [
+     "finance",
+     "admin"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "add-budget",
+    "roles": [
+     "finance"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "change-budget",
+    "roles": [
+     "finance"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "add-person",
+    "roles": [
+     "admin"
+    ],
+    "category": "handler",
+    "because": [
+     "UNIQUE"
+    ],
+    "reads": [
+     "person"
+    ],
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "id": "change-person",
+    "roles": [
+     "admin"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "deactivate-person",
+    "roles": [
+     "admin"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   },
+   {
+    "id": "reactivate-person",
+    "roles": [
+     "admin"
+    ],
+    "category": "database",
+    "clause": "CONTRACT-092 Effects"
+   }
+  ],
+  "preconditions": [
+   {
+    "action": "log-time",
+    "code": "OWN_TIME",
+    "category": "database",
+    "route": "row-rule",
+    "outside": [],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Authorization: row rules for each command"
+   },
+   {
+    "action": "log-time",
+    "code": "POSITIVE_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "log-time",
+    "code": "QUARTER_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`*`",
+     "`round`"
+    ],
+    "note": "a list of 96 values, as a check has no arithmetic",
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "log-time",
+    "code": "ON_PROJECT",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "log-time",
+    "code": "ACTIVE_PROJECT",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "log-time",
+    "code": "TASK_ON_PROJECT",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "log-time",
+    "code": "BILLABLE_ALLOWED",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "log-time",
+    "code": "DAY_LIMIT",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`+`",
+     "`rows`",
+     "`sum`"
+    ],
+    "why": "a sum of the day's hours, plus the hours asked for",
+    "instead": "an aggregate `assert`, once CONTRACT-912 has one (D-13)",
+    "clause": "CONTRACT-092 Preconditions over aggregates [D-13]"
+   },
+   {
+    "action": "log-time",
+    "code": "WEEK_OPEN",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`count`",
+     "`first`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`start-of-week`"
+    ],
+    "why": "the week is worked out from the date, and a returned week is found through the latest decision",
+    "instead": "stored state on the week and its projects",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "log-time",
+    "code": "MONTH_OPEN",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`month`",
+     "`rows`",
+     "`some`"
+    ],
+    "why": "the month is worked out from the date",
+    "instead": "a lock that stores its first and last day, so that the date can be compared with both",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "change-entry",
+    "code": "OWN_TIME",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "change-entry",
+    "code": "EDITABLE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`coalesce`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`month`",
+     "`related`",
+     "`rows`",
+     "`some`",
+     "`start-of-week`",
+     "a field of the enclosing row",
+     "a field of the entity a parameter names"
+    ],
+    "why": "the approval comes from the week found by the entry's date and from the latest decision, and the lock from the entry's month",
+    "instead": "stored state on the week and its projects, with the entry locked by rule (D-15)",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "change-entry",
+    "code": "POSITIVE_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "change-entry",
+    "code": "QUARTER_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`*`",
+     "`round`"
+    ],
+    "note": "a list of 96 values, as a check has no arithmetic",
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "change-entry",
+    "code": "BILLABLE_ALLOWED",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`",
+     "a field of the entity a parameter names"
+    ],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "change-entry",
+    "code": "DAY_LIMIT",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`+`",
+     "`rows`",
+     "`sum`",
+     "a field of the entity a parameter names"
+    ],
+    "why": "a sum of the day's hours, plus the hours asked for",
+    "instead": "an aggregate `assert`, once CONTRACT-912 has one (D-13)",
+    "clause": "CONTRACT-092 Preconditions over aggregates [D-13]"
+   },
+   {
+    "action": "remove-entry",
+    "code": "OWN_TIME",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "remove-entry",
+    "code": "EDITABLE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`coalesce`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`month`",
+     "`related`",
+     "`rows`",
+     "`some`",
+     "`start-of-week`",
+     "a field of the enclosing row",
+     "a field of the entity a parameter names"
+    ],
+    "why": "the approval comes from the week found by the entry's date and from the latest decision, and the lock from the entry's month",
+    "instead": "stored state on the week and its projects, with the entry locked by rule (D-15)",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "remove-entry",
+    "code": "NO_REQUESTS",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`count`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "a field of the entity a parameter names"
+    ],
+    "why": "a request is open until the entry has the hours and note it proposed, which compares fields of two records",
+    "instead": "a stored state on the request, set to applied when the entry changes",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "submit-week",
+    "code": "OWN_WEEK",
+    "category": "database",
+    "route": "row-rule",
+    "outside": [],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Authorization: row rules for each command"
+   },
+   {
+    "action": "submit-week",
+    "code": "MONDAY",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`start-of-week`"
+    ],
+    "why": "the day of the week is worked out from the date",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "submit-week",
+    "code": "NOT_FUTURE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`today`"
+    ],
+    "why": "compares with today's date, and the lowering subset has no clock",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "submit-week",
+    "code": "NOT_YET",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`count`",
+     "`rows`"
+    ],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "submit-week",
+    "code": "HAS_TIME",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`count`",
+     "`rows`",
+     "`start-of-week`"
+    ],
+    "why": "each entry's week is worked out from its date",
+    "instead": "a stored `week_start` on time_entry",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "resubmit-week",
+    "code": "OWN_WEEK",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "resubmit-week",
+    "code": "RETURNED",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`coalesce`",
+     "`distinct`",
+     "`first`",
+     "`if`",
+     "`in` with a list that is not literal",
+     "`join`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`start-of-week`",
+     "a field of the enclosing row",
+     "a field of the entity a parameter names"
+    ],
+    "why": "the week's status joins the approvals of its entries",
+    "instead": "stored state on the week and its projects",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "withdraw-week",
+    "code": "OWN_WEEK",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "withdraw-week",
+    "code": "UNDECIDED",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`count`",
+     "`rows`",
+     "a field of the entity a parameter names"
+    ],
+    "record": "project_decision",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "approve-project",
+    "code": "PENDING",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`coalesce`",
+     "`count`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`start-of-week`",
+     "a field of the enclosing row"
+    ],
+    "why": "the approval of each entry comes from its week, found by date, and the latest decision",
+    "instead": "a stored state for each project of a submitted week",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "approve-project",
+    "code": "NOT_OWN",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "approve-project",
+    "code": "MAY_DECIDE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`in` with `user.roles` as the list",
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "return-project",
+    "code": "PENDING",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`coalesce`",
+     "`count`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`start-of-week`",
+     "a field of the enclosing row"
+    ],
+    "why": "the approval of each entry comes from its week, found by date, and the latest decision",
+    "instead": "a stored state for each project of a submitted week",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "return-project",
+    "code": "NOT_OWN",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "timesheet_week",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "return-project",
+    "code": "MAY_DECIDE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`in` with `user.roles` as the list",
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "return-project",
+    "code": "HAS_REASON",
+    "category": "database",
+    "route": "bind",
+    "outside": [],
+    "clause": "CONTRACT-092 Parameters: `REQUIRED`"
+   },
+   {
+    "action": "request-change",
+    "code": "KNOWN",
+    "category": "database",
+    "route": "row-rule",
+    "outside": [],
+    "record": "change_request",
+    "clause": "CONTRACT-092 Authorization: row rules for each command"
+   },
+   {
+    "action": "request-change",
+    "code": "HAS_REASON",
+    "category": "database",
+    "route": "bind",
+    "outside": [],
+    "clause": "CONTRACT-092 Parameters: `REQUIRED`"
+   },
+   {
+    "action": "request-change",
+    "code": "PROPOSES",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "change_request",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "request-change",
+    "code": "QUARTER_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`*`",
+     "`round`"
+    ],
+    "note": "a list of 97 values, as a check has no arithmetic",
+    "narrower": "a proposal over 24 hours is refused too; today it is accepted, though no entry can then have it",
+    "record": "change_request",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "request-change",
+    "code": "ONE_OPEN",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "`rows`",
+     "`some`"
+    ],
+    "why": "a request is open until the entry has the hours and note it proposed, which compares fields of two records",
+    "instead": "a stored state on the request, set to applied when the entry changes",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "withdraw-request",
+    "code": "MINE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "change_request",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "withdraw-request",
+    "code": "OPEN",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "a field of the entity a parameter names"
+    ],
+    "why": "a request is open until the entry has the hours and note it proposed, which compares fields of two records",
+    "instead": "a stored state on the request, set to applied when the entry changes",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "decline-request",
+    "code": "OPEN",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`first`",
+     "`if`",
+     "`map`",
+     "`related`",
+     "a field of the entity a parameter names"
+    ],
+    "why": "a request is open until the entry has the hours and note it proposed, which compares fields of two records",
+    "instead": "a stored state on the request, set to applied when the entry changes",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "decline-request",
+    "code": "MAY_DECLINE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`first`",
+     "`in` with `user.roles` as the list",
+     "`map`",
+     "`related`",
+     "a field of the entity a parameter names"
+    ],
+    "record": "change_request",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "decline-request",
+    "code": "HAS_RESPONSE",
+    "category": "database",
+    "route": "bind",
+    "outside": [],
+    "clause": "CONTRACT-092 Parameters: `REQUIRED`"
+   },
+   {
+    "action": "correct-entry",
+    "code": "POSITIVE_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "correct-entry",
+    "code": "QUARTER_HOURS",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`*`",
+     "`round`"
+    ],
+    "note": "a list of 96 values, as a check has no arithmetic",
+    "record": "time_entry",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "correct-entry",
+    "code": "HAS_REASON",
+    "category": "database",
+    "route": "bind",
+    "outside": [],
+    "clause": "CONTRACT-092 Parameters: `REQUIRED`"
+   },
+   {
+    "action": "lock-month",
+    "code": "FORMAT",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`cat`",
+     "`month`"
+    ],
+    "why": "checks the text by reading it as a date",
+    "instead": "a pattern on the field",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "lock-month",
+    "code": "PAST",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`month`",
+     "`today`"
+    ],
+    "why": "compares with today's month, and the lowering subset has no clock",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "lock-month",
+    "code": "NOT_LOCKED",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "month_lock",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "lock-month",
+    "code": "ALL_APPROVED",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`all`",
+     "`coalesce`",
+     "`first`",
+     "`if`",
+     "`map`",
+     "`month`",
+     "`related`",
+     "`rows`",
+     "`start-of-week`",
+     "a field of the enclosing row"
+    ],
+    "why": "reads the approval of every entry of the month",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "add-client",
+    "code": "UNIQUE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`lower`",
+     "`rows`",
+     "`some`"
+    ],
+    "why": "codes and emails are compared without regard to case",
+    "instead": "a case-insensitive unique constraint, which SD-035 defers",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "add-project",
+    "code": "UNIQUE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`lower`",
+     "`rows`",
+     "`some`"
+    ],
+    "why": "codes and emails are compared without regard to case",
+    "instead": "a case-insensitive unique constraint, which SD-035 defers",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "add-project",
+    "code": "CLIENT_OR_INTERNAL",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-project",
+    "code": "DATES",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "note": "change-project is held to it too, which it is not today",
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-task",
+    "code": "MAY_ADD",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`in` with `user.roles` as the list",
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "assign-person",
+    "code": "MAY_ASSIGN",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`in` with `user.roles` as the list",
+     "`rows`",
+     "`some`"
+    ],
+    "record": "project",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "assign-person",
+    "code": "NOT_YET",
+    "category": "database",
+    "route": "constraint",
+    "outside": [
+     "`rows`",
+     "`some`"
+    ],
+    "record": "assignment",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "unassign-person",
+    "code": "MAY_UNASSIGN",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "`in` with `user.roles` as the list",
+     "a field of the entity a parameter names"
+    ],
+    "record": "assignment",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "add-rate",
+    "code": "POSITIVE",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "rate",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-rate",
+    "code": "BILL_ON_PROJECT",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "rate",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-rate",
+    "code": "COST_FOR_PERSON",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "rate",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-budget",
+    "code": "POSITIVE",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "budget",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "change-budget",
+    "code": "POSITIVE",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "budget",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "add-person",
+    "code": "UNIQUE",
+    "category": "handler",
+    "route": "handler",
+    "outside": [
+     "`lower`",
+     "`rows`",
+     "`some`"
+    ],
+    "why": "codes and emails are compared without regard to case",
+    "instead": "a case-insensitive unique constraint, which SD-035 defers",
+    "clause": "CONTRACT-092 Handler actions [D-12]"
+   },
+   {
+    "action": "add-person",
+    "code": "TARGET",
+    "category": "database",
+    "route": "constraint",
+    "outside": [],
+    "record": "person",
+    "clause": "CONTRACT-092 Preconditions: a refusal-coded constraint (SD-035)"
+   },
+   {
+    "action": "deactivate-person",
+    "code": "ACTIVE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "person",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   },
+   {
+    "action": "reactivate-person",
+    "code": "INACTIVE",
+    "category": "database",
+    "route": "assert",
+    "outside": [
+     "a field of the entity a parameter names"
+    ],
+    "record": "person",
+    "clause": "CONTRACT-092 Preconditions: `assert` [D-3] (CONTRACT-912)"
+   }
+  ],
+  "checks": [
+   {
+    "id": "who-sees-what",
+    "category": "database",
+    "steps": 8,
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "billable-value",
+    "category": "database",
+    "steps": 3,
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "logging-rules",
+    "category": "handler",
+    "steps": 6,
+    "because": [
+     "log-time"
+    ],
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "decisions-per-project",
+    "category": "handler",
+    "steps": 15,
+    "because": [
+     "approve-project",
+     "submit-week",
+     "return-project"
+    ],
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "return-reopens-one-project",
+    "category": "handler",
+    "steps": 9,
+    "because": [
+     "log-time",
+     "change-entry",
+     "resubmit-week"
+    ],
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "change-requests",
+    "category": "handler",
+    "steps": 8,
+    "because": [
+     "request-change"
+    ],
+    "clause": "CONTRACT-092 Samples and checks"
+   },
+   {
+    "id": "month-close",
+    "category": "handler",
+    "steps": 5,
+    "because": [
+     "lock-month"
+    ],
+    "clause": "CONTRACT-092 Samples and checks"
+   }
+  ],
+  "problems": []
+ },
+ "counts": {
+  "access": {
+   "database": 24,
+   "refused": 1
+  },
+  "derived": {
+   "read-rows": 85
+  },
+  "actions": {
+   "handler": 14,
+   "database": 13
+  },
+  "preconditions": {
+   "database": 47,
+   "handler": 22
+  },
+  "checks": {
+   "database": 2,
+   "handler": 5
+  }
+ },
+ "rewrites": {
+  "compared": 2023,
+  "wrong": [],
+  "narrower": []
+ },
+ "expressionErrors": [
+  "lock-month FORMAT: EXPR_TYPE"
+ ],
+ "people": {
+  "alex": {
+   "roles": [
+    "member"
+   ],
+   "screens": 5,
+   "places": 621,
+   "rows": {},
+   "expressions": {
+    "values": {},
+    "shown": {}
+   },
+   "visibleOnly": {
+    "values": {
+     "project.lead_name": {
+      "count": 3,
+      "key": "int-admin",
+      "before": "Casey Morgan",
+      "after": "—"
+     },
+     "project.hours_used": {
+      "count": 3,
+      "key": "int-admin",
+      "before": 97.5,
+      "after": 19.5
+     },
+     "project.value_used": {
+      "count": 1,
+      "key": "nwh-dp",
+      "before": 21750,
+      "after": 0
+     },
+     "project.budget_hours": {
+      "count": 1,
+      "key": "nwh-dp",
+      "before": 600,
+      "after": 0
+     },
+     "project.budget_state": {
+      "count": 1,
+      "key": "nwh-dp",
+      "before": "Within budget",
+      "after": "No budget"
+     },
+     "project.used_share": {
+      "count": 1,
+      "key": "nwh-dp",
+      "before": 0.185,
+      "after": 0
+     },
+     "task.project_name": {
+      "count": 2,
+      "key": "har-fc-disc",
+      "before": "Demand forecasting",
+      "after": null
+     },
+     "time_entry.person_rate_from": {
+      "count": 13,
+      "key": "e1",
+      "before": "2026-09-01",
+      "after": null
+     },
+     "time_entry.project_rate_from": {
+      "count": 13,
+      "key": "e1",
+      "before": "2026-09-01",
+      "after": null
+     },
+     "time_entry.bill_rate": {
+      "count": 13,
+      "key": "e1",
+      "before": 190,
+      "after": 0
+     },
+     "time_entry.amount": {
+      "count": 13,
+      "key": "e1",
+      "before": 1140,
+      "after": 0
+     },
+     "change_request.requested_by": {
+      "count": 1,
+      "key": "c1",
+      "before": "Jordan Kim",
+      "after": null
+     }
+    },
+    "shown": {
+     "week (one timesheet week) › By project › Lead": {
+      "count": 4,
+      "before": "Casey Morgan",
+      "after": "—"
+     },
+     "Change requests › Open › Asked by": {
+      "count": 1,
+      "before": "Jordan Kim",
+      "after": null
+     }
+    }
+   },
+   "ifClosed": {
+    "rows": {
+     "client": {
+      "lost": 2,
+      "gained": 0
+     },
+     "task": {
+      "lost": 4,
+      "gained": 0
+     },
+     "month_lock": {
+      "lost": 1,
+      "gained": 0
+     }
+    },
+    "values": {
+     "project.client_name": {
+      "count": 1,
+      "key": "nwh-dp",
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "time_entry.client_name": {
+      "count": 13,
+      "key": "e1",
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "time_entry.task_name": {
+      "count": 13,
+      "key": "e1",
+      "before": "Delivery",
+      "after": null
+     }
+    },
+    "shown": {
+     "My week › Log time with a note › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "My week › Your week › Task": {
+      "count": 13,
+      "before": "Delivery",
+      "after": null
+     },
+     "All my time › Log time › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "All my time › All my time, newest first › under Project": {
+      "count": 13,
+      "before": "Delivery",
+      "after": null
+     },
+     "week (one timesheet week) › By project › under Project": {
+      "count": 2,
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "week (one timesheet week) › Time on this week › under Project": {
+      "count": 10,
+      "before": "Delivery",
+      "after": null
+     }
+    }
+   }
+  },
+  "sam": {
+   "roles": [
+    "member"
+   ],
+   "screens": 5,
+   "places": 355,
+   "rows": {},
+   "expressions": {
+    "values": {},
+    "shown": {}
+   },
+   "visibleOnly": {
+    "values": {
+     "project.lead_name": {
+      "count": 3,
+      "key": "har-fc",
+      "before": "Priya Shah",
+      "after": "—"
+     },
+     "project.hours_used": {
+      "count": 2,
+      "key": "har-fc",
+      "before": 123.5,
+      "after": 97.5
+     },
+     "project.value_used": {
+      "count": 1,
+      "key": "har-fc",
+      "before": 27787.5,
+      "after": 0
+     },
+     "project.budget_money": {
+      "count": 1,
+      "key": "har-fc",
+      "before": 30000,
+      "after": 0
+     },
+     "project.budget_state": {
+      "count": 1,
+      "key": "har-fc",
+      "before": "Within budget",
+      "after": "No budget"
+     },
+     "project.used_share": {
+      "count": 1,
+      "key": "har-fc",
+      "before": 0.926,
+      "after": 0
+     },
+     "task.project_name": {
+      "count": 2,
+      "key": "nwh-dp-build",
+      "before": "Claims data platform",
+      "after": null
+     },
+     "time_entry.project_rate_from": {
+      "count": 13,
+      "key": "e15",
+      "before": "2026-10-15",
+      "after": null
+     },
+     "time_entry.bill_rate": {
+      "count": 13,
+      "key": "e15",
+      "before": 225,
+      "after": 0
+     },
+     "time_entry.amount": {
+      "count": 13,
+      "key": "e15",
+      "before": 1687.5,
+      "after": 0
+     }
+    },
+    "shown": {
+     "week (one timesheet week) › By project › Lead": {
+      "count": 3,
+      "before": "Priya Shah",
+      "after": "—"
+     }
+    }
+   },
+   "ifClosed": {
+    "rows": {
+     "client": {
+      "lost": 2,
+      "gained": 0
+     },
+     "task": {
+      "lost": 4,
+      "gained": 0
+     },
+     "month_lock": {
+      "lost": 1,
+      "gained": 0
+     }
+    },
+    "values": {
+     "project.client_name": {
+      "count": 1,
+      "key": "har-fc",
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "time_entry.client_name": {
+      "count": 13,
+      "key": "e15",
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "time_entry.task_name": {
+      "count": 13,
+      "key": "e15",
+      "before": "Discovery",
+      "after": null
+     }
+    },
+    "shown": {
+     "My week › Log time with a note › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "My week › Your week › Task": {
+      "count": 13,
+      "before": "Discovery",
+      "after": null
+     },
+     "All my time › Log time › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "All my time › All my time, newest first › under Project": {
+      "count": 13,
+      "before": "Discovery",
+      "after": null
+     },
+     "week (one timesheet week) › By project › under Project": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "week (one timesheet week) › Time on this week › under Project": {
+      "count": 10,
+      "before": "Discovery",
+      "after": null
+     }
+    }
+   }
+  },
+  "priya": {
+   "roles": [
+    "member",
+    "lead"
+   ],
+   "screens": 10,
+   "places": 1324,
+   "rows": {},
+   "expressions": {
+    "values": {},
+    "shown": {}
+   },
+   "visibleOnly": {
+    "values": {
+     "person.hours_this_week": {
+      "count": 1,
+      "key": "alex",
+      "before": 22.5,
+      "after": 18
+     },
+     "person.hours_this_month": {
+      "count": 2,
+      "key": "alex",
+      "before": 97.5,
+      "after": 78
+     },
+     "person.last_week_status": {
+      "count": 1,
+      "key": "alex",
+      "before": "partly",
+      "after": "submitted"
+     },
+     "project.lead_name": {
+      "count": 2,
+      "key": "int-admin",
+      "before": "Casey Morgan",
+      "after": "—"
+     },
+     "project.hours_used": {
+      "count": 2,
+      "key": "int-admin",
+      "before": 97.5,
+      "after": 0
+     },
+     "timesheet_week.hours": {
+      "count": 3,
+      "key": "w1",
+      "before": 37.5,
+      "after": 30
+     },
+     "timesheet_week.leads": {
+      "count": 3,
+      "key": "w1",
+      "before": "priya,casey",
+      "after": "priya"
+     },
+     "timesheet_week.projects": {
+      "count": 3,
+      "key": "w1",
+      "before": "Claims data platform, Internal admin",
+      "after": "Claims data platform"
+     },
+     "timesheet_week.decisions": {
+      "count": 3,
+      "key": "w1",
+      "before": "Claims data platform approved by Priya Shah; Internal admin approved by Jordan Kim",
+      "after": "Claims data platform approved by Priya Shah"
+     },
+     "timesheet_week.approvals": {
+      "count": 2,
+      "key": "w3",
+      "before": "submitted,approved",
+      "after": "submitted"
+     },
+     "timesheet_week.status": {
+      "count": 1,
+      "key": "w3",
+      "before": "partly",
+      "after": "submitted"
+     },
+     "change_request.requested_by": {
+      "count": 1,
+      "key": "c1",
+      "before": "Jordan Kim",
+      "after": null
+     }
+    },
+    "shown": {
+     "week (one timesheet week) › Approved › notice": {
+      "count": 1,
+      "before": "Claims data platform approved by Priya Shah; Internal admin approved by Jordan Kim",
+      "after": "Claims data platform approved by Priya Shah"
+     },
+     "Change requests › Open › Asked by": {
+      "count": 1,
+      "before": "Jordan Kim",
+      "after": null
+     },
+     "To approve › Waiting for you, oldest first › Hours": {
+      "count": 1,
+      "before": 37.5,
+      "after": 30
+     },
+     "To approve › Waiting for you, oldest first › Status": {
+      "count": 1,
+      "before": "partly",
+      "after": "submitted"
+     },
+     "Clients and projects › Projects › Lead": {
+      "count": 2,
+      "before": "Casey Morgan",
+      "after": "—"
+     },
+     "Clients and projects › Projects › Hours": {
+      "count": 2,
+      "before": 97.5,
+      "after": 0
+     },
+     "project (one project) › facts › Hours used": {
+      "count": 2,
+      "before": 97.5,
+      "after": 0
+     }
+    }
+   },
+   "ifClosed": {
+    "rows": {
+     "client": {
+      "lost": 2,
+      "gained": 0
+     },
+     "task": {
+      "lost": 4,
+      "gained": 0
+     },
+     "month_lock": {
+      "lost": 1,
+      "gained": 0
+     }
+    },
+    "values": {
+     "project.client_name": {
+      "count": 2,
+      "key": "har-fc",
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "time_entry.client_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "time_entry.task_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Delivery",
+      "after": null
+     }
+    },
+    "shown": {
+     "My week › Log time with a note › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "My week › Your week › Task": {
+      "count": 24,
+      "before": "Discovery",
+      "after": null
+     },
+     "All my time › Log time › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "All my time › All my time, newest first › under Project": {
+      "count": 24,
+      "before": "Discovery",
+      "after": null
+     },
+     "week (one timesheet week) › By project › under Project": {
+      "count": 6,
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "week (one timesheet week) › Time on this week › under Project": {
+      "count": 29,
+      "before": "Delivery",
+      "after": null
+     },
+     "Team time › Time on your projects, this month and last › under Project": {
+      "count": 50,
+      "before": "Delivery",
+      "after": null
+     },
+     "Budgets › Budget against actuals › under Project": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "Clients and projects › Clients › rows": {
+      "count": 1,
+      "before": [
+       "har",
+       "nwh"
+      ],
+      "after": []
+     },
+     "Clients and projects › Clients › Client": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": null
+     },
+     "Clients and projects › Clients › Code": {
+      "count": 2,
+      "before": "HAR",
+      "after": null
+     },
+     "Clients and projects › Clients › Active": {
+      "count": 2,
+      "before": true,
+      "after": null
+     },
+     "project (one project) › Tasks › rows": {
+      "count": 2,
+      "before": [
+       "har-fc-disc",
+       "har-fc-model"
+      ],
+      "after": []
+     },
+     "project (one project) › Tasks › Task": {
+      "count": 4,
+      "before": "Discovery",
+      "after": null
+     },
+     "project (one project) › Tasks › Active": {
+      "count": 4,
+      "before": true,
+      "after": null
+     }
+    }
+   }
+  },
+  "jordan": {
+   "roles": [
+    "member",
+    "finance"
+   ],
+   "screens": 14,
+   "places": 1702,
+   "rows": {},
+   "expressions": {
+    "values": {},
+    "shown": {}
+   },
+   "visibleOnly": {
+    "values": {},
+    "shown": {}
+   },
+   "ifClosed": {
+    "rows": {
+     "client": {
+      "lost": 2,
+      "gained": 0
+     },
+     "task": {
+      "lost": 4,
+      "gained": 0
+     },
+     "month_lock": {
+      "lost": 1,
+      "gained": 0
+     }
+    },
+    "values": {
+     "project.client_name": {
+      "count": 2,
+      "key": "har-fc",
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "time_entry.client_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "time_entry.task_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Delivery",
+      "after": null
+     }
+    },
+    "shown": {
+     "My week › Log time with a note › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "All my time › Log time › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "week (one timesheet week) › By project › under Project": {
+      "count": 6,
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "week (one timesheet week) › Time on this week › under Project": {
+      "count": 29,
+      "before": "Delivery",
+      "after": null
+     },
+     "Team time › Time on your projects, this month and last › under Project": {
+      "count": 50,
+      "before": "Delivery",
+      "after": null
+     },
+     "Budgets › Budget against actuals › under Project": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "Month close › Locked months › rows": {
+      "count": 1,
+      "before": [
+       "m1"
+      ],
+      "after": []
+     },
+     "Month close › Locked months › Month": {
+      "count": 1,
+      "before": "2026-10",
+      "after": null
+     },
+     "Month close › Locked months › Locked by": {
+      "count": 1,
+      "before": "Jordan Kim",
+      "after": null
+     },
+     "Month close › Locked months › On": {
+      "count": 1,
+      "before": "2026-11-03",
+      "after": null
+     },
+     "Reports › Billable value by client, this month": {
+      "count": 1,
+      "before": {
+       "Harbor Logistics": 27787.5,
+       "Internal": 0,
+       "Northwind Health": 21750
+      },
+      "after": {
+       "Internal": 49537.5
+      }
+     },
+     "Clients and projects › Add project › choices for Client": {
+      "count": 1,
+      "before": [
+       "Harbor Logistics",
+       "Northwind Health"
+      ],
+      "after": []
+     },
+     "Clients and projects › Clients › rows": {
+      "count": 1,
+      "before": [
+       "har",
+       "nwh"
+      ],
+      "after": []
+     },
+     "Clients and projects › Clients › Client": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": null
+     },
+     "Clients and projects › Clients › Code": {
+      "count": 2,
+      "before": "HAR",
+      "after": null
+     },
+     "Clients and projects › Clients › Active": {
+      "count": 2,
+      "before": true,
+      "after": null
+     },
+     "project (one project) › Tasks › rows": {
+      "count": 2,
+      "before": [
+       "har-fc-disc",
+       "har-fc-model"
+      ],
+      "after": []
+     },
+     "project (one project) › Tasks › Task": {
+      "count": 4,
+      "before": "Discovery",
+      "after": null
+     },
+     "project (one project) › Tasks › Active": {
+      "count": 4,
+      "before": true,
+      "after": null
+     }
+    }
+   }
+  },
+  "casey": {
+   "roles": [
+    "member",
+    "leadership",
+    "admin"
+   ],
+   "screens": 12,
+   "places": 1461,
+   "rows": {},
+   "expressions": {
+    "values": {},
+    "shown": {}
+   },
+   "visibleOnly": {
+    "values": {},
+    "shown": {}
+   },
+   "ifClosed": {
+    "rows": {
+     "client": {
+      "lost": 2,
+      "gained": 0
+     },
+     "task": {
+      "lost": 4,
+      "gained": 0
+     },
+     "month_lock": {
+      "lost": 1,
+      "gained": 0
+     }
+    },
+    "values": {
+     "project.client_name": {
+      "count": 2,
+      "key": "har-fc",
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "time_entry.client_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "time_entry.task_name": {
+      "count": 50,
+      "key": "e1",
+      "before": "Delivery",
+      "after": null
+     }
+    },
+    "shown": {
+     "My week › Log time with a note › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "All my time › Log time › choices for Task": {
+      "count": 1,
+      "before": [
+       "Delivery",
+       "Discovery",
+       "Discovery",
+       "Modelling"
+      ],
+      "after": []
+     },
+     "week (one timesheet week) › By project › under Project": {
+      "count": 6,
+      "before": "Northwind Health",
+      "after": "Internal"
+     },
+     "week (one timesheet week) › Time on this week › under Project": {
+      "count": 29,
+      "before": "Delivery",
+      "after": null
+     },
+     "Team time › Time on your projects, this month and last › under Project": {
+      "count": 50,
+      "before": "Delivery",
+      "after": null
+     },
+     "Budgets › Budget against actuals › under Project": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": "Internal"
+     },
+     "Reports › Billable value by client, this month": {
+      "count": 1,
+      "before": {
+       "Harbor Logistics": 27787.5,
+       "Internal": 0,
+       "Northwind Health": 21750
+      },
+      "after": {
+       "Internal": 49537.5
+      }
+     },
+     "Clients and projects › Clients › rows": {
+      "count": 1,
+      "before": [
+       "har",
+       "nwh"
+      ],
+      "after": []
+     },
+     "Clients and projects › Clients › Client": {
+      "count": 2,
+      "before": "Harbor Logistics",
+      "after": null
+     },
+     "Clients and projects › Clients › Code": {
+      "count": 2,
+      "before": "HAR",
+      "after": null
+     },
+     "Clients and projects › Clients › Active": {
+      "count": 2,
+      "before": true,
+      "after": null
+     },
+     "project (one project) › Tasks › rows": {
+      "count": 2,
+      "before": [
+       "har-fc-disc",
+       "har-fc-model"
+      ],
+      "after": []
+     },
+     "project (one project) › Tasks › Task": {
+      "count": 4,
+      "before": "Discovery",
+      "after": null
+     },
+     "project (one project) › Tasks › Active": {
+      "count": 4,
+      "before": true,
+      "after": null
+     }
+    }
+   }
+  }
+ },
+ "probes": [
+  {
+   "title": "A team member logs time to a task",
+   "before": "ok",
+   "after": "ok",
+   "ifClosed": "TASK_ON_PROJECT"
+  },
+  {
+   "title": "A team member logs time in a locked month",
+   "before": "MONTH_OPEN",
+   "after": "MONTH_OPEN",
+   "ifClosed": "ok"
+  },
+  {
+   "title": "Finance locks a month that is locked already",
+   "before": "NOT_LOCKED",
+   "after": "NOT_LOCKED",
+   "ifClosed": "ok"
+  }
+ ],
+ "actions": {
+  "compared": 776,
+  "changed": {
+   "change-entry: NOT_FOUND → OWN_TIME": {
+    "count": 19,
+    "as": [
+     "alex",
+     "sam",
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "remove-entry: NOT_FOUND → OWN_TIME": {
+    "count": 16,
+    "as": [
+     "alex",
+     "sam",
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "resubmit-week: NOT_FOUND → OWN_WEEK": {
+    "count": 11,
+    "as": [
+     "alex",
+     "sam",
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "withdraw-week: NOT_FOUND → OWN_WEEK": {
+    "count": 12,
+    "as": [
+     "alex",
+     "sam",
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "decline-request: NOT_FOUND → OPEN": {
+    "count": 7,
+    "as": [
+     "alex",
+     "sam",
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "change-entry: NOT_FOUND → REQUIRED": {
+    "count": 3,
+    "as": [
+     "sam"
+    ]
+   },
+   "change-entry: NOT_FOUND → INVALID": {
+    "count": 2,
+    "as": [
+     "sam"
+    ]
+   },
+   "resubmit-week: NOT_FOUND → REQUIRED": {
+    "count": 3,
+    "as": [
+     "sam"
+    ]
+   },
+   "resubmit-week: NOT_FOUND → INVALID": {
+    "count": 2,
+    "as": [
+     "sam"
+    ]
+   },
+   "decline-request: NOT_FOUND → REQUIRED": {
+    "count": 2,
+    "as": [
+     "sam"
+    ]
+   },
+   "withdraw-request: NOT_FOUND → MINE": {
+    "count": 3,
+    "as": [
+     "priya",
+     "jordan",
+     "casey"
+    ]
+   },
+   "unassign-person: NOT_FOUND → MAY_UNASSIGN": {
+    "count": 1,
+    "as": [
+     "priya"
+    ]
+   },
+   "deactivate-person: NOT_FOUND → ACTIVE": {
+    "count": 1,
+    "as": [
+     "casey"
+    ]
+   },
+   "reactivate-person: NOT_FOUND → INACTIVE": {
+    "count": 1,
+    "as": [
+     "casey"
+    ]
+   }
+  },
+  "ifClosed": {
+   "lock-month: NOT_LOCKED → ok": {
+    "count": 4,
+    "as": [
+     "jordan"
+    ]
+   },
+   "add-client: UNIQUE → ok": {
+    "count": 4,
+    "as": [
+     "jordan"
+    ]
+   },
+   "change-client: ok → NOT_FOUND": {
+    "count": 4,
+    "as": [
+     "jordan"
+    ]
+   }
+  }
+ },
+ "checks": {
+  "open": [
+   {
+    "id": "who-sees-what",
+    "steps": 8,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "billable-value",
+    "steps": 3,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "logging-rules",
+    "steps": 6,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "decisions-per-project",
+    "steps": 15,
+    "failed": [
+     {
+      "step": 11,
+      "as": "priya",
+      "note": "Finance, not Priya, decides Alex's internal time",
+      "action": "approve-project",
+      "expected": "MAY_DECIDE",
+      "got": "PENDING"
+     }
+    ],
+    "dates": [
+     11,
+     12,
+     14,
+     15
+    ]
+   },
+   {
+    "id": "return-reopens-one-project",
+    "steps": 9,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "change-requests",
+    "steps": 8,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "month-close",
+    "steps": 5,
+    "failed": [],
+    "dates": []
+   }
+  ],
+  "closed": [
+   {
+    "id": "who-sees-what",
+    "steps": 8,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "billable-value",
+    "steps": 3,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "logging-rules",
+    "steps": 6,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "decisions-per-project",
+    "steps": 15,
+    "failed": [
+     {
+      "step": 11,
+      "as": "priya",
+      "note": "Finance, not Priya, decides Alex's internal time",
+      "action": "approve-project",
+      "expected": "MAY_DECIDE",
+      "got": "PENDING"
+     }
+    ],
+    "dates": [
+     11,
+     12,
+     14,
+     15
+    ]
+   },
+   {
+    "id": "return-reopens-one-project",
+    "steps": 9,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "change-requests",
+    "steps": 8,
+    "failed": [],
+    "dates": []
+   },
+   {
+    "id": "month-close",
+    "steps": 5,
+    "failed": [
+     {
+      "step": 1,
+      "as": "jordan",
+      "note": "October has unapproved weeks",
+      "action": "lock-month",
+      "expected": "NOT_LOCKED",
+      "got": "ok"
+     }
+    ],
+    "dates": []
+   }
+  ]
+ }
+}
