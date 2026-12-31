@@ -60,7 +60,11 @@ if (globalThis.Bun && import.meta.main) {
   const doc = JSON.parse(readFileSync(app, "utf8"));
   const built = await Bun.build({
     entrypoints: [entry], outdir, target: "browser", format: "esm", minify: true,
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("production"),
+      // The review page's sample people (src/review-postgres.tsx); no other page names them.
+      REVIEW_PEOPLE: JSON.stringify((doc?.extensions?.["umf.app"]?.samples?.identities ?? []).map(({ id, name, roles, key }) => ({ id, name, roles, key }))),
+    },
     plugins: doc ? [onlyWhatItUses(doc)] : [],
   });
   if (!built.success) { console.error(built.logs.join("\n")); process.exit(1); }

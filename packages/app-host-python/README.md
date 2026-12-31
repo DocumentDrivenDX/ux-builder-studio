@@ -48,3 +48,18 @@ Every row and receipt is kept, or Batten says what it can't carry out and leaves
 - The tables' SQL comes from a private Batten function (`compile_install_statements`).
 - Every call reads all of the app's rows, at most 1,000 a table and 4 MB in all.
 - Only the local host, with the sample people and the date the samples are set in.
+
+## On Databricks, for review
+
+`scripts/batten-review.mjs` builds an app into the source folder of a Databricks App of its own, with
+its own Lakebase database and no Node or studio. Everyone in one workspace group is let in, and a bar
+over the app lets them use it as any of its sample people (`review.py`). So it's for sample data only.
+
+It's a stand-in until UMF's `umf-app` runs apps on Batten: the engine's place in the host is on a branch
+of Batten, not its main. Reminder emails and schedules are left out, and steps that need a connection or
+a model are refused. The App needs the database as its `postgres` resource and one user authorization
+scope, so that Databricks forwards the person's token.
+
+A new build has a new digest, so the database is set up again for it, from the samples. The script's
+`operator.txt` lists what that needs; run `python -P -m batten.hosting.databricks app.bab deployment
+--provision <the App's service principal> --seed-fixtures` from the App folder, then deploy it.

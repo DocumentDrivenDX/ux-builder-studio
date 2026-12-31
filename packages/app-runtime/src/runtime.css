@@ -620,3 +620,18 @@ button.app-rt-grid__more:hover { background: var(--piq-color-surface-sunken); co
 /* A collection's export: the line saying which rows go, and the link to the file once made. */
 .app-rt-export .piq-export__description { margin: 0 0 var(--piq-space-3); color: var(--piq-color-text-muted); }
 .piq-export__status:has(.piq-export__ready) { margin-block-start: var(--piq-space-3); }
+
+/* The bar over an app put up for review (review-postgres.tsx). It's outside the app and its
+   theme on purpose, so nobody takes it for part of what they review. */
+body:has(.review-bar) { margin: 0; }
+.review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: #1f2328;
+  color: #fff;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.review-bar select { font: inherit; }
