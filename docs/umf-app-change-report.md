@@ -10,15 +10,15 @@ Timesheets is the only example app in this repository (`examples/apps/timesheets
 | What | Count | Unchanged | Changed | Refused |
 | --- | ---: | ---: | ---: | ---: |
 | Derived values | 85 | 63 (12 read nothing a role sees in part; 51 read such rows and happen to match on the samples) | 22 (D-2, 139 values for 3 of the 5 sample people) | 0 |
-| Access rules | 25 | 18 | 0 | 7 (`APP_NOT_LOWERED`; 6 lower after a rewrite, 1 needs a schema change) |
+| Access rules | 25 | 18 | 0 | 7 (`APP_NOT_LOWERED`; 6 lower after a rewrite, 1 after a rewrite that shows more weeks or a stored week) |
 | Preconditions | 69 on 27 actions | 26 lower (10 as written, 16 on a stated reading) | 0 in the first refusal a person sees; 3 give a different yes or no taken alone (D-3), 1 errors (C-13) | 37 not lowered as recipe preconditions (`APP_NOT_LOWERED`); 6 more become unique constraints |
 | Check steps | 54 (26 asserts, 28 actions) | 49 | 5 (C-3, C-13, D-3) | 0 |
 | Action steps, data steps, `notify`, channels, schedules, sources, `umf.connect` | 0 | | | |
 | Rules in `umf.ux` (screens, labels, filters) | 186 | not evaluated here; they move to `expr/2` with the migration | | |
 
-**The handler path is large.** 16 of the 27 actions need a handler action today. 13 of them stay handlers after the aggregate assert (C4). `withdraw-week` becomes a recipe action again at C4; `add-task` and `assign-person` do so only if C4 accepts an `or` in its aggregate form. All 28 action steps of the app's 7 checks call a handler action, so none of them can run in `app.preview` without a caller-supplied answer.
+**The handler path is large.** 16 of the 27 actions need a handler action today. 13 of them stay handlers after the aggregate assert (C4). `withdraw-week` becomes a recipe action again at C4 (it is the only one whose precondition is a `count` with equality filters, the shape D-13 names). `add-task` and `assign-person` need more than D-13 states, or a change to their inputs; see "What would shrink the handler path" in section 6. All 28 action steps of the app's 7 checks call a handler action, so none of them can run in `app.preview` without a caller-supplied answer.
 
-- **Access:** 7 of 25 rules do not lower as written. A handler cannot help: visibility is only row rules. `week-lead` needs the week stored on the time entry; the other 6 become `related` paths.
+- **Access:** 7 of 25 rules do not lower as written. A handler cannot help: visibility is only row rules. The other 6 become `related` paths; `week-lead` lowers only if the rule is widened or the week is stored on the entry (section 5).
 - **Derived values:** the number that changes is D-2. A person now sees derived values over the rows they may read. Team members see `—` for a project's lead, and their derived amounts, rates and budgets become `0` (no member screen shows those). Leads see a member's weekly hours counting only entries on their own projects.
 - **Expression changes:** C-1 to C-14 change no derived value on the samples. They change 4 date comparisons in the checks (C-3) and 1 precondition input (C-13). C-3 (timestamps), C-7, C-9, C-13 and C-14 change results on inputs I built, listed in section 2.
 - **Two readings need a ruling from UMF** (section 10): the text of D-1 differs between SD-038 and CONTRACT-092, and CONTRACT-091 does not say whether a text literal compares with a date field.
@@ -69,9 +69,9 @@ Timesheets is the only example app in this repository (`examples/apps/timesheets
 | D-10 keys from the host | 13 actions create a row, each with an `id` input; the host passes it. |
 | D-11 steps, notify, batches | None used. No `actionSteps`, `dataSteps`, `notify` or channels, and no `umf.ux` action runs on selected rows. |
 | D-12 handler actions | 16 of 27 actions (section 6). |
-| D-13 aggregate `assert` | 15 preconditions have the aggregate shape (3 plain, 12 with a caveat). |
+| D-13 aggregate `assert` | 15 preconditions have an aggregate-like shape. Only 2 use the forms D-13 names (`sum` or `count` over `rows` with equality filters: `day-limit`, `undecided`). The other 13 depend on forms D-13 does not name: `some` or `not(some)` over `rows` (12 of them, including `active-project`), `or`, `!=` filters, or a bound that is a function of an input. Whether C4 accepts them is my assumption; see question 5. |
 | D-14 notify as `emit` | No messages in the app. |
-| D-15 week lock by rule | **Not available as the app is built.** Submitting writes a `timesheet_week` row. The entries lock because derived `editable` turns false, and `EDITABLE` is a precondition on `change-entry` and `remove-entry`. No relationship joins an entry to its week (`week_id` is derived), so no `where` through `via` can lock it. Until an entry stores its week, the lock is handler-only. |
+| D-15 week lock by rule | **Not available as the app is built.** Submitting writes a `timesheet_week` row. The entries lock because derived `editable` turns false, and `EDITABLE` is a precondition on `change-entry` and `remove-entry`. No relationship joins an entry to its week (`week_id` is derived). Storing the week on the entry (a `week_id` foreign key) would not by itself give lock by rule, and would not remove `EDITABLE` as a handler check: `editable` also reads the approval per project (a `project_decision` per week and project, effective only when `decided_at > week_submitted_at`, compared across rows) and the month lock (a `month_lock` row for the entry's month). A `where` through `via` follows a relationship to a parent row; none of those three conditions is that. The lock stays handler-only unless all three lower. |
 | D-16 sources, schedules, connect | None. The document has only `umf.app`, `umf.ux` and `umf.actions`. |
 | D-17 release data steps | None. |
 | Team creation | No action creates a scope record, so there is no `bootstrap` membership. This answers SD-038 section 13. |
@@ -195,7 +195,7 @@ All 25 rules give the same rows to all 5 sample people in v1 and v2 (my evaluato
 | 15 | entry-lead | time_entry | lead | `or((row.person_id == user.key), (row.lead_id == user.key))` | No, as written: `APP_NOT_LOWERED`. Yes after rewriting to a `related` path | derived `lead_id` is `first(map(related(project), lead_id))`: `first` and `map` are outside the subset | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
 | 16 | entry-all | time_entry | finance, leadership, admin | `(none)` | Yes | role only | Unchanged (same rows for all five sample people) |
 | 17 | week-member | timesheet_week | member | `(row.person_id == user.key)` | Yes | owner on `person_id` | Unchanged (same rows for all five sample people) |
-| 18 | week-lead | timesheet_week | lead | `or((row.person_id == user.key), row.i_lead)` | No: `APP_NOT_LOWERED`. No rewrite fixes it; the schema needs a stored week on the entry | derived `i_lead` is `some(rows("time_entry", person and week match))`: a join on a derived value, not a relationship | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
+| 18 | week-lead | timesheet_week | lead | `or((row.person_id == user.key), row.i_lead)` | No, as written: `APP_NOT_LOWERED`. Lowers with a wider rule (see Counts), or if the week is stored on the entry | derived `i_lead` is `some(rows("time_entry", person and week match))`: a join on a derived value, not a relationship | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
 | 19 | week-all | timesheet_week | finance, leadership, admin | `(none)` | Yes | role only | Unchanged (same rows for all five sample people) |
 | 20 | decision-member | project_decision | member | `row.is_mine` | No, as written: `APP_NOT_LOWERED`. Yes after rewriting to a `related` path | derived `is_mine` reads `first(map(related(week), person_id))` | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
 | 21 | decision-lead | project_decision | lead | `or(row.is_mine, row.i_lead)` | No, as written: `APP_NOT_LOWERED`. Yes after rewriting to a `related` path | `is_mine` as above; `i_lead` lowers | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
@@ -204,7 +204,7 @@ All 25 rules give the same rows to all 5 sample people in v1 and v2 (my evaluato
 | 24 | request-lead | change_request | lead | `or(row.concerns_me, row.i_asked, row.i_lead)` | No, as written: `APP_NOT_LOWERED`. Yes after rewriting to a `related` path | `concerns_me` as above; `i_lead` reads `first(map(related(entry), lead_id))` and that derived value reads the project | Refused as written (`APP_NOT_LOWERED`); with the rewrite, same rows for all five sample people |
 | 25 | request-all | change_request | finance, leadership | `(none)` | Yes | role only | Unchanged (same rows for all five sample people) |
 
-**Counts.** 18 lower as written. 7 do not: `person-lead`, `entry-lead`, `decision-member`, `decision-lead`, `request-member`, `request-lead` (each lowers if the author rewrites the inlined formula as a `some(related(...), ...)` path, possibly two hops) and `week-lead`, which joins time entries to a week by person and a derived date. `week-lead` needs the week stored on the time entry (a foreign key), which is also what D-15's lock by rule needs.
+**Counts.** 18 lower as written. 7 do not: `person-lead`, `entry-lead`, `decision-member`, `decision-lead`, `request-member`, `request-lead` (each lowers if the author rewrites the inlined formula as a `some(related(...), ...)` path, possibly two hops) and `week-lead`, which joins time entries to a week by person and a derived date. `week-lead` has two ways to lower. Dropping the week match lowers: a path from the week to its person to that person's time entries (and the project) with `lead_id == user.key`, using `related` only. It shows a lead all of a person's weeks when she leads any of that person's entries, not only the weeks that have entries on her projects, so it widens visibility and is the author's call. The other way is to store the week on the entry (a foreign key), which keeps the narrow rule. Handlers do not help either way.
 
 A lowering that turned `first(map(related(r), f)) == user.key` into `some(related(r), f == user.key)` for a to-one relationship would remove 5 of the 7 refusals with no change to the document. That is a question for UMF (section 10).
 
@@ -219,11 +219,11 @@ CONTRACT-092 lowers a precondition to `assert` when it is in the subset. It also
 | Lowers | In the subset as written | 10 |
 | Lowers, on a stated reading | In the subset if `present` on an input, or a stored field of an entity parameter (`params.target.x`), counts as the subset's "field" or "input". The contract does not say | 16 |
 | Refusal-coded constraint (D-3) | A condition that must see hidden rows (a unique code, email, month, week, assignment). It becomes a unique index or check with the same code and leaves the action. `lower(code)` and `lower(email)` need a case-insensitive unique form; I did not check that SD-035 has one | 6 |
-| Handler now; aggregate assert (C4) later | `sum` or `count` or `some` over `rows` with equality filters: `active-project`, `day-limit`, `undecided` | 3 |
-| Handler now; C4 only if the aggregate form allows the shape | The same, but with an `or`, a `!=` filter or a function of an input as the bound (`month(params.day)`) | 12 |
+| Handler now; aggregate assert (C4) later | `sum` or `count` over `rows` with equality filters, the forms D-13 names: `day-limit`, `undecided` (`undecided` also reads `params.target.id`, open on question 3) | 2 |
+| Handler now; C4 only if the aggregate form is wider than D-13 states | `some(rows(...))` or `not(some(rows(...)))` (12 preconditions, including `active-project`: D-13 and CONTRACT-091 name `sum` and `count` only, so this is my assumption), and the same with an `or`, a `!=` filter or a function of an input as the bound (`month(params.day)`) | 13 |
 | Handler, and still a handler after C4 | Reads derived values, uses `round` or `*`, `today()`, `start-of-week`, or text turned into a date | 22 |
 
-Of the 27 preconditions that use `rows(`: 6 are constraints, 3 wait for C4, 12 wait for C4 if its aggregate form allows them, and 6 stay handlers. None lowers today.
+Of the 27 preconditions that use `rows(`: 6 are constraints, 2 wait for C4 as D-13 states it, 13 wait for C4 only if its aggregate form is wider than D-13 states, and 6 stay handlers. None lowers today.
 
 Eight of the 22 permanent handlers read only the inputs and the clock: `quarter-hours` (4 actions), `monday`, `not-future`, `format`, `past`. If `app.bind` could check them, `correct-entry` would stay a recipe action. That is a question for UMF (section 10).
 
@@ -235,7 +235,7 @@ Eight of the 22 permanent handlers read only the inputs and the clock: `quarter-
 | 2 | log-time/positive-hours | POSITIVE_HOURS | `and((params.hours > 0), (params.hours <= 24))` | Lowers |  | Same result on all 600 sampled calls |
 | 3 | log-time/quarter-hours | QUARTER_HOURS | `(round((params.hours * 4)) == (params.hours * 4))` | Handler, and still a handler after C4 | `round` and `*` are outside the subset; a function of the input alone | Same result on all 600 sampled calls |
 | 4 | log-time/on-project | ON_PROJECT | `or(some(rows("assignment"), and((row.person_id == user.key), (row.project_id == params.project_id))), some(ro…` | Handler now; C4 only if the aggregate form allows the stated shape | `or` of two `some(rows(...))` with equality filters | Same result on all 600 sampled calls |
-| 5 | log-time/active-project | ACTIVE_PROJECT | `some(rows("project"), and((row.id == params.project_id), (row.status == "active")))` | Handler now; aggregate assert (C4) later | `some(rows(project))` with equality filters | Same result on 545 of 600 sampled calls; **differs on 55** (D-3: the row it looks for is hidden from that person) |
+| 5 | log-time/active-project | ACTIVE_PROJECT | `some(rows("project"), and((row.id == params.project_id), (row.status == "active")))` | Handler now; C4 only if the aggregate form allows the stated shape | `some(rows(project))` with equality filters; `some` is not one of D-13's forms (question 5); also a key lookup (option in section 6) | Same result on 545 of 600 sampled calls; **differs on 55** (D-3: the row it looks for is hidden from that person) |
 | 6 | log-time/task-on-project | TASK_ON_PROJECT | `or(not(present(params.task_id)), some(rows("task"), and((row.id == params.task_id), (row.project_id == params…` | Handler now; C4 only if the aggregate form allows the stated shape | `or` with `present`; `some(rows(task))` | Same result on all 600 sampled calls |
 | 7 | log-time/billable-allowed | BILLABLE_ALLOWED | `or(not(params.billable), some(rows("project"), and((row.id == params.project_id), row.billable)))` | Handler now; C4 only if the aggregate form allows the stated shape | `or` with `not`; `some(rows(project))` | Same result on 576 of 600 sampled calls; **differs on 24** (D-3: the row it looks for is hidden from that person) |
 | 8 | log-time/day-limit | DAY_LIMIT | `((sum(rows("time_entry", and((row.person_id == user.key), (row.day == params.day), true)), "hours") + params.…` | Handler now; aggregate assert (C4) later | `sum(rows(time_entry))` plus the input, at most 24: the standing example of D-13 | Same result on all 600 sampled calls |
@@ -258,7 +258,7 @@ Eight of the 22 permanent handlers read only the inputs and the clock: `quarter-
 | 25 | resubmit-week/own-week | OWN_WEEK | `(params.target.person_id == user.key)` | Lowers, on a stated reading | as change-entry | Same result on all 600 sampled calls |
 | 26 | resubmit-week/returned | RETURNED | `(params.target.status == "returned")` | Handler, and still a handler after C4 | derived `status` joins the week's entries' approvals | Same result on all 600 sampled calls |
 | 27 | withdraw-week/own-week | OWN_WEEK | `(params.target.person_id == user.key)` | Lowers, on a stated reading | as change-entry | Same result on all 600 sampled calls |
-| 28 | withdraw-week/undecided | UNDECIDED | `(count(rows("project_decision", (row.week_id == params.target.id))) == 0)` | Handler now; aggregate assert (C4) later | `count(rows(project_decision, week_id == target.id)) == 0` | Same result on 580 of 600 sampled calls; **differs on 20** (D-3: the row it looks for is hidden from that person) |
+| 28 | withdraw-week/undecided | UNDECIDED | `(count(rows("project_decision", (row.week_id == params.target.id))) == 0)` | Handler now; aggregate assert (C4) later | `count(rows(project_decision, week_id == target.id)) == 0`; reads `params.target.id` (open on question 3) | Same result on 580 of 600 sampled calls; **differs on 20** (D-3: the row it looks for is hidden from that person) |
 | 29 | approve-project/pending | PENDING | `(count(rows("time_entry", and((row.week_id == params.week_id), (row.project_id == params.project_id), (row.ap…` | Handler, and still a handler after C4 | filter on derived `approval` | Same result on all 240 sampled calls |
 | 30 | approve-project/not-own | NOT_OWN | `some(rows("timesheet_week"), and((row.id == params.week_id), (row.person_id != user.key)))` | Handler now; C4 only if the aggregate form allows the stated shape | filter has `!=` | Same result on all 240 sampled calls |
 | 31 | approve-project/may-decide | MAY_DECIDE | `or(in("finance", user.roles), some(rows("project"), and((row.id == params.project_id), (row.lead_id == user.k…` | Handler now; C4 only if the aggregate form allows the stated shape | `or` of a role test and `some(rows(project))` | Same result on all 240 sampled calls |
@@ -290,7 +290,7 @@ Eight of the 22 permanent handlers read only the inputs and the clock: `quarter-
 | 57 | add-task/may-add | MAY_ADD | `or(in("finance", user.roles), some(rows("project"), and((row.id == params.project_id), (row.lead_id == user.k…` | Handler now; C4 only if the aggregate form allows the stated shape | `or` of a role test and `some(rows(project))` | Same result on all 240 sampled calls |
 | 58 | assign-person/may-assign | MAY_ASSIGN | `or(in("finance", user.roles), some(rows("project"), and((row.id == params.project_id), (row.lead_id == user.k…` | Handler now; C4 only if the aggregate form allows the stated shape | as add-task | Same result on all 240 sampled calls |
 | 59 | assign-person/not-yet | NOT_YET | `not(some(rows("assignment"), and((row.person_id == params.person_id), (row.project_id == params.project_id))))` | Refusal-coded constraint (D-3) | unique (person_id, project_id) | Same result on all 240 sampled calls |
-| 60 | unassign-person/may-unassign | MAY_UNASSIGN | `or(in("finance", user.roles), params.target.i_lead)` | Handler, and still a handler after C4 | `params.target.i_lead` is derived from `related(project)`; the contract does not say how a relationship of the entity row lowers | Same result on all 240 sampled calls |
+| 60 | unassign-person/may-unassign | MAY_UNASSIGN | `or(in("finance", user.roles), params.target.i_lead)` | Handler, and still a handler after C4 | `params.target.i_lead` is derived from `related(project)`; the contract does not say how a relationship of the entity row lowers (open on question 3) | Same result on all 240 sampled calls |
 | 61 | add-rate/positive | POSITIVE | `(params.amount > 0)` | Lowers |  | Same result on all 240 sampled calls |
 | 62 | add-rate/bill-on-project | BILL_ON_PROJECT | `or((params.kind == "cost"), present(params.project_id))` | Lowers, on a stated reading | `or` of a comparison and `present` | Same result on all 240 sampled calls |
 | 63 | add-rate/cost-for-person | COST_FOR_PERSON | `or((params.kind == "bill"), and(present(params.person_id), not(present(params.project_id))))` | Lowers, on a stated reading | `present` and `not` on inputs | Same result on all 240 sampled calls |
@@ -307,7 +307,7 @@ An action is a handler action when any of its preconditions is not lowered; the 
 
 | Action | Preconditions that force it | Read sets to declare | Write frame | After C4 |
 | --- | --- | --- | --- | --- |
-| log-time | quarter-hours, week-open (handler); on-project, task-on-project, billable-allowed, month-open (C4*); active-project, day-limit (C4) | assignment, project, task, time_entry, timesheet_week, project_decision, month_lock (7) | creates `time_entry` | handler |
+| log-time | quarter-hours, week-open (handler); on-project, task-on-project, billable-allowed, month-open (C4*); day-limit (C4); active-project (C4*) | assignment, project, task, time_entry, timesheet_week, project_decision, month_lock (7) | creates `time_entry` | handler |
 | change-entry | editable, quarter-hours; billable-allowed, day-limit (C4*) | time_entry, timesheet_week, project_decision, month_lock, project (5) | sets `time_entry` | handler |
 | remove-entry | editable, no-requests | time_entry, timesheet_week, project_decision, month_lock, change_request (5) | deletes `time_entry` | handler |
 | submit-week | monday, not-future, has-time | time_entry (1) | creates `timesheet_week` | handler |
@@ -321,12 +321,29 @@ An action is a handler action when any of its preconditions is not lowered; the 
 | lock-month | format, past, all-approved | time_entry, timesheet_week, project_decision (3) | creates `month_lock` | handler |
 | unassign-person | may-unassign | assignment, project (2) | deletes `assignment` | handler |
 | withdraw-week | undecided (C4) | project_decision (1) | deletes `timesheet_week` | recipe |
-| add-task | may-add (C4*) | project (1) | creates `task` | recipe if C4 allows `or` |
-| assign-person | may-assign (C4*) | project (1) | creates `assignment` | recipe if C4 allows `or` |
+| add-task | may-add (C4*) | project (1) | creates `task` | recipe now if `project` is an entity parameter (option, section 6); else after C4 only if it accepts `some` and `or` |
+| assign-person | may-assign (C4*) | project (1) | creates `assignment` | recipe now if `project` is an entity parameter (option, section 6); else after C4 only if it accepts `some` and `or` |
 
-`C4*` is the "only if the aggregate form allows the shape" class. 43 read sets in all, at most 7 for one action (the limit is 16). Two things I could not settle from the contracts: whether a read set can be narrowed by the action's inputs (the `day-limit` check needs one person's entries for one day, and the `time_entry` read set for a lead or finance person is every entry they may read, against the 10,000-row bound that gives `HANDLER_READ_INCOMPLETE`), and whether a relationship of the entity parameter (`unassign-person`) lowers.
+`C4*` is the "only if the aggregate form is wider than D-13 states" class. 43 read sets in all, at most 7 for one action (the limit is 16). Two things I could not settle from the contracts: whether a read set can be narrowed by the action's inputs (the `day-limit` check needs one person's entries for one day, and the `time_entry` read set for a lead or finance person is every entry they may read, against the 10,000-row bound that gives `HANDLER_READ_INCOMPLETE`), and whether a relationship of the entity parameter (`unassign-person`) lowers.
 
 The 11 actions that stay recipes are `add-client`, `change-client`, `add-project`, `change-project`, `add-rate`, `add-budget`, `change-budget`, `add-person`, `change-person`, `deactivate-person` and `reactivate-person`. Three of them (`add-client`, `add-project`, `add-person`) need a unique constraint written first.
+
+### What would shrink the handler path
+
+16 actions need a handler today. Each option below lists how many of the 16 it moves back to recipe actions. They overlap, so the counts do not add.
+
+| Option | Who decides | Actions moved back | Handlers left |
+| --- | --- | --- | ---: |
+| C4 as D-13 states it (`sum` and `count` over `rows`, equality filters, compared with a bound) | UMF, CONTRACT-912 | `withdraw-week` (1) | 15 |
+| Make the looked-up record an entity parameter instead of a `some(rows(...), id == params.x and ...)` test. 10 preconditions are such key lookups: `active-project`, `billable-allowed` (2), `may-decide` (2), `may-add`, `may-assign`, `not-own` (2, on the week) and `task-on-project`. Each becomes `params.project.x`, `params.week.x` or `params.task.x`, which lowers on the entity-field reading (question 3) | The studio, in the document | `add-task`, `assign-person` (2). The other actions that look up a project or week (`log-time`, `change-entry`, `approve-project`, `return-project`) keep a derived-value or arithmetic precondition | 14 |
+| C4 accepts `some(rows(...))` and `not(some(rows(...)))` (my assumption, question 5) | UMF | None by itself: the two actions it would help also use an `or` | 15 |
+| C4 accepts an `or` of a role test and an aggregate | UMF | With `some`: `add-task`, `assign-person` (2). `!=` filters and the `month(params.day)` bound move no further action, because each sits in an action that also has a derived-value precondition | 13 (with `withdraw-week` too) |
+| `app.bind` or a field facet checks conditions on the inputs alone (question 7) | UMF | `correct-entry` (1). Every other action with a quarter-hours, `monday`, `not-future`, `format` or `past` precondition also has a derived-value one | 15 |
+| A relationship of an entity parameter lowers (question 3) | UMF | `unassign-person` (1), if `in("finance", user.roles)` also lowers (question 4) | 15 |
+
+All of the above together: `withdraw-week`, `add-task`, `assign-person`, `correct-entry`, `unassign-person` return to recipes, and 11 actions stay handlers: `log-time`, `change-entry`, `remove-entry`, `submit-week`, `resubmit-week`, `approve-project`, `return-project`, `request-change`, `withdraw-request`, `decline-request` and `lock-month`. Each holds a precondition that reads a derived value (`editable`, `approval`, `state`, `status`, `week`, `open_requests`, `concerns_me`, per-project approval across rows). I found no widening of the contracts that lowers those. Only a change to the schema that stores what they derive would, and that is a design change I did not size. Note that storing the week on the entry is not enough for `EDITABLE` (D-15).
+
+The entity-parameter option changes the action's inputs and the order of refusals (question 8), so it is an authoring choice, not a lowering result.
 
 ## 7. Checks (7 checks, 54 steps)
 
@@ -362,9 +379,9 @@ By person (derived values that differ on the samples): Alex 65, Sam 50, Priya 24
 
 1. Raise the version of all 388 rules from `"1"` to `"2"` (85 derived values, 16 access `when` rules, 69 preconditions, 26 check asserts, 6 check binds, 186 in `umf.ux`) and `umf.app` to 0.2.0.
 2. Replace the 4 text-literal date comparisons with `date("2026-11-23")` (or the contract's ruling, section 10).
-3. Rewrite 6 access rules as `related` paths, and decide what stores the week for `week-lead` (section 5).
+3. Rewrite 6 access rules as `related` paths, and choose the `week-lead` option (widen the rule, or store the week; section 5).
 4. Write 6 constraints with their codes and remove the 6 preconditions.
-5. Bind 16 actions to handlers (13 permanent), with declared reads and write frames (section 6). Decide whether `EDITABLE` stays a handler check or an entry stores its week (D-15).
+5. Bind 16 actions to handlers (13 permanent), with declared reads and write frames (section 6). `EDITABLE` stays a handler check even if an entry stores its week (D-15).
 6. Rewrite or re-expect 2 check steps (section 7).
 7. Add access rules to `client`, `task` and `month_lock` if SD-038's reading of D-1 stands.
 8. Keep `umf.ux`'s 186 rules on `expr/2`; they read the studio's own roots (`record`, `week`, `cell`, `input`).
@@ -373,9 +390,10 @@ By person (derived values that differ on the samples): Alex 65, Sam 50, Priya 24
 
 1. **D-1.** SD-038 section 8 says a record with no rules is visible to nobody. CONTRACT-092 "Access" says `allow` for the person audience and nothing without an identity. Which is it? It decides what 3 records show (section 3).
 2. **Text against a date.** Is `row.week_start == "2026-11-23"` a type error (CONTRACT-091 C-3, "different types") or does a text literal read as a date next to a date field? It decides 4 check binds, and any author who types a date as text.
-3. **Entity parameters in preconditions.** The contract says an entity parameter becomes a key input, and does not say how `params.target.person_id` or `params.target.i_lead` lowers. 18 preconditions read them.
+3. **Entity parameters in preconditions.** The contract says an entity parameter becomes a key input, and does not say how `params.target.person_id` or `params.target.i_lead` lowers. 18 preconditions read them. `may-unassign` (a relationship of the entity row, through a derived value) and `undecided` (`params.target.id` as the equality value) are open on this question too; the 16 counted as lowering on a stated reading include the entity-field ones.
 4. **`in` over `user.roles` and `present` on an input.** The subset lists `in` with a list of literals and `present` on a field. 6 preconditions use `in("finance", user.roles)`; 11 use `present(params.x)`.
-5. **Aggregate form.** Will CONTRACT-912's aggregate `assert` accept an `or`, a `!=` filter, or a bound that is a function of an input? It decides 12 preconditions and 2 actions.
+5. **Aggregate form.** Will CONTRACT-912's aggregate `assert` accept an `or`, a `!=` filter, or a bound that is a function of an input? It decides 13 preconditions and 2 actions.
+   - Sub-item: will it accept `some(rows(...))` and `not(some(rows(...)))`? D-13 and CONTRACT-091 name `sum` and `count` over `rows` with equality filters only. I put 12 preconditions in the C4 class on the assumption that `some` counts as a `count` above zero, `active-project` among them.
 6. **A lowering that folds `first(map(related(r), f)) == x`** into `some(related(r), f == x)` for to-one relationships would remove 5 access refusals.
 7. **Checks on inputs alone.** 8 preconditions read only inputs and the clock. Can `app.bind` or a field facet carry them?
 8. **Order of refusals.** A recipe's `NOT_FOUND` comes from the exact-key effect, after the asserts, so an entity the person cannot read could now report a precondition code before `NOT_FOUND`. I derived this from the contract text and did not test it.
