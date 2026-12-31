@@ -109,7 +109,10 @@ Gap 7 is built on the studio's side, behind `STUDIO_RECORDS_HOST=batten-databric
 
 1. makes the roster from the workspace: its active people (or only those in
    `STUDIO_RECORDS_GROUPS`), each a `builder` when one of their groups is in
-   `STUDIO_BUILDER_GROUPS` and a `person` otherwise (`deploy/databricks/roster.mjs`);
+   `STUDIO_BUILDER_GROUPS` and a `person` otherwise (`deploy/databricks/roster.mjs`).
+   Only a workspace admin may list its people: anyone else names them in a file,
+   `STUDIO_RECORDS_PEOPLE`, as `[{ "email", "id" }]`, where each person's `id` is what the
+   studio shows them at `/api/me`. Give the same file at every deploy;
 2. finds the app's Lakebase endpoint, its host and its database (or takes
    `STUDIO_RECORDS_LAKEBASE`);
 3. builds the records into the app's bundle (`scripts/databricks-app.mjs`): the
