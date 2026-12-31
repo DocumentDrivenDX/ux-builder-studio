@@ -23,7 +23,9 @@
    works out from the workspace what it needs:
    - the roster: the workspace's active people (only those in STUDIO_RECORDS_GROUPS,
      comma separated, when set), builders by STUDIO_BUILDER_GROUPS
-     (deploy/databricks/roster.mjs);
+     (deploy/databricks/roster.mjs), and the people STUDIO_RECORDS_PEOPLE names: a JSON
+     file of [{ email, id }], for a deployer who may not list the workspace's people. Keep
+     it out of git (.deploy/ is), and give it at every deploy: the roster is made anew;
    - the app's Lakebase endpoint, its host and database (STUDIO_RECORDS_LAKEBASE as
      JSON {endpoint, host, database} instead; or STUDIO_RECORDS_LAKEBASE_ENDPOINT and
      STUDIO_RECORDS_LAKEBASE_DATABASE, default databricks_postgres);
@@ -42,7 +44,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILD_PYTHON, recordsHostMode, recordsSettings } from "./databricks-app.mjs";
-import { peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
+import { namedPeople, peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
 const name = process.env.STUDIO_DATABRICKS_APP ?? "uxstudio-dev";
@@ -101,11 +103,13 @@ function recordsFromWorkspace() {
   let people = peopleFromScim(json(["users", "list"]), { groups });
   // Only the workspace's admins may list its people: anyone else is shown nobody, and then
   // the roster is the person deploying (until Batten admits people by group, SD-022).
+  const named = process.env.STUDIO_RECORDS_PEOPLE ? namedPeople(readFileSync(process.env.STUDIO_RECORDS_PEOPLE, "utf8")) : [];
   if (!people.length) {
     people = peopleFromScim([json(["current-user", "me"])], { groups });
-    console.warn(`The workspace listed nobody to ${me}: only its admins may list its people. The records host admits ${people.length ? "only you" : "nobody"} until someone who may list them deploys (or Batten admits people by group, SD-022, https://github.com/DocumentDrivenDX/batten/pull/155).`);
+    console.warn(`The workspace listed nobody to ${me}: only its admins may list its people. The records host admits ${people.length ? "only you" : "nobody"}${named.length ? ` and the ${named.length} people STUDIO_RECORDS_PEOPLE names` : ""} until someone who may list them deploys (or Batten admits people by group, SD-022, https://github.com/DocumentDrivenDX/batten/pull/155).`);
   }
-  const roster = studioRoster({ people, workspaceId, builderGroups: process.env.STUDIO_BUILDER_GROUPS ?? "*" });
+  // The workspace's own listing comes first: it has a person's groups as they are now.
+  const roster = studioRoster({ people: [...people, ...named], workspaceId, builderGroups: process.env.STUDIO_BUILDER_GROUPS ?? "*" });
   const file = join(studio, ".deploy", "records-roster.json");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(roster, null, 2) + "\n");

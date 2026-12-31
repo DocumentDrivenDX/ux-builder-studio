@@ -22,7 +22,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStudioServer, isRecordsPath } from "../server/proxy.ts";
 import { appYaml, missingRecordsOutput, packageJson, RECORDS_OUTPUT, recordsHostMode, recordsSettings } from "../scripts/databricks-app.mjs";
-import { peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
+import { namedPeople, peopleFromScim, studioRoster } from "../deploy/databricks/roster.mjs";
 import { whyRecordsStopped } from "../deploy/databricks/start.mjs";
 
 const studio = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -258,4 +258,13 @@ test("a deploy keeps the store when only the bundle's page changed, and stops wh
   const before = readFileSync(changed);
   assert.throws(() => keepDeployedRecords(changed, running), /records changed .*application.*Nothing was deployed/s);
   assert.deepEqual(readFileSync(changed), before);
+});
+
+test("people named by hand join the roster, and a damaged list stops the deploy", () => {
+  const named = namedPeople(JSON.stringify([{ email: " Ana@Example.org ", id: 42 }, { email: "ben@example.org", id: "43", groups: ["studio-builders"] }]));
+  const roster = studioRoster({ people: [{ id: "42", email: "ana@example.org", groups: ["studio-builders"] }, ...named], workspaceId: "7", builderGroups: "studio-builders" });
+  assert.deepEqual(roster.identityBindings.map((b) => [b.principal, b.subject]), [["user:ana@example.org", "42@7"], ["user:ben@example.org", "43@7"]]);
+  assert.deepEqual(roster.roles[0].principals, ["user:ana@example.org", "user:ben@example.org"], "the workspace's own entry for a person wins");
+  for (const [bad, why] of [["{", /not JSON/], ["{}", /must be a list/], ['[{"id":"1"}]', /no email/], ['[{"email":"a@b.c","id":"x"}]', /needs the person's id/], ['[{"email":"a@b.c","id":"1"},{"email":"A@b.c","id":"2"}]', /twice/], ['[{"email":"a@b.c","id":"1","groups":"x"}]', /groups/]] as const)
+    assert.throws(() => namedPeople(bad), why);
 });

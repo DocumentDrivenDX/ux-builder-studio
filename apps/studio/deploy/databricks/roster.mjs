@@ -59,3 +59,25 @@ export function peopleFromScim(users, { groups = null } = {}) {
     .map((u) => ({ id: String(u.id), email: String(u.userName ?? ""), groups: (u.groups ?? []).map((g) => String(g.display ?? "")) }))
     .filter((u) => !only || u.groups.some((g) => only.has(g.toLowerCase())));
 }
+
+/** People named by hand, for a deployer who may not list the workspace's people: a JSON
+   list of { email, id, groups? }. `id` is the workspace's own number for the person, which
+   the running studio shows them at /api/me. A damaged entry stops the deploy: left out
+   quietly, that person would find the studio closed.
+   @param {string} text */
+export function namedPeople(text) {
+  let given;
+  try { given = JSON.parse(text); } catch { throw new Error("The people file is not JSON"); }
+  if (!Array.isArray(given)) throw new Error("The people file must be a list of { email, id }");
+  const seen = new Set();
+  return given.map((p, i) => {
+    const email = String(p?.email ?? "").trim().toLowerCase();
+    const id = String(p?.id ?? "").trim();
+    if (!/^[^\s@,:]+@[^\s@,:]+$/.test(email)) throw new Error(`The people file's entry ${i + 1} has no email address`);
+    if (!/^[0-9]+$/.test(id)) throw new Error(`The people file's entry ${i + 1} needs the person's id in the workspace, a number (they find it at /api/me in the studio)`);
+    if (seen.has(email)) throw new Error(`The people file names entry ${i + 1}'s email twice`);
+    seen.add(email);
+    if (p.groups !== undefined && !(Array.isArray(p.groups) && p.groups.every((g) => typeof g === "string"))) throw new Error(`The people file's entry ${i + 1} has groups that are not a list of names`);
+    return { id, email, groups: p.groups ?? [] };
+  });
+}
